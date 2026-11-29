@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.37, 2026-11-29">
+<meta name="mb-version" content="1.0.38, 2026-11-29">
 <title>BLOCK — routine scheduler</title>
 <link rel="icon" href="icon-192.png">
 <!-- No font link. skins.js fetches the face the chosen theme asks for and
@@ -563,6 +563,103 @@ main{display:flex;flex:1;min-height:0}
 /* ── Flow (1.0.30): a day planned as branches. Tom, 2026-11-17 ── */
 #flowv{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
 #flowv.hide{display:none}
+/* ---------- PLAN (1.0.38): tomorrow planned the night before, nothing scrolls ---------- */
+#planv{flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.85fr);min-width:0;min-height:0;overflow:hidden}
+#planv.hide{display:none}
+.pl-cal{display:flex;flex-direction:column;min-height:0;min-width:0}
+.pl-col{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;min-width:0;border-left:1px solid var(--line)}
+.pl-pane{padding:var(--s-3);min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:var(--s-2)}
+.pl-pane+.pl-pane{border-top:1px solid var(--line)}
+.pl-col>.pl-q{max-height:52vh}
+.pl-k{display:flex;align-items:center;gap:var(--s-2);font-family:var(--font-display);font-size:var(--f-1);font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--text-2);margin:0;min-height:var(--s-6)}
+.pl-k span{font-weight:500;letter-spacing:.04em;text-transform:none;color:var(--text-muted)}
+.pl-k .pl-ib{margin-left:auto}
+.pl-k2{font-family:var(--font-display);font-size:var(--f-1);letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);padding:var(--s-1) 0}
+.pl-ib{width:var(--s-6);height:var(--s-6);display:grid;place-items:center;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--panel);color:var(--text-2);flex:0 0 auto}
+.pl-ib:hover{border-color:var(--acc)}
+.pl-ib svg{width:var(--s-4);height:var(--s-4)}
+.pl-btn{min-height:var(--s-6);padding:0 var(--s-3);border:1px solid var(--acc);border-radius:var(--radius-sm);background:var(--panel);color:var(--text-1);font-weight:600}
+.pl-mut{color:var(--text-muted);font-size:var(--f-1)}
+.pl-err{color:var(--danger);font-size:var(--f-1)}
+.pl-calh{display:flex;align-items:center;gap:var(--s-2);padding:var(--s-2) var(--s-3);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.pl-date{display:flex;align-items:baseline;gap:var(--s-2);font-family:var(--font-display)}
+.pl-date b{font-size:var(--f-3);color:var(--text-1)}
+.pl-date span{font-size:var(--f-1);color:var(--text-muted)}
+.pl-date span:first-of-type{color:var(--acc)}
+.pl-ad{flex:1;display:flex;flex-wrap:wrap;gap:var(--s-1);justify-content:flex-end;min-width:0}
+.pl-adev{padding:var(--s-1) var(--s-2);border-radius:var(--radius-sm);border-left:3px solid var(--info);background:color-mix(in srgb,var(--info) 18%,var(--panel));font-size:var(--f-1)}
+.pl-calb{flex:1;position:relative;min-height:0;overflow:hidden}
+.pl-grid{position:absolute;inset:0}
+.pl-hr{position:absolute;left:0;right:0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.pl-hr span{position:absolute;left:var(--s-1);top:-8px;font-family:var(--font-display);font-size:var(--f-1);color:var(--text-muted);background:var(--bg);padding:0 var(--s-1);line-height:1.2}
+.pl-track{position:absolute;left:56px;right:4px;top:0;bottom:0}
+.pl-evbg{position:absolute;left:0;width:80%;border-radius:var(--radius-sm);border-left:3px solid var(--info);background:color-mix(in srgb,var(--info) 14%,var(--panel))}
+.pl-ev{position:absolute;left:calc(51% + 29% * var(--i) / var(--n));width:calc(29% / var(--n) - 4px);padding:1px var(--s-1) 0;overflow:hidden;font-size:var(--f-1);line-height:1.25}
+.pl-ev b{font-weight:600}
+.pl-ev span{color:var(--text-2);font-family:var(--font-display);white-space:nowrap}
+.pl-rt{position:absolute;left:calc(50% * var(--i) / var(--n));width:calc(50% / var(--n) - 4px);border:1px solid var(--border-strong,var(--line));border-radius:var(--radius-sm);background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.4);cursor:grab;touch-action:none;user-select:none;z-index:2}
+.pl-rt.open{outline:2px solid var(--acc);outline-offset:1px;z-index:3}
+.pl-rt.drag{cursor:grabbing;opacity:.9;z-index:5}
+.pl-rtb{position:relative;display:flex;align-items:center;gap:var(--s-2);height:18px;padding:0 var(--s-2);background:color-mix(in srgb,var(--panel) 80%,transparent);border-radius:var(--radius-sm) var(--radius-sm) 0 0;font-size:var(--f-1);line-height:1}
+.pl-rtb b{font-family:var(--font-display);font-weight:600;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.pl-rtb span{color:var(--text-muted);font-family:var(--font-display);white-space:nowrap}
+.pl-rtb em{margin-left:auto;font-style:normal;font-family:var(--font-display);font-weight:700;color:var(--acc)}
+.pl-segs{position:absolute;inset:0;overflow:hidden;border-radius:var(--radius-sm)}
+.pl-seg{position:absolute;left:0;right:0;background:color-mix(in srgb,var(--text-muted) 14%,var(--panel));border-bottom:1px solid var(--bg)}
+.pl-seg.q{background:color-mix(in srgb,var(--q) 30%,var(--panel));box-shadow:inset 3px 0 0 var(--q)}
+.pl-qc{position:absolute;left:calc(81% + 19% * var(--i) / var(--n));width:calc(19% / var(--n) - 2px);border-radius:var(--radius-sm);border:1px solid var(--line);border-left:3px solid var(--q,var(--text-muted));background:var(--surface-2,var(--panel));padding:1px var(--s-2);font-size:var(--f-1);line-height:1.25;overflow:hidden;z-index:2;cursor:grab;touch-action:none}
+.pl-qc.done{opacity:.55;text-decoration:line-through}
+.pl-now{position:absolute;left:52px;right:0;height:2px;background:var(--danger);z-index:4;pointer-events:none}
+.pl-pop{position:absolute;z-index:6;width:360px;max-width:calc(100% - 8px);background:var(--surface-2,var(--panel));border:1px solid var(--acc);border-radius:var(--radius-sm);box-shadow:0 8px 28px rgba(0,0,0,.55);padding:var(--s-1)}
+.pl-poph{display:flex;align-items:center;gap:var(--s-2);padding:var(--s-1) var(--s-1) var(--s-2) var(--s-2);font-size:var(--f-1)}
+.pl-poph b{font-family:var(--font-display);letter-spacing:.06em;text-transform:uppercase}
+.pl-poph span{color:var(--text-muted);font-family:var(--font-display)}
+.pl-poph .pl-ib{margin-left:auto}
+.pl-br{display:flex;align-items:center;gap:var(--s-2);min-height:28px;padding:0 var(--s-2);border-radius:var(--radius-sm);border-left:3px solid var(--text-muted);font-size:var(--f-1);cursor:grab;touch-action:none}
+.pl-br+.pl-br{margin-top:2px}
+.pl-br.q{border-left-color:var(--q);background:color-mix(in srgb,var(--q) 10%,transparent)}
+.pl-br.done .pl-bn{color:var(--text-muted);text-decoration:line-through}
+.pl-bt{font-family:var(--font-display);color:var(--acc);min-width:52px}
+.pl-bn{flex:1;min-width:0}
+.pl-bf{font-family:var(--font-display);color:var(--text-muted);white-space:nowrap}
+.pl-bl{font-family:var(--font-display);font-weight:700;min-width:36px;text-align:right}
+.pl-box{width:var(--s-4);height:var(--s-4);border:1.5px solid var(--text-muted);border-radius:3px;flex:0 0 auto;position:relative}
+.pl-box.on{background:var(--success);border-color:var(--success)}
+.pl-box.fut{opacity:.5}
+button.pl-box::after{content:"";position:absolute;inset:-6px}
+.pl-add{margin-top:var(--s-1);min-height:28px;width:100%;border:1px dashed var(--line);border-radius:var(--radius-sm);color:var(--text-2);font-size:var(--f-1)}
+.pl-add:hover{border-color:var(--acc);color:var(--text-1)}
+.pl-line{font-size:var(--f-2);color:var(--text-2)}
+.pl-line b{font-family:var(--font-display);color:var(--text-1);font-size:var(--f-3)}
+.pl-sub{font-size:var(--f-1);color:var(--text-muted);margin-top:calc(-1 * var(--s-1))}
+.pl-aim{display:grid;grid-template-columns:var(--s-4) minmax(0,1fr);gap:0 var(--s-2);align-items:baseline;padding:var(--s-1) var(--s-2);border-radius:var(--radius-sm);border-left:3px solid var(--q);background:color-mix(in srgb,var(--q) 8%,var(--panel))}
+.pl-mk{font-family:var(--font-display);font-weight:700}
+.pl-aim.ok .pl-mk{color:var(--success)} .pl-aim.no .pl-mk{color:var(--danger)}
+.pl-an{font-weight:600}
+.pl-aw{grid-column:2;font-size:var(--f-1);color:var(--text-muted)}
+.pl-npg{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:var(--s-3);min-height:0}
+.pl-list{display:flex;flex-direction:column;gap:2px;min-height:0;overflow:hidden;flex:1}
+.pl-chip{display:flex;align-items:center;gap:var(--s-2);min-height:26px;padding:0 var(--s-2);border:1px solid var(--line);border-left:3px solid var(--q,var(--text-muted));border-radius:var(--radius-sm);background:color-mix(in srgb,var(--q,var(--text-muted)) 8%,var(--panel));font-size:var(--f-1);cursor:grab;touch-action:none;user-select:none;flex:0 0 auto}
+.pl-cn{flex:1;min-width:0}
+.pl-cf{font-family:var(--font-display);color:var(--text-muted);white-space:nowrap}
+.pl-clu .pl-cn{font-family:var(--font-display);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.pl-dr.lifted{opacity:.45}
+.pl-qr{display:flex;align-items:center;gap:var(--s-2);min-height:26px;padding:0 var(--s-2);border-left:3px solid var(--q,var(--text-muted));border-radius:var(--radius-sm);background:var(--panel);font-size:var(--f-1);user-select:none;flex:0 0 auto}
+.pl-qr .pl-box{width:14px;height:14px}
+.pl-qr.done .pl-qn{color:var(--text-muted);text-decoration:line-through}
+.pl-qn{flex:1;min-width:0}
+.pl-qt{font-family:var(--font-display);color:var(--text-2);white-space:nowrap}
+.pl-qt i{font-style:normal;color:var(--warn)}
+.pl-logh>span{flex:1;text-align:center}
+.pl-logh .pl-ib{margin:0}
+.pl-lsum{padding:var(--s-1) var(--s-2);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--panel);color:var(--text-2);font-size:var(--f-1)}
+.pl-lr{display:flex;align-items:baseline;gap:var(--s-2);padding:2px var(--s-2);border-left:3px solid var(--q,transparent);font-size:var(--f-1);flex:0 0 auto}
+.pl-lm{font-family:var(--font-display);color:var(--text-muted);width:var(--s-3);text-align:center;flex:0 0 auto}
+.pl-lt{flex:1;min-width:0}
+.pl-more{font-size:var(--f-1);color:var(--text-muted);padding:2px var(--s-2);flex:0 0 auto}
+.pl-ghost{position:fixed;z-index:9999;pointer-events:none;padding:var(--s-1) var(--s-2);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2,var(--panel));box-shadow:0 6px 20px rgba(0,0,0,.5);font-size:var(--f-1);display:flex;gap:var(--s-2)}
+.pl-ghost span{font-family:var(--font-display);color:var(--text-muted)}
+.pl-ghost.ok{border-color:var(--acc)} .pl-ghost.ok span{color:var(--acc)}
 .fbar{display:flex;align-items:center;gap:var(--s-2);flex-wrap:wrap;padding:var(--s-2) var(--s-3);border-bottom:1px solid var(--line)}
 .fbar .btn{min-height:var(--tap);font-size:var(--f-2)}
 .fbar .fpick{color:var(--acc);border-color:var(--acc-d);font-family:var(--f1)}
@@ -806,6 +903,7 @@ footer .sp{flex:1}
   <header>
     <div class="logo"><span>BLO<b>CK</b></span></div>
     <div class="views">
+      <button id="vPlan" data-tip="<b>Plan</b>: tomorrow on one page, the night before">Plan</button>
       <button id="vDay" class="on" data-tip="<b>Day</b>: build one routine out of blocks">Day</button>
       <button id="vWeek" data-tip="<b>Schedule</b>: the week, what comes round every so often, and habits, on one page">Schedule</button>
       <button id="vEvery" style="display:none">Every</button>
@@ -879,6 +977,7 @@ footer .sp{flex:1}
     </div>
     <div id="sum" class="hide"></div>
     <div id="flowv" class="hide"></div>
+    <div id="planv" class="hide"></div>
   </main>
 
   <footer>
@@ -922,6 +1021,7 @@ if (window.Icons) Icons.paint();
 <script src="../shared/journal.js"></script>
 <script src="../shared/grade.js"></script>
 <script src="../shared/flow.js"></script>
+<script src="../shared/goals.js"></script>
 <script>
 /* ══════════════════════════ LIFEOS KERNEL v2 ══════════════════════════
    Identical in every app that shares data — edit the copy in index.html and
@@ -1975,7 +2075,8 @@ S.viewDate = null;                     /* a session always opens on today */
 let OPEN_DATE = (() => { try { const d = new URLSearchParams(location.search).get('date') || ''; return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : ''; } catch (e) { return ''; } })();
 function openDate() {
   if (!OPEN_DATE) return;
-  S.view = 'day'; S.viewDate = OPEN_DATE === todayKey() ? null : OPEN_DATE;
+  /* Alice's Plan in BLOCK lands on PLAN for that date (1.0.38) */
+  S.view = 'plan'; PL.date = OPEN_DATE; S.viewDate = OPEN_DATE === todayKey() ? null : OPEN_DATE;
   const vid = dayForDate(OPEN_DATE); if (vid && variant(vid)) S.current = vid;
 }
 soundAdopt();
@@ -2125,13 +2226,19 @@ const todayKey = () => Day.today();
    otherwise it is the date on screen. */
 let schedAt = null;
 const shiftOf = (L, key) => { const r = Rec.get('shift', key || schedAt || viewKey(), L.id); return r && r.start ? r.start : null; };
-const startOf = (L, key) => L.start == null ? null : (shiftOf(L, key) || L.start);
+const startOf = (L, key) => L.start == null ? (shiftOf(L, key) || null) : (shiftOf(L, key) || L.start);
+/* a block moved or put on one date (PLAN, 2026-11-29): a `shift` row keyed
+   `b|<block id>`, `{at}` its start that date, `{on: 1}` it runs that date
+   though its weekdays say not. Every other date keeps the block as it is. */
+const bShift = (it, key) => Rec.get('shift', key || schedAt || viewKey(), 'b|' + it.id) || null;
+const atOf = (it, key) => { const b = bShift(it, key); return (b && b.at) || it.at || null; };
+const runsOn = (L, it, key) => !!effDays(L, it)[Day.dow(key || schedAt || viewKey())] || !!((bShift(it, key) || {}).on);
 function atDate(key, fn) { const p = schedAt; schedAt = key; try { return fn(); } finally { schedAt = p; } }
 
 function schedule(laneId) {
   const L = lane(laneId);
   /* an untimed routine is just an ordered list — no clock, no anchors, no now line */
-  if (L.start == null) return items(laneId).map(it => ({ it, s: null, e: null, gap: 0, clash: 0, hidden: !!it.hidden, untimed: true }));
+  if (startOf(L) == null) return items(laneId).map(it => ({ it, s: null, e: null, gap: 0, clash: 0, hidden: !!it.hidden, untimed: true }));
   let cur = hm2min(startOf(L)); const out = [];
   items(laneId).forEach((it, i) => {
     if (it.hidden) { out.push({ it, s: cur, e: cur, gap: 0, clash: 0, hidden: true }); return; }
@@ -2141,14 +2248,14 @@ function schedule(laneId) {
     /* an ongoing block runs alongside what follows — it takes wall-clock time but not
        a slot in the queue, so the next block starts when this one started */
     if (it.ongoing) {
-      const os = it.at ? hm2min(it.at) : cur;
+      const os = atOf(it) ? hm2min(atOf(it)) : cur;
       out.push({ it, s: os, e: os + it.dur, gap: 0, clash: 0, ongoing: true });
       cur = os;
       return;
     }
     let s = cur, gap = 0, clash = 0;
-    if (it.at) {
-      const a = hm2min(it.at) + (cur > hm2min(it.at) + 720 ? 1440 : 0);
+    if (atOf(it)) {
+      const a = hm2min(atOf(it)) + (cur > hm2min(atOf(it)) + 720 ? 1440 : 0);
       s = a;
       if (i && a < cur) { clash = cur - a; }
       else if (i) gap = a - cur;
@@ -2160,7 +2267,7 @@ function schedule(laneId) {
 }
 const laneEnd = laneId => {
   const L = lane(laneId);
-  if (L.start == null) return null;
+  if (startOf(L) == null) return null;
   const sc = schedule(laneId).filter(r => !r.hidden);
   return sc.length ? sc[sc.length - 1].e : hm2min(startOf(L));
 };
@@ -2276,7 +2383,7 @@ const routineForToday = () => routineForDate(todayKey());
 /** blocks in a routine that actually apply on a date */
 function pairsFor(vid, key) {
   const d = Day.dow(key || todayKey());
-  return withVariant(vid, () => LANES(vid).flatMap(l => items(l.id).map(it => ({ l, it }))).filter(({ l, it }) => effDays(l, it)[d] && !it.hidden));
+  return withVariant(vid, () => LANES(vid).flatMap(l => items(l.id).map(it => ({ l, it }))).filter(({ l, it }) => (effDays(l, it)[d] || (bShift(it, key) || {}).on) && !it.hidden));
 }
 /** blocks in a routine that actually apply today */
 function todaysPairs(vid) { return pairsFor(vid, todayKey()); }
@@ -2563,6 +2670,540 @@ function checkRules(vid) {
 let RULECHK = { byItem: new Map(), byRule: new Map(), count: 0 };
 
 /* ============================ render ============================ */
+/* ══════════════════════════ PLAN (1.0.38, 2026-11-29) ══════════════════════════
+   Tom plans tomorrow the night before, on one page that fits the window with
+   nothing to scroll. Left: the day as a calendar, wake to lights out, Google
+   Calendar behind, BLOCK's routines over it as clusters. Middle: this plan
+   (hours planned and open, the three main quests) and what is not planned
+   yet. Right: that day's QUESTS list and the LOG of the day before.
+   Moves made here are for THAT DATE only: a routine moved writes the `shift`
+   row Google Calendar drags always wrote, a block moved or put on the day a
+   `shift` keyed `b|<block id>` (see `bShift`). Every other week is untouched.
+   A main quest's colour is its linked QUESTS project's colour, else its place
+   in the list: QUESTS keeps no colour on the main quest itself. */
+const PL = { date: null, open: null, logD: null, cal: {}, calBusy: '' };
+const PL_SNAP = 5;
+const plSlug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/* past 3pm the night's planning is for tomorrow; before that, today */
+function plDefault() { return new Date().getHours() >= 15 ? Day.shift(todayKey(), 1) : todayKey(); }
+const plDate = () => PL.date || (PL.date = plDefault());
+const plDay = k => { const d = new Date(k + 'T12:00:00'); return DSHORT[d.getDay()] + ' ' + d.getDate(); };
+const plCol = k => ({ key: k, isToday: k === todayKey(), isPast: k < todayKey(), isFuture: k > todayKey() });
+const plHM = m => hhmm(m);
+const plLen = m => { m = Math.max(0, Math.round(m)); const h = Math.floor(m / 60), r = m % 60; return h ? h + 'h' + (r ? ' ' + r + 'm' : '') : r + 'm'; };
+const plCloud = () => { try { return window.Cloud || (window.parent !== window && window.parent.Cloud) || null; } catch (e) { return null; } };
+
+/* ── the main quests, with a colour each ── */
+function plAims() {
+  if (!window.Goals) return [];
+  const projs = Object.entries(Rec.map('project') || {}).map(([k, p]) => Object.assign({ key: k }, p));
+  return Goals.aims().slice(0, 3).map((a, i) => {
+    const pr = projs.find(p => p.aim === a.key);
+    const slot = (pr && pr.slot) || (i + 1);
+    return Object.assign({}, a, { slot: slot, col: 'var(--data-' + slot + ')' });
+  });
+}
+/* the open quests that serve each main quest, by pace */
+function plServing(aims) {
+  const out = {}; aims.forEach(a => out[a.key] = { d: [], w: [], all: [] });
+  if (!window.Goals) return out;
+  Goals.todos().forEach(x => {
+    const k = Goals.of(x); if (!out[k]) return;
+    out[k].all.push(x);
+    const u = x.rep && x.rep.unit;
+    if (u === 'day') out[k].d.push(x); else if (u === 'week') out[k].w.push(x);
+  });
+  return out;
+}
+/* which main quest a block belongs to: a quest fed by its tick, its ^name in
+   the block's name, or one of its quests named like the block */
+function plAimOfBlock(it, L, aims, serv) {
+  const act = actIdOf(it, L), nm = plSlug(it.name);
+  for (const a of aims) {
+    const src = a.src || {};
+    if (src.kind === 'tick' && src.act && (src.act === act || String(src.act).split('.')[0] === act.split('.')[0])) return a;
+    if (a.tag && nm.includes(plSlug(a.tag))) return a;
+    if ((serv[a.key] || { all: [] }).all.some(t => plSlug(t.text) === nm)) return a;
+  }
+  return null;
+}
+
+/* ── that day's quests ── */
+function plQuests(d) {
+  if (!window.Journal) return [];
+  return Journal.notes(d).filter(x => x.kind === 'todo' && !x.cancelled && !x.movedAway);
+}
+const plQEnd = x => {
+  if (!x.at) return null;
+  const s = hm2min(x.at);
+  if (x.by) { const e = hm2min(x.by); return e > s ? e : e + 1440; }
+  return s + (x.dur || 0);
+};
+
+/* ── the day's routines, worked out for the date ── */
+function plDayData(d) {
+  const vid = routineForDate(d);
+  const aims = plAims(), serv = plServing(aims);
+  const out = { vid, aims, serv, rts: [], loose: [], untimed: [] };
+  if (!vid || !variant(vid)) return out;
+  atDate(d, () => withVariant(vid, () => {
+    LANES(vid).forEach(L => {
+      const sc = schedule(L.id);
+      const on = sc.filter(r => !r.hidden && runsOn(L, r.it, d));
+      if (startOf(L, d) == null) {
+        if (on.length) out.untimed.push({ L, blocks: on.map(r => r.it) });
+      } else {
+        const tim = on.filter(r => r.s != null);
+        if (tim.length) {
+          const s = Math.min(...tim.map(r => r.s)), e = Math.max(...tim.map(r => r.e));
+          out.rts.push({ L, s, e, mins: tim.reduce((a, r) => a + (r.ongoing ? 0 : r.it.dur), 0),
+            blocks: tim.map(r => Object.assign({}, r, { aim: plAimOfBlock(r.it, L, aims, serv) })) });
+        }
+      }
+      /* blocks in this day's routines that do not run on this weekday */
+      sc.forEach(r => { if (!r.hidden && !runsOn(L, r.it, d)) out.loose.push({ L, it: r.it }); });
+    });
+  }));
+  out.rts.sort((a, b) => a.s - b.s);
+  return out;
+}
+
+/* ── Google Calendar, read live ── */
+function plCalFor(d) {
+  const c = PL.cal[d];
+  const C = plCloud(), tok = C && C.calToken ? C.calToken() : '';
+  if (!tok) return { need: 1, ev: [], ad: [] };
+  if (c && Date.now() - c.at < 5 * 60000) return c;
+  if (PL.calBusy !== d) plCalLoad(d, tok);
+  return c || { ev: [], ad: [], loading: 1 };
+}
+async function plCalLoad(d, tok) {
+  PL.calBusy = d;
+  const get = u => fetch('https://www.googleapis.com/calendar/v3/' + u, { headers: { Authorization: 'Bearer ' + tok } })
+    .then(r => r.json().then(j => { if (!r.ok) { const e = new Error((j.error && j.error.message) || ('Google said ' + r.status)); e.code = r.status; throw e; } return j; }));
+  const res = { at: Date.now(), ev: [], ad: [] };
+  try {
+    const list = await get('users/me/calendarList?minAccessRole=reader');
+    const cals = (list.items || []).filter(c => c.selected !== false && !c.hidden);
+    const t0 = new Date(d + 'T00:00:00'), t1 = new Date(Day.shift(d, 1) + 'T00:00:00');
+    const q = 'singleEvents=true&orderBy=startTime&maxResults=100&timeMin=' + encodeURIComponent(t0.toISOString()) + '&timeMax=' + encodeURIComponent(t1.toISOString());
+    const all = await Promise.all(cals.map(c => get('calendars/' + encodeURIComponent(c.id) + '/events?' + q).then(j => ({ c, j })).catch(() => ({ c, j: { items: [] } }))));
+    all.forEach(({ c, j }) => (j.items || []).forEach(ev => {
+      if (ev.status === 'cancelled') return;
+      const title = ev.summary || '(no title)';
+      if (ev.start && ev.start.date) { res.ad.push({ t: title }); return; }
+      if (!ev.start || !ev.start.dateTime) return;
+      const s = new Date(ev.start.dateTime), e = new Date(ev.end.dateTime);
+      const sm = Math.round((s - t0) / 60000), em = Math.round((e - t0) / 60000);
+      if (em <= 0 || sm >= 1440) return;
+      res.ev.push({ t: title, s: Math.max(0, sm), e: Math.min(1440, em), cal: c.summary || '' });
+    }));
+  } catch (e) {
+    if (e.code === 401) { const C = plCloud(); if (C && C.calDrop) C.calDrop(); }
+    res.err = e.message || String(e);
+  }
+  PL.cal[d] = res; PL.calBusy = '';
+  if (S.view === 'plan' && plDate() === d) plSoon();
+}
+function plCalConnect(btn) {
+  const C = plCloud();
+  if (!C || !C.calConnect) return toast('LIVE SYNC is not on this page, so Google cannot be asked');
+  btn.disabled = true; btn.textContent = 'Asking Google…';
+  C.calConnect().then(() => { delete PL.cal[plDate()]; renderPlan(); })
+    .catch(e => { btn.disabled = false; btn.textContent = 'Read Google Calendar'; UI.toast(esc(e.message || String(e)), { bad: 1 }); });
+}
+
+/* ── one place for every change made here, with an Undo ── */
+function plShift(key, payload, said) {
+  const d = plDate(), was = Rec.get('shift', d, key);
+  if (payload) Rec.set('shift', d, key, payload); else Rec.del('shift', d, key);
+  render();
+  UI.undo(said, () => { if (was) Rec.set('shift', d, key, was); else Rec.del('shift', d, key); render(); });
+}
+function plMoveRoutine(L, start) {
+  const v = plHM(start);
+  plShift(L.id, L.start && v === L.start ? null : { start: v }, '<b>' + esc(L.name) + '</b> starts ' + fmt(start) + ' on ' + plDay(plDate()));
+}
+function plMoveBlock(it, at, on) {
+  const d = plDate(), was = Rec.get('shift', d, 'b|' + it.id) || {};
+  const p = Object.assign({}, was, { at: plHM(at) }); if (on) p.on = 1;
+  plShift('b|' + it.id, p, '<b>' + esc(it.name) + '</b> at ' + fmt(at) + ' on ' + plDay(d));
+}
+function plTimeQuest(x, at) {
+  const d = plDate(), was = Rec.get('note', x.date, x.key);
+  if (!was) return;
+  const len = x.at ? (plQEnd(x) - hm2min(x.at)) : 0;
+  const patch = { at: plHM(at) };
+  if (x.by) patch.by = plHM(at + Math.max(len, 0));
+  /* a quest on another day comes to this one; a repeat keeps its pace */
+  if (!x.rep && x.due !== d) patch.due = d;
+  Rec.patch('note', x.date, x.key, patch);
+  if (Journal.publishNotes) Journal.publishNotes(x.date, 'block');
+  renderPlan();
+  UI.undo('<b>' + esc(x.text) + '</b> at ' + fmt(at) + ' in QUESTS', () => { Rec.set('note', x.date, x.key, was); if (Journal.publishNotes) Journal.publishNotes(x.date, 'block'); renderPlan(); });
+}
+
+/* ── drawing ── */
+let plT = null;
+function plSoon() {
+  if (plT) return;
+  plT = requestAnimationFrame(() => {
+    plT = null;
+    if (S.view !== 'plan') return;
+    const a = document.activeElement;
+    if ((window.Mobile && Mobile.dragging()) || (a && $('#planv').contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName))) { setTimeout(plSoon, 600); return; }
+    renderPlan();
+  });
+}
+Rec.on(list => { if (S.view === 'plan' && (list || []).some(r => r && /^(note|shift|aim|project|day|tick)$/.test(r.type))) plSoon(); });
+window.addEventListener('resize', () => { if (S.view === 'plan') plSoon(); });
+
+function renderPlan() {
+  const root = $('#planv'); if (!root) return;
+  const d = plDate(), D = plDayData(d), cal = plCalFor(d), qs = plQuests(d);
+  const aimCol = {}; D.aims.forEach(a => aimCol[a.key] = a.col);
+  const qAim = x => window.Goals ? Goals.of(x) : '';
+  /* the span: wake to lights out, stretched to anything timed outside it */
+  const timed = D.rts.map(r => [r.s, r.e]).concat(cal.ev.map(e => [e.s, e.e]), qs.filter(x => x.at).map(x => [hm2min(x.at), plQEnd(x)]));
+  const wake = D.rts.length ? D.rts[0].s : 360, out = D.rts.length ? Math.max(...D.rts.map(r => r.e)) : 1380;
+  let s0 = Math.min(wake, ...timed.map(t => t[0])), s1 = Math.max(out, ...timed.map(t => t[1]));
+  s0 = Math.max(0, Math.floor(s0 / 60) * 60); s1 = Math.min(1440 + 360, Math.ceil(s1 / 60) * 60);
+  if (s1 - s0 < 360) s1 = s0 + 360;
+  /* hours planned: block minutes and timed quests; open is what is left of wake to lights out */
+  const plannedM = D.rts.reduce((a, r) => a + r.mins, 0) + qs.filter(x => x.at && !x.done).reduce((a, x) => a + Math.max(0, plQEnd(x) - hm2min(x.at)), 0);
+  const openM = Math.max(0, (out - wake) - plannedM);
+
+  root.innerHTML = '';
+  /* LEFT: the calendar */
+  const calS = el('section', 'pl-cal');
+  const head = el('div', 'pl-calh');
+  const prev = el('button', 'pl-ib', ''); prev.setAttribute('aria-label', 'Day before'); prev.dataset.icon = 'back';
+  const next = el('button', 'pl-ib', ''); next.setAttribute('aria-label', 'Day after'); next.dataset.icon = 'next';
+  prev.onclick = () => { PL.date = Day.shift(d, -1); PL.logD = null; PL.open = null; renderPlan(); };
+  next.onclick = () => { PL.date = Day.shift(d, 1); PL.logD = null; PL.open = null; renderPlan(); };
+  const rel = d === todayKey() ? 'Today' : d === Day.shift(todayKey(), 1) ? 'Tomorrow' : d === Day.shift(todayKey(), -1) ? 'Yesterday' : '';
+  const ttl = el('div', 'pl-date', '<b>' + esc(plDay(d)) + '</b>' + (rel ? '<span>' + rel + '</span>' : '') + '<span>' + esc((variant(D.vid) || {}).name || 'No day set') + '</span>');
+  head.append(prev, ttl, next);
+  const ad = el('div', 'pl-ad');
+  if (cal.need) {
+    const b = el('button', 'pl-btn', 'Read Google Calendar');
+    b.dataset.tip = 'Asks Google for read-only access to your calendar. Google shows a new consent screen the first time, and again after an hour.';
+    b.onclick = () => plCalConnect(b); ad.appendChild(b);
+  } else if (cal.err) {
+    ad.appendChild(el('span', 'pl-err', 'Google Calendar: ' + esc(cal.err)));
+  } else if (cal.ad.length) cal.ad.forEach(e => ad.appendChild(el('span', 'pl-adev', esc(e.t))));
+  else ad.appendChild(el('span', 'pl-mut', cal.loading ? 'Reading Google Calendar…' : 'No all-day events'));
+  head.appendChild(ad);
+  calS.appendChild(head);
+  const body = el('div', 'pl-calb'); calS.appendChild(body);
+  root.appendChild(calS);
+
+  /* MIDDLE */
+  const mid = el('div', 'pl-col');
+  const sum = el('section', 'pl-pane pl-sum');
+  sum.appendChild(el('h3', 'pl-k', 'This plan'));
+  sum.appendChild(el('div', 'pl-line', '<b>' + plLen(plannedM) + '</b> planned · <b>' + plLen(openM) + '</b> open'));
+  sum.appendChild(el('div', 'pl-sub', 'Wake ' + fmt(wake) + ' to lights out ' + fmt(out)));
+  if (!D.aims.length) sum.appendChild(el('div', 'pl-mut', 'No main quests. Set them in QUESTS.'));
+  D.aims.forEach(a => {
+    const dq = D.serv[a.key].d;
+    const placed = x => !!x.at || D.rts.some(r => r.blocks.some(b => plSlug(b.it.name) === plSlug(x.text)));
+    const miss = dq.filter(x => !placed(x));
+    const ok = dq.length && !miss.length;
+    const why = !dq.length ? 'No daily quests yet.' : miss.length ? 'Not on the day: ' + miss.map(x => esc(x.text)).join(', ') + '.' : 'Daily quests all on the day.';
+    const r = el('div', 'pl-aim' + (ok ? ' ok' : ' no'));
+    r.style.setProperty('--q', a.col);
+    r.innerHTML = '<span class="pl-mk">' + (ok ? '✓' : '✕') + '</span><span class="pl-an">' + esc(a.text) + '</span>' +
+      '<span class="pl-aw">' + why + ' Weekly: not yet available.</span>';
+    r.dataset.tip = 'A tick needs every daily quest on the day and the weekly quests planned in the weekly session, which is not built yet.';
+    sum.appendChild(r);
+  });
+  mid.appendChild(sum);
+  const np = el('section', 'pl-pane pl-np');
+  np.appendChild(el('h3', 'pl-k', 'Not planned yet <span>drag onto the day</span>'));
+  const npg = el('div', 'pl-npg');
+  const npB = el('div', 'pl-list'), npQ = el('div', 'pl-list');
+  npB.appendChild(el('div', 'pl-k2', 'From BLOCK'));
+  npQ.appendChild(el('div', 'pl-k2', 'From QUESTS, no time'));
+  D.untimed.forEach(u => {
+    const c = el('div', 'pl-chip pl-clu', '<span class="pl-cn">' + esc(u.L.name) + '</span><span class="pl-cf">' + u.blocks.length + ' blocks · ' + plLen(u.blocks.reduce((a, b) => a + b.dur, 0)) + '</span>');
+    plDragOnto(c, u.L.name, m => plMoveRoutine(u.L, m));
+    npB.appendChild(c);
+  });
+  D.loose.forEach(({ L, it }) => {
+    const a = plAimOfBlock(it, L, D.aims, D.serv);
+    const c = el('div', 'pl-chip', '<span class="pl-cn">' + esc(it.name) + '</span><span class="pl-cf">' + esc(daysShort(effDays(L, it))) + ' · ' + plLen(it.dur) + '</span>');
+    if (a) c.style.setProperty('--q', a.col);
+    c.dataset.tip = esc(L.name) + ', not on ' + DSHORT[Day.dow(d)] + 'days. Drop it on the day to run it this date only.';
+    plDragOnto(c, it.name, m => plMoveBlock(it, m, true));
+    npB.appendChild(c);
+  });
+  if (!D.untimed.length && !D.loose.length) npB.appendChild(el('div', 'pl-mut', 'Every block is on the day.'));
+  const noTime = qs.filter(x => !x.at && !x.done);
+  noTime.forEach(x => {
+    const c = el('div', 'pl-chip', '<span class="pl-cn">' + esc(x.text) + '</span>');
+    const k = qAim(x); if (aimCol[k]) c.style.setProperty('--q', aimCol[k]);
+    plDragOnto(c, x.text, m => plTimeQuest(x, m));
+    npQ.appendChild(c);
+  });
+  if (!noTime.length) npQ.appendChild(el('div', 'pl-mut', 'Every quest has a time.'));
+  npg.append(npB, npQ); np.appendChild(npg);
+  mid.appendChild(np);
+  root.appendChild(mid);
+
+  /* RIGHT */
+  const rt = el('div', 'pl-col');
+  const qp = el('section', 'pl-pane pl-q');
+  const qh = el('h3', 'pl-k', 'Quests to do <span>' + esc(plDay(d)) + '</span>');
+  const add = el('button', 'pl-ib', ''); add.dataset.icon = 'add'; add.setAttribute('aria-label', 'Add a quest'); add.dataset.tip = 'Add a quest to ' + esc(plDay(d));
+  add.onclick = () => {
+    const t = prompt('A quest for ' + plDay(d) + ' (a time at the end sets it, like "Call Dan 3pm")');
+    if (t && t.trim()) { Journal.add(d, 'todo', t.trim(), { due: d }, 'block'); renderPlan(); }
+  };
+  qh.appendChild(add); qp.appendChild(qh);
+  const ql = el('div', 'pl-list');
+  qs.slice().sort((a, b) => (a.at || '99').localeCompare(b.at || '99')).forEach(x => {
+    const r = el('div', 'pl-qr' + (x.done ? ' done' : ''));
+    const k = qAim(x); if (aimCol[k]) r.style.setProperty('--q', aimCol[k]);
+    const tm = x.at ? fmt(hm2min(x.at)) + (plQEnd(x) > hm2min(x.at) ? ' - ' + fmt(plQEnd(x)) : '') : '<i>no time</i>';
+    r.innerHTML = '<span class="pl-box' + (x.done ? ' on' : '') + '"></span><span class="pl-qn">' + esc(x.text) + '</span><span class="pl-qt">' + tm + '</span>';
+    if (!x.done) plDragOnto(r, x.text, m => plTimeQuest(x, m));
+    ql.appendChild(r);
+  });
+  if (!qs.length) ql.appendChild(el('div', 'pl-mut', 'No quests on ' + esc(plDay(d)) + '.'));
+  qp.appendChild(ql); rt.appendChild(qp);
+
+  const ld = PL.logD || Day.shift(d, -1);
+  const lp = el('section', 'pl-pane pl-log');
+  const lh = el('h3', 'pl-k pl-logh');
+  const lb = el('button', 'pl-ib', ''); lb.dataset.icon = 'back'; lb.setAttribute('aria-label', 'Log, day before');
+  const lf = el('button', 'pl-ib', ''); lf.dataset.icon = 'next'; lf.setAttribute('aria-label', 'Log, day after');
+  lb.onclick = () => { PL.logD = Day.shift(ld, -1); renderPlan(); };
+  lf.onclick = () => { PL.logD = Day.shift(ld, 1); renderPlan(); };
+  lh.append(lb, el('span', null, 'Log · ' + esc(plDay(ld))), lf);
+  lp.appendChild(lh);
+  const dayRow = Rec.get('day', ld, '') || {};
+  const e = (S.log || {})[ld];
+  const line = dayRow.note ? esc(dayRow.note) : e && e.t ? (e.d || []).length + ' of ' + e.t.length + ' blocks done.' : 'No summary written.';
+  lp.appendChild(el('div', 'pl-lsum', line));
+  const blockAim = {}; D.rts.forEach(r => r.blocks.forEach(b => { if (b.aim) blockAim[plSlug(b.it.name)] = b.aim.col; }));
+  const ll = el('div', 'pl-list');
+  const lines = window.Journal ? Journal.notes(ld).filter(x => !x.movedAway && !(x.kind === 'todo' && !x.done)) : [];
+  lines.sort((a, b) => (a.at || '99').localeCompare(b.at || '99'));
+  const MKS = { todo: '×', entry: '–', event: '○', idea: '!' };
+  lines.forEach(x => {
+    const r = el('div', 'pl-lr', '<span class="pl-lm">' + (MKS[x.kind] || '–') + '</span><span class="pl-lt">' + esc(x.text) + '</span><span class="pl-qt">' + (x.at ? fmt(hm2min(x.at)) : '') + '</span>');
+    const c = aimCol[qAim(x)] || blockAim[plSlug(x.text)];
+    if (c) r.style.setProperty('--q', c);
+    ll.appendChild(r);
+  });
+  if (!lines.length) ll.appendChild(el('div', 'pl-mut', 'No bullets on ' + esc(plDay(ld)) + '.'));
+  lp.appendChild(ll); rt.appendChild(lp);
+  root.appendChild(rt);
+
+  if (window.Icons && Icons.paint) Icons.paint(root);
+  plDrawCal(body, d, D, cal, qs, s0, s1, aimCol);
+  root.querySelectorAll('.pl-list').forEach(plFit);
+}
+
+/* nothing scrolls: a list that runs out of room ends in "+N more" */
+function plFit(list) {
+  const rows = [...list.children].filter(c => !c.classList.contains('pl-k2'));
+  if (list.scrollHeight <= list.clientHeight + 1 || !rows.length) return;
+  let n = 0;
+  const more = el('div', 'pl-more');
+  list.appendChild(more);
+  while (list.scrollHeight > list.clientHeight + 1 && rows.length) { rows.pop().remove(); n++; more.textContent = '+' + n + ' more'; }
+}
+
+/* columns for things that overlap in time */
+function plPack(items) {
+  /* columns per group of things that overlap, so one clash never halves the whole day */
+  let group = [], cols = [], gEnd = -1;
+  const close = () => { group.forEach(it => it.ncol = Math.max(1, cols.length)); group = []; cols = []; };
+  items.sort((a, b) => a.s - b.s).forEach(it => {
+    if (it.s >= gEnd) { close(); gEnd = -1; }
+    let c = cols.findIndex(end => end <= it.s);
+    if (c < 0) { c = cols.length; cols.push(0); }
+    cols[c] = it.e; it.col = c; group.push(it); gEnd = Math.max(gEnd, it.e);
+  });
+  close();
+  return items;
+}
+
+function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol) {
+  const H = body.clientHeight || 600, PAD = 10;
+  const ppm = (H - PAD * 2) / (s1 - s0);
+  const y = m => PAD + (m - s0) * ppm;
+  body.dataset.s0 = s0; body.dataset.ppm = ppm; body.dataset.pad = PAD;
+  const g = el('div', 'pl-grid');
+  for (let m = s0; m <= s1; m += 60) {
+    const h = el('div', 'pl-hr', '<span>' + fmt(m).replace(':00', '') + '</span>');
+    h.style.top = y(m) + 'px'; g.appendChild(h);
+  }
+  /* everything timed sits on one track right of the hours: routines on the
+     left half, Google's words beside them, quests in the last fifth */
+  const tr = el('div', 'pl-track'); g.appendChild(tr);
+  /* Google events: a wide box behind the routines, the words to their right */
+  plPack(cal.ev.map(e => Object.assign({}, e))).forEach(e => {
+    const top = y(e.s), ht = Math.max(16, (e.e - e.s) * ppm - 2);
+    const bg = el('div', 'pl-evbg'); bg.style.top = top + 'px'; bg.style.height = ht + 'px';
+    const b = el('div', 'pl-ev', '<b>' + esc(e.t) + '</b> <span>' + fmt(e.s) + ' - ' + fmt(e.e) + '</span>');
+    b.style.top = top + 'px'; b.style.height = ht + 'px';
+    b.style.setProperty('--i', e.col); b.style.setProperty('--n', e.ncol);
+    b.title = e.t + (e.cal ? ' · ' + e.cal : '');
+    tr.append(bg, b);
+  });
+  /* timed quests, in the last fifth */
+  plPack(qs.filter(x => x.at).map(x => { const s = hm2min(x.at); return { x, s, e: Math.max(plQEnd(x), s + 20) }; })).forEach(q => {
+    const x = q.x;
+    const b = el('div', 'pl-qc' + (x.done ? ' done' : ''), esc(x.text));
+    b.style.top = y(q.s) + 'px'; b.style.height = Math.max(18, (q.e - q.s) * ppm - 2) + 'px';
+    b.style.setProperty('--i', q.col); b.style.setProperty('--n', q.ncol);
+    const k = window.Goals ? Goals.of(x) : ''; if (aimCol[k]) b.style.setProperty('--q', aimCol[k]);
+    b.title = x.text + ' · ' + fmt(q.s);
+    if (!x.done) plDragOnto(b, x.text, m => plTimeQuest(x, m));
+    tr.appendChild(b);
+  });
+  /* routines: a routine is split where a block sits more than half an hour
+     from the one before (a block moved away), and each piece is a cluster
+     with a bar: name, start and end, length */
+  const pieces = [];
+  D.rts.forEach(r => {
+    let cur = null;
+    r.blocks.filter(b => !b.ongoing).sort((a, b) => a.s - b.s).forEach(b => {
+      if (!cur || b.s - cur.e > 30) { cur = { r, L: r.L, s: b.s, e: b.e, mins: 0, blocks: [] }; pieces.push(cur); }
+      cur.blocks.push(b); cur.e = Math.max(cur.e, b.e); cur.mins += b.it.dur;
+    });
+  });
+  plPack(pieces).forEach((pc, i) => {
+    const first = pieces.findIndex(x => x.L === pc.L) === i;
+    const c = el('div', 'pl-rt' + (PL.open === pc.L.id ? ' open' : ''));
+    const top = y(pc.s), ht = Math.max(20, (pc.e - pc.s) * ppm);
+    c.style.top = top + 'px'; c.style.height = ht + 'px';
+    c.style.setProperty('--i', pc.col); c.style.setProperty('--n', pc.ncol);
+    if (first) c.dataset.lane = pc.L.id;
+    const segs = el('div', 'pl-segs');
+    pc.blocks.forEach(b => {
+      const sg = el('div', 'pl-seg' + (b.aim ? ' q' : ''));
+      sg.style.top = ((b.s - pc.s) * ppm) + 'px'; sg.style.height = Math.max(1, b.it.dur * ppm - 1) + 'px';
+      if (b.aim) sg.style.setProperty('--q', b.aim.col);
+      segs.appendChild(sg);
+    });
+    c.appendChild(segs);
+    c.appendChild(el('div', 'pl-rtb', '<b>' + esc(pc.L.name) + '</b><span>' + fmt(pc.s) + ' - ' + fmt(pc.e) + '</span><em>' + plLen(pc.mins) + '</em>'));
+    c.dataset.tip = '<b>' + esc(pc.L.name) + '</b>: click for its blocks, drag to move them all on ' + esc(plDay(d));
+    plRoutineDrag(c, pc, ppm, d);
+    tr.appendChild(c);
+  });
+  if (d === todayKey()) {
+    const n = nowMin();
+    if (n >= s0 && n <= s1) { const ln = el('div', 'pl-now'); ln.style.top = y(n) + 'px'; g.appendChild(ln); }
+  }
+  body.appendChild(g);
+  const open = D.rts.find(r => r.L.id === PL.open);
+  if (open) plPop(body, open, d, D, y);
+}
+
+/* a routine: drag to move it, click to open its blocks */
+function plRoutineDrag(c, r, ppm, d) {
+  c.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;
+    let dm = 0;
+    Mobile.drag(ev, {
+      start: () => { c.classList.add('drag'); },
+      move: (e, g) => {
+        dm = Math.round(((g.y - g.y0) / ppm) / PL_SNAP) * PL_SNAP;
+        c.style.transform = 'translateY(' + (dm * ppm) + 'px)';
+        c.querySelector('.pl-rtb span').textContent = fmt(r.s + dm) + ' - ' + fmt(r.e + dm);
+      },
+      drop: () => {
+        c.classList.remove('drag'); c.style.transform = '';
+        if (!dm) return renderPlan();
+        /* the routine's own start moves by the same amount, so its first block lands where dropped */
+        const st = hm2min(startOf(r.L, d)) + dm;
+        plMoveRoutine(r.L, ((st % 1440) + 1440) % 1440);
+      },
+      tap: () => { PL.open = PL.open === r.L.id ? null : r.L.id; renderPlan(); },
+      cancel: () => { c.classList.remove('drag'); c.style.transform = ''; renderPlan(); },
+    });
+  });
+}
+
+/* the blocks of one routine, in a pop-out beside it */
+function plPop(body, r, d, D, y) {
+  const col = plCol(d);
+  const p = el('div', 'pl-pop');
+  const hd = el('div', 'pl-poph', '<b>' + esc(r.L.name) + '</b><span>' + fmt(r.s) + ' - ' + fmt(r.e) + ' · ' + plLen(r.mins) + '</span>');
+  const x = el('button', 'pl-ib', ''); x.dataset.icon = 'close'; x.setAttribute('aria-label', 'Close');
+  x.onclick = () => { PL.open = null; renderPlan(); };
+  hd.appendChild(x); p.appendChild(hd);
+  r.blocks.forEach(b => {
+    const it = b.it;
+    const done = withVariant(D.vid, () => isDoneOn(it, col, r.L));
+    const flags = [it.pri ? 'P' + it.pri : '', atOf(it, d) ? 'at ' + fmt(hm2min(atOf(it, d))) : '', bShift(it, d) ? 'this date' : '', it.ongoing ? 'alongside' : '']
+      .filter(Boolean).join(' · ');
+    const row = el('div', 'pl-br' + (b.aim ? ' q' : '') + (done ? ' done' : ''));
+    if (b.aim) row.style.setProperty('--q', b.aim.col);
+    const ck = el('button', 'pl-box' + (done ? ' on' : '') + (col.isFuture ? ' fut' : ''));
+    ck.setAttribute('aria-label', (done ? 'Untick ' : 'Tick ') + it.name);
+    ck.onclick = e => { e.stopPropagation(); withVariant(D.vid, () => setDoneOn(it, col, scheduledFor(d), r.L)); };
+    row.appendChild(ck);
+    row.appendChild(el('span', 'pl-bt', fmt(b.s)));
+    row.appendChild(el('span', 'pl-bn', esc(it.name)));
+    if (flags) row.appendChild(el('span', 'pl-bf', esc(flags)));
+    row.appendChild(el('span', 'pl-bl', plLen(it.dur)));
+    row.dataset.tip = 'Drag onto the day to move <b>' + esc(it.name) + '</b> alone, on ' + esc(plDay(d)) + ' only';
+    plDragOnto(row, it.name, m => plMoveBlock(it, m, false), ck);
+    p.appendChild(row);
+  });
+  const nb = el('button', 'pl-add', '+ blank block');
+  nb.onclick = () => {
+    const n = prompt('Name of the new block in ' + r.L.name, 'New block');
+    if (n && n.trim()) withVariant(D.vid, () => addItem(r.L.id, { name: n.trim(), dur: 15, color: PAL[0], energy: 2 }));
+  };
+  p.appendChild(nb);
+  body.appendChild(p);
+  /* beside the cluster, kept inside the calendar */
+  const c = body.querySelector('.pl-rt[data-lane="' + r.L.id + '"]');
+  const bw = body.clientWidth, bh = body.clientHeight;
+  const br = body.getBoundingClientRect(), rr = c ? c.getBoundingClientRect() : null;
+  const cr = rr ? { l: rr.left - br.left, w: rr.width, t: rr.top - br.top } : { l: 60, w: 200, t: 0 };
+  let left = cr.l + cr.w + 8;
+  if (left + p.offsetWidth > bw - 4) left = Math.max(4, cr.l - p.offsetWidth - 8);
+  if (left < 4) left = Math.max(4, bw - p.offsetWidth - 4);
+  p.style.left = left + 'px';
+  p.style.top = Math.max(4, Math.min(cr.t, bh - p.offsetHeight - 4)) + 'px';
+}
+
+/* anything dragged onto the calendar lands at the minute under the pointer */
+function plDragOnto(node, label, onDrop, ignore) {
+  node.classList.add('pl-dr');
+  node.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0 || (ignore && ignore.contains(ev.target))) return;
+    ev.stopPropagation();
+    let ghost = null;
+    const minute = (e) => {
+      const body = $('#planv .pl-calb'); if (!body) return null;
+      const b = body.getBoundingClientRect();
+      if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) return null;
+      const s0 = +body.dataset.s0, ppm = +body.dataset.ppm;
+      const m = s0 + (e.clientY - b.top - (+body.dataset.pad || 0)) / ppm;
+      return Math.round(m / PL_SNAP) * PL_SNAP;
+    };
+    Mobile.drag(ev, {
+      start: () => { ghost = el('div', 'pl-ghost', esc(label) + '<span></span>'); document.body.appendChild(ghost); node.classList.add('lifted'); },
+      move: e => {
+        ghost.style.left = (e.clientX + 12) + 'px'; ghost.style.top = (e.clientY - 12) + 'px';
+        const m = minute(e); ghost.querySelector('span').textContent = m == null ? 'drop on the day' : fmt(m);
+        ghost.classList.toggle('ok', m != null);
+      },
+      drop: e => { const m = minute(e); ghost.remove(); node.classList.remove('lifted'); if (m == null) return; onDrop(((m % 1440) + 1440) % 1440); },
+      cancel: () => { if (ghost) ghost.remove(); node.classList.remove('lifted'); },
+    });
+  });
+}
+
 function render() {
   rolloverIfNewDay();
   RULECHK = checkRules(S.current);
@@ -2574,10 +3215,13 @@ function render() {
   $('#sum').classList.toggle('hide', S.view !== 'sum');
   $('#flowv').classList.toggle('hide', S.view !== 'flow');
   $('#vFlow').classList.toggle('on', S.view === 'flow');
-  /* the flow has no use for the bin or the routine footer; hidden, never cleared */
-  $('#bin').style.display = S.view === 'flow' ? 'none' : '';
-  $('#binShow').style.display = S.view === 'flow' ? 'none' : '';
-  document.querySelector('#app > footer').style.display = S.view === 'flow' ? 'none' : '';
+  $('#planv').classList.toggle('hide', S.view !== 'plan');
+  $('#vPlan').classList.toggle('on', S.view === 'plan');
+  /* the flow and the plan have no use for the bin or the routine footer; hidden, never cleared */
+  const bare = S.view === 'flow' || S.view === 'plan';
+  $('#bin').style.display = bare ? 'none' : '';
+  $('#binShow').style.display = bare ? 'none' : '';
+  document.querySelector('#app > footer').style.display = bare ? 'none' : '';
   $('#vDay').classList.toggle('on', S.view === 'day');
   $('#vWeek').classList.toggle('on', sched);
   $('#vEvery').classList.toggle('on', S.view === 'every');
@@ -2607,7 +3251,7 @@ function render() {
   if (S.view === 'day') renderDateBar(db);
   renderTabs(); renderBin();
   if (S.view === 'day') renderBoard();
-  else if (sched) { renderWeek(); renderEvery(); renderAnytime(); } else if (S.view === 'flow') renderFlow(); else renderSum();
+  else if (sched) { renderWeek(); renderEvery(); renderAnytime(); } else if (S.view === 'flow') renderFlow(); else if (S.view === 'plan') renderPlan(); else renderSum();
   rhBadge(); renderFoot(); saveQuiet();
 }
 
@@ -6780,6 +7424,7 @@ $('#vDay').onclick = () => { S.view = 'day'; render(); };
 $('#vWeek').onclick = () => { S.view = 'week'; render(); };
 $('#vSum').onclick = () => { S.view = 'sum'; render(); };
 $('#vFlow').onclick = () => { S.view = 'flow'; render(); };
+$('#vPlan').onclick = () => { S.view = 'plan'; render(); };
 $('#vEvery').onclick = () => { S.view = 'every'; render(); };
 $('#vAny').onclick = () => { S.view = 'anytime'; render(); };
 /* The home screen opens a spot here: {lifeos:1, show}. 'schedule' is the
@@ -7330,7 +7975,7 @@ function publishDay(key, quiet, log) {
     ? !!it.skipped
     : ((((S.log || {})[key]) || {}).s || []).includes(tickKey(it, L));
   const blocks = withVariant(vid, () => S.lanes.flatMap(l =>
-    schedule(l.id).filter(r => effDays(lane(l.id), r.it)[d] && !skipped(r.it, lane(l.id))).map(r => ({
+    schedule(l.id).filter(r => runsOn(lane(l.id), r.it, key) && !skipped(r.it, lane(l.id))).map(r => ({
       id: r.it.id, actId: actIdOf(r.it, lane(l.id)), name: r.it.name, s: r.s, dur: r.it.dur,
       color: r.it.color, lane: lane(l.id).name,
       /* Where it goes, if it goes anywhere. "Todoist Run Through" is only

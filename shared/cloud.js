@@ -414,6 +414,39 @@ function signIn() {
   });
 }
 
+/* ── Google Calendar, read only (2026-11-29, for BLOCK's PLAN) ──
+   Tom: "Google Calendar read access yes". Sign-in itself still asks for
+   nothing more, so clients never meet a calendar consent screen; only a page
+   that wants events calls calConnect, which asks Google again with
+   calendar.readonly added (Google shows its consent screen the first time).
+   Google hands a web page an access token for about an hour and no way to
+   renew it unseen, so the token is kept on this device for 55 minutes and the
+   page offers the button again after that. */
+var CAL_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
+var CAL_KEY = 'mb.gcal.tok';
+function calToken() {
+  try { var j = JSON.parse(g.localStorage.getItem(CAL_KEY) || 'null'); return j && j.tok && j.exp > Date.now() + 60000 ? j.tok : ''; } catch (e) { return ''; }
+}
+function calDrop() { try { g.localStorage.removeItem(CAL_KEY); } catch (e) {} }
+function calConnect() {
+  if (isFile()) return Promise.reject(new Error('Google Calendar needs a web address. Open the hosted copy.'));
+  return loadSDK().then(function () {
+    var a = g.firebase.auth(app());
+    return new Promise(function (res) { var off = a.onAuthStateChanged(function (u) { off(); res(u); }); }).then(function (u) {
+      var p = new g.firebase.auth.GoogleAuthProvider();
+      p.addScope(CAL_SCOPE);
+      if (u && u.email) p.setCustomParameters({ login_hint: u.email });
+      if (!u) throw new Error('Sign in to LIVE SYNC first (Settings, DATA), then read the calendar.');
+      return u.reauthenticateWithPopup(p);
+    });
+  }).then(function (r) {
+    var tok = r && r.credential && r.credential.accessToken;
+    if (!tok) throw new Error('Google gave no calendar access');
+    try { g.localStorage.setItem(CAL_KEY, JSON.stringify({ tok: tok, exp: Date.now() + 55 * 60000 })); } catch (e) {}
+    return tok;
+  });
+}
+
 function signOut() {
   dropSignIn();
   stop();
@@ -1531,6 +1564,9 @@ var Cloud = {
 
   signIn: signIn,
   signOut: signOut,
+  calConnect: calConnect,
+  calToken: calToken,
+  calDrop: calDrop,
 
   /* ── the coach shelf ──
      `send` is the client's end, `waiting` and `took` are Tom's. All three work
