@@ -450,8 +450,105 @@ function write(r) {
    is one aliasing bug away from losing data, and the payloads here are small
    enough that the clone costs nothing worth measuring. */
 const copy = v => (v == null || typeof v !== 'object') ? v : JSON.parse(JSON.stringify(v));
+/* ── THE REDRAW GATE ──
+   Tom, 2026-11-29: "a lot of our visual issues come from things ending up
+   redrawing a million times a second". Every app redraws from Rec.on, so the
+   rule lives here, once, for all of them:
+   • a write this page makes on its own (a tap) still answers at once, so the
+     screen agrees with the finger in the same frame; more writes in the same
+     run of code wait for the next frame, as one;
+   • rows arriving from elsewhere (another tab, LIVE SYNC, a re-read) and any
+     write made WHILE an app is answering are gathered and handed over at most
+     once a frame. A redraw that writes, and so asks for another redraw, was a
+     tight loop that froze the page; now it is one frame at a time, and the
+     tripwire below names it;
+   • a hidden page (a background tab, a minimised window) is handed its rows
+     once a second, not every frame; it catches up the moment it shows. */
+let gateRows = null, gateAll = false, gateOn = false, depth = 0;
+function deliver(list) {
+  trip(list);
+  depth++;
+  try { subs.slice().forEach(f => { try { f(list); } catch (e) { console.warn('[records]', e); } }); }
+  finally { depth--; }
+}
+function gateRun() {
+  if (!gateOn) return;
+  gateOn = false;
+  const all = gateAll, got = gateRows;
+  gateAll = false; gateRows = null;
+  if (all) deliver([]);
+  if (got) { const by = Object.create(null); got.forEach(r => { by[r.id] = r; }); deliver(Object.keys(by).map(k => by[k])); }
+}
+function gate(list) {
+  if (!list.length) gateAll = true; else (gateRows || (gateRows = [])).push.apply(gateRows, list);
+  if (gateOn) return;
+  gateOn = true;
+  let hidden = false;
+  try { hidden = !!g.document.hidden; } catch (e) {}
+  setTimeout(gateRun, hidden ? 1000 : 100);
+  if (!hidden && raf0) { try { raf0.call(g, gateRun); } catch (e) {} }
+}
+try { g.document.addEventListener('visibilitychange', () => { if (!g.document.hidden) gateRun(); }); } catch (e) {}
+
+/* ── THE TRIPWIRE ──
+   Counts, per page, how often the apps were told to redraw, how often a
+   frame loop ran, and how many pieces of the screen were thrown away and
+   rebuilt. Past a limit it says so in the console, once a minute, naming the
+   page and what set it off. Rec.gate holds the counts for a sweep to read:
+   Rec.gate.report() in the console, or read Rec.gate.trips. Nothing is
+   stored or sent anywhere. */
+const LIM = { tells: 20, frames: 50, swaps: 400 };
+const G = { tells: 0, frames: 0, swaps: 0, loopSecs: 0, trips: [], sec: { tells: 0, frames: 0, swaps: 0, types: {} }, worst: { tells: 0, frames: 0, swaps: 0 } };
+let lastSay = 0;
+function trip(list) {
+  G.tells++; G.sec.tells++;
+  if (!list.length) G.sec.types['(re-read)'] = 1;
+  else list.slice(0, 50).forEach(r => { if (r && r.type) G.sec.types[r.type] = 1; });
+}
+const raf0 = g.requestAnimationFrame;
+try {
+  if (raf0) g.requestAnimationFrame = function (fn) { return raf0.call(g, function (t) { G.frames++; G.sec.frames++; fn(t); }); };
+} catch (e) {}
+function watchSwaps() {
+  try {
+    const d = g.document;
+    if (!g.MutationObserver || !d.body) return;
+    new g.MutationObserver(ms => { for (let i = 0; i < ms.length; i++) { const n = ms[i].addedNodes.length; if (n) { G.swaps += n; G.sec.swaps += n; } } })
+      .observe(d.body, { childList: true, subtree: true });
+  } catch (e) {}
+}
+try { if (g.document.body) watchSwaps(); else g.document.addEventListener('DOMContentLoaded', watchSwaps); } catch (e) {}
+function page() {
+  try { return (g.document.title || g.location.pathname.split('/').slice(-2, -1)[0] || 'page').trim(); } catch (e) { return 'page'; }
+}
+setInterval(() => {
+  const s = G.sec, why = [];
+  ['tells', 'frames', 'swaps'].forEach(k => { if (s[k] > G.worst[k]) G.worst[k] = s[k]; });
+  G.loopSecs = s.frames >= LIM.frames ? G.loopSecs + 1 : 0;
+  if (s.tells > LIM.tells) why.push(s.tells + ' redraws from the store (' + Object.keys(s.types).join(', ') + ')');
+  if (G.loopSecs >= 30 && G.loopSecs % 30 === 0) why.push('a frame loop running for ' + G.loopSecs + ' s');
+  if (s.swaps > LIM.swaps) why.push(s.swaps + ' pieces of the screen rebuilt');
+  if (why.length) {
+    const t = { at: new Date().toISOString(), page: page(), hidden: !!(g.document && g.document.hidden), why: why };
+    G.trips.push(t); if (G.trips.length > 50) G.trips.shift();
+    if (Date.now() - lastSay > 60000) { lastSay = Date.now(); console.warn('[redraw tripwire] ' + t.page + ': ' + why.join('; ') + ' in one second'); }
+  }
+  G.sec = { tells: 0, frames: 0, swaps: 0, types: {} };
+}, 1000);
+G.limits = LIM;
+G.report = () => ({ page: page(), worst: G.worst, totals: { tells: G.tells, frames: G.frames, swaps: G.swaps }, trips: G.trips.slice() });
+
+/* A tap's write answers at once, but only the first write in one run of
+   code: an app that saves 50 rows in a loop (BLOCK and WEALTH on open,
+   measured 2026-11-29 at 59 and 54 redraws in one second) gets the first
+   at once and the other 49 as one redraw on the next frame. */
+let burst = false;
 function announce(list, local) {
-  subs.forEach(f => { try { f(list); } catch (e) { console.warn('[records]', e); } });
+  if (local && !depth && !burst) {
+    burst = true;
+    Promise.resolve().then(() => { burst = false; });
+    deliver(list);
+  } else gate(list);
   if (local && bc) { try { bc.postMessage({ mb: 1, rows: list }); } catch (e) {} }
   if (local && (!list.length || !channelOk())) poke();
 }
@@ -995,6 +1092,9 @@ const Rec = {
     } catch (e) {}
     return { paint: paint, ready: TIME.ready, fast: TIME.fast, boot: TIME.boot, lazy: Object.assign({}, TIME.lazy) };
   },
+  gate: G,
+  /** run any redraw the gate is holding, now; for tests and for a page that must draw before it is shown */
+  settle() { gateRun(); return Rec; },
   on(f) { subs.push(f); return () => { const i = subs.indexOf(f); if (i > -1) subs.splice(i, 1); }; },
 
   /* ── writing ── */

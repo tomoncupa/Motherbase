@@ -336,6 +336,21 @@ async function reviewApp(a) {
       missing.length ? 'no ' + missing.join(', ') + ' on :root'
                      : '--text-1 ' + cs.getPropertyValue('--text-1').trim());
 
+    /* Tom, 2026-11-29: "things ending up redrawing a million times a second".
+       Left alone for three seconds with nothing changing, an app should not
+       be told to redraw, nor throw away and rebuild its screen. The counts
+       are the store's tripwire (shared/records.js, Rec.gate). A frame loop is
+       a note, not a failure: some apps animate on purpose. */
+    if (w.Rec && w.Rec.gate) {
+      const G = w.Rec.gate, t0 = { tells: G.tells, swaps: G.swaps, frames: G.frames };
+      await wait(3000);
+      const per = k => Math.round((G[k] - t0[k]) / 3);
+      const tells = per('tells'), swaps = per('swaps'), frames = per('frames');
+      ok(a.id + ': left alone, it does not redraw itself', tells <= 2 && swaps <= 120,
+        tells + ' redraws and ' + swaps + ' rebuilt pieces a second' + (G.trips.length ? '; tripwire: ' + G.trips[G.trips.length - 1].why.join('; ') : ''));
+      if (frames > 30) note(a.id + ': a frame loop runs while idle', frames + ' frames a second');
+    } else ok(a.id + ': the redraw tripwire is loaded', false, 'no Rec.gate');
+
     if (!a.nav) {
       note(a.id + ': every tab draws', 'no tab bar to drive — checked by hand only');
     } else {
