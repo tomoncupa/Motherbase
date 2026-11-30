@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.143, 2026-11-30">
+<meta name="mb-version" content="1.0.144, 2026-11-30">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -6770,6 +6770,28 @@ function toStore(list, b) {
     return setSpot(o, e.S || { w: Math.min(e.w, 12 * U), h: e.h });
   });
 }
+/* ── Reset is this screen's board only (2026-11-30) ──
+   Tom: "when I reset the widget main menu, I don't want it to affect my
+   other aspect ratio mode." Reset used to put the factory list back as the
+   whole board, which wiped the 3840 board's spots (and the small one's) and
+   took every card he had added off both screens. Now it only moves the
+   cards on the board on screen: each factory card goes back to its factory
+   spot and size, any other card keeps its size and the grid places it
+   after them. The cards themselves, and the other boards' spots riding in
+   `S`, `W` and `T`, are left exactly as they were. */
+function resetBoard() {
+  const fac = toHalf(defaultLayout()), used = {};
+  layout.forEach(c => {
+    const i = fac.findIndex((f, n) => !used[n] && f.t === c.t);
+    let s;
+    if (i >= 0) { used[i] = 1; s = spotOf(fac[i]); delete s.hs; }
+    else s = { w: c.w, h: c.h };
+    /* the small board has no factory spots: cards at their 1920 size, cut
+       to the window and packed in order, as it starts before he arranges it */
+    if (BOARD === 'tab') s = { w: shareRow(s.w), h: s.h };
+    setSpot(c, s);
+  });
+}
 /* the window crossed 2880px: put this board's spots away, take the other's */
 function useBoard() {
   const b = boardFor();
@@ -8810,14 +8832,19 @@ function widgetPicker(spot) {
       eb.onclick = () => { editing = !editing; closeModal(); drawHome(); };
       layoutRow(eb);
     }
-    const rb = optBtn(ico('undo', ''), 'Reset to the default layout', 'Puts every widget back where it started');
+    const rb = optBtn(ico('undo', ''), 'Reset to the default layout', 'Puts the widgets on this screen back where they started');
     rb.onclick = () => {
       /* a fresh copy of the factory board: one made from the list itself
          was the list, so every move after it was written into the factory
          board and the next Reset gave the moved board back */
-      const was = layout.slice(), held = layoutHeld.slice();
-      layout = toWork(toHalf(defaultLayout()), BOARD); layoutHeld = []; saveLayout(); closeModal(); drawHome();
-      UI.undo('layout reset', () => { layout = was; layoutHeld = held; saveLayout(); drawHome(); });
+      const was = layout.map(c => Object.assign({}, c)), wasReach = boardReach();
+      resetBoard();
+      const r = boardReach(); r[BOARD] = 0; Rec.setting('lifeos', 'boardReach2', r);
+      drawnReach = 0; saveLayout(); closeModal(); drawHome();
+      UI.undo('layout reset', () => {
+        layout = was; Rec.setting('lifeos', 'boardReach2', wasReach);
+        drawnReach = 0; saveLayout(); drawHome();
+      });
     };
     layoutRow(rb);
   };
