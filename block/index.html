@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.39, 2026-11-30">
+<meta name="mb-version" content="1.0.40, 2026-11-30">
 <title>BLOCK — routine scheduler</title>
 <link rel="icon" href="icon-192.png">
 <!-- No font link. skins.js fetches the face the chosen theme asks for and
@@ -377,6 +377,11 @@ main{display:flex;flex:1;min-height:0}
 .b-badge.e3{color:var(--danger);border-color:color-mix(in srgb, var(--danger) 40%, var(--bg));background:color-mix(in srgb, var(--danger) 18%, var(--bg))}
 .b-grip{position:absolute;left:0;right:0;bottom:0;height:8px;cursor:ns-resize}
 .b-grip:hover{background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--c) 45%,transparent))}
+.b-grip.top{top:0;bottom:auto;height:6px}
+.b-grip.top:hover{background:linear-gradient(0deg,transparent,color-mix(in srgb,var(--c) 45%,transparent))}
+.lane-size{flex:0 0 auto;height:12px;margin:0 9px;border-radius:var(--radius-sm);cursor:ns-resize;touch-action:none;user-select:none;font-size:var(--f-1);line-height:12px;text-align:center;color:transparent}
+@media (hover:hover){.lane-size:hover{background:color-mix(in srgb,var(--acc) 22%,transparent);color:var(--text-2)}}
+.lane-size.on{background:color-mix(in srgb,var(--acc) 40%,transparent);color:var(--text-1)}
 /* --- compact row for the one-minute stuff --- */
 .block.mini{flex-direction:row;align-items:center;gap:8px;padding:5px 9px 5px 9px;min-height:0!important}
 .block.mini .b-main{flex:1;min-width:0;align-items:center;gap:7px}
@@ -625,7 +630,10 @@ main{display:flex;flex:1;min-height:0}
 .pl-sl.hide{visibility:hidden}
 .pl-edge{position:absolute;left:0;right:0;bottom:-3px;height:7px;cursor:ns-resize;z-index:3;touch-action:none}
 @media (hover:hover){.pl-edge:hover{background:color-mix(in srgb,var(--acc) 60%,transparent)}}
-.sizing>.pl-edge{background:var(--acc)}
+.pl-edge.top{top:-3px;bottom:auto}
+.pl-edge.rt{bottom:-9px;height:6px;z-index:4;border-radius:var(--radius-sm)}
+@media (hover:hover){.pl-edge.rt{background:color-mix(in srgb,var(--rc) 35%,transparent)}}
+.pl-edge.on{background:var(--acc)}
 .pl-qc{position:absolute;left:calc(var(--ql,81%) + var(--qw,19%) * var(--i) / var(--n));width:calc(var(--qw,19%) / var(--n) - 2px);border-radius:var(--radius-sm);border:1px solid color-mix(in srgb,var(--q,var(--line)) 45%,var(--line));border-left:3px solid var(--q,var(--text-muted));background:color-mix(in srgb,var(--q,var(--text-muted)) 14%,var(--panel));padding:1px var(--s-2);font-size:var(--f-1);line-height:1.25;z-index:2;cursor:grab;touch-action:none;user-select:none}
 .pl-qc.done{opacity:.55}
 .pl-qc.done span{text-decoration:line-through}
@@ -2870,6 +2878,36 @@ function plSizeBlock(it, dur) {
   if (dur === it.dur) delete p.dur; else p.dur = dur;
   plShift('b|' + it.id, Object.keys(p).length ? p : null, '<b>' + esc(it.name) + '</b> takes ' + plLen(dur) + ' on ' + plDay(d));
 }
+/* several shift rows as one change with one Undo (1.0.40: top edges and whole routines) */
+function plShiftMany(list, said) {
+  const d = plDate(), was = list.map(([k]) => [k, Rec.get('shift', d, k)]);
+  list.forEach(([k, p]) => { if (p) Rec.set('shift', d, k, p); else Rec.del('shift', d, k); });
+  render();
+  UI.undo(said, () => { was.forEach(([k, p]) => { if (p) Rec.set('shift', d, k, p); else Rec.del('shift', d, k); }); render(); });
+}
+/* a block's shift row with a new length and, when given, a new start; a length back to usual drops it */
+function plBlockPay(it, dur, at) {
+  const p = Object.assign({}, Rec.get('shift', plDate(), 'b|' + it.id) || {});
+  if (dur != null) { if (dur === it.dur) delete p.dur; else p.dur = dur; }
+  if (at != null) p.at = plHM(((at % 1440) + 1440) % 1440);
+  return ['b|' + it.id, Object.keys(p).length ? p : null];
+}
+/* a block's top edge: against the block straight above it, the line between them
+   moves and both lengths change; with room above it, its start moves and its end stays */
+function plTopBlock(b, prev, dm) {
+  const len = (b.e - b.s) - dm, list = [];
+  if (prev) {
+    list.push(plBlockPay(prev.it, (prev.e - prev.s) + dm));
+    list.push(plBlockPay(b.it, len, atOf(b.it, plDate()) ? b.s + dm : null));
+  } else list.push(plBlockPay(b.it, len, b.s + dm));
+  plShiftMany(list, '<b>' + esc(b.it.name) + '</b> ' + fmt(b.s + dm) + ' - ' + fmt(b.e) + (prev ? ', <b>' + esc(prev.it.name) + '</b> ' + plLen((prev.e - prev.s) + dm) : '') + ' on ' + plDay(plDate()));
+}
+/* a routine's bottom edge: every block in that piece stretches or shrinks by the same share */
+function plSizeRoutine(pc, span) {
+  const f = span / Math.max(1, pc.e - pc.s), d = plDate();
+  const list = pc.blocks.map(b => plBlockPay(b.it, Math.max(1, Math.round((b.e - b.s) * f)), atOf(b.it, d) ? pc.s + Math.round((b.s - pc.s) * f) : null));
+  plShiftMany(list, '<b>' + esc(pc.L.name) + '</b> ' + fmt(pc.s) + ' - ' + fmt(pc.s + span) + ' on ' + plDay(d));
+}
 function plPatchQuest(x, patch, said) {
   const was = Rec.get('note', x.date, x.key);
   if (!was) return;
@@ -2890,6 +2928,10 @@ function plTimeQuest(x, at) {
 function plSizeQuest(x, len) {
   const s = hm2min(x.at);
   plPatchQuest(x, { by: plHM((s + len) % 1440), dur: null }, '<b>' + esc(x.text) + '</b> ' + fmt(s) + ' - ' + fmt(s + len));
+}
+function plTopQuest(x, dm) {
+  const s = hm2min(x.at), e = plQEnd(x);
+  plPatchQuest(x, { at: plHM(s + dm), by: plHM(e % 1440), dur: null }, '<b>' + esc(x.text) + '</b> ' + fmt(s + dm) + ' - ' + fmt(e));
 }
 function plTickQuest(x) {
   const d = plDate(), t = todayKey();
@@ -3189,11 +3231,30 @@ function plEdge(host, len0, ppm, show, done) {
     if (ev.button !== 0) return;
     ev.stopPropagation(); ev.preventDefault();
     let len = len0;
-    host.classList.add('sizing');
+    host.classList.add('sizing'); h.classList.add('on');
     Mobile.drag(ev, {
       move: (e, g) => { len = Math.max(PL_SNAP, len0 + Math.round(((g.y - g.y0) / ppm) / PL_SNAP) * PL_SNAP); show(len); },
       drop: () => { host.classList.remove('sizing'); if (len !== len0) done(len); else renderPlan(); },
-      tap: () => host.classList.remove('sizing'),
+      tap: () => { host.classList.remove('sizing'); h.classList.remove('on'); },
+      cancel: () => { host.classList.remove('sizing'); renderPlan(); },
+    });
+  });
+  host.appendChild(h);
+}
+/* the top edge: dm is minutes the edge moved (up is less than 0), held between lo and hi */
+function plTopEdge(host, lo, hi, ppm, show, done, tip, step) {
+  step = step || PL_SNAP;
+  const h = el('div', 'pl-edge top');
+  h.dataset.tip = tip;
+  h.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;
+    ev.stopPropagation(); ev.preventDefault();
+    let dm = 0;
+    host.classList.add('sizing'); h.classList.add('on');
+    Mobile.drag(ev, {
+      move: (e, g) => { dm = Math.max(lo, Math.min(hi, Math.round(((g.y - g.y0) / ppm) / step) * step)); show(dm); },
+      drop: () => { host.classList.remove('sizing'); if (dm) done(dm); else renderPlan(); },
+      tap: () => { host.classList.remove('sizing'); h.classList.remove('on'); },
       cancel: () => { host.classList.remove('sizing'); renderPlan(); },
     });
   });
@@ -3240,6 +3301,8 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol) {
       plDragOnto(b, x.text, m => plTimeQuest(x, m));
       const len0 = Math.max(PL_SNAP, plQEnd(x) - q.s);
       plEdge(b, len0, ppm, len => { b.style.minHeight = Math.max(18, len * ppm - 2) + 'px'; b.title = x.text + ' · ' + plLen(len); }, len => plSizeQuest(x, len));
+      plTopEdge(b, -120, len0 - PL_SNAP, ppm, dm => { b.style.top = y(q.s + dm) + 'px'; b.style.minHeight = Math.max(18, (len0 - dm) * ppm - 2) + 'px'; b.title = x.text + ' · ' + fmt(q.s + dm); },
+        dm => plTopQuest(x, dm), 'Drag to change when it starts; its end stays');
     }
     tr.appendChild(b);
   });
@@ -3265,8 +3328,10 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol) {
     c.style.setProperty('--rc', plLaneCol(pc.r.blocks));
     if (first) c.dataset.lane = pc.L.id;
     const segs = el('div', 'pl-segs');
-    pc.blocks.forEach(b => {
+    pc.blocks.forEach((b, bi) => {
       const len = b.e - b.s;
+      /* the block straight above, if nothing sits between them: its top edge is the line they share */
+      const pv = bi ? pc.blocks[bi - 1] : null, prev = pv && b.s - pv.e >= 0 && b.s - pv.e <= Math.max(S.gap || 0, 0) ? pv : null;
       const sg = el('div', 'pl-seg' + (b.aim ? ' q' : ''));
       sg.style.top = ((b.s - pc.s) * ppm) + 'px'; sg.style.height = Math.max(1, len * ppm - 1) + 'px';
       sg.style.setProperty('--bc', b.it.color || 'var(--text-muted)');
@@ -3275,12 +3340,22 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol) {
       sg.appendChild(lab);
       sg.title = b.it.name + ' · ' + fmt(b.s) + ' - ' + fmt(b.e) + (b.aim ? ' · ' + b.aim.text : '');
       plEdge(sg, len, ppm, n => { sg.style.height = Math.max(1, n * ppm - 1) + 'px'; lab.lastChild.textContent = plLen(n); sg.classList.add('big'); }, n => plSizeBlock(b.it, n));
+      /* a short block on either side of the line moves it a minute at a time */
+      const tStep = Math.min(len, prev ? prev.e - prev.s : 99) < 15 ? 1 : PL_SNAP;
+      plTopEdge(sg, prev ? tStep - (prev.e - prev.s) : -120, len - tStep, ppm, dm => {
+        sg.style.top = ((b.s + dm - pc.s) * ppm) + 'px'; sg.style.height = Math.max(1, (len - dm) * ppm - 1) + 'px';
+        lab.lastChild.textContent = plLen(len - dm); sg.classList.add('big');
+        if (prev) { const ps = segs.children[bi - 1]; ps.style.height = Math.max(1, (prev.e - prev.s + dm) * ppm - 1) + 'px'; }
+      }, dm => plTopBlock(b, prev, dm), prev ? 'Drag the line between <b>' + esc(prev.it.name) + '</b> and <b>' + esc(b.it.name) + '</b>' : 'Drag to change when <b>' + esc(b.it.name) + '</b> starts; its end stays', tStep);
       segs.appendChild(sg);
     });
     c.appendChild(segs);
     const bar = el('div', 'pl-rtb', '<b>' + esc(pc.L.name) + '</b><span>' + fmt(pc.s) + ' - ' + fmt(pc.e) + '</span><em>' + plLen(pc.mins) + '</em>');
     c.appendChild(bar);
-    c.dataset.tip = '<b>' + esc(pc.L.name) + '</b>: click for its blocks, drag to move them all on ' + esc(plDay(d)) + ', drag a block\'s bottom edge to change its length';
+    const span0 = pc.e - pc.s;
+    plEdge(c, span0, ppm, n => { c.style.height = Math.max(20, n * ppm) + 'px'; bar.querySelector('span').textContent = fmt(pc.s) + ' - ' + fmt(pc.s + n); bar.querySelector('em').textContent = plLen(n); }, n => plSizeRoutine(pc, n));
+    const re = c.lastChild; re.classList.add('rt'); re.dataset.tip = 'Drag to stretch or shrink all of <b>' + esc(pc.L.name) + '</b> on ' + esc(plDay(d)) + ', every block by the same share';
+    c.dataset.tip = '<b>' + esc(pc.L.name) + '</b>: click for its blocks, drag to move them all on ' + esc(plDay(d)) + '. A block\'s edges change its length; the edge under the routine stretches all of it';
     plRoutineDrag(c, pc, ppm, d);
     tr.appendChild(c);
     clusters.push({ c, bar, segs });
@@ -4110,6 +4185,12 @@ function renderBoard() {
     if (S.proportional) LAYOUT.push({ kind: 'prop', body, view });
     if (showNow) LAYOUT.push({ kind: 'now', body, view, nowM });
     d.appendChild(body);
+    if (sc.some(r => !r.hidden && !r.timeless && !r.ongoing)) {
+      const ls = el('div', 'lane-size', dur2s(laneMins(L.id)));
+      ls.dataset.tip = 'Drag to stretch or shrink all of <b>' + esc(L.name) + '</b>, every block by the same share';
+      ls.addEventListener('pointerdown', ev => { if (ev.button === 0) startLaneSize(ev, L, ls); });
+      d.appendChild(ls);
+    }
 
     const add = el('button', 'lane-add', '+ blank block');
     add.dataset.tip = 'Add an empty block and type your own name';
@@ -4579,6 +4660,14 @@ function blockNode(laneId, it, s, e, meta) {
   const grip = el('div', 'b-grip'); grip.dataset.tip = 'Drag to change how long this takes';
   grip.addEventListener('pointerdown', ev => startResize(ev, it, n));
   n.appendChild(grip);
+  /* the top edge (1.0.40): the line shared with the block above, else this block's start */
+  const tw = topWay(laneId, it);
+  if (tw) {
+    const tg = el('div', 'b-grip top');
+    tg.dataset.tip = tw.prev ? 'Drag the line between <b>' + esc(tw.prev.name) + '</b> and this' : 'Drag to change when this starts; its end stays';
+    tg.addEventListener('pointerdown', ev => startTopResize(ev, laneId, it, n, tw));
+    n.appendChild(tg);
+  }
 
   if (SEL.has(it.id)) n.classList.add('sel');
   n.addEventListener('pointerdown', ev => {
@@ -6254,6 +6343,62 @@ function startResize(ev, it, node) {
   };
   /* a resize that never hears its release keeps the length it had */
   Mobile.drag(ev, { slop: 0, move: mv, drop: up, tap: up, cancel: () => render() });
+}
+
+/* a block's top edge on the Day (1.0.40). Anchored: its start moves. First in a
+   timed routine: the routine's start moves. Otherwise it shares a line with the
+   block above, and that line moves. Its end stays put in every case. */
+function topWay(laneId, it) {
+  if (it.hidden || it.timeless || it.ongoing) return null;
+  if (it.at) return { at: 1 };
+  const list = items(laneId).filter(x => !x.hidden && !x.timeless && !x.ongoing);
+  const i = list.findIndex(x => x.id === it.id);
+  if (i > 0) return { prev: list[i - 1] };
+  return startOf(lane(laneId)) != null ? { first: 1 } : null;
+}
+function stepMin(dy) { const raw = dy / SCALE, a = Math.abs(raw); return Math.sign(raw) * (a < 15 ? Math.round(a) : Math.round(a / 5) * 5); }
+function startTopResize(ev, laneId, it, node, tw) {
+  ev.preventDefault(); ev.stopPropagation();
+  const d0 = it.dur, p0 = tw.prev ? tw.prev.dur : 0;
+  const pn = tw.prev ? document.querySelector('.block[data-id="' + tw.prev.id + '"]') : null;
+  const lo = tw.prev ? 1 - p0 : -240, hi = d0 - 1;
+  let dm = 0;
+  const label = (nd, d) => { if (!nd) return; const b = nd.querySelector('.b-dur b'); if (b) b.textContent = dur2s(d); if (!nd.classList.contains('mini')) nd.style.minHeight = blockMin(d) + 'px'; };
+  Mobile.drag(ev, { slop: 0,
+    move: (e, g) => { const m = Math.max(lo, Math.min(hi, stepMin(g.y - g.y0))); if (m === dm) return; dm = m; label(node, d0 - dm); label(pn, p0 + dm); },
+    drop: () => {
+      if (!dm) return render();
+      snap();
+      const L = lane(laneId);
+      if (tw.prev) tw.prev.dur = p0 + dm;
+      else if (tw.at) it.at = hhmm(((hm2min(it.at) + dm) % 1440 + 1440) % 1440);
+      else {
+        const st = hhmm(((hm2min(startOf(L)) + dm) % 1440 + 1440) % 1440);
+        if (shiftOf(L)) Rec.set('shift', viewKey(), L.id, { start: st }); else L.start = st;
+      }
+      it.dur = d0 - dm;
+      render();
+    },
+    tap: () => render(), cancel: () => render() });
+}
+/* the whole routine (1.0.40): the strip under its blocks stretches every block by the same share */
+function startLaneSize(ev, L, bar) {
+  ev.preventDefault(); ev.stopPropagation();
+  const list = items(L.id).filter(x => !x.hidden && !x.timeless && !x.ongoing), t0 = list.reduce((a, b) => a + b.dur, 0);
+  if (!t0) return;
+  let dm = 0;
+  bar.classList.add('on');
+  Mobile.drag(ev, { slop: 0,
+    move: (e, g) => { dm = Math.max(list.length - t0, stepMin(g.y - g.y0)); bar.textContent = dur2s(t0) + ' → ' + dur2s(t0 + dm); },
+    drop: () => {
+      if (!dm) return render();
+      snap();
+      const f = (t0 + dm) / t0;
+      list.forEach(x => { x.dur = Math.max(1, Math.round(x.dur * f)); });
+      render();
+      toast('<b>' + esc(L.name) + '</b> takes ' + dur2s(list.reduce((a, b) => a + b.dur, 0)) + ', every block by the same share');
+    },
+    tap: () => render(), cancel: () => render() });
 }
 
 /* ============================ exports ============================ */

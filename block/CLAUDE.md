@@ -134,3 +134,14 @@ Tom on his real data: glitches, show what is in the blocks, tab order, movable d
 - **Not planned yet** is one list of chips as wide as their words, packed in rows.
 - **Log times:** typed, else when ticked, else when written (muted, `Journal.timeText`).
 - Tested: headless Chromium on the demo at 1920, real mouse: drop a quest (9:25am), resize a block (3 to 18 min), tick, the menu, both dividers. Review 238/238 Chromium, 254/254 WebKit.
+
+## 1.0.40, 2026-11-30: every edge resizes
+
+Tom: "Yes, resize", to all four offered. Rules that stand:
+
+- **PLAN, a block's top edge:** against the block straight above it (nothing between but the day's buffer), the line they share moves and both lengths change; with room above, its start moves and its end stays. Both write that date's `shift` `b|<id>` (`dur`, and `at` when the start moves or the block was anchored). One Undo for the pair (`plShiftMany`). A block under 15 minutes on either side moves a minute at a time, else 5.
+- **PLAN, a routine's edge** (the strip just under the cluster): every block in that piece stretches or shrinks by the same share, anchored starts scaled with it (`plSizeRoutine`).
+- **PLAN, a timed quest's top edge** moves its `at` and keeps its end (`by`).
+- **Day, the same edges, on the template** (the Day edits the weekday, PLAN edits one date): a block's top edge trades minutes with the block above; an anchored block moves its `at`; the first block in a timed routine moves the routine's start (or that date's moved start). The strip under a routine's blocks (`.lane-size`, shows on hover) scales every block in it. Compact blocks (under 10m) carry no grips, as before.
+- **Pane heights** were already one divider per column (1.0.39): This plan / Not planned yet, Quests to do / Log. Nothing added.
+- Tested in headless Chromium on the demo at 1920, real mouse: the line between two blocks (7:03 to 7:01), a first block's start (7:00 to 6:55), Undo, a routine 12m to 36m in proportion, a quest 3pm to 2:30pm with its end kept, a Day line (30m/40m to 10m/1h) and a Day routine (1h10 to 1h50). Review 238/238 Chromium. WebKit not run (not installed in the cloud container).
