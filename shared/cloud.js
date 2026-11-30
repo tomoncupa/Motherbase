@@ -1,4 +1,4 @@
-/* shared/cloud.js — 0.2.13 — Firebase as a SECOND sync, beside the Google Sheet,
+/* shared/cloud.js — 0.2.14 — Firebase as a SECOND sync, beside the Google Sheet,
    and since 0.2.0 the trays a client and the coach send each other things by.
 
    Tom, 2026-09-20: "Keep the google sheet sync, I like it". So this is not a
@@ -380,6 +380,36 @@ function putBack(c) {
     offered = true;
   } catch (e) {}
 }
+
+/* ── ROOM's hand-off (0.2.14) ──
+
+   Tom, 2026-11-30: "I don't see actually why I have to log in manually for
+   Room. Just copy it off of Outer Heaven or Motherbase. It should not be a
+   separate process." OUTER HEAVEN already holds a sign-in to this Firebase
+   project (WRITE's Idea bullets, its Settings card). ROOM's sync frame is a
+   frame of OUTER HEAVEN's board, so it cannot see the hosted copy's sign-in;
+   the board hands it the same account as Firebase's own user record, and it
+   goes in through the second copy above, exactly as a copy kept here would.
+
+   Taken only by the sync frame (LEAD, never top), only from OUTER HEAVEN's
+   board on this PC (its parent, origin http://127.0.0.1:8777 or
+   localhost:8777), only for this Firebase project, never over a frame that is
+   signed in or that knows another account. It is never a row and never logged. */
+if (LEAD && g.top !== g) g.addEventListener('message', function (e) {
+  var d = e.data;
+  if (!d || typeof d !== 'object' || !d.mbHandoff || probe) return;
+  if (e.source !== g.parent || !/^http:\/\/(127\.0\.0\.1|localhost):8777$/.test(e.origin)) return;
+  var j = d.mbHandoff, c = cfg.cfg || BUILT_IN, t = j && j.stsTokenManager;
+  if (!j || typeof j.uid !== 'string' || !/^[A-Za-z0-9]{10,64}$/.test(j.uid) || !t || typeof t.refreshToken !== 'string') return;
+  if (j.apiKey !== c.apiKey || j.appName !== 'motherbase') return;
+  if (started || (cfg.uid && cfg.uid !== j.uid)) return;
+  try { localStorage.setItem(SKEY, JSON.stringify(j)); } catch (x) { return; }
+  cfg.on = 1; cfg.uid = j.uid; cfg.email = j.email || ''; cfg.lost = ''; csave();
+  note('', 1);
+  /* Firebase already started here signed out reads its slot only at start */
+  if (fb) { g.location.reload(); return; }
+  boot();
+});
 
 /* ── signing in ──
 
@@ -1676,7 +1706,10 @@ var Cloud = {
    else about this file is designed so that this doing nothing is the normal,
    healthy case.                                                            */
 function boot() {
-  if (g.top !== g) return;
+  /* The one document that connects (LEAD): the top one, or ROOM's ?sync=1
+     frame. Until 0.2.14 this asked for the top document only, so the
+     wallpaper's sync frame never connected on its own. */
+  if (!LEAD) return;
   if (!cfg.on || !cfg.cfg || missing(cfg.cfg)) return;
   if (isFile()) return;
   start();
