@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.38, 2026-11-29">
+<meta name="mb-version" content="1.0.39, 2026-11-30">
 <title>BLOCK — routine scheduler</title>
 <link rel="icon" href="icon-192.png">
 <!-- No font link. skins.js fetches the face the chosen theme asks for and
@@ -563,18 +563,29 @@ main{display:flex;flex:1;min-height:0}
 /* ── Flow (1.0.30): a day planned as branches. Tom, 2026-11-17 ── */
 #flowv{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
 #flowv.hide{display:none}
-/* ---------- PLAN (1.0.38): tomorrow planned the night before, nothing scrolls ---------- */
-#planv{flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.85fr);min-width:0;min-height:0;overflow:hidden}
+/* ---------- PLAN (1.0.38, 1.0.39): tomorrow planned the night before, nothing scrolls ---------- */
+#planv{flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) var(--s-2) minmax(0,1fr) var(--s-2) minmax(0,.85fr);min-width:0;min-height:0;overflow:hidden}
 #planv.hide{display:none}
 .pl-cal{display:flex;flex-direction:column;min-height:0;min-width:0}
-.pl-col{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;min-width:0;border-left:1px solid var(--line)}
+.pl-col{display:grid;min-height:0;min-width:0}
+.pl-colm{grid-template-rows:var(--pl-m,auto) var(--s-2) minmax(0,1fr)}
+.pl-colr{grid-template-rows:var(--pl-r,52%) var(--s-2) minmax(0,1fr)}
+.pl-split{position:relative;background:var(--bg);touch-action:none;z-index:3}
+.pl-split::before{content:"";position:absolute;background:var(--line)}
+.pl-split.v{cursor:col-resize}
+.pl-split.v::before{left:50%;top:0;bottom:0;width:1px}
+.pl-split.h{cursor:row-resize}
+.pl-split.h::before{top:50%;left:0;right:0;height:1px}
+@media (hover:hover){.pl-split:hover::before{background:var(--acc)}}
+.pl-split.on::before{background:var(--acc)}
+.pl-split.v.on::before,.pl-split.v:hover::before{width:2px}
+.pl-split.h.on::before,.pl-split.h:hover::before{height:2px}
 .pl-pane{padding:var(--s-3);min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:var(--s-2)}
-.pl-pane+.pl-pane{border-top:1px solid var(--line)}
-.pl-col>.pl-q{max-height:52vh}
 .pl-k{display:flex;align-items:center;gap:var(--s-2);font-family:var(--font-display);font-size:var(--f-1);font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--text-2);margin:0;min-height:var(--s-6)}
 .pl-k span{font-weight:500;letter-spacing:.04em;text-transform:none;color:var(--text-muted)}
 .pl-k .pl-ib{margin-left:auto}
 .pl-k2{font-family:var(--font-display);font-size:var(--f-1);letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);padding:var(--s-1) 0}
+.pl-hint{font-size:var(--f-1);color:var(--text-muted);margin-top:calc(-1 * var(--s-1))}
 .pl-ib{width:var(--s-6);height:var(--s-6);display:grid;place-items:center;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--panel);color:var(--text-2);flex:0 0 auto}
 .pl-ib:hover{border-color:var(--acc)}
 .pl-ib svg{width:var(--s-4);height:var(--s-4)}
@@ -594,30 +605,42 @@ main{display:flex;flex:1;min-height:0}
 .pl-hr span{position:absolute;left:var(--s-1);top:-8px;font-family:var(--font-display);font-size:var(--f-1);color:var(--text-muted);background:var(--bg);padding:0 var(--s-1);line-height:1.2}
 .pl-track{position:absolute;left:56px;right:4px;top:0;bottom:0}
 .pl-evbg{position:absolute;left:0;width:80%;border-radius:var(--radius-sm);border-left:3px solid var(--info);background:color-mix(in srgb,var(--info) 14%,var(--panel))}
-.pl-ev{position:absolute;left:calc(51% + 29% * var(--i) / var(--n));width:calc(29% / var(--n) - 4px);padding:1px var(--s-1) 0;overflow:hidden;font-size:var(--f-1);line-height:1.25}
+.pl-ev{position:absolute;left:calc(51% + 29% * var(--i) / var(--n));width:calc(29% / var(--n) - 4px);padding:1px var(--s-1) 0;font-size:var(--f-1);line-height:1.25}
 .pl-ev b{font-weight:600}
 .pl-ev span{color:var(--text-2);font-family:var(--font-display);white-space:nowrap}
-.pl-rt{position:absolute;left:calc(50% * var(--i) / var(--n));width:calc(50% / var(--n) - 4px);border:1px solid var(--border-strong,var(--line));border-radius:var(--radius-sm);background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.4);cursor:grab;touch-action:none;user-select:none;z-index:2}
+.pl-rt{position:absolute;left:calc(50% * var(--i) / var(--n));width:calc(50% / var(--n) - 4px);border:1px solid color-mix(in srgb,var(--rc) 55%,var(--line));border-radius:var(--radius-sm);background:var(--panel);box-shadow:0 2px 10px rgba(0,0,0,.4);cursor:grab;touch-action:none;user-select:none;z-index:2}
 .pl-rt.open{outline:2px solid var(--acc);outline-offset:1px;z-index:3}
 .pl-rt.drag{cursor:grabbing;opacity:.9;z-index:5}
-.pl-rtb{position:relative;display:flex;align-items:center;gap:var(--s-2);height:18px;padding:0 var(--s-2);background:color-mix(in srgb,var(--panel) 80%,transparent);border-radius:var(--radius-sm) var(--radius-sm) 0 0;font-size:var(--f-1);line-height:1}
-.pl-rtb b{font-family:var(--font-display);font-weight:600;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
-.pl-rtb span{color:var(--text-muted);font-family:var(--font-display);white-space:nowrap}
-.pl-rtb em{margin-left:auto;font-style:normal;font-family:var(--font-display);font-weight:700;color:var(--acc)}
+.pl-rtb{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:var(--s-2);padding:2px var(--s-2);background:color-mix(in srgb,var(--rc) 22%,var(--panel));border-bottom:1px solid color-mix(in srgb,var(--rc) 45%,transparent);border-radius:var(--radius-sm) var(--radius-sm) 0 0;font-size:var(--f-1);line-height:1.25;pointer-events:none}
+.pl-rtb b{font-family:var(--font-display);font-weight:600;letter-spacing:.06em;text-transform:uppercase;min-width:0}
+.pl-rtb span{color:var(--text-2);font-family:var(--font-display);white-space:nowrap}
+.pl-rtb em{margin-left:auto;font-style:normal;font-family:var(--font-display);font-weight:700;color:var(--acc);white-space:nowrap}
 .pl-segs{position:absolute;inset:0;overflow:hidden;border-radius:var(--radius-sm)}
-.pl-seg{position:absolute;left:0;right:0;background:color-mix(in srgb,var(--text-muted) 14%,var(--panel));border-bottom:1px solid var(--bg)}
-.pl-seg.q{background:color-mix(in srgb,var(--q) 30%,var(--panel));box-shadow:inset 3px 0 0 var(--q)}
-.pl-qc{position:absolute;left:calc(81% + 19% * var(--i) / var(--n));width:calc(19% / var(--n) - 2px);border-radius:var(--radius-sm);border:1px solid var(--line);border-left:3px solid var(--q,var(--text-muted));background:var(--surface-2,var(--panel));padding:1px var(--s-2);font-size:var(--f-1);line-height:1.25;overflow:hidden;z-index:2;cursor:grab;touch-action:none}
-.pl-qc.done{opacity:.55;text-decoration:line-through}
-.pl-now{position:absolute;left:52px;right:0;height:2px;background:var(--danger);z-index:4;pointer-events:none}
+.pl-seg{position:absolute;left:0;right:0;overflow:hidden;background:color-mix(in srgb,var(--bc) 16%,var(--panel));box-shadow:inset 3px 0 0 color-mix(in srgb,var(--bc) 70%,transparent);border-bottom:1px solid var(--bg)}
+.pl-seg.q{background:color-mix(in srgb,var(--q) 26%,var(--panel));box-shadow:inset 5px 0 0 var(--q)}
+.pl-seg.big{overflow:visible;z-index:2;outline:1px solid var(--acc)}
+.pl-sl{display:flex;align-items:baseline;gap:var(--s-2);padding:1px var(--s-2) 0 var(--s-3);font-size:var(--f-1);line-height:1.25;pointer-events:none}
+.pl-sl span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;color:var(--text-1)}
+.pl-sl em{font-style:normal;font-family:var(--font-display);color:var(--text-2);white-space:nowrap}
+.pl-sl.hide{visibility:hidden}
+.pl-edge{position:absolute;left:0;right:0;bottom:-3px;height:7px;cursor:ns-resize;z-index:3;touch-action:none}
+@media (hover:hover){.pl-edge:hover{background:color-mix(in srgb,var(--acc) 60%,transparent)}}
+.sizing>.pl-edge{background:var(--acc)}
+.pl-qc{position:absolute;left:calc(var(--ql,81%) + var(--qw,19%) * var(--i) / var(--n));width:calc(var(--qw,19%) / var(--n) - 2px);border-radius:var(--radius-sm);border:1px solid color-mix(in srgb,var(--q,var(--line)) 45%,var(--line));border-left:3px solid var(--q,var(--text-muted));background:color-mix(in srgb,var(--q,var(--text-muted)) 14%,var(--panel));padding:1px var(--s-2);font-size:var(--f-1);line-height:1.25;z-index:2;cursor:grab;touch-action:none;user-select:none}
+.pl-qc.done{opacity:.55}
+.pl-qc.done span{text-decoration:line-through}
+.pl-qc.sizing{z-index:5}
+.pl-now{position:absolute;left:52px;right:0;height:2px;background:var(--danger);z-index:1;pointer-events:none}
+.pl-drop{position:absolute;left:52px;right:0;height:2px;background:var(--acc);z-index:7;pointer-events:none}
+.pl-drop span{position:absolute;left:0;top:-9px;padding:0 var(--s-1);border-radius:var(--radius-sm);border:1px solid var(--acc);background:var(--panel);color:var(--acc);font-family:var(--font-display);font-size:var(--f-1);font-weight:700;line-height:1.4}
 .pl-pop{position:absolute;z-index:6;width:360px;max-width:calc(100% - 8px);background:var(--surface-2,var(--panel));border:1px solid var(--acc);border-radius:var(--radius-sm);box-shadow:0 8px 28px rgba(0,0,0,.55);padding:var(--s-1)}
 .pl-poph{display:flex;align-items:center;gap:var(--s-2);padding:var(--s-1) var(--s-1) var(--s-2) var(--s-2);font-size:var(--f-1)}
 .pl-poph b{font-family:var(--font-display);letter-spacing:.06em;text-transform:uppercase}
 .pl-poph span{color:var(--text-muted);font-family:var(--font-display)}
 .pl-poph .pl-ib{margin-left:auto}
-.pl-br{display:flex;align-items:center;gap:var(--s-2);min-height:28px;padding:0 var(--s-2);border-radius:var(--radius-sm);border-left:3px solid var(--text-muted);font-size:var(--f-1);cursor:grab;touch-action:none}
+.pl-br{display:flex;align-items:center;gap:var(--s-2);min-height:28px;padding:0 var(--s-2);border-radius:var(--radius-sm);border-left:3px solid var(--bc,var(--text-muted));background:color-mix(in srgb,var(--bc,var(--text-muted)) 8%,transparent);font-size:var(--f-1);cursor:grab;touch-action:none}
 .pl-br+.pl-br{margin-top:2px}
-.pl-br.q{border-left-color:var(--q);background:color-mix(in srgb,var(--q) 10%,transparent)}
+.pl-br.q{border-left-color:var(--q);background:color-mix(in srgb,var(--q) 14%,transparent)}
 .pl-br.done .pl-bn{color:var(--text-muted);text-decoration:line-through}
 .pl-bt{font-family:var(--font-display);color:var(--acc);min-width:52px}
 .pl-bn{flex:1;min-width:0}
@@ -632,24 +655,33 @@ button.pl-box::after{content:"";position:absolute;inset:-6px}
 .pl-line{font-size:var(--f-2);color:var(--text-2)}
 .pl-line b{font-family:var(--font-display);color:var(--text-1);font-size:var(--f-3)}
 .pl-sub{font-size:var(--f-1);color:var(--text-muted);margin-top:calc(-1 * var(--s-1))}
-.pl-aim{display:grid;grid-template-columns:var(--s-4) minmax(0,1fr);gap:0 var(--s-2);align-items:baseline;padding:var(--s-1) var(--s-2);border-radius:var(--radius-sm);border-left:3px solid var(--q);background:color-mix(in srgb,var(--q) 8%,var(--panel))}
+.pl-aim{display:grid;grid-template-columns:var(--s-4) minmax(0,1fr);gap:0 var(--s-2);align-items:baseline;padding:var(--s-1) var(--s-2);border-radius:var(--radius-sm);border-left:3px solid var(--q);background:color-mix(in srgb,var(--q) 12%,var(--panel))}
 .pl-mk{font-family:var(--font-display);font-weight:700}
 .pl-aim.ok .pl-mk{color:var(--success)} .pl-aim.no .pl-mk{color:var(--danger)}
 .pl-an{font-weight:600}
 .pl-aw{grid-column:2;font-size:var(--f-1);color:var(--text-muted)}
-.pl-npg{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:var(--s-3);min-height:0}
 .pl-list{display:flex;flex-direction:column;gap:2px;min-height:0;overflow:hidden;flex:1}
-.pl-chip{display:flex;align-items:center;gap:var(--s-2);min-height:26px;padding:0 var(--s-2);border:1px solid var(--line);border-left:3px solid var(--q,var(--text-muted));border-radius:var(--radius-sm);background:color-mix(in srgb,var(--q,var(--text-muted)) 8%,var(--panel));font-size:var(--f-1);cursor:grab;touch-action:none;user-select:none;flex:0 0 auto}
+/* Not planned yet: chips as wide as their words, packed in rows */
+.pl-wrap{flex-direction:row;flex-wrap:wrap;align-content:flex-start;gap:var(--s-1)}
+.pl-wrap>.pl-k2,.pl-wrap>.pl-mut,.pl-wrap>.pl-more{flex:0 0 100%}
+.pl-wrap>.pl-k2+.pl-chip{margin-left:0}
+.pl-wrap .pl-chip{max-width:100%;min-height:28px;padding:var(--s-1) var(--s-2)}
+.pl-wrap .pl-chip .pl-cn{flex:0 1 auto}
+.pl-chip{display:flex;align-items:center;gap:var(--s-2);min-height:26px;padding:0 var(--s-2);border:1px solid color-mix(in srgb,var(--q,var(--line)) 40%,var(--line));border-left:3px solid var(--q,var(--text-muted));border-radius:var(--radius-sm);background:color-mix(in srgb,var(--q,var(--text-muted)) 12%,var(--panel));font-size:var(--f-1);line-height:1.25;cursor:grab;touch-action:none;user-select:none;flex:0 0 auto}
 .pl-cn{flex:1;min-width:0}
 .pl-cf{font-family:var(--font-display);color:var(--text-muted);white-space:nowrap}
 .pl-clu .pl-cn{font-family:var(--font-display);font-weight:600;letter-spacing:.06em;text-transform:uppercase}
 .pl-dr.lifted{opacity:.45}
-.pl-qr{display:flex;align-items:center;gap:var(--s-2);min-height:26px;padding:0 var(--s-2);border-left:3px solid var(--q,var(--text-muted));border-radius:var(--radius-sm);background:var(--panel);font-size:var(--f-1);user-select:none;flex:0 0 auto}
+.pl-qr{display:flex;align-items:center;gap:var(--s-2);min-height:28px;padding:0 0 0 var(--s-2);border-left:3px solid var(--q,var(--text-muted));border-radius:var(--radius-sm);background:color-mix(in srgb,var(--q,var(--text-muted)) 8%,var(--panel));font-size:var(--f-1);user-select:none;flex:0 0 auto;cursor:grab;touch-action:none}
 .pl-qr .pl-box{width:14px;height:14px}
+.pl-qr.done{cursor:default}
 .pl-qr.done .pl-qn{color:var(--text-muted);text-decoration:line-through}
-.pl-qn{flex:1;min-width:0}
+.pl-qn{flex:1;min-width:0;padding:var(--s-1) 0}
 .pl-qt{font-family:var(--font-display);color:var(--text-2);white-space:nowrap}
+.pl-qt.wrote{color:var(--text-muted)}
 .pl-qt i{font-style:normal;color:var(--warn)}
+.pl-qtb{align-self:stretch;padding:0 var(--s-2);border-radius:var(--radius-sm);font-size:var(--f-1);cursor:pointer}
+@media (hover:hover){.pl-qtb:hover{background:var(--surface-2,var(--panel));color:var(--text-1)}}
 .pl-logh>span{flex:1;text-align:center}
 .pl-logh .pl-ib{margin:0}
 .pl-lsum{padding:var(--s-1) var(--s-2);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--panel);color:var(--text-2);font-size:var(--f-1)}
@@ -903,12 +935,12 @@ footer .sp{flex:1}
   <header>
     <div class="logo"><span>BLO<b>CK</b></span></div>
     <div class="views">
-      <button id="vPlan" data-tip="<b>Plan</b>: tomorrow on one page, the night before">Plan</button>
       <button id="vDay" class="on" data-tip="<b>Day</b>: build one routine out of blocks">Day</button>
-      <button id="vWeek" data-tip="<b>Schedule</b>: the week, what comes round every so often, and habits, on one page">Schedule</button>
+      <button id="vPlan" data-tip="<b>Plan</b>: tomorrow on one page, the night before">Plan</button>
+      <button id="vFlow" data-tip="<b>Flow</b>: a day planned as branches for good and bad mornings, followed as it happens">Flow</button>
+      <button id="vWeek" data-tip="<b>Week</b>: the week, what comes round every so often, and habits, on one page">Week</button>
       <button id="vEvery" style="display:none">Every</button>
       <button id="vAny" style="display:none">Habits</button>
-      <button id="vFlow" data-tip="<b>Flow</b>: a day planned as branches for good and bad mornings, followed as it happens">Flow</button>
       <button id="vSum" data-tip="<b>Summary</b>: what actually gets done, and what to do about it">Summary</button>
     </div>
     <div id="datebar"></div>
@@ -2232,6 +2264,8 @@ const startOf = (L, key) => L.start == null ? (shiftOf(L, key) || null) : (shift
    though its weekdays say not. Every other date keeps the block as it is. */
 const bShift = (it, key) => Rec.get('shift', key || schedAt || viewKey(), 'b|' + it.id) || null;
 const atOf = (it, key) => { const b = bShift(it, key); return (b && b.at) || it.at || null; };
+/* a length changed on PLAN for one date (1.0.39): the same shift row, {dur} */
+const durOf = (it, key) => { const b = bShift(it, key); return (b && b.dur) || it.dur; };
 const runsOn = (L, it, key) => !!effDays(L, it)[Day.dow(key || schedAt || viewKey())] || !!((bShift(it, key) || {}).on);
 function atDate(key, fn) { const p = schedAt; schedAt = key; try { return fn(); } finally { schedAt = p; } }
 
@@ -2249,7 +2283,7 @@ function schedule(laneId) {
        a slot in the queue, so the next block starts when this one started */
     if (it.ongoing) {
       const os = atOf(it) ? hm2min(atOf(it)) : cur;
-      out.push({ it, s: os, e: os + it.dur, gap: 0, clash: 0, ongoing: true });
+      out.push({ it, s: os, e: os + durOf(it), gap: 0, clash: 0, ongoing: true });
       cur = os;
       return;
     }
@@ -2260,8 +2294,8 @@ function schedule(laneId) {
       if (i && a < cur) { clash = cur - a; }
       else if (i) gap = a - cur;
     }
-    out.push({ it, s, e: s + it.dur, gap, clash });
-    cur = s + it.dur;
+    out.push({ it, s, e: s + durOf(it), gap, clash });
+    cur = s + durOf(it);
   });
   return out;
 }
@@ -2756,7 +2790,7 @@ function plDayData(d) {
         const tim = on.filter(r => r.s != null);
         if (tim.length) {
           const s = Math.min(...tim.map(r => r.s)), e = Math.max(...tim.map(r => r.e));
-          out.rts.push({ L, s, e, mins: tim.reduce((a, r) => a + (r.ongoing ? 0 : r.it.dur), 0),
+          out.rts.push({ L, s, e, mins: tim.reduce((a, r) => a + (r.ongoing ? 0 : r.e - r.s), 0),
             blocks: tim.map(r => Object.assign({}, r, { aim: plAimOfBlock(r.it, L, aims, serv) })) });
         }
       }
@@ -2829,18 +2863,97 @@ function plMoveBlock(it, at, on) {
   const p = Object.assign({}, was, { at: plHM(at) }); if (on) p.on = 1;
   plShift('b|' + it.id, p, '<b>' + esc(it.name) + '</b> at ' + fmt(at) + ' on ' + plDay(d));
 }
-function plTimeQuest(x, at) {
-  const d = plDate(), was = Rec.get('note', x.date, x.key);
+/* a block's length on this date only (1.0.39): its bottom edge dragged */
+function plSizeBlock(it, dur) {
+  const d = plDate(), was = Rec.get('shift', d, 'b|' + it.id) || {};
+  const p = Object.assign({}, was);
+  if (dur === it.dur) delete p.dur; else p.dur = dur;
+  plShift('b|' + it.id, Object.keys(p).length ? p : null, '<b>' + esc(it.name) + '</b> takes ' + plLen(dur) + ' on ' + plDay(d));
+}
+function plPatchQuest(x, patch, said) {
+  const was = Rec.get('note', x.date, x.key);
   if (!was) return;
-  const len = x.at ? (plQEnd(x) - hm2min(x.at)) : 0;
-  const patch = { at: plHM(at) };
-  if (x.by) patch.by = plHM(at + Math.max(len, 0));
-  /* a quest on another day comes to this one; a repeat keeps its pace */
-  if (!x.rep && x.due !== d) patch.due = d;
   Rec.patch('note', x.date, x.key, patch);
   if (Journal.publishNotes) Journal.publishNotes(x.date, 'block');
   renderPlan();
-  UI.undo('<b>' + esc(x.text) + '</b> at ' + fmt(at) + ' in QUESTS', () => { Rec.set('note', x.date, x.key, was); if (Journal.publishNotes) Journal.publishNotes(x.date, 'block'); renderPlan(); });
+  UI.undo(said, () => { Rec.set('note', x.date, x.key, was); if (Journal.publishNotes) Journal.publishNotes(x.date, 'block'); renderPlan(); });
+}
+function plTimeQuest(x, at) {
+  const d = plDate();
+  const len = x.at ? (plQEnd(x) - hm2min(x.at)) : 0;
+  const patch = { at: plHM(at) };
+  if (x.by && !x.done) patch.by = plHM(at + Math.max(len, 0));
+  /* a quest on another day comes to this one; a repeat keeps its pace */
+  if (!x.rep && x.due !== d) patch.due = d;
+  plPatchQuest(x, patch, '<b>' + esc(x.text) + '</b> at ' + fmt(at) + ' in QUESTS');
+}
+function plSizeQuest(x, len) {
+  const s = hm2min(x.at);
+  plPatchQuest(x, { by: plHM((s + len) % 1440), dur: null }, '<b>' + esc(x.text) + '</b> ' + fmt(s) + ' - ' + fmt(s + len));
+}
+function plTickQuest(x) {
+  const d = plDate(), t = todayKey();
+  const res = Journal.tick(x.date, x.key, { day: d > t ? t : d, stamp: hhmm(nowMin()), row: x, src: 'block' });
+  renderPlan();
+  if (res && res.undo) UI.undo((res.done ? 'Done: ' : 'Not done: ') + '<b>' + esc(x.text) + '</b>', () => { res.undo(); renderPlan(); });
+}
+/* the quest menu: a time, then QUESTS's own Move to tomorrow, Move to a day, Cancel it */
+function plQuestMenu(x, cx, cy) {
+  const items = [{ label: x.at ? 'Change the time' : 'Set a time', fn: () => {
+    const v = prompt('Time for ' + x.text + ' (like 3pm or 15:30)', x.at ? fmt(hm2min(x.at)) : '');
+    if (v == null || !v.trim()) return;
+    const pz = Journal.parseLine ? Journal.parseLine('x ' + v.trim(), plDate()) : null;
+    if (!pz || !pz.at) return toast('Not a time: ' + esc(v));
+    plTimeQuest(x, hm2min(pz.at));
+  } }];
+  if (x.at) items.push({ label: 'Clear the time', fn: () => plPatchQuest(x, { at: null, by: null, dur: null }, '<b>' + esc(x.text) + '</b> has no time') });
+  (Journal.menuItems ? Journal.menuItems(x, renderPlan, 'block') : []).forEach(i => items.push(i));
+  UI.menu(cx, cy, items);
+}
+
+/* ── the panes: dividers drag, double-click puts them back ── */
+const PL_SPLIT0 = { c: [1.15, 1, .85], m: 0, r: 0 };
+function plSplit() { const v = Rec.setting('block', 'planSplit'); return Object.assign({}, PL_SPLIT0, v || {}); }
+function plApplySplit(root, sp) {
+  root.style.gridTemplateColumns = sp.c.map(f => 'minmax(0,' + f + 'fr)').join(' var(--s-2) ');
+  root.style.setProperty('--pl-m', sp.m ? sp.m + 'px' : 'auto');
+  root.style.setProperty('--pl-r', sp.r ? sp.r + 'px' : '52%');
+}
+function plSplitter(kind, i, root) {
+  const h = el('div', 'pl-split ' + kind);
+  h.dataset.tip = 'Drag to resize. Double-click to put it back.';
+  h.addEventListener('dblclick', () => {
+    const sp = plSplit();
+    if (kind === 'v') sp.c = PL_SPLIT0.c.slice(); else sp[i] = 0;
+    Rec.setting('block', 'planSplit', sp); renderPlan();
+  });
+  h.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;
+    ev.preventDefault();
+    const sp = plSplit(), rr = root.getBoundingClientRect();
+    const pane = kind === 'h' ? h.previousElementSibling : null;
+    const h0 = pane ? pane.getBoundingClientRect().height : 0;
+    const cols = kind === 'v' ? [...root.children].filter(c => !c.classList.contains('pl-split')).map(c => c.getBoundingClientRect().width) : null;
+    h.classList.add('on');
+    Mobile.drag(ev, {
+      move: (e, g) => {
+        if (kind === 'v') {
+          const dx = g.x - g.x0, a = cols[i] + dx, b = cols[i + 1] - dx;
+          if (a < 240 || b < 240) return;
+          const w = cols.slice(); w[i] = a; w[i + 1] = b;
+          const tot = w.reduce((s, x) => s + x, 0);
+          sp.c = w.map(x => Math.round(x / tot * 300) / 100);
+        } else {
+          const col = h.parentNode.getBoundingClientRect().height;
+          sp[i] = Math.round(Math.max(96, Math.min(col - 120, h0 + (g.y - g.y0))));
+        }
+        plApplySplit(root, sp);
+      },
+      drop: () => { h.classList.remove('on'); Rec.setting('block', 'planSplit', sp); renderPlan(); },
+      cancel: () => { h.classList.remove('on'); renderPlan(); },
+    });
+  });
+  return h;
 }
 
 /* ── drawing ── */
@@ -2858,11 +2971,25 @@ function plSoon() {
 Rec.on(list => { if (S.view === 'plan' && (list || []).some(r => r && /^(note|shift|aim|project|day|tick)$/.test(r.type))) plSoon(); });
 window.addEventListener('resize', () => { if (S.view === 'plan') plSoon(); });
 
+/* a quest's colour: its main quest's, else its QUESTS project's, else none */
+function plQCol(x, aimCol, projs) {
+  const k = window.Goals ? Goals.of(x) : '';
+  if (aimCol[k]) return aimCol[k];
+  const p = x.proj && projs[x.proj];
+  return p && p.slot ? 'var(--data-' + p.slot + ')' : '';
+}
+/* a routine's colour: the colour most of its blocks wear */
+function plLaneCol(blocks) {
+  const n = {}; blocks.forEach(b => { const c = (b.it || b).color; if (c) n[c] = (n[c] || 0) + 1; });
+  return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 'var(--text-muted)';
+}
+
 function renderPlan() {
   const root = $('#planv'); if (!root) return;
   const d = plDate(), D = plDayData(d), cal = plCalFor(d), qs = plQuests(d);
+  const projs = Rec.map('project') || {};
   const aimCol = {}; D.aims.forEach(a => aimCol[a.key] = a.col);
-  const qAim = x => window.Goals ? Goals.of(x) : '';
+  const qCol = x => plQCol(x, aimCol, projs);
   /* the span: wake to lights out, stretched to anything timed outside it */
   const timed = D.rts.map(r => [r.s, r.e]).concat(cal.ev.map(e => [e.s, e.e]), qs.filter(x => x.at).map(x => [hm2min(x.at), plQEnd(x)]));
   const wake = D.rts.length ? D.rts[0].s : 360, out = D.rts.length ? Math.max(...D.rts.map(r => r.e)) : 1380;
@@ -2874,6 +3001,7 @@ function renderPlan() {
   const openM = Math.max(0, (out - wake) - plannedM);
 
   root.innerHTML = '';
+  plApplySplit(root, plSplit());
   /* LEFT: the calendar */
   const calS = el('section', 'pl-cal');
   const head = el('div', 'pl-calh');
@@ -2897,9 +3025,10 @@ function renderPlan() {
   calS.appendChild(head);
   const body = el('div', 'pl-calb'); calS.appendChild(body);
   root.appendChild(calS);
+  root.appendChild(plSplitter('v', 0, root));
 
   /* MIDDLE */
-  const mid = el('div', 'pl-col');
+  const mid = el('div', 'pl-col pl-colm');
   const sum = el('section', 'pl-pane pl-sum');
   sum.appendChild(el('h3', 'pl-k', 'This plan'));
   sum.appendChild(el('div', 'pl-line', '<b>' + plLen(plannedM) + '</b> planned · <b>' + plLen(openM) + '</b> open'));
@@ -2919,40 +3048,44 @@ function renderPlan() {
     sum.appendChild(r);
   });
   mid.appendChild(sum);
+  mid.appendChild(plSplitter('h', 'm', root));
   const np = el('section', 'pl-pane pl-np');
   np.appendChild(el('h3', 'pl-k', 'Not planned yet <span>drag onto the day</span>'));
-  const npg = el('div', 'pl-npg');
-  const npB = el('div', 'pl-list'), npQ = el('div', 'pl-list');
-  npB.appendChild(el('div', 'pl-k2', 'From BLOCK'));
-  npQ.appendChild(el('div', 'pl-k2', 'From QUESTS, no time'));
+  const npl = el('div', 'pl-list pl-wrap');
+  const fromB = D.untimed.length + D.loose.length;
+  if (fromB) npl.appendChild(el('div', 'pl-k2', 'From BLOCK'));
   D.untimed.forEach(u => {
     const c = el('div', 'pl-chip pl-clu', '<span class="pl-cn">' + esc(u.L.name) + '</span><span class="pl-cf">' + u.blocks.length + ' blocks · ' + plLen(u.blocks.reduce((a, b) => a + b.dur, 0)) + '</span>');
+    c.style.setProperty('--q', plLaneCol(u.blocks));
+    c.dataset.tip = esc(u.L.name) + ' has no start time. Drop it on the day to start it there on ' + esc(plDay(d)) + '.';
     plDragOnto(c, u.L.name, m => plMoveRoutine(u.L, m));
-    npB.appendChild(c);
+    npl.appendChild(c);
   });
   D.loose.forEach(({ L, it }) => {
     const a = plAimOfBlock(it, L, D.aims, D.serv);
     const c = el('div', 'pl-chip', '<span class="pl-cn">' + esc(it.name) + '</span><span class="pl-cf">' + esc(daysShort(effDays(L, it))) + ' · ' + plLen(it.dur) + '</span>');
-    if (a) c.style.setProperty('--q', a.col);
+    c.style.setProperty('--q', a ? a.col : (it.color || 'var(--text-muted)'));
     c.dataset.tip = esc(L.name) + ', not on ' + DSHORT[Day.dow(d)] + 'days. Drop it on the day to run it this date only.';
     plDragOnto(c, it.name, m => plMoveBlock(it, m, true));
-    npB.appendChild(c);
+    npl.appendChild(c);
   });
-  if (!D.untimed.length && !D.loose.length) npB.appendChild(el('div', 'pl-mut', 'Every block is on the day.'));
   const noTime = qs.filter(x => !x.at && !x.done);
+  if (noTime.length) npl.appendChild(el('div', 'pl-k2', 'From QUESTS, no time'));
   noTime.forEach(x => {
     const c = el('div', 'pl-chip', '<span class="pl-cn">' + esc(x.text) + '</span>');
-    const k = qAim(x); if (aimCol[k]) c.style.setProperty('--q', aimCol[k]);
+    const col = qCol(x); if (col) c.style.setProperty('--q', col);
     plDragOnto(c, x.text, m => plTimeQuest(x, m));
-    npQ.appendChild(c);
+    c.addEventListener('contextmenu', e => { e.preventDefault(); plQuestMenu(x, e.clientX, e.clientY); });
+    npl.appendChild(c);
   });
-  if (!noTime.length) npQ.appendChild(el('div', 'pl-mut', 'Every quest has a time.'));
-  npg.append(npB, npQ); np.appendChild(npg);
+  if (!fromB && !noTime.length) npl.appendChild(el('div', 'pl-mut', 'Everything is on the day.'));
+  np.appendChild(npl);
   mid.appendChild(np);
   root.appendChild(mid);
+  root.appendChild(plSplitter('v', 1, root));
 
   /* RIGHT */
-  const rt = el('div', 'pl-col');
+  const rt = el('div', 'pl-col pl-colr');
   const qp = el('section', 'pl-pane pl-q');
   const qh = el('h3', 'pl-k', 'Quests to do <span>' + esc(plDay(d)) + '</span>');
   const add = el('button', 'pl-ib', ''); add.dataset.icon = 'add'; add.setAttribute('aria-label', 'Add a quest'); add.dataset.tip = 'Add a quest to ' + esc(plDay(d));
@@ -2961,17 +3094,26 @@ function renderPlan() {
     if (t && t.trim()) { Journal.add(d, 'todo', t.trim(), { due: d }, 'block'); renderPlan(); }
   };
   qh.appendChild(add); qp.appendChild(qh);
+  qp.appendChild(el('div', 'pl-hint', 'Tick to finish. Drag onto the day to set its time. Its time opens Move and Cancel.'));
   const ql = el('div', 'pl-list');
-  qs.slice().sort((a, b) => (a.at || '99').localeCompare(b.at || '99')).forEach(x => {
+  qs.slice().sort((a, b) => (a.done - b.done) || (a.at || '99').localeCompare(b.at || '99')).forEach(x => {
     const r = el('div', 'pl-qr' + (x.done ? ' done' : ''));
-    const k = qAim(x); if (aimCol[k]) r.style.setProperty('--q', aimCol[k]);
+    const col = qCol(x); if (col) r.style.setProperty('--q', col);
+    const ck = el('button', 'pl-box' + (x.done ? ' on' : ''));
+    ck.setAttribute('aria-label', (x.done ? 'Untick ' : 'Tick ') + x.text);
+    ck.onclick = e => { e.stopPropagation(); plTickQuest(x); };
     const tm = x.at ? fmt(hm2min(x.at)) + (plQEnd(x) > hm2min(x.at) ? ' - ' + fmt(plQEnd(x)) : '') : '<i>no time</i>';
-    r.innerHTML = '<span class="pl-box' + (x.done ? ' on' : '') + '"></span><span class="pl-qn">' + esc(x.text) + '</span><span class="pl-qt">' + tm + '</span>';
+    const tb = el('button', 'pl-qt pl-qtb', tm);
+    tb.setAttribute('aria-label', 'Time and move: ' + x.text);
+    tb.onclick = e => { e.stopPropagation(); const b = tb.getBoundingClientRect(); plQuestMenu(x, b.left, b.bottom + 4); };
+    r.append(ck, el('span', 'pl-qn', esc(x.text)), tb);
+    r.addEventListener('contextmenu', e => { e.preventDefault(); plQuestMenu(x, e.clientX, e.clientY); });
     if (!x.done) plDragOnto(r, x.text, m => plTimeQuest(x, m));
     ql.appendChild(r);
   });
   if (!qs.length) ql.appendChild(el('div', 'pl-mut', 'No quests on ' + esc(plDay(d)) + '.'));
   qp.appendChild(ql); rt.appendChild(qp);
+  rt.appendChild(plSplitter('h', 'r', root));
 
   const ld = PL.logD || Day.shift(d, -1);
   const lp = el('section', 'pl-pane pl-log');
@@ -2989,11 +3131,15 @@ function renderPlan() {
   const blockAim = {}; D.rts.forEach(r => r.blocks.forEach(b => { if (b.aim) blockAim[plSlug(b.it.name)] = b.aim.col; }));
   const ll = el('div', 'pl-list');
   const lines = window.Journal ? Journal.notes(ld).filter(x => !x.movedAway && !(x.kind === 'todo' && !x.done)) : [];
-  lines.sort((a, b) => (a.at || '99').localeCompare(b.at || '99'));
+  /* every line's time: typed, else when it was ticked, else when it was written (muted) */
+  const sk = x => Journal.sortClock ? Journal.sortClock(x) : +(String(x.at || '9999').replace(':', ''));
+  lines.sort((a, b) => sk(a) - sk(b));
   const MKS = { todo: '×', entry: '–', event: '○', idea: '!' };
   lines.forEach(x => {
-    const r = el('div', 'pl-lr', '<span class="pl-lm">' + (MKS[x.kind] || '–') + '</span><span class="pl-lt">' + esc(x.text) + '</span><span class="pl-qt">' + (x.at ? fmt(hm2min(x.at)) : '') + '</span>');
-    const c = aimCol[qAim(x)] || blockAim[plSlug(x.text)];
+    const tt = Journal.timeText ? Journal.timeText(x) : { s: x.at ? fmt(hm2min(x.at)) : '' };
+    const r = el('div', 'pl-lr', '<span class="pl-lm">' + (MKS[x.kind] || '–') + '</span><span class="pl-lt">' + esc(x.text) + '</span><span class="pl-qt' + (tt.wrote ? ' wrote' : '') + '">' + esc(tt.s || '') + '</span>');
+    if (tt.wrote) r.lastChild.title = 'When it was written';
+    const c = qCol(x) || blockAim[plSlug(x.text)];
     if (c) r.style.setProperty('--q', c);
     ll.appendChild(r);
   });
@@ -3002,7 +3148,7 @@ function renderPlan() {
   root.appendChild(rt);
 
   if (window.Icons && Icons.paint) Icons.paint(root);
-  plDrawCal(body, d, D, cal, qs, s0, s1, aimCol);
+  plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol);
   root.querySelectorAll('.pl-list').forEach(plFit);
 }
 
@@ -3013,7 +3159,11 @@ function plFit(list) {
   let n = 0;
   const more = el('div', 'pl-more');
   list.appendChild(more);
-  while (list.scrollHeight > list.clientHeight + 1 && rows.length) { rows.pop().remove(); n++; more.textContent = '+' + n + ' more'; }
+  while (list.scrollHeight > list.clientHeight + 1 && rows.length) {
+    rows.pop().remove(); n++; more.textContent = '+' + n + ' more';
+    const last = list.children[list.children.length - 2];
+    if (last && last.classList.contains('pl-k2')) last.remove();
+  }
 }
 
 /* columns for things that overlap in time */
@@ -3031,7 +3181,26 @@ function plPack(items) {
   return items;
 }
 
-function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol) {
+/* a bottom edge that drags: a block's or a quest's length, in fives */
+function plEdge(host, len0, ppm, show, done) {
+  const h = el('div', 'pl-edge');
+  h.dataset.tip = 'Drag to change how long it takes';
+  h.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;
+    ev.stopPropagation(); ev.preventDefault();
+    let len = len0;
+    host.classList.add('sizing');
+    Mobile.drag(ev, {
+      move: (e, g) => { len = Math.max(PL_SNAP, len0 + Math.round(((g.y - g.y0) / ppm) / PL_SNAP) * PL_SNAP); show(len); },
+      drop: () => { host.classList.remove('sizing'); if (len !== len0) done(len); else renderPlan(); },
+      tap: () => host.classList.remove('sizing'),
+      cancel: () => { host.classList.remove('sizing'); renderPlan(); },
+    });
+  });
+  host.appendChild(h);
+}
+
+function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol) {
   const H = body.clientHeight || 600, PAD = 10;
   const ppm = (H - PAD * 2) / (s1 - s0);
   const y = m => PAD + (m - s0) * ppm;
@@ -3042,65 +3211,94 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol) {
     h.style.top = y(m) + 'px'; g.appendChild(h);
   }
   /* everything timed sits on one track right of the hours: routines on the
-     left half, Google's words beside them, quests in the last fifth */
+     left half, Google's words beside them, quests after; with no Google
+     words the quests take the whole right half */
   const tr = el('div', 'pl-track'); g.appendChild(tr);
+  const hasEv = cal.ev.length > 0;
+  tr.style.setProperty('--ql', hasEv ? '81%' : '51%');
+  tr.style.setProperty('--qw', hasEv ? '19%' : '49%');
   /* Google events: a wide box behind the routines, the words to their right */
   plPack(cal.ev.map(e => Object.assign({}, e))).forEach(e => {
     const top = y(e.s), ht = Math.max(16, (e.e - e.s) * ppm - 2);
     const bg = el('div', 'pl-evbg'); bg.style.top = top + 'px'; bg.style.height = ht + 'px';
     const b = el('div', 'pl-ev', '<b>' + esc(e.t) + '</b> <span>' + fmt(e.s) + ' - ' + fmt(e.e) + '</span>');
-    b.style.top = top + 'px'; b.style.height = ht + 'px';
+    b.style.top = top + 'px'; b.style.minHeight = ht + 'px';
     b.style.setProperty('--i', e.col); b.style.setProperty('--n', e.ncol);
     b.title = e.t + (e.cal ? ' · ' + e.cal : '');
     tr.append(bg, b);
   });
-  /* timed quests, in the last fifth */
+  /* timed quests: the box is as tall as the time it takes, and grows to hold its words */
   plPack(qs.filter(x => x.at).map(x => { const s = hm2min(x.at); return { x, s, e: Math.max(plQEnd(x), s + 20) }; })).forEach(q => {
     const x = q.x;
-    const b = el('div', 'pl-qc' + (x.done ? ' done' : ''), esc(x.text));
-    b.style.top = y(q.s) + 'px'; b.style.height = Math.max(18, (q.e - q.s) * ppm - 2) + 'px';
+    const b = el('div', 'pl-qc' + (x.done ? ' done' : ''), '<span>' + esc(x.text) + '</span>');
+    b.style.top = y(q.s) + 'px'; b.style.minHeight = Math.max(18, (q.e - q.s) * ppm - 2) + 'px';
     b.style.setProperty('--i', q.col); b.style.setProperty('--n', q.ncol);
-    const k = window.Goals ? Goals.of(x) : ''; if (aimCol[k]) b.style.setProperty('--q', aimCol[k]);
-    b.title = x.text + ' · ' + fmt(q.s);
-    if (!x.done) plDragOnto(b, x.text, m => plTimeQuest(x, m));
+    const col = qCol(x); if (col) b.style.setProperty('--q', col);
+    b.title = x.text + ' · ' + fmt(q.s) + (plQEnd(x) > q.s ? ' - ' + fmt(plQEnd(x)) : '');
+    b.addEventListener('contextmenu', e => { e.preventDefault(); plQuestMenu(x, e.clientX, e.clientY); });
+    if (!x.done) {
+      plDragOnto(b, x.text, m => plTimeQuest(x, m));
+      const len0 = Math.max(PL_SNAP, plQEnd(x) - q.s);
+      plEdge(b, len0, ppm, len => { b.style.minHeight = Math.max(18, len * ppm - 2) + 'px'; b.title = x.text + ' · ' + plLen(len); }, len => plSizeQuest(x, len));
+    }
     tr.appendChild(b);
   });
   /* routines: a routine is split where a block sits more than half an hour
      from the one before (a block moved away), and each piece is a cluster
-     with a bar: name, start and end, length */
+     with a bar (name, start and end, length) over its blocks, each block
+     named in its own colour when there is room */
   const pieces = [];
   D.rts.forEach(r => {
     let cur = null;
     r.blocks.filter(b => !b.ongoing).sort((a, b) => a.s - b.s).forEach(b => {
       if (!cur || b.s - cur.e > 30) { cur = { r, L: r.L, s: b.s, e: b.e, mins: 0, blocks: [] }; pieces.push(cur); }
-      cur.blocks.push(b); cur.e = Math.max(cur.e, b.e); cur.mins += b.it.dur;
+      cur.blocks.push(b); cur.e = Math.max(cur.e, b.e); cur.mins += b.e - b.s;
     });
   });
+  const clusters = [];
   plPack(pieces).forEach((pc, i) => {
     const first = pieces.findIndex(x => x.L === pc.L) === i;
     const c = el('div', 'pl-rt' + (PL.open === pc.L.id ? ' open' : ''));
     const top = y(pc.s), ht = Math.max(20, (pc.e - pc.s) * ppm);
     c.style.top = top + 'px'; c.style.height = ht + 'px';
     c.style.setProperty('--i', pc.col); c.style.setProperty('--n', pc.ncol);
+    c.style.setProperty('--rc', plLaneCol(pc.r.blocks));
     if (first) c.dataset.lane = pc.L.id;
     const segs = el('div', 'pl-segs');
     pc.blocks.forEach(b => {
+      const len = b.e - b.s;
       const sg = el('div', 'pl-seg' + (b.aim ? ' q' : ''));
-      sg.style.top = ((b.s - pc.s) * ppm) + 'px'; sg.style.height = Math.max(1, b.it.dur * ppm - 1) + 'px';
+      sg.style.top = ((b.s - pc.s) * ppm) + 'px'; sg.style.height = Math.max(1, len * ppm - 1) + 'px';
+      sg.style.setProperty('--bc', b.it.color || 'var(--text-muted)');
       if (b.aim) sg.style.setProperty('--q', b.aim.col);
+      const lab = el('div', 'pl-sl', '<span>' + esc(b.it.name) + '</span><em>' + plLen(len) + '</em>');
+      sg.appendChild(lab);
+      sg.title = b.it.name + ' · ' + fmt(b.s) + ' - ' + fmt(b.e) + (b.aim ? ' · ' + b.aim.text : '');
+      plEdge(sg, len, ppm, n => { sg.style.height = Math.max(1, n * ppm - 1) + 'px'; lab.lastChild.textContent = plLen(n); sg.classList.add('big'); }, n => plSizeBlock(b.it, n));
       segs.appendChild(sg);
     });
     c.appendChild(segs);
-    c.appendChild(el('div', 'pl-rtb', '<b>' + esc(pc.L.name) + '</b><span>' + fmt(pc.s) + ' - ' + fmt(pc.e) + '</span><em>' + plLen(pc.mins) + '</em>'));
-    c.dataset.tip = '<b>' + esc(pc.L.name) + '</b>: click for its blocks, drag to move them all on ' + esc(plDay(d));
+    const bar = el('div', 'pl-rtb', '<b>' + esc(pc.L.name) + '</b><span>' + fmt(pc.s) + ' - ' + fmt(pc.e) + '</span><em>' + plLen(pc.mins) + '</em>');
+    c.appendChild(bar);
+    c.dataset.tip = '<b>' + esc(pc.L.name) + '</b>: click for its blocks, drag to move them all on ' + esc(plDay(d)) + ', drag a block\'s bottom edge to change its length';
     plRoutineDrag(c, pc, ppm, d);
     tr.appendChild(c);
+    clusters.push({ c, bar, segs });
   });
   if (d === todayKey()) {
     const n = nowMin();
     if (n >= s0 && n <= s1) { const ln = el('div', 'pl-now'); ln.style.top = y(n) + 'px'; g.appendChild(ln); }
   }
   body.appendChild(g);
+  /* a block name shows only where it fits whole; the bar's height pushes the first ones down */
+  clusters.forEach(({ bar, segs }) => {
+    const bh = bar.offsetHeight;
+    segs.querySelectorAll('.pl-seg').forEach(sg => {
+      const lab = sg.firstChild, top = parseFloat(sg.style.top) || 0, pad = Math.max(0, bh - top);
+      lab.style.paddingTop = pad + 'px';
+      if (lab.scrollHeight > sg.clientHeight + 1 || lab.firstChild.scrollWidth > lab.firstChild.clientWidth + 1) lab.classList.add('hide');
+    });
+  });
   const open = D.rts.find(r => r.L.id === PL.open);
   if (open) plPop(body, open, d, D, y);
 }
@@ -3141,9 +3339,11 @@ function plPop(body, r, d, D, y) {
   r.blocks.forEach(b => {
     const it = b.it;
     const done = withVariant(D.vid, () => isDoneOn(it, col, r.L));
-    const flags = [it.pri ? 'P' + it.pri : '', atOf(it, d) ? 'at ' + fmt(hm2min(atOf(it, d))) : '', bShift(it, d) ? 'this date' : '', it.ongoing ? 'alongside' : '']
+    const bs = bShift(it, d) || {};
+    const flags = [it.pri ? 'P' + it.pri : '', atOf(it, d) ? 'at ' + fmt(hm2min(atOf(it, d))) : '', bs.at || bs.on || bs.dur ? 'this date' : '', it.ongoing ? 'alongside' : '']
       .filter(Boolean).join(' · ');
     const row = el('div', 'pl-br' + (b.aim ? ' q' : '') + (done ? ' done' : ''));
+    row.style.setProperty('--bc', it.color || 'var(--text-muted)');
     if (b.aim) row.style.setProperty('--q', b.aim.col);
     const ck = el('button', 'pl-box' + (done ? ' on' : '') + (col.isFuture ? ' fut' : ''));
     ck.setAttribute('aria-label', (done ? 'Untick ' : 'Tick ') + it.name);
@@ -3152,7 +3352,7 @@ function plPop(body, r, d, D, y) {
     row.appendChild(el('span', 'pl-bt', fmt(b.s)));
     row.appendChild(el('span', 'pl-bn', esc(it.name)));
     if (flags) row.appendChild(el('span', 'pl-bf', esc(flags)));
-    row.appendChild(el('span', 'pl-bl', plLen(it.dur)));
+    row.appendChild(el('span', 'pl-bl', plLen(b.e - b.s)));
     row.dataset.tip = 'Drag onto the day to move <b>' + esc(it.name) + '</b> alone, on ' + esc(plDay(d)) + ' only';
     plDragOnto(row, it.name, m => plMoveBlock(it, m, false), ck);
     p.appendChild(row);
@@ -3176,13 +3376,14 @@ function plPop(body, r, d, D, y) {
   p.style.top = Math.max(4, Math.min(cr.t, bh - p.offsetHeight - 4)) + 'px';
 }
 
-/* anything dragged onto the calendar lands at the minute under the pointer */
+/* anything dragged onto the calendar lands at the minute under the pointer;
+   a gold line on the calendar shows where, with the time */
 function plDragOnto(node, label, onDrop, ignore) {
   node.classList.add('pl-dr');
   node.addEventListener('pointerdown', ev => {
-    if (ev.button !== 0 || (ignore && ignore.contains(ev.target))) return;
+    if (ev.button !== 0 || (ignore && ignore.contains(ev.target)) || ev.target.closest('button,.pl-edge')) return;
     ev.stopPropagation();
-    let ghost = null;
+    let ghost = null, mark = null;
     const minute = (e) => {
       const body = $('#planv .pl-calb'); if (!body) return null;
       const b = body.getBoundingClientRect();
@@ -3191,15 +3392,24 @@ function plDragOnto(node, label, onDrop, ignore) {
       const m = s0 + (e.clientY - b.top - (+body.dataset.pad || 0)) / ppm;
       return Math.round(m / PL_SNAP) * PL_SNAP;
     };
+    const end = () => { if (ghost) ghost.remove(); if (mark) mark.remove(); ghost = mark = null; node.classList.remove('lifted'); };
     Mobile.drag(ev, {
-      start: () => { ghost = el('div', 'pl-ghost', esc(label) + '<span></span>'); document.body.appendChild(ghost); node.classList.add('lifted'); },
+      start: () => {
+        ghost = el('div', 'pl-ghost', esc(label) + '<span></span>'); document.body.appendChild(ghost); node.classList.add('lifted');
+        const body = $('#planv .pl-calb'); if (body) { mark = el('div', 'pl-drop', '<span></span>'); body.appendChild(mark); }
+      },
       move: e => {
         ghost.style.left = (e.clientX + 12) + 'px'; ghost.style.top = (e.clientY - 12) + 'px';
         const m = minute(e); ghost.querySelector('span').textContent = m == null ? 'drop on the day' : fmt(m);
         ghost.classList.toggle('ok', m != null);
+        if (mark) {
+          const body = mark.parentNode;
+          mark.style.display = m == null ? 'none' : '';
+          if (m != null) { mark.style.top = (+body.dataset.pad + (m - +body.dataset.s0) * +body.dataset.ppm) + 'px'; mark.firstChild.textContent = fmt(m); }
+        }
       },
-      drop: e => { const m = minute(e); ghost.remove(); node.classList.remove('lifted'); if (m == null) return; onDrop(((m % 1440) + 1440) % 1440); },
-      cancel: () => { if (ghost) ghost.remove(); node.classList.remove('lifted'); },
+      drop: e => { const m = minute(e); end(); if (m == null) return; onDrop(((m % 1440) + 1440) % 1440); },
+      cancel: end,
     });
   });
 }
@@ -4969,7 +5179,7 @@ function rhBadge() {
   const b = $('#vWeek'); if (!b) return;
   const log = rhLog(), today = todayKey();
   const n = rhythms('every').filter(r => { const s = everyState(r, log[rhTick(r)] || [], today, chFrom()).st; return s === 'owed' || s === 'due'; }).length;
-  b.innerHTML = 'Schedule' + (n ? '<span class="vbadge">' + n + '</span>' : '');
+  b.innerHTML = 'Week' + (n ? '<span class="vbadge">' + n + '</span>' : '');
 }
 
 function rhMenu(r, x, y) {

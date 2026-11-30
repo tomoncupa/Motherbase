@@ -120,3 +120,17 @@ Tom: plan tomorrow the night before on one page, not Alice's list at 11am. His s
 - **Google Calendar** (read only): `Cloud.calConnect` in `shared/cloud.js` asks Google again with `calendar.readonly` (a new consent screen the first time); the token lasts about an hour on the device, then the button returns. Normal sign-in asks for nothing new. Needs the Google Calendar API enabled on the Firebase project.
 - **Log:** the day before the planned date, arrows step. One line: LOG's `day.note`, else BLOCK's "x of y blocks done". Then that day's bullets (open todos left out).
 - Tested in headless Chromium with a seeded demo at 1920x1080 and 3840x1080, real mouse: open a routine, drag a block alone, drag a routine, drop a quest, drop an untimed routine; nothing overflowing or scrolling. Not tested: the real Google fetch (needs his account; drawn with fake events), and Tom's own data.
+
+## 1.0.39, 2026-11-30: PLAN from Tom's first use
+
+Tom on his real data: glitches, show what is in the blocks, tab order, movable dividers, every bullet time, tick and reschedule quests, drag them in, resize blocks, more colour, a better Not planned yet. Rules that stand:
+
+- **Tabs read Day, Plan, Flow, Week, Summary.** Week is the old Schedule tab (`#vWeek`); only its label changed.
+- **Dividers move.** Three columns and the two stacked panes each side drag; `block.planSplit` `{c: [fractions], m, r}` (px heights of This plan and Quests to do, 0 is the default). Double-click a divider puts it back.
+- **Blocks show inside their routine** in their own colour, named with their length where the name fits whole, else not at all (the tooltip has it). A main quest's block keeps its colour, stronger, with a wider stripe. A routine's border and bar take the colour most of its blocks wear. The bar wraps rather than spills.
+- **A block's bottom edge drags its length, for that date only**: `shift` `b|<id>` gains `{dur}`, read by `durOf` in `schedule()`, so the Day, Alice and the published plan see it. A timed quest's bottom edge sets its `by`.
+- **Quests:** the box ticks (`Journal.tick`, Undo), the time opens a menu (set or clear a time, then QUESTS's own Move to tomorrow, Move to a day, Link, Cancel); right-click any quest opens the same. Rows drag onto the day; a gold line with the time shows where it lands. Colour is the main quest's, else its QUESTS project's.
+- **Timed quests take the whole right half** when no Google events are read, and grow to hold their words.
+- **Not planned yet** is one list of chips as wide as their words, packed in rows.
+- **Log times:** typed, else when ticked, else when written (muted, `Journal.timeText`).
+- Tested: headless Chromium on the demo at 1920, real mouse: drop a quest (9:25am), resize a block (3 to 18 min), tick, the menu, both dividers. Review 238/238 Chromium, 254/254 WebKit.
