@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.144, 2026-11-30">
+<meta name="mb-version" content="1.0.145, 2026-11-30">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -204,6 +204,10 @@ nav button.dropinto{box-shadow:inset 2px 0 0 var(--acc)}
 @media (hover:hover) and (pointer:fine){ .hbtn:hover{border-color:var(--acc);color:var(--acc)} }
 .hbtn.warn{border-color:color-mix(in srgb,var(--warn) 45%,var(--line));color:var(--warn)}
 .hbtn .sm{display:none}
+/* the board button: a word, no box, until a board is picked by hand */
+.hbtn.quiet{border-color:transparent;background:none;padding:0 var(--s-2,8px)}
+.hbtn.quiet.picked{color:var(--txt)}
+@media (max-width:820px){ #btnBoard{display:none !important} }
 
 /* ── the bottom tab bar ──
    The top dock is six small targets in a row, which is fine with a mouse and
@@ -909,6 +913,7 @@ kbd{font-family:var(--f1);font-size:var(--f-1);border:1px solid var(--line2);bor
     <nav id="nav"></nav>
     <div class="spacer"></div>
     <div class="clock"><b id="cDate">—</b><span id="cSub">—</span></div>
+    <button class="hbtn quiet mb-press mb-tap" id="btnBoard" aria-haspopup="menu"></button>
     <button class="hbtn mb-press mb-tap" id="btnWidget" title="Add a widget to the home screen"><span class="lg">+ WIDGET</span><span class="sm" id="wIco"></span></button>
     <button class="hbtn mb-press mb-tap" id="btnData" title="Backup, restore and export your data"><span class="lg">DATA</span><span class="sm" data-icon="backup" data-icon-size="16"></span></button>
   </header>
@@ -1259,6 +1264,7 @@ function go(id) {
   view = id;
   location.hash = id === 'home' ? '' : id;
   $('#btnWidget').style.display = id === 'home' ? '' : 'none';
+  $('#btnBoard').style.display = id === 'home' ? '' : 'none';
   if (a.file) frameFor(id);
   Object.keys(frames).forEach(k => frames[k].classList.toggle('hide', k !== id));
   $('#home').style.display = id === 'home' ? '' : 'none';
@@ -4697,7 +4703,8 @@ const WIDGETS = {
           if (i < 0) return;
           const gone = layout.splice(i, 1)[0];
           saveLayout(); drawHome();
-          UI.undo('<b>NEW CHAPTER</b> card removed', () => { layout.splice(i, 0, gone); saveLayout(); drawHome(); });
+          const ub = BOARD;
+          UI.undo('<b>NEW CHAPTER</b> card removed', () => onBoard(ub, () => { layout.splice(i, 0, gone); saveLayout(); drawHome(); }));
         }, 0);
         return;
       }
@@ -6710,8 +6717,30 @@ const WIDE_AT = 2880;
    phone still stacks. */
 const TAB_BELOW = 1440;
 const BOARD_LETTER = { wide: 'W', tab: 'T' };
-const boardFor = () => matchMedia('(max-width:820px)').matches ? 'std'
-  : innerWidth >= WIDE_AT ? 'wide' : innerWidth < TAB_BELOW ? 'tab' : 'std';
+/* ── a board picked by hand (2026-11-30) ──
+   Tom: "a small discrete button that would let me swap between my layout
+   sizes". The board button in the header picks Small, 1920 or Wide for
+   this device whatever the window, or Follow the window, the old rule. It
+   is a fact about this screen, not his data: synced, picking Small on the
+   laptop would put the Small board on the 3840 screen too, so it stays in
+   this device's localStorage, beside the backup date. A phone still stacks
+   the 1920 board and has no button.
+   ROOM's wallpaper frames one card at a time in a small frame, so a frame
+   wears the board for the whole screen it sits on, never the frame's own
+   width, or every wallpaper card would come off the Small board. */
+const BOARDS = ['tab', 'std', 'wide'];
+const BOARD_NAME = { tab: 'Small', std: '1920', wide: 'Wide' };
+const PICK_KEY = 'lifeos_board_pick';
+let boardPick = '';
+try { boardPick = localStorage.getItem(PICK_KEY) || ''; } catch (e) {}
+if (BOARDS.indexOf(boardPick) < 0) boardPick = '';
+const PHONE = () => matchMedia('(max-width:820px)').matches;
+const FRAMED_CARD = !!new URLSearchParams(location.search).get('widget');
+const autoBoard = () => {
+  const w = FRAMED_CARD ? (screen.width || innerWidth) : innerWidth;
+  return w >= WIDE_AT ? 'wide' : w < TAB_BELOW ? 'tab' : 'std';
+};
+const boardFor = () => FRAMED_CARD ? autoBoard() : PHONE() ? 'std' : boardPick || autoBoard();
 /* units across a window at full size: a unit is 67px and a 12px gap */
 const fitUnits = () => Math.max(4, Math.floor((innerWidth - 16) / 79));
 /* a card's width on a board it has no spot on yet: as many cards to a row
@@ -6761,15 +6790,6 @@ function toWork(list, b) {
     return setSpot(o, e[k] || (b === 'wide' ? spotOf(e) : { w: shareRow(e.w), h: e.h, hs: e.hs }));
   });
 }
-function toStore(list, b) {
-  const k = BOARD_LETTER[b]; if (!k) return list;
-  return list.map(e => {
-    const o = Object.assign({}, e); delete o.S;
-    o[k] = spotOf(e);
-    /* a card added on another board finds its own spot on the 1920 one */
-    return setSpot(o, e.S || { w: Math.min(e.w, 12 * U), h: e.h });
-  });
-}
 /* ── Reset is this screen's board only (2026-11-30) ──
    Tom: "when I reset the widget main menu, I don't want it to affect my
    other aspect ratio mode." Reset used to put the factory list back as the
@@ -6781,6 +6801,7 @@ function toStore(list, b) {
    `S`, `W` and `T`, are left exactly as they were. */
 function resetBoard() {
   const fac = toHalf(defaultLayout()), used = {};
+  const place = s => BOARD === 'tab' ? { w: shareRow(s.w), h: s.h } : s;
   layout.forEach(c => {
     const i = fac.findIndex((f, n) => !used[n] && f.t === c.t);
     let s;
@@ -6788,17 +6809,35 @@ function resetBoard() {
     else s = { w: c.w, h: c.h };
     /* the small board has no factory spots: cards at their 1920 size, cut
        to the window and packed in order, as it starts before he arranges it */
-    if (BOARD === 'tab') s = { w: shareRow(s.w), h: s.h };
-    setSpot(c, s);
+    setSpot(c, place(s));
+  });
+  /* each board has its own cards since 2026-11-30, so a starting widget
+     taken off this board comes back on it, at its starting spot; widgets
+     he added stay, placed after */
+  fac.forEach((f, n) => {
+    if (used[n] || !known(f)) return;
+    const c = ownSpots(f); delete c.hs;
+    layout.push(setSpot(c, place(spotOf(c))));
   });
 }
-/* the window crossed 2880px: put this board's spots away, take the other's */
+/* the board button says which board is on screen; a board picked by hand
+   reads brighter, and its title says so */
+function drawBoardBtn() {
+  const n = document.getElementById('btnBoard'); if (!n) return;
+  n.textContent = BOARD_NAME[BOARD].toUpperCase();
+  n.classList.toggle('picked', !!boardPick);
+  n.title = (boardPick ? BOARD_NAME[BOARD] + ' board, picked by hand' : BOARD_NAME[BOARD] + ' board, following the window') + '. Press to pick another';
+  n.setAttribute('aria-label', n.title);
+}
+/* the window crossed 1440 or 2880px, or a board was picked: take that board */
 function useBoard() {
   const b = boardFor();
   if (b === BOARD) return;
-  layout = toWork(toStore(layout, BOARD), b);
   BOARD = b;
+  layout = loadBoard(b);
+  layoutSeen = seenKey();
   effH.length = 0;
+  drawBoardBtn();
 }
 /* A widget for an app this build does not carry is not offered and not
    drawn: the client build drops ELEMENT, and DRINKS goes with it. */
@@ -6829,40 +6868,77 @@ function retire(list) {
    first time the board was changed on the old copy. */
 const known = c => !!(c && WIDGETS[c.t] && widgetHere(WIDGETS[c.t]));
 const takeLayout = list => { const r = retire(list); layoutHeld = r.filter(c => !known(c)); return r.filter(known); };
-layout = readLayout();
-if (!layout && !chosenEmpty()) {
-  try { layout = JSON.parse(localStorage.getItem(LKEY)); } catch (e) {}
-  layout = Array.isArray(layout) && layout.length ? toHalf(splitOld(layout)) : toHalf(defaultLayout());
+/* ── every board its own widgets (2026-11-30) ──
+   Tom: "I also want it possible for each layout to have completely
+   different widgets with their custom settings unique to each as well."
+   Until then a card existed once, with its settings, and each board kept
+   only where it sat (`W` and `T` above). Now each board is a row of its
+   own, `lifeos.board.tab`, `.std` and `.wide`: `{cards, at}`, every card
+   with its spot in x, y, w and h and its own settings, so a card added,
+   removed or changed on one board is never seen on another. `at` is there
+   so an emptied board still has a row: live sync keeps no empty list, and
+   a row with no `cards` reads as a board emptied on purpose.
+   A board with no row yet is the shared board as it stood, worked out the
+   old way (`toWork`) every time it is read; it is saved as its own only
+   when he changes it. `lifeos.layout2` is never written again, so the boards
+   he has not touched keep starting from exactly what he had. Nothing is
+   moved or deleted on open. */
+const BOARD_ROW = b => 'board.' + b;
+function readBoard(b) {
+  let s = null; try { s = Rec.setting('lifeos', BOARD_ROW(b)); } catch (e) {}
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
+  return Array.isArray(s.cards) ? s.cards : [];
 }
-if (!Array.isArray(layout)) layout = [];
-layout = toWork(takeLayout(layout), BOARD);
+function sharedLayout() {
+  let l = readLayout();
+  if (!l && !chosenEmpty()) {
+    try { l = JSON.parse(localStorage.getItem(LKEY)); } catch (e) {}
+    l = Array.isArray(l) && l.length ? toHalf(splitOld(l)) : toHalf(defaultLayout());
+  }
+  return Array.isArray(l) ? l : [];
+}
+const ownSpots = c => { const o = Object.assign({}, c); delete o.W; delete o.T; delete o.S; return o; };
+function loadBoard(b) {
+  const own = readBoard(b);
+  if (own) return takeLayout(own.map(c => c && Object.assign({}, c)));
+  /* a copy, so nothing he changes here reaches the shared board in memory */
+  return toWork(takeLayout(sharedLayout()), b).map(ownSpots);
+}
+layout = loadBoard(BOARD);
 /* Written only when he changes something, never on open. A device opened
    before its synced rows arrive has only the factory layout, and saving that
    stamped it newer than his real one, so it replaced his arrangement on every
    device. Watched 2026-09-25: the Main Menu program saved the factory board
    at 12:44pm. Spots worked out on open live in memory until he acts. */
 let layoutSeen = '';
-const seenKey = s => JSON.stringify([s || null, chosenEmpty()]);
+const seenKey = () => { const own = readBoard(BOARD); return JSON.stringify(own ? [BOARD, own] : [BOARD, readLayout(), chosenEmpty()]); };
 const saveLayout = () => { try {
   keepReach();
-  const all = toStore(layout, BOARD).concat(layoutHeld);
-  /* the list first, then the flag, each only as it changes */
-  layoutSeen = JSON.stringify([all, !all.length]);
-  Rec.setting('lifeos', LAYOUT_KEY, all);
-  if (chosenEmpty() !== !all.length) Rec.setting('lifeos', 'layoutEmpty', all.length ? 0 : 1);
-  layoutSeen = seenKey(readLayout());
+  const all = layout.concat(layoutHeld);
+  Rec.setting('lifeos', BOARD_ROW(BOARD), { cards: all, at: Date.now() });
+  layoutSeen = seenKey();
 } catch (e) {} };
 /* the layout is a row, so another device's arrangement can land while this
    one is open; it is picked up then, not at the next reload */
 function reloadLayout() {
-  const s = readLayout();
-  const j = seenKey(s);
+  const j = seenKey();
   if (j === layoutSeen) return;
   layoutSeen = j;
-  if (Array.isArray(s) && s.length) layout = toWork(takeLayout(s), BOARD);
-  else if (chosenEmpty()) { layout = []; layoutHeld = []; }
+  layout = loadBoard(BOARD);
 }
-try { layoutSeen = seenKey(readLayout()); } catch (e) {}
+try { layoutSeen = seenKey(); } catch (e) {}
+/* An Undo made on one board and pressed after the screen has moved to
+   another (a resize, the board button, Ctrl+Z long after) is done on the
+   board it was made on, then the board on screen is read back: it used to
+   splice a card from one board into the other. */
+function onBoard(b, fn) {
+  if (b === BOARD) return fn();
+  BOARD = b; layout = loadBoard(b); drawnReach = 0;
+  fn();
+  /* fn draws, and the draw put the board for this screen back; if it did
+     not draw, put it back here */
+  if (BOARD === b && boardFor() !== b) { BOARD = boardFor(); layout = loadBoard(BOARD); layoutSeen = seenKey(); drawHome(); }
+}
 
 /* Is there a real pointer? Everything that can only be done by dragging with
    a mouse is gated on this. */
@@ -8060,7 +8136,8 @@ function drawHome() {
       const gone = layout.splice(i, 1)[0];
       saveLayout(); drawHome();
       Mobile.haptic('warn');
-      UI.undo('<b>' + esc(W.nm) + '</b> removed', () => { layout.splice(i, 0, gone); saveLayout(); drawHome(); });
+      const ub = BOARD;
+      UI.undo('<b>' + esc(W.nm) + '</b> removed', () => onBoard(ub, () => { layout.splice(i, 0, gone); saveLayout(); drawHome(); }));
     };
     head.appendChild(x);
     const dots = el('button', 'wdots mb-press mb-tap',
@@ -8204,10 +8281,11 @@ function fitBoard() {
   });
   const r = boardReach(); r[BOARD] = 0; Rec.setting('lifeos', 'boardReach2', r);
   drawnReach = 0; saveLayout(); drawHome(); saveLayout();
-  UI.undo('Board fitted to the screen', () => {
+  const ub = BOARD;
+  UI.undo('Board fitted to the screen', () => onBoard(ub, () => {
     layout.splice(0, layout.length, ...was); Rec.setting('lifeos', 'boardReach2', wasReach);
     drawnReach = 0; saveLayout(); drawHome();
-  });
+  }));
 }
 let COLS = 12, SCALE = 1;
 const CELL = { w: 146, h: 84 };
@@ -8832,7 +8910,7 @@ function widgetPicker(spot) {
       eb.onclick = () => { editing = !editing; closeModal(); drawHome(); };
       layoutRow(eb);
     }
-    const rb = optBtn(ico('undo', ''), 'Reset to the default layout', 'Puts the widgets on this screen back where they started');
+    const rb = optBtn(ico('undo', ''), 'Reset to the default layout', 'Puts the starting widgets back on the ' + BOARD_NAME[BOARD] + ' board, in their starting places; the other boards stay as they are');
     rb.onclick = () => {
       /* a fresh copy of the factory board: one made from the list itself
          was the list, so every move after it was written into the factory
@@ -8841,10 +8919,11 @@ function widgetPicker(spot) {
       resetBoard();
       const r = boardReach(); r[BOARD] = 0; Rec.setting('lifeos', 'boardReach2', r);
       drawnReach = 0; saveLayout(); closeModal(); drawHome();
-      UI.undo('layout reset', () => {
+      const ub = BOARD;
+      UI.undo('layout reset', () => onBoard(ub, () => {
         layout = was; Rec.setting('lifeos', 'boardReach2', wasReach);
         drawnReach = 0; saveLayout(); drawHome();
-      });
+      }));
     };
     layoutRow(rb);
   };
@@ -9426,6 +9505,15 @@ function clock() {
 }
 $('#btnData').onclick = dataPanel;
 $('#btnWidget').onclick = () => widgetPicker();
+$('#btnBoard').onclick = ev => {
+  const r = ev.currentTarget.getBoundingClientRect();
+  const pick = b => { boardPick = b; try { if (b) localStorage.setItem(PICK_KEY, b); else localStorage.removeItem(PICK_KEY); } catch (e) {} drawHome(); drawBoardBtn(); };
+  UI.menu(r.left, r.bottom + 4, [
+    { label: 'Follow the window (' + BOARD_NAME[autoBoard()] + ')', check: !boardPick, fn: () => pick('') },
+    '-',
+  ].concat(BOARDS.map(b => ({ label: BOARD_NAME[b] + ' board', check: boardPick === b, fn: () => pick(b) }))), { title: 'Board' });
+};
+drawBoardBtn();
 $('#fileIn').onchange = e => { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; };
 $('#xlsxIn').onchange = e => { if (e.target.files[0]) importSheet(e.target.files[0]); e.target.value = ''; };
 window.addEventListener('keydown', e => {
