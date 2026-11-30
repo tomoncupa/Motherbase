@@ -852,3 +852,15 @@ Tom: "put the block I'm currently on the top layer, and then show me the next 2 
 ## 2026-11-30, HOME 1.0.143: one board drawn at open, not two
 
 `LifeOS.on` answers the moment it is called, and `LifeOS.ready`'s `go()` drew the board straight after, so every open built every card twice (about 0.9 s of work at a 4x CPU slowdown, measured on his backup). The first answer now only reads the layout (`homeBooted`); `go()` draws it.
+
+## 2026-11-30, HOME 1.0.145: every board its own widgets, and a board button
+
+Tom: "a small discrete button that would let me swap between my layout sizes", and "each layout to have completely different widgets with their custom settings unique to each".
+- **Each board is a row**: `lifeos.board.tab`, `.std`, `.wide`, each `{cards, at}`, every card with its spot in x, y, w, h and its own settings. A card added, removed or changed on one board is never seen on another. `at` keeps an emptied board's row alive (live sync keeps no empty list); a row with no `cards` is a board emptied on purpose.
+- **Migration is lazy and writes nothing**: a board with no row is worked out from `lifeos.layout2` the old way (`toWork`, `W`/`T` spots, letters stripped) each time it is read, and saved as its own on his first change to it. `layout2` is never written again, so untouched boards start from exactly what he had.
+- **The board button** (`#btnBoard`, left of + WIDGET): the board's name as a quiet word (SMALL, 1920, WIDE), brighter when picked by hand. Its menu: Follow the window (the old width rule, naming the board it gives), Small, 1920, Wide. The pick is per device in localStorage `lifeos_board_pick`, not a setting: synced, Small picked on a laptop would land on the 3840 screen. Hidden on a phone, which still stacks the 1920 board.
+- **ROOM's framed cards** (`?widget=`) wear the board for the frame's whole screen (`screen.width`), never the frame's width, which would always be Small.
+- **Undo goes to the board it was made on** (`onBoard`): a remove undone after a switch or resize puts the card back on its own board and leaves the one on screen alone.
+- **Reset** on a board also brings back any starting widget taken off that board; cards he added stay, placed after.
+- Shared on purpose: what a card shows from his data (a sticky note's text, LIFE's birth year, alarms) is data, not a card setting, so it reads the same on every board.
+[TESTED] headless Chromium, a seeded shared board with `W` and `T` spots: 29 of 29 (nothing written on open, wide card on its `W` spot, a setting changed on WIDE stays off 1920, remove on WIDE then Ctrl+Z on 1920 restored WIDE only, pick kept over reload, auto at 3000/1920/1200, emptied Small stays empty, phone has no button, no page errors); `_review.html` 238/238 at 1280 and 254/254 at 390. [UNTESTED] WebKit (no WebKit in the cloud session), his real board, ROOM's wallpaper.
