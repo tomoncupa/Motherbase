@@ -348,6 +348,9 @@ Tom: "How can we optimize speak to minimize Claude usage?" Every Claude job used
 
 - A device-only row type: one `Rec` would keep and back up but live sync
   would never send. SPEAK pads `tclip` past 64KB to get that today.
+  Part done 2026-11-30 (SPEAK 1.0.57): `tclip` and `smodel` are kept out of
+  every other app's open (`records.js`, LAZY 2); SPEAK declares them. The
+  padding still keeps them off live sync.
 
 ## The widget, added 2026-11-10
 
