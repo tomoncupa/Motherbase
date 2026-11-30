@@ -591,6 +591,7 @@ and 2.05 s once TRAIN had opened once; TRAIN's first paint 0.87 s to 0.47 s.
   once (`IO.loadCloud`). `import.js` is fetched by the home screen only when
   a spreadsheet is brought in. The home screen asks for one app's file (a
   HEAD) when that app's frame is first made, not all fifteen on every open.
+- **ROOM's sync frame signs in from OUTER HEAVEN** (cloud.js 0.2.14, 2026-11-30, Tom: "It should not be a separate process"): the `?sync=1` frame (LEAD, never top) takes `{mbHandoff: user}` from its parent at http://127.0.0.1:8777 or localhost:8777, for this Firebase project only, never over a signed-in frame or another account, through the second copy (`mb.signin`). `boot()` now asks for LEAD, not the top document: until then the wallpaper's sync frame never connected on its own.
 - **SPEAK's recordings are kept out too, device only** (2026-11-30): `tclip`
   and `smodel` are LAZY 2 in `records.js`. They were 45 of the PC store's
   58 MB and every app parsed them on every open (123 MB a desktop program;
