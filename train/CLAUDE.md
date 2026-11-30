@@ -239,6 +239,11 @@ block, and TRAIN is not in `Chapter.APPS`.
 - A name locks nothing, a copy carries it, and **a number on its end is
   dropped when matching** (`TRAIN.nameKey`: Back 1, Back 2 and Back are one
   session).
+- **A copied name gets the next number in its block** (`TRAIN.seriesName`,
+  1.0.99, Tom 2026-11-30: "Always put a number in sequence for the copied
+  movements"): Legs copied is Legs N, N the days of that name in this
+  training block counting this one; a new block starts at 1, no block counts
+  all of them. A name already on the day stays.
 - **Each exercise is measured against** a day he picked (Compare With A
   Day), else **the last time that exercise was done, whatever the session
   was called** (1.0.80, Tom 2026-10-24: "Most recent wins"). A same name or
