@@ -1,0 +1,729 @@
+{
+ "widgets": [
+  {
+   "id": "today",
+   "summary": "The day's blocks and bullets in time order under a NOW/NEXT band and a ring. Ticking works, but entries and events count as unfinished work, so the day can never read as done. The tick circles are close to invisible.",
+   "defects": [
+    {
+     "title": "Entries and events count as undone, so the day can never be finished",
+     "detail": "todayItems() puts entries, events and ideas in the list with done:false and tick:null. The ring, the 'N / M done' line, nowNext() and the missed count all use the whole list, so a row that cannot be ticked stays open forever. With one event and one entry on the day and every block and todo ticked, the band still says STILL TO DO, 1 BEHIND, Physio appointment, the ring sits at 71%, and the tidy button offers '1 missed \u00b7 move down'. 'Everything on today is ticked' cannot appear on any day with a journal line.",
+     "evidence": "probe3.py on the demo: every .chk clicked until none were left open. Result: sub '5 / 7 done', ring '71%', band 'STILL TO DO 1 BEHIND 8:00am Physio appointment', tidy '1 missed \u00b7 move down', the event's time drawn as late. Screenshot r2/p3-today-allticked-1920.png.",
+     "where": "index.html 1901-1906 (sub), 1912-1915, 1920 (nowNext call), 1951-1952 (ring), 1981 (isMissed), 1996 (late)",
+     "fix": "Count only the rows that can be ticked. sub: `sub: () => { const it = todayItems().filter(x => x.tick); if (!it.length) return 'nothing scheduled'; return it.filter(x => x.done).length + ' / ' + it.length + ' done'; },`. In draw, after `const items = todayItems();` add `const tasks = items.filter(x => x.tick);` and change line 1915 to `const done = tasks.filter(x => x.done).length;`. Line 1920: `const nn = nowNext(tasks);`. Ring: `ring(tasks.length ? done / tasks.length : 0, tasks.length ? Math.round(done / tasks.length * 100) + '%' : '\u2014', '')`. Line 1981: `const isMissed = x => !!x.tick && !x.done && x.at != null && x.at + (x.dur || 0) < clock;`. Line 1996: `const late = isMissed(x);`.",
+     "objective": true,
+     "severity": "high"
+    },
+    {
+     "title": "Tick circles are almost invisible on their rows",
+     "detail": ".chk draws a 2px ring in --line2, about the same colour as the plate behind it. A ring you cannot see is a control you cannot find, and here it is the main control. The same .chk is used by EVERY & ANYTIME.",
+     "evidence": "Pixel read of the ring edge against the plate inside it: 1.07:1 (needs 3:1 for a control). The same probe with --dim2 measured 3.73:1, and with --dim 6.89:1. Visible in r2/p-today-plan-1920.png: the circles barely show.",
+     "where": "index.html line 430, `.chk{... border:2px solid var(--line2) ...}`",
+     "fix": "`.chk{width:26px;height:26px;flex:0 0 auto;border:2px solid var(--dim2);border-radius:50%;` (only the border token changes). The hover (`var(--acc)`) and `.chk.on` stay as they are.",
+     "objective": true,
+     "severity": "high"
+    },
+    {
+     "title": "0m PLANNED and 0m LEFT shown when BLOCK has published no plan",
+     "detail": "The two stats add up BLOCK's blocks only. On a day with todos but no published plan, both read 0m. That 0 means 'no plan', not 'nothing planned'.",
+     "evidence": "Harness desktop and phone on the demo, no plan today: card text 'TODAY 0 / 5 done ... 0m PLANNED 0m LEFT'. The empty-store run shows the same two zeros.",
+     "where": "index.html 1953-1958",
+     "fix": "Draw the stats only when there are blocks: `if (blocks.length) { const st = el('div', 'stats'); const mins = ...; const left = ...; st.appendChild(...PLANNED...); st.appendChild(...LEFT...); rw.appendChild(st); } body.appendChild(rw);`",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Rows with no tick break the time column",
+     "detail": "A block or todo row starts with a 26px circle, but an entry or event row starts with nothing. Its time and name start 36px further left than every other row, so the times stop lining up. The row also doesn't say what kind of line it is.",
+     "evidence": "probe.py geometry: on tickable rows .t starts at x=46 and the name at x=116. On the event row ('4:00pm Physio appointment') .t starts at x=10 and the name at x=80. Visible in r2/p-today-plan-1920.png.",
+     "where": "index.html 2013-2023 (the `if (x.tick)` block); CSS after line 439",
+     "fix": "Add an else to `if (x.tick) {...}`: `else r.insertBefore(el('span', 'kmark', Journal.markHTML(x.kind)), r.firstChild);`. CSS after line 439: `.row .kmark{flex:0 0 auto;width:26px;display:flex;align-items:center;justify-content:center;color:var(--dim)}`. 26px matches .chk's width on line 430, so both columns line up.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "An empty 70px time column when nothing has a time",
+     "detail": ".t keeps a 60px minimum width (plus 8px padding) on every row, even when no row in the list has a time. On a day of untimed todos, this leaves a gap between the circle and the words.",
+     "evidence": "r2/desk/today-1920.png and phone/today-390.png: circle at x\u224820-50, words start at x\u2248130, nothing between. probe.py: the untimed row's .t is 60x0 at x=46.",
+     "where": "index.html line 2003, inside `shown.forEach`",
+     "fix": "Before `shown.forEach(` add `const anyAt = shown.some(x => x.at != null);`. Change line 2003 to `if (anyAt) r.appendChild(el('div', 't', x.at == null ? '' : MIN2(x.at)));`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Labels under 12px, set in raw px",
+     "detail": "The ring's 'TODAY' (9px) repeats the card title. PLANNED and LEFT are 10px, the band's NOW/NEXT label is 10px and row times are 11px. The newer widgets (LOCKED IN, the desk tools, BODY HEATMAP rows) use var(--f-1), 12px, for the same kind of micro label. Hard constraint 9 forbids raw sizes.",
+     "evidence": "Harness: 'tiny text 9px: i \"TODAY\"' on desktop, phone and empty. CSS lines 376 (11px), 406 (10px), 445 (9px), 493 (10px).",
+     "where": "index.html 376 `.row .t`, 406 `.nowband .nlab`, 445 `.ring .num i`, 493 `.stat span`; ring call at 1952",
+     "fix": "Pass '' as the ring's small label (see the first TODAY fix), which drops the duplicate word. Then: line 376 `font-size:var(--f-1)` in place of 11px; line 406 `font-size:var(--f-1)` in place of 10px; line 445 `font-size:var(--f-1)` in place of 9px; line 493 `font-size:var(--f-1)` in place of 10px.",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Empty state is an instruction and prints a raw ISO date",
+     "detail": "With nothing on today, the card shows the ring at '\u2014', the two 0m stats and 'Open BLOCK for a routine, or write a line in STATUS.'. The stale-plan line prints the date as '2026-10-05', while UPCOMING writes dates as 'Thu, Oct 8'. The inline BLOCK and STATUS links are 16px tall targets.",
+     "evidence": "Empty-store harness: 'TODAY nothing scheduled \u2014 TODAY 0m PLANNED 0m LEFT Open BLOCK for a routine, or write a line in STATUS.', 'target 37x16: span.link \"BLOCK\"'. Code line 1962 `esc(t.date)`.",
+     "where": "index.html 1960-1966",
+     "fix": "`body.appendChild(el('div', 'empty', (t && t.date !== today ? 'Last plan: <b>' + esc(Day.label(t.date)) + '</b>. ' : '') + 'Nothing on today.'));` The stats are already gone by the 0m fix. If the links stay, give each span the class `link mb-tap` so it gets a 44px hit area.",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Give each todo in TODAY its project tag, the way TODO shows HOME or COACHING?",
+    "Leave entries and ideas out of TODAY, so it only lists things to do?",
+    "Once everything is ticked, show tomorrow's first block at the bottom?",
+    "Drop the ring and keep the '5 / 13 done' line, so the list gets more room?"
+   ]
+  },
+  {
+   "id": "todo",
+   "summary": "Open todos, oldest first, each with its source and age, tickable. The rows are 64px tall with the words sitting above the mark. Most rows show the past-day arrow instead of a tick box, and brief todos are labelled STATUS.",
+   "defects": [
+    {
+     "title": "Rows are 64px tall and the words sit above the mark",
+     "detail": "The home screen gives each bullet's .k a 44x44 box plus a 2px top margin and aligns the row to the top. Every bullet row grows to 64px, with the words at the top and the mark 13px lower. TODAY's rows are 44px, so siblings differ. journal.js already gives .k a 44px hit area through ::after, so the big box adds nothing. The same rule draws UPCOMING, BRIEF, IDEAS and EVENTS.",
+     "evidence": "probe2.py at 1920: rowH 64, mark middle 33px, words middle 20px. The fix CSS injected gives rowH 44, both at 22px, and the ::after hit area still measures 44x44. TODO at 4x4 then shows 5 rows instead of 4, UPCOMING 3 instead of 2, IDEAS and EVENTS 4 instead of 3. Phone card heights drop: TODO 461 to 341px, UPCOMING 832 to 692, IDEAS 530 to 390, EVENTS 668 to 488.",
+     "where": "index.html 381-384, `.row.mb-bullet` and `.row.mb-bullet .k`",
+     "fix": "`.row.mb-bullet{align-items:center}` and `.row.mb-bullet .k{flex:0 0 auto;background:none;border:0;padding:0;width:var(--s-5);height:var(--s-5);display:flex;align-items:center;justify-content:center;color:var(--dim);cursor:pointer}`. This removes min-width, min-height and margin-top.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Open todos show the past-day arrow, not a tick box",
+     "detail": "TODO calls bulletRow(x, today), and bulletRow draws '>' whenever that day differs from the day the todo was written. Every carried todo gets the arrow, while one written today gets a box, so one list shows two marks for the same thing. Tom's rule in journal.js is that '>' is only for a todo seen on a day that has gone. STATUS draws today's carried todos with a box (status/index.html 4326: `d !== Day.today()`). UPCOMING already passes x.date for this reason, and TODAY shows the same todos with a circle.",
+     "evidence": "probe.py: 'Renew gym insurance', 'Pay the electricity bill' and three more draw '>', and 'Reply to Bea' draws a box (r2/p2-todo-fix-390.png). HOME.md 1.0.16's claim that the arrow is STATUS's rule is out of date.",
+     "where": "index.html 2867-2875",
+     "fix": "Replace the loop body with `const age = todoFrom(x) ? daysBetween(todoFrom(x), LifeOS.day()) : 0; const from = todoSource(x); const r = tickRow(x, x.date); if (from) r.appendChild(el('span', 'tag', esc(from))); if (age > 0) r.appendChild(el('span', 'd', age + 'd')); wrap.appendChild(r);`. tickRow already wires the tick and the redraw, the same way UPCOMING does.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Todos made from the morning brief are labelled STATUS",
+     "detail": "QUESTS writes brief todos with src:'brief' (quest/index.html 876). TODO_SRC has no 'brief', so todoSource falls through to 'STATUS'. The tag is wrong, and it is the label added to explain where a todo came from.",
+     "evidence": "probe.py with a brief seeded: the TODO row reads 'Reply to Bea STATUS'.",
+     "where": "index.html line 1411, TODO_SRC",
+     "fix": "`const TODO_SRC = { wealth: 'WEALTH', arc: 'ARC', block: 'BLOCK', quest: 'QUESTS', log: 'LOG', brief: 'BRIEF' };`",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Source tags and ages are 9px and 10px, in raw px",
+     "detail": ".tag (HOME, COACHING) is 9px and .row .d ('3d') is 10px. Both are under the 12px floor, and LOCKED IN and the desk tools use var(--f-1) for the same kind of label. Shared by TODAY's lane tags and UPCOMING's tags.",
+     "evidence": "Harness: 'tiny text 9px: span.tag \"HOME\"' (desktop and phone), 'tiny text 9px: span.tag \"HEALTH\"' on UPCOMING. With both at var(--f-1), probe2 found no clipped text at 1920 or 390, rows still 44px (r2/p2-todo-fix-390.png).",
+     "where": "index.html line 387 `.row .d`, line 440 `.tag`",
+     "fix": "Line 387: `.row .d{font-size:var(--f-1);color:var(--dim2);font-family:var(--f1);letter-spacing:.06em;flex:0 0 auto}`. Line 440: `.tag{font-size:var(--f-1);font-family:var(--f1);letter-spacing:.1em;color:var(--dim2);border:1px solid var(--line);border-radius:var(--radius-sm,6px);padding:0 var(--s-1)}`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Stops at 12 rows with nothing saying there are more",
+     "detail": "The header says 'N open' for every open todo, but the list is cut at 12 with no line saying so. Past 12, the oldest todos are listed and the newest ones disappear.",
+     "evidence": "Code line 2867 `list.slice(0, 12)`; the sub on line 2858 counts openTodos().length.",
+     "where": "index.html after line 2875 (before `body.appendChild(wrap)`)",
+     "fix": "`if (list.length > 12) wrap.appendChild(el('div', 'empty', (list.length - 12) + ' more in QUESTS'));`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Empty state is an instruction with a 16px link",
+     "detail": "'Nothing open. Write one in STATUS.' is an instruction, not a bare fact, and repeats the header's 'nothing open'. It also sends him to STATUS while the card's title opens QUESTS. The link is a 42x16 target.",
+     "evidence": "Empty-store harness: 'TODO nothing open Nothing open. Write one in STATUS.', 'target 42x16: span.link \"STATUS\"'.",
+     "where": "index.html line 2863",
+     "fix": "`body.appendChild(el('div', 'empty', 'Nothing open.'));`",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Show an UNDO bar after a tick in TODO, since the ticked row leaves the list?",
+    "Let a tap on a todo's words open it in QUESTS?",
+    "Show a todo that is past its due day with its age in amber, the way TODAY marks a late block?",
+    "Put todos with no date in their own group at the bottom?"
+   ]
+  },
+  {
+   "id": "upcoming",
+   "summary": "Dated todos for the next 7, 14 or 30 days, grouped under day headings, tickable, with project tags. Show > 14 days works. Rows share TODO's 64px misalignment, so only two todos show at the default size.",
+   "defects": [
+    {
+     "title": "Only two todos fit at the default size because rows are 64px",
+     "detail": "Same cause as TODO: the 44px .k box makes each row 64px with the words above the box. At its default 4x4 the card shows 2 todos and a day heading, and on a phone it runs 832px for 7 todos. Fixed by the TODO row fix (lines 381-384), not a second change.",
+     "evidence": "probe2.py: UPCOMING rows shown at 4x4, 2 now and 3 with the fix; phone card 832 to 692px. Harness desktop: 'body content taller than card: 793 > 285'.",
+     "where": "index.html 381-384 (shared with TODO)",
+     "fix": "Apply the TODO fix: `.row.mb-bullet{align-items:center}` and `.row.mb-bullet .k{...width:var(--s-5);height:var(--s-5)...}` with min-width, min-height and margin-top removed.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Empty state is an instruction with a 16px link",
+     "detail": "'Nothing dated in the next 7 days. Give a todo a day in QUESTS.' tells him what to do instead of stating the fact. The QUESTS link is 44x16.",
+     "evidence": "Empty-store harness: text as quoted, 'target 44x16: span.link \"QUESTS\"'.",
+     "where": "index.html line 3392",
+     "fix": "`if (!L.length) { body.appendChild(el('div', 'empty', 'Nothing due in the next ' + ((cfg && cfg.days) || 7) + ' days.')); return; }`",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Call the first heading 'Tomorrow' instead of its date?",
+    "Show how many days away each heading is, such as 'in 3 days'?",
+    "Show each todo's time beside it when it has one?"
+   ]
+  },
+  {
+   "id": "projects",
+   "summary": "One row per QUESTS project, each in its colour, with the open count and the oldest todo's age. The numbers match the rows (15 open across 4, checked by hand). The rows do nothing when tapped.",
+   "defects": [
+    {
+     "title": "The # is coloured in a chart colour, used as a word colour",
+     "detail": "The '#' before each project name is painted var(--data-N). The root brief says a chart colour is a line colour, not a word colour: on a light theme Lego's yellow measured 1.04:1 as words. The row's plate already carries the project colour through --c, so the coloured glyph adds nothing.",
+     "evidence": "probe.py: the '#' spans carry style color var(--data-1) to var(--data-4); root CLAUDE.md Known traps, 'A chart colour is a line colour, not a word colour'.",
+     "where": "index.html line 3431",
+     "fix": "`r.innerHTML = '<span class=\"n\"># ' + esc(P[k].name || k) + '</span>' + ...` (drop `<span style=\"color:' + tint + '\">#</span>`; the plate keeps `--c` from line 3429).",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Empty state is an instruction with a 16px link",
+     "detail": "'No projects yet. A #tag on a todo in QUESTS makes one.' is a how-to, not a bare fact, and the QUESTS link is a 44x16 target.",
+     "evidence": "Empty-store harness: 'PROJECTS no project has anything open No projects yet. A #tag on a todo in QUESTS makes one.', 'target 44x16: span.link \"QUESTS\"'.",
+     "where": "index.html line 3424",
+     "fix": "`if (!keys.length) { body.appendChild(el('div', 'empty', 'No projects.')); return; }`",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Open QUESTS on that project when its row is tapped?",
+    "Show each project's next due todo under its name?",
+    "Show how many todos each project finished this week beside what is still open?"
+   ]
+  },
+  {
+   "id": "brief",
+   "summary": "The morning brief's headings, points and to-do items, with items ticked off as QUESTS todos. When there is no brief, a large default card holds one line.",
+   "defects": [
+    {
+     "title": "'TO DO' heading is in capitals while the brief's own headings are not",
+     "detail": "The brief's headings come from its text ('Today', 'Training') and draw in sentence case through .mb-group. The widget's own heading for the items is hard-coded 'TO DO', so one card shows two styles of heading.",
+     "evidence": "r2/p-brief-data-1920.png: 'Today', 'Training', then 'TO DO'.",
+     "where": "index.html line 3456",
+     "fix": "`body.appendChild(el('div', 'mb-group', 'To do'));`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Brief to-do rows are 64px with the words above the box",
+     "detail": "Same bullet row as TODO, same cause.",
+     "evidence": "probe.py brief rows: h 64, box middle 33px, words middle 20px. With the TODO fix: 44px, both at 22px.",
+     "where": "index.html 381-384 (shared with TODO)",
+     "fix": "Covered by the TODO row fix.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Empty card is mostly blank and its copy runs two sentences",
+     "detail": "At its default 5x5 (778x408) a day with no brief shows one line, 'No brief for today yet. It arrives from the PC in the morning.', and the header already says 'none today'.",
+     "evidence": "r2/desk/brief-1920.png: one line at the top of an empty 408px card.",
+     "where": "index.html line 3446",
+     "fix": "`if (!b) { body.appendChild(el('div', 'empty', 'No brief today.')); return; }`. See the suggestion about showing the last brief.",
+     "objective": false,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "When today's brief has not arrived, show the last one with its date instead of an empty card?",
+    "Let the brief's items be ticked here even before QUESTS has made them into todos?",
+    "Make a new BRIEF card shorter, 5 wide by 3 tall?"
+   ]
+  },
+  {
+   "id": "ideas",
+   "summary": "The 10 newest idea lines, each with a raw '10-04' date, a '!' mark and the time it was written. On a phone the words are cut off with an ellipsis.",
+   "defects": [
+    {
+     "title": "Ideas are cut off on a phone",
+     "detail": "Each row gives 60px plus padding to the date and 44px to the mark before the words start (x=134), and .tx never wraps. At 390 wide the idea gets 190px and ends in '...', which is the part he wants to read. Moving the date to the right end, as TODO places its age, and letting the words wrap makes every idea readable.",
+     "evidence": "Phone harness: 'text cut off: span.tx \"A 30 day walking challenge for\" 290>190' and three more; 'text outside card: i.at.wrote \"10:05am\"'. probe4.py with the fix below at 390: no row cut, rows 44 or 63px, date right-aligned, card 530 to 484px (r2/p4-ideas-wrap-390.png).",
+     "where": "index.html 1464-1474 (bulletList); CSS after line 386",
+     "fix": "In bulletList replace the forEach body with `const row = bulletRow(r, r.date); row.classList.add('wraps'); if (r.date) row.appendChild(el('span', 'd', esc(Day.short(r.date)))); wrap.appendChild(row);` (the `.t` insert is removed). CSS: `.row.mb-bullet.wraps .tx{white-space:normal}`. Needs the TODO row fix (lines 381-384) for the 44px rows.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Dates printed as '10-04'",
+     "detail": "The date is the ISO date with the year sliced off ('10-04'), which reads as 10 April or 4 October. UPCOMING writes 'Thu, Oct 8'.",
+     "evidence": "Harness desktop and phone: '10-04 ! A simple warm-up checklist', '09-28 ! ...'. Code line 1470 `String(r.date || '').slice(5)`. Day.short('2026-10-04') returns 'Oct 4'.",
+     "where": "index.html line 1470",
+     "fix": "Covered by the fix above (`Day.short(r.date)`). On its own: `row.insertBefore(el('span', 't', esc(r.date ? Day.short(r.date) : '')), row.firstChild);`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "The idea mark is a button that does nothing",
+     "detail": "bulletRow makes .k a focusable <button> labelled 'idea' for every kind, and it highlights on hover, but only a todo has a click handler. LOG draws a non-todo mark as an aria-hidden span (log/index.html 954).",
+     "evidence": "probe.py: IDEAS .k is a BUTTON, aria-label 'idea', onclick null.",
+     "where": "index.html 1455-1458 (bulletRow)",
+     "fix": "`const isTodo = p.kind === 'todo'; const k = el(isTodo ? 'button' : 'span', 'k'); if (isTodo) { k.type = 'button'; k.setAttribute('aria-label', p.done ? 'Untick' : 'Tick'); } else { k.setAttribute('aria-hidden', 'true'); k.style.cursor = 'default'; }`, then the existing `k.innerHTML = ...`. tickRow's `r.querySelector('.k').onclick` still works on todos.",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Empty state explains the syntax instead of stating the fact",
+     "detail": "'No ideas yet. They are the ! lines in STATUS.' is a lesson, not a bare fact.",
+     "evidence": "Empty-store harness: 'IDEAS 0 kept No ideas yet. They are the ! lines in STATUS.'",
+     "where": "index.html line 2883",
+     "fix": "`draw(body) { bulletList(body, 'idea', 'No ideas.'); },`",
+     "objective": false,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Drop the time each idea was written and keep only its day?",
+    "Show one older idea at the top each day, so old ones come back round?",
+    "Let a tap on an idea turn it into a todo?"
+   ]
+  },
+  {
+   "id": "events",
+   "summary": "The 10 newest event lines with a raw date and their times. The header says 'what happened' instead of a count, and on a phone the names and times are cut off.",
+   "defects": [
+    {
+     "title": "Event names and times are cut off on a phone",
+     "detail": "Same row as IDEAS: the date and mark take 134px, and .tx does not wrap, so at 390 wide 'Coffee with Marco 2:00pm - 3:00pm' ends in '...' and most times are lost.",
+     "evidence": "Phone harness: 'text cut off: span.tx \"Coffee with Marco\" 220>190', 'Call with the accountant' 259>190, 'Gym closed for repairs' 248>190, times outside the card. probe4.py with the IDEAS fix: no event row cut, card 668 to 563px.",
+     "where": "index.html 1464-1474 (bulletList, shared with IDEAS)",
+     "fix": "Covered by the IDEAS bulletList fix (date as a trailing `.d` with Day.short, `.row.mb-bullet.wraps .tx{white-space:normal}`).",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Header says 'what happened' instead of a count",
+     "detail": "Every sibling header gives a count ('7 kept', '5 open', '7 due in the next 7 days'). EVENTS always says 'what happened', even with nothing logged.",
+     "evidence": "Harness desktop, phone and empty: 'EVENTS what happened'.",
+     "where": "index.html line 2888",
+     "fix": "`sub: () => { const n = notesOfKind('event').length; return n ? n + ' logged' : 'none logged'; },`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Dates '09-30' and an empty state that explains the syntax",
+     "detail": "Same raw date as IDEAS. The empty text 'Nothing logged. They are the \u2013 lines in STATUS.' is a lesson, not a bare fact.",
+     "evidence": "Harness: '09-30 \u2013 Haircut'; empty run: 'Nothing logged. They are the \u2013 lines in STATUS.'",
+     "where": "index.html line 1470 (date, fixed with IDEAS), line 2889 (empty)",
+     "fix": "`draw(body) { bulletList(body, 'event', 'No events.'); },`",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Show events by week under a heading, the way UPCOMING groups by day?",
+    "Keep events dated after today out of EVENTS, so it only shows what happened?",
+    "Show how many events this month next to the title?"
+   ]
+  },
+  {
+   "id": "log",
+   "summary": "DAY LOG lists today's ticks as ruled lines (time, name, source app). It works, but the count in the header is too high, two time formats are mixed in one column, and the time and source text is 9 to 10px.",
+   "defects": [
+    {
+     "title": "Header count includes journal counters the list hides",
+     "detail": "The header counts every key in today's log, including STATUS's note-todo and note-entry counters. The list drops those on purpose (line 2188), so the header says more than the card shows.",
+     "evidence": "Seeded today with read.evening, training, note-at-call-dan, note-todo and note-entry. Header said '5 logged'; the list showed 3 lines (Read, Training, Call Dan). drive.py B_after.",
+     "where": "index.html line 2165 (sub) and 2187-2189 (draw)",
+     "fix": "Add a method to WIDGETS.log: `keys: () => Object.keys(LifeOS.dayLog()).filter(k => k.indexOf('note-') !== 0 || k.indexOf('note-at-') === 0),`. Then line 2165: `sub: () => { const n = WIDGETS.log.keys().length; return n ? n + ' logged' : 'nothing yet'; },`. In draw: `const keys = WIDGETS.log.keys().sort((a, b) => mins(a) - mins(b));`",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Two time formats in one column",
+     "detail": "A time someone typed uses MIN2 ('3:00pm'). Every other line uses clock12, the browser's locale format ('2:52 PM'), so the column switches format line by line.",
+     "evidence": "Seeded list read '2:52 PM Read BLOCK', '2:52 PM Training TRAIN', '3:00pm Call Dan 30m STATUS' (drive.py B_after, seeded-log-streaks.png).",
+     "where": "index.html line 2195",
+     "fix": "`const tm = el('span', 'tm' + (stated ? ' said' : ''), MIN2(mins(k)));` (mins already falls back to the tick's own hour and minute)",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Time, source and duration are 9 to 10px raw sizes",
+     "detail": "The time, source and duration labels are below the 12px floor of the type scale. They are also written in raw px, which breaks hard constraint 9. At 9px the source label (BLOCK, TRAIN) is hard to read.",
+     "evidence": "Computed: .tm 10px, .src 9px, .dur 10px (drive.py logFonts).",
+     "where": "index.html lines 556, 557, 560 (.logline .tm, .logline .src, .logline .dur)",
+     "fix": "`.logline .tm{font-family:var(--f1);font-size:var(--f-1);color:var(--dim2);min-width:8ch;flex:0 0 auto;white-space:nowrap;font-variant-numeric:tabular-nums}` `.logline .src{font-size:var(--f-1);font-family:var(--f1);letter-spacing:.1em;color:var(--dim2);margin-left:auto}` `.logline .dur{font-style:normal;font-family:var(--f1);font-size:var(--f-1);color:var(--dim2);margin-left:var(--s-1)}` (min-width replaces width:48px, which '12:45pm' at 12px would overrun)",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "A block with no published name shows as its raw id",
+     "detail": "The fallback `a ? a.name : k` prints a BLOCK tick id such as 'read.evening' whenever no activity row names it. That happens in the demo, and for a block renamed since BLOCK last opened.",
+     "evidence": "Same cause as STREAKS (see there): 13 tick ids in the demo carry no activity name (drive.py A_facts.allRuns).",
+     "where": "index.html line 2198",
+     "fix": "Use the actLabel helper given under STREAKS: `line.appendChild(el('span', null, esc(actLabel(k).name) + (rec.dur ? ' <i class=\"dur\">' + DUR(rec.dur) + '</i>' : '')));`",
+     "objective": true,
+     "severity": "medium"
+    }
+   ],
+   "suggestions": [
+    "Tap a line to open the app that logged it?",
+    "When today is still empty, show yesterday's log underneath, labelled Yesterday?",
+    "Show the routine beside a block that appears twice (Read, evening)?"
+   ]
+  },
+  {
+   "id": "streaks",
+   "summary": "STREAKS lists every tick that is on a run, longest first, with an orange triangle and the day count. The counts are correct (read.evening counted by hand = 5), but names show as raw ids, open-todo counters count as streaks, and a block in two routines shows as two identical rows.",
+   "defects": [
+    {
+     "title": "Raw tick ids shown as names",
+     "detail": "When no activity row names a tick, the widget prints the id: 'read.evening', 'water-and-sunlight.morning', 'lights-out.evening'. BLOCK writes those names only when BLOCK itself is opened (pushLib), so a new or renamed block shows as an id until then, and the demo always does.",
+     "evidence": "Desktop and phone text: 'read.evening \u25b2 5 water-and-sunlight.morning \u25b2 5 lights-out.evening \u25b2 4 journal.morning \u25b2 3 plan-the-day.deep-work \u25b2 2 ...' (streaks-1920.png, harness desk.json).",
+     "where": "index.html line 2911; new helper beside tickStreak near line 1546",
+     "fix": "Add near line 1546: `function actLabel(id) { const a = LifeOS.act(id), p = String(id).split('.'); const words = s => { s = String(s || '').replace(/-/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1); }; return { name: (a && a.name) || words(p[0]), part: (a && a.cat && a.cat !== 'journal') ? a.cat : words(p[1]) }; }`. Line 2910-2912 becomes: `const runs = Object.keys(seen).filter(id => id !== 'note-todo' && id.indexOf('note-at-') !== 0).map(id => Object.assign({ n: tickStreak(id) }, actLabel(id))).filter(x => x.n > 0).sort((a, b) => b.n - a.n);` (and drop the unused `acts`).",
+     "objective": true,
+     "severity": "high"
+    },
+    {
+     "title": "Open-todo counter and one-off timed lines count as streaks",
+     "detail": "STATUS keeps a tick called note-todo on every day that has open todos, and a note-at-* tick for each timed line. STREAKS reads both as runs. 'Todos \u25b2 12' means 12 days with something left undone, which is not something he did. 'Call Dan' becomes a 1-day streak. DAY LOG already treats these as counts, not events.",
+     "evidence": "Seeded 12 days of note-todo and note-entry: list became 'Entries \u25b2 12, Todos \u25b2 12, Read \u25b2 6, ...' (drive.py B_after, seeded-log-streaks.png).",
+     "where": "index.html lines 2906-2912",
+     "fix": "The filter in the fix above: `.filter(id => id !== 'note-todo' && id.indexOf('note-at-') !== 0)`. Entries, Events and Ideas stay, because they count days something was written.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "The same block in two routines shows as two identical rows",
+     "detail": "BLOCK files Read in the morning and Read in the evening as read.morning and read.evening, both named 'Read'. The card shows 'Read \u25b2 6' and 'Read \u25b2 3' with nothing to tell them apart.",
+     "evidence": "Seeded activity rows the way BLOCK's pushLib writes them ({name:'Read', cat:'Evening'} and {name:'Read', cat:'Morning'}). Card showed 'Read \u25b2 6' and 'Read \u25b2 3' (drive.py B_after).",
+     "where": "index.html lines 2917-2921",
+     "fix": "Before the loop: `const twice = {}; runs.forEach(x => { twice[x.name] = (twice[x.name] || 0) + 1; });`. In the loop: `r.appendChild(el('div', 'n', esc(x.name) + (twice[x.name] > 1 && x.part ? ' <i class=\"srv\">' + esc(x.part) + '</i>' : '')));`",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Count is a raw 12px, drawn in the warning colour with a \u25b2 glyph",
+     "detail": "`.streak` uses a raw 12px and a fixed width:40px (hard constraint 9). It is coloured --warn (#FFB347), which reads as an alert on a run that is going well. The \u25b2 is a text character standing in for an icon.",
+     "evidence": "Computed .streak: 12px, rgb(255,179,71), --warn #FFB347 (drive.py streakNum).",
+     "where": "index.html line 541 (.streak) and line 2920",
+     "fix": "`.streak{font-family:var(--f1);font-size:var(--f-2);color:var(--acc);letter-spacing:.04em;min-width:4ch;text-align:right;flex:0 0 auto;font-variant-numeric:tabular-nums}`. Line 2920: `el('div', 'streak', x.n + '<small> d</small>')` with `.streak small{font-size:var(--f-1);color:var(--dim2)}`.",
+     "objective": false,
+     "severity": "low"
+    },
+    {
+     "title": "Empty state says 'No streak data'",
+     "detail": "'Data' is system language. The card is about runs.",
+     "evidence": "Empty run text: 'STREAKS running now No streak data' (harness empty.json).",
+     "where": "index.html line 2914",
+     "fix": "`body.appendChild(el('div', 'empty', 'No streaks running'));`",
+     "objective": false,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Show your longest run ever beside the current one?",
+    "Add a row of the last 14 days as dots under each streak?",
+    "Hide runs shorter than 3 days so the card shows only real habits?",
+    "Add one 'Wrote in the journal' streak that counts any line written?"
+   ]
+  },
+  {
+   "id": "rhythms",
+   "summary": "EVERY & ANYTIME lists BLOCK's Every and Anytime blocks as coloured plates with a tick ring. Ticking works both ways (Swim 0 of 2 to 1 of 2; Haircut to 'next Nov 4' and back), but the ring is almost invisible on the plates and owed rows look the same as on-time rows.",
+   "defects": [
+    {
+     "title": "Tick ring is nearly invisible on its plate",
+     "detail": "The unticked ring is var(--line2), rgb(43,58,77), on a coloured plate. Measured from real pixels it is 1.21:1 against the plate (3:1 is the floor for a control), so the row looks like a label with nothing to press. The TODAY widget uses the same .chk (line 2018), so one rule fixes both and keeps them alike.",
+     "evidence": "Pixel read: ring (43,58,77) vs plate (60,37,48) = 1.21:1. var(--dim2) on the same plate = 4.43:1 (drive2.py ringPixels, ringFix; visible in rhythms-1920.png).",
+     "where": "index.html line 430 (.chk)",
+     "fix": "In `.chk{...}` change `border:2px solid var(--line2)` to `border:2px solid var(--dim2)`. The hover and .on rules stay.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Owed rows carry a 'late' mark that draws nothing",
+     "detail": "Owed rows get class 'late' (line 3507), but the only rule for it colours `.t`, and these rows have no `.t`. 'owed since Oct 4' is the same dim 10px as 'in 23 days', so the thing this widget is for does not stand out.",
+     "evidence": "Seeded an owed rhythm: row class 'row late mb-plate', tail colour rgb(127,147,168), same as the on-time rows (drive2.py owed).",
+     "where": "index.html after line 428",
+     "fix": "Add `.row.late:not(.done) .d{color:var(--warn,var(--acc))}`, the same mark TODAY's late rows get on their time.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Empty state is an instruction with a 37x16 link",
+     "detail": "'Nothing on Every or Anytime. Set them up in BLOCK.' is an instruction, and the inline BLOCK link is a 37x16 target. The card title already opens BLOCK.",
+     "evidence": "Harness empty run: 'target 37x16: span.link \"BLOCK\"'.",
+     "where": "index.html line 3490",
+     "fix": "`if (!all.length) { body.appendChild(el('div', 'empty', 'No Every or Anytime blocks')); return; }`",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Make the '1 of 2' count on Anytime rows bigger, since it is the point of the row?",
+    "Show an UNDO toast after ticking from the home screen?",
+    "Show when an Every block was last done (last done 2 Oct)?",
+    "Start the card shorter (3 rows tall) when only a couple of blocks are set up?"
+   ]
+  },
+  {
+   "id": "sticky",
+   "summary": "STICKY NOTE is a bare text box saved as a setting. It saves, but the save redraws the whole board, so focus and words are lost mid-typing. On a phone it is also under 16px, which makes Safari zoom, and it scrolls inside the card.",
+   "defects": [
+    {
+     "title": "Typing is cut off by the note's own save",
+     "detail": "The first save, 500ms after a pause, writes a setting. Every store write repaints the board (LifeOS.on at line 5807), which rebuilds the textarea. Focus drops to the page, the phone keyboard closes, and whatever is typed next goes nowhere. A tick or sync from any other app does the same. Leaving the page within 500ms of the last key also loses those characters, because nothing saves on blur.",
+     "evidence": "Typed 'Buy chalk', paused 0.9s, typed ' and tape'. Box and saved value both 'Buy chalk', focus on BODY, on desktop and phone (drive.py D_sticky). With the fix below injected: 'Buy chalk and tape' kept, focus stayed in the TEXTAREA, and blur saved straight away (drive2.py stickyFixed, stickyFixedBlur).",
+     "where": "index.html line 5807 (LifeOS.on), line 4977 (resize redraw), lines 2940-2944 (sticky save)",
+     "fix": "Above line 4976 add `function typingInGrid() { const a = document.activeElement; return !!(a && a.closest && a.closest('#grid') && a.matches('textarea,input,[contenteditable]')); }` and make line 4977 `... if (view === 'home' && !typingInGrid()) drawHome(); ...`. Replace line 5807 with: `let homeHeld = false; LifeOS.on(() => { if (view !== 'home' || moving || sizing) return; if (typingInGrid()) { homeHeld = true; return; } reloadLayout(); drawHome(); }); document.addEventListener('focusout', e => { if (!homeHeld || !e.target.closest || !e.target.closest('#grid')) return; homeHeld = false; setTimeout(() => { if (view === 'home' && !moving && !sizing && !typingInGrid()) { reloadLayout(); drawHome(); } }, 0); });`. In sticky, lines 2940-2943: `let t; const save = () => { clearTimeout(t); if (ta.value !== (Rec.setting('lifeos', 'sticky') || '')) Rec.setting('lifeos', 'sticky', ta.value); }; ta.oninput = () => { fit(); clearTimeout(t); t = setTimeout(save, 500); }; ta.onblur = save;`",
+     "objective": true,
+     "severity": "high"
+    },
+    {
+     "title": "Phone: 14px box makes Safari zoom the page",
+     "detail": "mobile.js sets every textarea to at least 16px on touch so Safari does not zoom. The sticky's inline `font:inherit` outranks that rule, so the box is 14px and tapping it zooms the whole home screen on the iPhone.",
+     "evidence": "Computed font-size 14px in the touch run (drive.py stickyFont). shared/mobile.js line 99 has `textarea{font-size:max(16px,1em)}` under pointer:coarse.",
+     "where": "index.html after line 2939",
+     "fix": "`if (matchMedia('(pointer:coarse)').matches) ta.style.fontSize = 'max(16px,1em)';` (measured 16px with it)",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Phone: a long note scrolls inside the card",
+     "detail": "On a phone a card is as tall as its contents, so the page is the only thing that scrolls (comment at line 307). The textarea stays at its 70px minimum and scrolls inside itself instead.",
+     "evidence": "Phone card 122px with an empty note. With the auto-grow below injected, a 7-line note gave textarea 168 of 168px and a 220px card, so there was no inner scroll (drive2.py phone stickyFixedBlur).",
+     "where": "index.html sticky draw, lines 2937-2944",
+     "fix": "`const fit = () => { if (NARROW()) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; } };`, called from oninput (above) and once after `body.appendChild(ta); requestAnimationFrame(fit);`. Also add `ta.setAttribute('aria-label', 'Sticky note');`",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Keep several notes and swipe between them?",
+    "Add a 'Send to journal' action that turns the note into a LOG entry?",
+    "Show when the note was last changed, in the header?"
+   ]
+  },
+  {
+   "id": "recap",
+   "summary": "RECAP shows today's written summary, this week's recap and last week's under group labels. It reads cleanly, but at its default size this week's text is cut at the bottom edge, and the empty state carries a 23x16 link.",
+   "defects": [
+    {
+     "title": "This week's recap is cut at the default size",
+     "detail": "Each group label has 24px above and 8px below it, and the card body adds an 8px gap on top of that. With two lines for today and three for the week, the third line of THIS WEEK sits on the bottom edge and LAST WEEK is out of sight.",
+     "evidence": "Seeded today plus this week plus last week: body 338px tall in a 201px card, groups at 8 / 117 / 248px. With today plus this week only: 229 > 201, and the third line is half cut in seeded-recap.png. With the wrapper below: 201 of 201 on desktop, 173 on phone (drive2.py recapFixed).",
+     "where": "index.html lines 3740-3743 (part) and CSS after line 480",
+     "fix": "`const part = (head, text, none) => { const p = el('div', 'rpart'); p.appendChild(el('div', 'mb-group', head)); p.appendChild(el('div', text ? 'rtext' : 'empty', text ? textBlock(text) : none)); body.appendChild(p); };` plus CSS `.rpart{display:flex;flex-direction:column;gap:var(--s-1)}` `.rpart>.mb-group{margin:0}`",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Empty states are instructions with a 23x16 link",
+     "detail": "'Not written yet. Weeks are written in LOG.' carries a 23x16 inline link, and the card title already opens LOG. 'Nothing written about today yet.' is longer than the fact it states.",
+     "evidence": "Harness, all three runs: 'target 23x16: span.link \"LOG\"'.",
+     "where": "index.html lines 3744-3745",
+     "fix": "`part('TODAY', (done && done.text) || (day && day.note) || '', 'Nothing written today');` `part('THIS WEEK', tw && tw.text, 'Not written');`",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Write this week's recap straight in the card instead of opening LOG?",
+    "Keep last week visible, folded, after this week is written?",
+    "Show the week's training sessions and weigh-in change beside the words?"
+   ]
+  },
+  {
+   "id": "onthisday",
+   "summary": "ON THIS DAY lists what was written a week, a month, three months and a year ago as journal bullets. The right lines show (open todos left out), but each row is 64px with its mark 13px below the words, the mark looks pressable and does nothing, and the empty text leaves out three months.",
+   "defects": [
+    {
+     "title": "Mark sits 13px below the words, rows 64px tall",
+     "detail": "The bullet row aligns to the top, and the mark's 44px button adds 2px of margin. The words sit at the top of a 64px row and the dash or dot sits 13px lower, so they do not line up. The rows are also 20px taller than sibling plates (44px in EVERY & ANYTIME), and three rows overflow the default 4x4 card (305 > 285). The same .row.mb-bullet rule draws the bullets in every journal widget, so the fix keeps them alike.",
+     "evidence": "Measured: row 64px, mark centre 33px, words centre 20px (drive.py otdRows). With the CSS below injected: row 46px, both centres 23px, mark inside the row (drive2.py otdFixed, otd-fixed.png).",
+     "where": "index.html lines 381-384 (.row.mb-bullet, .row.mb-bullet .k)",
+     "fix": "`.row.mb-bullet{align-items:center;padding-top:0;padding-bottom:0}` and in `.row.mb-bullet .k` replace `margin-top:2px` with `margin:-1px 0` (keeps the 44px target and lands the row on 44px like its siblings)",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "The mark is a button that does nothing",
+     "detail": "bulletRow draws the mark as a <button> with cursor:pointer, an accent hover and a label like 'event' or 'Untick'. This widget never wires it, so pressing it does nothing.",
+     "evidence": "Clicked and tapped the first row's mark: aria-label 'event', cursor pointer, card text unchanged (drive2.py otdPress).",
+     "where": "index.html line 3727; CSS after line 385",
+     "fix": "`x.rows.slice(0, 5).forEach(r => { const row = bulletRow(r, r.date), k = row.querySelector('.k'); k.disabled = true; k.tabIndex = -1; k.removeAttribute('aria-label'); list.appendChild(row); });` plus `.row.mb-bullet .k:disabled{cursor:default;pointer-events:none}`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Empty text leaves out three months and gives an instruction",
+     "detail": "The widget looks back a week, a month, three months and a year. The empty text names only three of them and then adds an instruction.",
+     "evidence": "Empty run: 'Nothing was written a week, a month or a year ago today. What you write now comes back here.' (harness empty.json)",
+     "where": "index.html line 3723",
+     "fix": "`body.appendChild(el('div', 'empty', 'Nothing written a week, a month, three months or a year ago'));`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "'A month ago' is 30 days and 'a year ago' is 365",
+     "detail": "On the 31st, A MONTH AGO shows the 1st of the same month. Across a leap day, A YEAR AGO lands one day off. The date shown beside the label exposes the mismatch.",
+     "evidence": "Code: back [[7..],[30..],[91..],[365..]] with LifeOS.shift(day, -n) (lines 3713, 3717). rhAddH (line 1829) already does calendar months with clamping.",
+     "where": "index.html lines 3713 and 3717",
+     "fix": "`back: [[1, 'week', 'A WEEK AGO'], [1, 'month', 'A MONTH AGO'], [3, 'month', 'THREE MONTHS AGO'], [12, 'month', 'A YEAR AGO']],` and in found(): `const d = rhAddH(LifeOS.day(), -b[0], b[1]); return { d: d, nm: b[2], rows: by[d] || [] };`",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Tap a day's heading to open LOG on that day?",
+    "Show what you trained on those days too, from TRAIN?",
+    "Show '+3 more' when a day has more than five lines?",
+    "Add 'two weeks ago' to the days it looks back on?"
+   ]
+  },
+  {
+   "id": "calendar",
+   "summary": "A month grid with dots, arrows, TODAY, and the picked day's training and bullets. The day's todo rows are 64px with the tick box out of line with the text, the set count includes warmups, and the header repeats the month.",
+   "defects": [
+    {
+     "title": "Todo rows are 64px and the tick box sits 13px below the text",
+     "detail": "The calendar draws todos as bullet rows. Padding plus a 44px box makes them 64px, and the text sits at the top while the box sits in the middle. TODAY draws the same todo as a 44px row. UPCOMING uses the same 64px rows, so this fix tidies it too.",
+     "evidence": "Calendar row 64px, box middle 33px, text middle 20px. TODAY rows for the same todos: 44px. With the fix CSS injected: rows 46px, box and text both at 23px, in CALENDAR and UPCOMING (screenshot checked).",
+     "where": "index.html CSS lines 381-386 (.row.mb-bullet, .row.mb-bullet .k, .row.mb-bullet .tx)",
+     "fix": ".row.mb-bullet{align-items:flex-start;padding-block:0}\n.row.mb-bullet .k{...as now, but margin-top:0}\n.row.mb-bullet .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-top:calc((var(--tap,44px) - 1lh) / 2)}",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "'Trained, N sets' counts warmups",
+     "detail": "The calendar counts every set row. TRAIN's rule, already copied on the home screen as setIsWarm, leaves warmups out, so the calendar disagrees with TRAIN's own count (root brief, Known traps).",
+     "evidence": "Demo 2026-10-06: 18 set rows, 1 of them a warmup, so the calendar says 'Trained, 18 sets' where TRAIN counts 17. 39 of 54 demo training days include a warmup.",
+     "where": "index.html line 4061",
+     "fix": "Rec.all('set').forEach(r => { if (r.date && !setIsWarm(r.payload || {})) trained[r.date] = (trained[r.date] || 0) + 1; });",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "The header repeats the month, and is wrong after moving months",
+     "detail": "The header always reads the current month, right above the card's own month title. After pressing the arrow it says October above NOVEMBER 2026.",
+     "evidence": "After next arrow: header 'October 2026', card title 'NOVEMBER 2026'.",
+     "where": "index.html line 4048",
+     "fix": "sub: () => '',",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "On first open the third todo is cut at the bottom",
+     "detail": "Same cause as INTERVALS: the card is measured before the web fonts land and never again.",
+     "evidence": "Demo 1920x1000: card 576px, body 567 > 537, the 'Send Mika her new program' row cut in the screenshot. After fitGrid(): 660px, 621/621.",
+     "where": "index.html line 1130",
+     "fix": "Apply the fonts fix given under INTERVALS (fitGrid on 'loadingdone' and on document.fonts.ready).",
+     "objective": true,
+     "severity": "medium"
+    }
+   ],
+   "suggestions": [
+    "Use two dot colours, one for training and one for todos and events?",
+    "For a trained day, show the session name and working sets instead of only a count?",
+    "Add a todo straight onto the day you picked?"
+   ]
+  }
+ ],
+ "audit_leads": [
+  {
+   "file": "index.html",
+   "line": 2943,
+   "category": "save",
+   "severity": "high",
+   "title": "STICKY NOTE drops focus after a half-second pause, so words typed next are lost",
+   "description": "The sticky note saves 500ms after the last keystroke with Rec.setting('lifeos','sticky'). That write fires the store's subscribers right away, and LifeOS.on (line 5807) redraws the whole board with drawHome(). The redraw throws away the textarea and builds a new one, so focus and the cursor are gone. Live sync or a tick from any other app does the same while he is typing. A save still waiting when the page closes is never flushed, because it saves on input and not on blur or pagehide.",
+   "failure_scenario": "Checked in headless Chromium. Add STICKY NOTE, click into it, type 'hello' and stop for under a second. document.activeElement becomes BODY. The next ' world' goes nowhere: the setting and the box both still read 'hello'. On a phone the keyboard closes at every pause.",
+   "proposed_fix": "Keep one textarea across redraws: hold it in a module-level variable and append the same element again instead of making a new one. When it is focused, do not overwrite its value from the store. Also save on blur and on pagehide so a waiting save is flushed.",
+   "user_visible": true,
+   "needs_tom": false
+  },
+  {
+   "file": "index.html",
+   "line": 3739,
+   "category": "bug",
+   "severity": "medium",
+   "title": "RECAP looks for the week on Monday, but LOG dates weeks on the 1st/8th/15th/22nd/29th",
+   "description": "RECAP reads THIS WEEK as Rec.get('recap', monday(t), 'week') and LAST WEEK as monday minus 7. The sub line at 3735 does the same. LOG's weeks follow the month: WEEK_STARTS = [1, 8, 15, 22, 29] in log/index.html line 821. LOG saves a week's recap under its first day (summaryDialog, log line 1907). The two dates only match when a Monday falls on one of those five days, so a week he wrote in LOG almost never shows.",
+   "failure_scenario": "Checked in headless Chromium on 2026-10-06. A week recap saved the way LOG saves it, dated 2026-10-01, shows 'this week is not written yet' and 'Not written yet. Weeks are written in LOG.' RECAP was reading 2026-10-05.",
+   "proposed_fix": "Work out LOG's week start: today's day of the month, rounded down to the nearest of 1, 8, 15, 22 or 29, in the same month. Last week is the start before that, which can fall in the previous month. Use these for THIS WEEK, LAST WEEK and the sub line. Better still, have LOG expose its weekStart and use that one function in both places.",
+   "user_visible": true,
+   "needs_tom": false
+  },
+  {
+   "file": "index.html",
+   "line": 4061,
+   "category": "bug",
+   "severity": "medium",
+   "title": "CALENDAR's 'Trained, N sets' counts warmups and planned sets not yet done",
+   "description": "`Rec.all('set').forEach(r => { if (r.date) trained[r.date]++ })` counts every set row. That includes warmups (stored `warm`, or 'warmup'/'wu' in the comment) and routine sets copied in as `plan: 1` but never done. This is the Known trap 'A reader of TRAIN's set rows must apply TRAIN's warmup rule'. `setIsWarm` and `setCounts`, the copies of TRAIN's rules, are defined in this same slice (4272-4277) and used by BODY HEATMAP and LOCKED IN, but not here.",
+   "failure_scenario": "On a day with 4 warmups and 16 working sets, CALENDAR says 'Trained, 20 sets' while TRAIN and the other widgets say 16. If he loads a routine in the morning, today gets a training dot and 'Trained, 18 sets' before he has lifted anything.",
+   "proposed_fix": "Count a set only when `!setIsWarm(p) && setCounts(p, r.date, LifeOS.day())`, where p = r.payload || {}, so the number matches TRAIN's.",
+   "user_visible": true,
+   "needs_tom": false
+  },
+  {
+   "file": "index.html",
+   "line": 1612,
+   "category": "bug",
+   "severity": "medium",
+   "title": "TODAY counts entries, events and ideas as unfinished tasks",
+   "description": "todayItems (1509-1525) pushes every note kind with done:false and no tick. nowNext's `open` (1612), the ring and 'N / M done' (1904, 1914, 1951) and isMissed/late (1981, 1996) all treat those lines as work still to do. An entry can never be ticked, so it can never be cleared.",
+   "failure_scenario": "At 2:14pm Tom types 'working on CLIP' in STATUS.exe's DOING box. That saves an entry stamped at 14:14, because bullet times are on by default (Journal.add with now:true). From then on, unless a block is running, the TODAY band reads 'STILL TO DO \u00b7 1 behind, 2:14pm working on CLIP' with no tick button. The behind check runs before the next check, so NEXT is hidden for the rest of the day. The ring and '10 / 11 done' never reach 100%, the band never says DONE, and '1 missed \u00b7 move down' counts the entry. An untimed entry does the same once every timed item is done: the band shows 'STILL TO DO: <entry>'.",
+   "proposed_fix": "Give each item an `act` flag in todayItems (true for blocks and todos). Use only those items for nowNext's `open`, for the done/total counts in `sub` and in draw, and for isMissed/late. Entries, events and ideas stay in the list as notes in time order.",
+   "user_visible": true,
+   "needs_tom": false
+  },
+  {
+   "file": "index.html",
+   "line": 1520,
+   "category": "bug",
+   "severity": "low",
+   "title": "TODAY ignores a todo's typed end time (`by`), so it is late from its start",
+   "description": "Since 2026-09-18, Journal.add stores a todo's typed range as `at` plus `by` (its end) and sets dur to null. todayItems reads only `n.dur`, so a ranged todo has length 0 on the home screen.",
+   "failure_scenario": "Tom writes the todo 'Train 8am-11am' (at 08:00, by 11:00, dur null). At 9am STATUS shows '8:00am - 11:00am', but TODAY marks the row late, counts it in 'N missed', and the band says 'STILL TO DO \u00b7 1 behind' instead of 'NOW Train, 2h left'.",
+   "proposed_fix": "In todayItems, for an open todo with both `at` and `by`, set dur to the minutes from at to by, adding 1440 if the result is negative. Otherwise keep n.dur.",
+   "user_visible": true,
+   "needs_tom": false
+  },
+  {
+   "file": "index.html",
+   "line": 725,
+   "category": "bug",
+   "severity": "low",
+   "title": "After midnight TODAY keeps yesterday's plan until something is written",
+   "description": "The kernel's doc() returns the doc cached by the last store event, and build() read the plan with Day.today() as it was then. The midnight timer (5816) only calls drawHome, so todayItems compares yesterday's plan with the new day and drops it.",
+   "failure_scenario": "The home screen is open at 11:55pm and nothing is written after midnight. At 12:00 the minute timer redraws, but LifeOS.doc().today is still yesterday's plan. TODAY loses every block, even though BLOCK published today's plan up to 14 days ahead. With no bullets it says 'The last plan BLOCK published was for <yesterday>'. This lasts until any row changes.",
+   "proposed_fix": "Have build() record the day it was built for, and have doc() rebuild when Day.today() differs, or give the kernel a refresh() that the midnight timer calls. Apply the same change to the kernel copy in block/index.html.",
+   "user_visible": true,
+   "needs_tom": false
+  },
+  {
+   "file": "index.html",
+   "line": 1411,
+   "category": "bug",
+   "severity": "low",
+   "title": "TODO and UPCOMING label morning-brief todos as STATUS",
+   "description": "QUESTS writes each brief item as a todo with `src: 'brief'` and `proj: null` (quest/index.html 876). TODO_SRC has no 'brief' entry, so todoSource falls through to 'STATUS', which is meant only for lines typed by hand.",
+   "failure_scenario": "The PC's morning brief adds 'Reply to Skool comments'. On the home screen's TODO widget it reads as a STATUS task, which is the confusion the source label was added to stop ('why does pay skool show up twice').",
+   "proposed_fix": "Add `brief: 'BRIEF'` (or 'QUESTS', Tom's pick of wording) to TODO_SRC.",
+   "user_visible": true,
+   "needs_tom": false
+  },
+  {
+   "file": "index.html",
+   "line": 1436,
+   "category": "bug",
+   "severity": "low",
+   "title": "IDEAS and EVENTS list a day's lines oldest first and can cut the newest",
+   "description": "notesOfKind sorts by date only, newest day first. Rec.all already ordered rows by key (a base36 time), and the sort is stable, so within one day lines stay oldest first. bulletList then takes the first 10.",
+   "failure_scenario": "Tom logs 12 events today. EVENTS shows today's first 10 and hides the two he just wrote. With fewer lines, today's newest event still sits below this morning's.",
+   "proposed_fix": "Sort by date descending, then by payload.t (or key) descending: `.sort((a,b) => String(b.date).localeCompare(String(a.date)) || (b.payload.t||0) - (a.payload.t||0))`.",
+   "user_visible": true,
+   "needs_tom": false
+  }
+ ]
+}

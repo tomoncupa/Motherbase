@@ -1,0 +1,744 @@
+{
+ "widgets": [
+  {
+   "id": "training",
+   "summary": "Last training day as four stat boxes and up to six exercise rows. Reads cleanly on a phone, but on the desk the set counts sit glued to the names, two of five lifts hide below the fold at the default size, and planned sets nobody has lifted count as training done.",
+   "defects": [
+    {
+     "title": "Planned sets count as training done",
+     "detail": "trainLastDay() and draw() read every set row, including a plan that is still waiting (plan:1, done:0). TRAIN copies a routine onto a day as planned sets, so before he lifts anything the card says 'today' with full sets, reps and volume. TRAIN's own TRAIN.counts and the home screen's setCounts() leave these out, and BODY HEATMAP already does.",
+     "evidence": "Probe on the demo: 4 planned sets (plan:1, done:0) seeded on today with Rec.set. The card then read 'TRAINING today 1 EXERCISES 4 SETS 20 REPS 2000 VOLUME KG Back Extension 4 sets', with nothing done. BODY HEATMAP did not change.",
+     "where": "index.html trainLastDay() lines 1347-1355; training.draw line 2225",
+     "fix": "trainLastDay: function trainLastDay() { const rows = Rec.all('set'), t = LifeOS.day(); let best = null; for (let i = 0; i < rows.length; i++) { const d = rows[i].date; if (d && d <= t && setCounts(rows[i].payload || {}, d, t) && (!best || d > best)) best = d; } return best; }. In draw, line 2225: const t = LifeOS.day(), sets = Rec.all('set', { date: day }).filter(r => setCounts(r.payload || {}, day, t)), exs = Rec.map('exercise');",
+     "objective": true,
+     "severity": "high"
+    },
+    {
+     "title": "Set count is not right-aligned on the row",
+     "detail": "Rows use class names .nm and .rt, which have no CSS anywhere in index.html. The name takes only its own width and '5 sets' sits right after it. RECORDS and SESSIONS use .n (flex:1) and put their figures at the right edge.",
+     "evidence": "Probe at 1920: the name ends at x=123 and '5 sets' starts at x=133 on a 778px row. With the CSS below injected, the count moved to x=729-768, against the right edge. Desktop PNG shows 'Barbell Squat   5 sets' glued together.",
+     "where": "index.html CSS, add after line 377 (.row .n)",
+     "fix": "Add: .row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .row .rt{flex:0 0 auto;font-family:var(--f1);font-size:var(--f-2);color:var(--dim);font-variant-numeric:tabular-nums}. This also fixes BODY HEATMAP, the only other widget using .nm/.rt on rows.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Exercise order ignores the order set in TRAIN",
+     "detail": "Exercises are listed in whatever order Rec.all returns rows. Root CLAUDE.md Known traps says Rec.all has no order. TRAIN.dayGroups (train/index.html line 1407) orders a day by session.order first (his hold-to-move order), then by first set logged. The widget never reads session.order, so a day he rearranged in TRAIN reads differently here.",
+     "evidence": "Code: lines 2226-2231 build order from Rec.all('set') iteration. The demo matches only because its rows were written in session order (probe: sessOrder equals widgetOrder, and the keys come back sorted).",
+     "where": "index.html training.draw lines 2226-2231",
+     "fix": "Replace the order build with: const byEx = {}, first = {}; sets.forEach(r => { const p = r.payload; (byEx[p.ex] = byEx[p.ex] || []).push(p); if (first[p.ex] == null || r.key < first[p.ex]) first[p.ex] = r.key; }); const placed = ((Rec.get('session', day, '') || {}).order) || []; const order = Object.keys(byEx).sort((a, b) => { const ia = placed.indexOf(a), ib = placed.indexOf(b); return ia > -1 && ib > -1 ? ia - ib : ia > -1 ? -1 : ib > -1 ? 1 : String(first[a]).localeCompare(String(first[b])); });",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Main list hidden below the fold at default size",
+     "detail": "At its default 5x3 the stat row plus the exercise rows need 303px and the body has 201px. Two of five lifts, 'lift by lift' being the card's job, sit in an inner scroll. 5x4 still hides one; 5x5 fits the six rows the code allows.",
+     "evidence": "Harness desk: 'body content taller than card: 303 > 201'. Probe: 5x3 shows 3 of 5 rows fully, 5x4 shows 4 of 5 (303 > 285).",
+     "where": "index.html line 2211 (nm: 'TRAINING', w: 5, h: 3)",
+     "fix": "Change to w: 5, h: 5. It applies to newly added copies; saved layouts keep their size.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Older days show as a raw ISO date in the header",
+     "detail": "sub() returns esc(d) for any day before yesterday, so the header reads '2026-10-01' where every other widget uses Day.short ('Oct 1').",
+     "evidence": "Code line 2215: ... : esc(d). RECORDS, CHECK IN and TRAINING BLOCK all format dates with Day.short.",
+     "where": "index.html line 2215",
+     "fix": "... : LifeOS.shift(LifeOS.day(), -1) === d ? 'yesterday' : Day.short(d);",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Lifts past six vanish without a word",
+     "detail": "order.slice(0, 6) drops the seventh lift onward while EXERCISES still counts them. A 7-exercise day shows 7 in the stat and 6 rows, and nothing says one is missing.",
+     "evidence": "Code line 2243: order.slice(0, 6) with no remainder line.",
+     "where": "index.html after line 2250, before body.appendChild(list)",
+     "fix": "if (order.length > 6) list.appendChild(el('div', 'empty', (order.length - 6) + ' more'));",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Volume printed without thousands separators",
+     "detail": "'17888' at 19px with no grouping. SPEND and other money widgets use toLocaleString.",
+     "evidence": "Desktop text: '17888 VOLUME KG'.",
+     "where": "index.html line 2239",
+     "fix": "'<b>' + Math.round(vol).toLocaleString() + '</b><span>VOLUME KG</span>'",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Empty state is an instruction essay with a 36x16 link",
+     "detail": "'No training logged. Open TRAIN \u2014 if you have been using FitNotes, it imports your whole history.' The System copy rule wants a bare fact, clients never used FitNotes, and the inline TRAIN link is a 36x16 target. The card already opens TRAIN.",
+     "evidence": "Harness --empty: text as quoted; 'target 36x16: span.link \"TRAIN\"'.",
+     "where": "index.html lines 2220-2222",
+     "fix": "body.appendChild(el('div', 'empty', 'No training logged'));",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Show each lift's top set beside it (Barbell Squat, 112.5kg \u00d7 6) instead of only the number of sets?",
+    "Put a small record mark on a lift that set a record that day?",
+    "On a day with a plan copied in, show sets done against planned (12 of 18)?",
+    "Add the session's length (start to end) next to the day in the header?"
+   ]
+  },
+  {
+   "id": "trainvol",
+   "summary": "Eight unlabeled gold bars with no number, no dates and no axis. The values exist only in a mouse-hover tooltip, so on a phone the card cannot say anything.",
+   "defects": [
+    {
+     "title": "No answer, no labels, no value at the point",
+     "detail": "Hand-built divs instead of shared/chart.js. Nothing on the card says a number or which week a bar is. The only data is a title tooltip ('21719 kg over 3 days'), which needs a mouse hover and never shows on touch. Rule: every graph shows a point's data at the point on hover or tap (Chart.mount with c.scrub). SLEEP, a sibling 4x2 bar widget (lines 2569-2608), already does it: the answer in the header sub, day letters under the bars, and a drag that writes the bar's value into the sub.",
+     "evidence": "Desktop and phone PNGs show only the bars and 'last 8 weeks'. Harness text: 'TRAINING VOLUME last 8 weeks', nothing else. Bar titles read in the probe: '21719 kg over 3 days' ... '31720 kg over 3 days'.",
+     "where": "index.html trainvol, lines 2255-2290",
+     "fix": "Rewrite on SLEEP's pattern: weeks() { const t = LifeOS.day(), out = []; for (let w = 7; w >= 0; w--) { const end = LifeOS.shift(t, -w * 7), days = {}; let vol = 0; for (let i = 0; i < 7; i++) { const d = LifeOS.shift(end, -i); Rec.all('set', { date: d }).forEach(r => { const p = r.payload || {}; if (!setCounts(p, d, t)) return; days[d] = 1; vol += (p.kg || 0) * (p.r || 0); }); } out.push({ end: end, vol: Math.round(vol), days: Object.keys(days).length }); } return out; }, sub: () => { const n = WIDGETS.trainvol.weeks()[7]; return n.days ? n.vol.toLocaleString() + ' kg in the last 7 days' : 'last 8 weeks'; }, draw(body) { const W8 = WIDGETS.trainvol.weeks(); if (!W8.some(x => x.days)) { body.appendChild(el('div', 'empty', 'No training in the last 8 weeks')); return; } const subOf = () => { const w = body.closest('.w'); return w && w.querySelector('.w-head .sub'); }; let kept = null; const box = el('div', 'fits'); body.appendChild(box); const bars = W8.map((x, i) => [i, x.vol, 'Week to ' + Day.short(x.end) + ', ' + x.vol.toLocaleString() + ' kg over ' + x.days + ' days']); Chart.mount(box, { label: 'Training volume, the last 8 weeks' }, c => { c.xLinear(-0.5, 7.5); c.yFit(W8.map(x => x.vol), { min: 0 }); c.grid(); c.labels(W8.map((x, i) => [i, Day.short(x.end), i === 7]).filter((l, i) => i % 2 === 1)); c.bars(bars, null, null, { highlight: 'last' }); c.scrub(bars, { onMove: p => { const s = subOf(); if (!s) return; if (kept == null) kept = s.textContent; s.textContent = p[1].toLocaleString() + ' kg, week to ' + Day.short(W8[p[0]].end); }, onLeave: () => { const s = subOf(); if (s && kept != null) s.textContent = kept; kept = null; } }); }); }. This also removes the raw px in the inline styles (gap:6px, min-height:60px, padding:6px 0, border-radius:3px).",
+     "objective": true,
+     "severity": "high"
+    },
+    {
+     "title": "Planned sets count as volume lifted",
+     "detail": "Every set row is summed, including a plan still waiting. TRAIN's own volume series (TRAIN.workoutSeries, train/index.html line 8510) counts only TRAIN.counts sets.",
+     "evidence": "Probe: 4 planned, unlifted sets seeded on today raised the last bar from '31720 kg over 3 days' to '33720 kg over 4 days'.",
+     "where": "index.html line 2265-2267",
+     "fix": "Covered by the weeks() rewrite above (if (!setCounts(p, d, t)) return;). If the chart rewrite is not taken: rows.filter(r => setCounts(r.payload || {}, d, LifeOS.day())) before counting days and volume.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Empty state fires on weeks of bodyweight training",
+     "detail": "The empty check is on volume (max === 1), not on whether he trained. Eight weeks of only bodyweight sets (kg 0: pull-ups, dips; the demo has 99 such sets) reads 'No training in the last eight weeks', which is false. The copy also mixes 'eight' with the header's '8'.",
+     "evidence": "Code lines 2271-2274. Probe: 99 demo sets have kg 0.",
+     "where": "index.html lines 2271-2274",
+     "fix": "Covered by the rewrite: if (!W8.some(x => x.days)) ... 'No training in the last 8 weeks'.",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Let him pick 8, 12 or 26 weeks from the card's menu?",
+    "Add a menu choice to show working sets a week instead of kg?",
+    "Shade his training blocks behind the bars so a new block's start is visible?"
+   ]
+  },
+  {
+   "id": "bodyheat",
+   "summary": "Standing front and back figure coloured by recovery, with a ranked muscle list. Good on the desk. On a phone the figures shrink to 87px wide and the list rows wrap, and on both the set count sits glued to the muscle name.",
+   "defects": [
+    {
+     "title": "Phone: tiny figures and wrapped rows",
+     "detail": "Below 821px the figure and list stay side by side at 55/45. The side column is about 150px, so 'HAMSTRINGS 21 41H' wraps to two lines and each figure is drawn 87px wide in a 728px card that is mostly empty space above and below them. Stacking the figure over the list puts each figure at 165px wide and every row back to 44px. Rendered and looked at: clean.",
+     "evidence": "Phone PNG: rows 'HAMSTRINGS / 21', 'LOWER BACK / 11' wrapped. Probe at 390x844: figures [87x211, 87x211], row heights 54/52/52/52/44/44/54. With the fix: figures [165x402, 165x402], all 13 rows 44px (bodyheat-fixed-390.png).",
+     "where": "index.html bodyheat.draw lines 2343-2351 (inline cssText on wrap, fig, side); CSS lines 332-349",
+     "fix": "In draw: const wrap = el('div', 'bh-wrap'); fig = el('div', 'bh-fig'); side = el('div', 'bh-side'); and delete the three cssText lines (2344, 2346, 2351). CSS: .bh-wrap{display:flex;gap:var(--gap);height:100%;min-height:0;align-items:stretch} .bh-wrap > .bh-fig{flex:1 1 55%;min-width:0} .bh-side{flex:1 1 45%;min-width:0;overflow:auto} @media (max-width:820px){ .bh-wrap{flex-direction:column} .bh-wrap > .bh-fig,.bh-side{flex:0 0 auto;overflow:visible} }",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Set count glued to the muscle name",
+     "detail": "Same missing .nm/.rt CSS as TRAINING. The count follows the name ('HAMSTRINGS 21') instead of standing in a column, so the ranked numbers do not line up.",
+     "evidence": "Desktop PNG: 'HAMSTRINGS 21', 'LOWER BACK 11' with the number at a different x on every row. grep: no rule for .row .nm or .row .rt.",
+     "where": "index.html CSS after line 377",
+     "fix": "The same two rules as TRAINING: .row .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .row .rt{flex:0 0 auto;font-family:var(--f1);font-size:var(--f-2);color:var(--dim);font-variant-numeric:tabular-nums}",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Counts in two columns once right-aligned",
+     "detail": "Only recovering muscles get the .bh-rec hours slot. With the counts right-aligned, a recovering row's count sits left of its hours and a recovered row's count sits at the edge, so the numbers still do not line up.",
+     "evidence": "bodyheat-fixed-390.png: '21' at about x=285 beside '41H'; '11' at about x=330 on TRAPS.",
+     "where": "index.html line 2359-2360; CSS line 339",
+     "fix": "Always render the slot: (rec[k] ? '<span class=\"bh-rec\" ...>...</span>' : '<span class=\"bh-rec\"></span>'), and add min-width:5ch;justify-content:flex-end to .row .bh-rec.",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Empty state has a 36x16 inline link and an instruction",
+     "detail": "'No working sets in the last 7 days. Log them in TRAIN.' The link is a 36x16 target and the card already opens TRAIN.",
+     "evidence": "Harness --empty: 'target 36x16: span.link \"TRAIN\"'.",
+     "where": "index.html lines 2338-2339",
+     "fix": "col.appendChild(el('div', 'empty', 'No working sets in the last ' + days + ' days'));",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Raw px on the 'Not on the body' line",
+     "detail": "Inline padding:6px 2px 0 breaks hard constraint 9 (tokens only).",
+     "evidence": "Code line 2366.",
+     "where": "index.html line 2366",
+     "fix": "off.style.cssText = 'text-align:left;padding:var(--s-2) var(--s-1) 0';",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Tap a muscle on the figure to see which exercises hit it this week?",
+    "List untrained muscles at the bottom with a 0, so a skipped muscle is visible?",
+    "Show last week's count beside this week's, plain numbers, no verdict?"
+   ]
+  },
+  {
+   "id": "records",
+   "summary": "A list of the records TRAIN flagged. The record itself (75kg \u00d7 14) is the smallest, dimmest text on the row, and the list stops at 14 while the header counts 18. In the demo it is always empty.",
+   "defects": [
+    {
+     "title": "The record is drawn in 10px dim text",
+     "detail": "Weight \u00d7 reps and the date both use .row .d, 10px in --dim2, so the number the card exists for is the least visible thing on it and below the 12px floor.",
+     "evidence": "Probe after TRAIN's record pass: .row .d computed 10px, rgb(127,147,168). records-with-prs-1920.png shows '75kg \u00d7 14' as a faint small label at the right.",
+     "where": "index.html line 3648-3649; CSS line 387",
+     "fix": "Line 3649: '<span class=\"rt\">' + esc(w) + '</span><span class=\"d\">' + esc(Day.short(r.date)) + '</span>' (with the .row .rt rule from TRAINING, but color:var(--txt) for this one via .row .rt.on or a records-only class). And raise .row .d to font-size:var(--f-1).",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Header says 18, list shows 14",
+     "detail": "L.slice(0, 14) cuts the list with no remainder line while the header says '18 still standing, set in the last 30 days'.",
+     "evidence": "Probe: sub '18 still standing, set in the last 30 days', 14 rows rendered.",
+     "where": "index.html line 3644-3652",
+     "fix": "After the forEach: if (L.length > 14) list.appendChild(el('div', 'empty', (L.length - 14) + ' more'));",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Empty state adds an explanation",
+     "detail": "'No records set in this stretch. TRAIN marks them as you log.' The second sentence explains instead of stating, and 'this stretch' is vaguer than the header.",
+     "evidence": "Harness text, desktop demo and --empty.",
+     "where": "index.html line 3642",
+     "fix": "el('div', 'empty', 'No records in the last ' + ((cfg && cfg.days) || 30) + ' days')",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Show one row per exercise, its best record, instead of every rep count?",
+    "Show how much the record beat the one before it (+2.5kg)?",
+    "Light this week's records in gold and leave older ones plain?",
+    "Shorten the header to '18 in 30 days'?"
+   ]
+  },
+  {
+   "id": "phase",
+   "summary": "Block name, week and day, sessions and working sets. Clear and true against the rows, but a routine copied onto today counts as a session done.",
+   "defects": [
+    {
+     "title": "Planned sets count as sessions and working sets",
+     "detail": "The count drops warmups (setIsWarm) but not plans still waiting, so a routine copied onto today adds a session and its sets before he lifts.",
+     "evidence": "Probe: 4 planned sets seeded on today moved the card from '27 SESSIONS 501 WORKING SETS' to '28 SESSIONS 505 WORKING SETS'. By hand on the demo rows without the seed: 27 sessions, 501 working sets, day 59. Matches.",
+     "where": "index.html line 3676",
+     "fix": "if (r.date >= p.start && r.date <= upto && !setIsWarm(r.payload) && setCounts(r.payload, r.date, t)) { ... }",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Empty state has an instruction and a 36x16 link",
+     "detail": "'No training block. Start one in TRAIN.' The link is under 44px, and the card opens TRAIN anyway.",
+     "evidence": "Harness --empty: 'target 36x16: span.link \"TRAIN\"'.",
+     "where": "index.html line 3668",
+     "fix": "body.appendChild(el('div', 'empty', 'No training block'));",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Show a strip of the block's weeks with sessions per week?",
+    "Show how long the last block ran beside this one?",
+    "When a block has an end date, show a thin bar of how far through it he is?"
+   ]
+  },
+  {
+   "id": "sessions",
+   "summary": "1:1 sessions this week, this month and last month, then clients this month. True against the sesh rows. The per-client count is 10px dim, and the header repeats a stat.",
+   "defects": [
+    {
+     "title": "Per-client count in 10px dim text",
+     "detail": "'2 this month' uses .row .d, 10px in --dim2, below the 12px floor. It is the number each row is for.",
+     "evidence": "Desktop PNG: '2 this month' faint at the right of 'Lia M.'. CSS line 387: .row .d{font-size:10px;color:var(--dim2)}.",
+     "where": "index.html line 3791; CSS line 387",
+     "fix": "'<span class=\"n\">' + name + '</span><span class=\"rt\">' + by[k] + '</span>' (the header already says this month), with the .row .rt rule from TRAINING. Raise .row .d to var(--f-1) for the rest of the board.",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Header sub disagrees with THIS MONTH if a future session exists",
+     "detail": "sub counts this month's sesh rows with no date <= today check, and the THIS MONTH stat filters to today. A session WEALTH dates ahead would make the header and the stat differ.",
+     "evidence": "Code line 3775 against line 3779. The demo has no future sesh rows (probe: future 0), so not seen.",
+     "where": "index.html line 3775",
+     "fix": "Rec.all('sesh').filter(r => r.date && r.date <= t && r.date.slice(0, 7) === t.slice(0, 7)).length",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Empty state adds an explanation",
+     "detail": "'No sessions logged. They come from WEALTH and COACH.' The second sentence explains where data comes from.",
+     "evidence": "Harness --empty text.",
+     "where": "index.html line 3780",
+     "fix": "el('div', 'empty', 'No sessions logged')",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Show sessions still owed on prepaid packages, per client?",
+    "Name clients with no session in the last 14 days?",
+    "Replace the header's '4 this month' with what this month's sessions earned in PHP?",
+    "Add a menu choice between this month and the last 30 days?"
+   ]
+  },
+  {
+   "id": "weight",
+   "summary": "A clean gold line through every weigh-in with dates and a dot on the latest. Fine with no plan. A cut plan breaks it: the header runs off a phone card, the title says 90 days over a 165-day chart, and the goal label lands on the last date.",
+   "defects": [
+    {
+     "title": "Plan text pushes the header off the card on a phone",
+     "detail": "With a cut plan the header line becomes 'X today, down Y in 90 days \u00b7 plan Z today, G by <date>'. The line cannot wrap, so on a phone it pushes past the card's right edge and gets cut off. The title is squeezed onto three lines: 'WEIGHT / \u00b7 90 / days'.",
+     "evidence": "r2-probe.json phone: card 362px wide, header line's right edge at 417px (55px past the card, clipped: true). The picture r2-weight-plan-phone.png shows the title on 3 lines and the plan text cut after '78.0'.",
+     "where": "index.html 2399-2407 (sub) and the end of draw, after Chart.mount at 2471-2489",
+     "fix": "Take the plan out of the header and put it on its own line under the chart. In sub (2402-2406): drop `said` and return `r.length ? weightSaid(r, last.v, last.d) + avg : 'no weigh-ins'`. In draw, after the Chart.mount(...) call add: `const ps = plan ? planSaid(plan).replace(/^ \u00b7 /, '') : (Rec.setting('lifeos', 'weightPlan') ? 'plan needs a starting weight' : ''); if (ps) body.appendChild(el('div', 'tsub', esc(ps.charAt(0).toUpperCase() + ps.slice(1))));`",
+     "objective": true,
+     "severity": "high"
+    },
+    {
+     "title": "With a plan, the title, the header and the chart cover different stretches",
+     "detail": "When the plan started before the chosen range, the chart is widened back to the plan's start. The title still says '90 days' and the header still counts from 90 days ago. Hovering the same latest weigh-in then gives a different change from the one in the header.",
+     "evidence": "r2-probe.json weightPlanDesk, with a plan from 120 days ago: title 'WEIGHT \u00b7 90 days', x-axis 9 Jun to 21 Nov. Header at rest: '80.9 today, down 2.8 in 90 days'. Hovering today's dot: '80.9 today, down 4.0 in 120 days \u00b7 plan 79.9'.",
+     "where": "index.html 2398 (nmFor), 2400 (sub), 2428 (draw's back)",
+     "fix": "Give the widget one window and use it everywhere. Add `win: cfg => { const n = (cfg && cfg.days) || 90, p = weightPlan(); return p ? Math.max(n, Day.diff(LifeOS.day(), p.from)) : n; },`. Make nmFor `cfg => { const n = cfg.days || 90, p = weightPlan(); return 'WEIGHT \u00b7 ' + (p && Day.diff(LifeOS.day(), p.from) > n ? 'since ' + Day.short(p.from) : (WIDGETS.weight.days.filter(d => d[0] === n)[0] || [0, ''])[1]); }`. In sub use `weightSeries(WIDGETS.weight.win(cfg))`. In draw use `const back = WIDGETS.weight.win(cfg);`.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Goal label sits on the last date label",
+     "detail": "The goal number is drawn 16px below the plan's end point. When the goal is the lowest value on the chart, the y-range bottoms out exactly at the goal, so the label lands in the date row and prints over the last date.",
+     "evidence": "r2-probe.json weightPlanDesk axis xHits ['21 Nov|78.0']. Both r2-weight-plan PNGs show '2178Nov' at the bottom right.",
+     "where": "index.html 2473 (c.yFit) and 2478 (goal label)",
+     "fix": "Leave room under the goal. Line 2473 becomes `c.yFit(pts.map(p => p.v).concat(plan ? [plan.start, plan.goal] : []), plan ? { include: plan.goal - 0.5 } : undefined);` so the goal is never the floor line.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Hovering shows the reading in the header, not at the point",
+     "detail": "c.scrub gets onMove, and with onMove chart.js draws no tag at the point. The reading appears in the header line at the top right. Tom 2026-10-06: every graph shows the hovered point's data in a tag at the point itself.",
+     "evidence": "r2-probe.json scrub.weight: tagAtPoint null, header changed to '82.3 Wed, Aug 26, down 1.4 in 48 days'. Phone tap: tag null. chart.js 408 makes the tag only when !o.onMove.",
+     "where": "index.html 2464-2465 and 2484-2488",
+     "fix": "Replace the scrub call with `c.scrub(line, { fmt: p => p[1].toFixed(1) + ' \u00b7 ' + Day.short(p[0]) + (plan && p[0] >= plan.from && p[0] <= plan.to ? ' \u00b7 plan ' + planAt(plan, p[0]).toFixed(1) : '') });` and delete subOf/kept (2464-2465).",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Latest-value label is drawn over the line on a phone",
+     "detail": "The latest weigh-in is at the chart's right edge, so its label has no room to the right. It goes above the dot instead, where the incoming line runs through it.",
+     "evidence": "r2-phone/weight-390.png: the line passes through '80.9'. Same on the plan pictures.",
+     "where": "index.html 2471 (Chart.mount options)",
+     "fix": "Give the end label room: `Chart.mount(box, { label: ..., pad: { r: 44 } }, c => { ... })`. chart.js then puts the label to the right of the dot (x + 40 <= W).",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Weight is shown with no unit, while MEASURE shows it with one",
+     "detail": "WEIGHT says '80.9 today'. MEASURE set to Weight says '80.9 kg today'. These are sibling cards reading the same field.",
+     "evidence": "r2-probe.json measureGrid weight: '80.9 kg today \u00b7 average 81.5 over 6 days'. WEIGHT header: '80.9 today, down 2.8 in 90 days'.",
+     "where": "index.html 1247-1251 (weightSaid)",
+     "fix": "In weightSaid: `const u = ((Rec.map('field') || {}).weight || {}).unit || ''; return v.toFixed(1) + (u ? ' ' + u : '') + ' ' + (d === LifeOS.day() ? 'today' : Day.label(d)) + move;`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "One weigh-in gives an instruction instead of a dot",
+     "detail": "With one weigh-in the card says 'Log a weight in STATUS twice and the line starts.', where MEASURE draws one reading as a dot. The inline STATUS link is a 42x16 target, and the card title already opens STATUS.",
+     "evidence": "r2-probe2.json oneWeighIn: weight 'Log a weight in STATUS twice...'. measure on the same row draws the chart with '80.2'. r2-empty.json: target 42x16 span.link.",
+     "where": "index.html 2430-2434",
+     "fix": "Line 2430 becomes `if (!pts.length && !plan) { body.appendChild(el('div', 'empty', 'No weigh-ins in the last ' + (cfg.days || 90) + ' days')); return; }`. The existing `else if (line.length) c.dots(line)` at 2481 then draws the lone weigh-in. The one-point drawing is untested.",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Mark the lowest and highest weigh-in on the line, the way TRAIN's trend lines now do?",
+    "Show the cut's pace (for example 0.4 a week) beside the goal number?",
+    "Draw the 7-day average line fainter than the weigh-ins, so the real readings stay the loudest line?",
+    "Let a tap on a point open that day in STATUS?"
+   ]
+  },
+  {
+   "id": "avgweight",
+   "summary": "Three small boxed numbers (this stretch, the stretch before, the change) and a weekly list from 14 days up. The averages are correct, but the 7-day default leaves most of the card empty, the change can contradict the two numbers above it, and it looks unlike LOCKED IN.",
+   "defects": [
+    {
+     "title": "The change can contradict the two numbers above it",
+     "detail": "The change is worked out from unrounded means. The demo's default card reads 81.5, 81.5, +0.1.",
+     "evidence": "r2-desk.json avgweight: '81.5 LAST 7 DAYS 81.5 7 DAYS BEFORE +0.1 CHANGE'. Hand count: 81.52 against 81.45.",
+     "where": "index.html 2515",
+     "fix": "`const r1 = v => Math.round(v * 10) / 10; const d = a && b ? r1(a.v) - r1(b.v) : null;` The card then shows 0.0.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Each week's average is the smallest, faintest text in its row",
+     "detail": "The weekly value sits in `.row .d`: 10px in the dim colour. The date label beside it is 14px. The number the row exists for is below the 12px floor.",
+     "evidence": "r2-probe.json avgRows: .n 14px, .d 10px rgb(127,147,168), e.g. 'Thu, Sep 24 to Wed, Sep 30 81.5 6x'.",
+     "where": "index.html 2528",
+     "fix": "Use the big-number row style ALARM, COUNTDOWN and WORLD CLOCK already use: `'<span class=\"abig\">' + (m ? m.v.toFixed(1) + '<small>' + m.n + 'x</small>' : '\u2014') + '</span>'`",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Looks unlike its sibling LOCKED IN",
+     "detail": "Both show averages over a picked stretch beside the stretch before. AVG WEIGHT uses small boxed tiles: 19px numbers and 10px grey labels, both raw px. LOCKED IN uses an open two-column grid: 20px token numbers, 12px gold labels and a 'before:' line.",
+     "evidence": "avgRows: .stat b 19px, .stat span 10px. CSS 492-493 uses raw px (hard constraint 9). Compare r2-desk/avgweight-1920.png with lockedin-1920.png.",
+     "where": "index.html 2516-2520",
+     "fix": "Draw it the LOCKED IN way: `const g = el('div', 'li-g'); const cell = (l, v, line) => { const c = el('div', 'li-c'); c.innerHTML = '<span class=\"li-l\">' + l + '</span><b>' + v + '</b><span class=\"li-n\">' + line + '</span>'; return c; }; g.appendChild(cell('LAST ' + n + ' DAYS', a ? a.v.toFixed(1) : '\u2014', a ? a.n + ' weigh-in' + (a.n === 1 ? '' : 's') : 'no weigh-ins')); g.appendChild(cell('CHANGE', d == null ? '\u2014' : (d > 0 ? '+' : d < 0 ? '\u2212' : '') + Math.abs(d).toFixed(1), 'before: ' + (b ? b.v.toFixed(1) : 'no weigh-ins'))); body.appendChild(g);`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "At its default size and range, two thirds of the card is empty",
+     "detail": "The default is 4x3 at 7 days, and at 7 days there is no weekly list. The three tiles fill about 60px of a 240px card.",
+     "evidence": "r2-desk/avgweight-1920.png: 620x240 card, content ends near y=80. On the phone the same content is 94px tall.",
+     "where": "index.html 2500",
+     "fix": "`nm: 'AVG WEIGHT', w: 4, h: 2,` (a new card is 156px, which fits the numbers). A longer range scrolls its list at desk width.",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Title does not name its range, unlike WEIGHT and MEASURE",
+     "detail": "Two AVG WEIGHT cards at 7 and 30 days both read 'AVG WEIGHT'. The comment at 4802 says a widget that varies by config names itself.",
+     "evidence": "r2-probe.json shown: 'AVG WEIGHT 26 weigh-ins in the last 30 days'. WEIGHT reads 'WEIGHT \u00b7 90 days'.",
+     "where": "index.html 2500-2510",
+     "fix": "Add `nmFor: cfg => 'AVG WEIGHT \u00b7 ' + (WIDGETS.avgweight.days.filter(d => d[0] === ((cfg && cfg.days) || 7))[0] || [0, ''])[1],`. Shorten sub to `a ? a.n + ' weigh-in' + (a.n === 1 ? '' : 's') : 'no weigh-ins'`.",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Empty state is an instruction with a 16px-tall link",
+     "detail": "'No weigh-ins yet. Log one in STATUS.' The title already opens STATUS, and SLEEP's sibling empty state is a bare fact.",
+     "evidence": "r2-empty.json: target 42x16 span.link 'STATUS'.",
+     "where": "index.html 2514",
+     "fix": "`body.appendChild(el('div', 'empty', 'No weigh-ins'));`",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Start at 14 days, so the week-by-week list shows from the first add?",
+    "Draw the weekly averages as a small bar chart instead of a list?",
+    "Write '6 weigh-ins' instead of '6x'?",
+    "Show the lightest and heaviest weigh-in of the stretch under the average?"
+   ]
+  },
+  {
+   "id": "measure",
+   "summary": "Charts any STATUS measure as a line over 7 days to a year. Weight and sleep read well. The default 30-day axis prints its last two dates on top of each other, mood is drawn on a 3-to-5 floor, steps on a 4,000 floor, and Trained never draws.",
+   "defects": [
+    {
+     "title": "Last two dates overlap at the default 30 days",
+     "detail": "chart.js adds the end date when the gap after the last tick is over half a step. At 30 days that is 2 days, about 48px. The end date is right-aligned, so '5 Oct' and '7 Oct' overlap. This happens for every field at desk width.",
+     "evidence": "r2-probe.json measureGrid: xHits ['5 Oct|7 Oct'] for energy, mood, sleep, steps and weight at 30 days. r2-desk/measure-1920.png shows '5 Oct7 Oct'.",
+     "where": "shared/chart.js 206 (foundation)",
+     "fix": "`if (c.X(D.shift(c.from, days)) - c.X(D.shift(c.from, last)) >= 60) put(days);` puts the end date only when there is a label's width of room.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Mood is drawn on a 3-to-5 floor, steps on a 4,000 floor",
+     "detail": "yFit fits to the lowest reading. A mood of 3 on a 1-to-5 scale sits on the floor and reads as zero. Steps (a count) start at 4,000, which the board rule forbids for counts. The SLEEP card draws the same kind of number from zero.",
+     "evidence": "r2-probe.json measureGrid: mood y 3 to 5, energy y 2 to 4 at 7 days, steps y 4,000 to 14,000. Fields in demo: mood/energy measure 'scale', steps 'number' with target 10000 dir gte.",
+     "where": "index.html 3576",
+     "fix": "`c.yFit(pts.map(p => p.v), f.measure === 'scale' ? { min: 1, max: 5 } : (f.measure === 'amount' || f.agg === 'sum' || (f.target && f.dir === 'gte')) ? { min: 0 } : undefined);`",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Hovering shows the reading in the header, not at the point",
+     "detail": "Same as WEIGHT: onMove stops chart.js drawing the tag at the point.",
+     "evidence": "r2-probe.json scrub.measure: tagAtPoint null, header '4, Thu, Sep 24'.",
+     "where": "index.html 3569-3570 and 3581-3584",
+     "fix": "In draw add `const fmt = v => (+Number(v).toFixed(dp)).toLocaleString(undefined, { maximumFractionDigits: dp });`. Replace the scrub with `c.scrub(line, { fmt: p => fmt(p[1]) + (f.unit ? ' ' + f.unit : '') + ' \u00b7 ' + Day.short(p[0]) });` and delete subOf/kept.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Offers 'Trained', which never draws",
+     "detail": "The menu lists check fields. STATUS counts Trained from TRAIN's sessions and sets (status trainedOn), but Measure.value only reads typed rows. Picking Trained says 'No trained logged in this stretch.' while LOCKED IN shows 3 sessions a week. A done-or-not field drawn as a line has no meaning anyway.",
+     "evidence": "r2-probe.json measureGrid trained, all four ranges: 'No trained logged in this stretch'. Same store: LOCKED IN 'TRAINING 3.0 a week'.",
+     "where": "index.html 3530-3531 and 3559",
+     "fix": "Add `&& F[k].measure !== 'check'` to both filters. Line 3531: `const id = cfg && cfg.f && F[cfg.f] && F[cfg.f].measure !== 'check' ? cfg.f : (F.mood ? 'mood' : ids[0]);`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Says 'Right click' on a phone",
+     "detail": "The empty state tells a thumb to right click.",
+     "evidence": "index.html 3567: '... Right click to pick another measure or range.' The text is fixed, with no FINE check.",
+     "where": "index.html 3567",
+     "fix": "`'No ' + esc(String(f.label || f.id).toLowerCase()) + ' in this stretch. ' + (FINE ? 'Right click' : 'Hold') + ' for another measure or range.'`. Line 3566's no-fields state becomes `'No measures in STATUS'` (drops the 42x16 inline link).",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Header numbers lack separators and use a different date style from the axis",
+     "detail": "The header reads '6400, Tue, Oct 6 \u00b7 average 10150' while the axis beside it says '10,000' and '6 Oct'. For unitless fields the commas run together: '3, Tue, Oct 6'.",
+     "evidence": "r2-probe.json measureGrid steps: '6400, Tue, Oct 6 \u00b7 average 10150 over 6 days', y labels '10,000'. End label '6400'.",
+     "where": "index.html 3553-3555 and 3580",
+     "fix": "In sub: `const fmt = v => (+v.toFixed(dp)).toLocaleString(undefined, { maximumFractionDigits: dp }); return fmt(last.v) + u + (last.d === LifeOS.day() ? ' today' : ' on ' + Day.short(last.d)) + ' \u00b7 average ' + fmt(mean) + ' over ' + pts.length + ' day' + (pts.length === 1 ? '' : 's');`. Line 3580: `c.end(line[line.length - 1], fmt(pts[pts.length - 1].v));`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "A long measure name wraps the title on a phone",
+     "detail": "'RESTING HEART RATE \u00b7 a year' plus its header line make the head 69px tall instead of 37px.",
+     "evidence": "r2-probe2.json phoneHeads: 'measure#3 head 69px :: RESTING HEART RATE \u00b7 a year 53 bpm, Tue, Oct 6 \u00b7 average 54 over 19 days'.",
+     "where": "index.html 282-286 and 295 (.w-head, .w-head .sub)",
+     "fix": "Let the header line drop under the title rather than squeeze it: `.w-head{flex-wrap:wrap;row-gap:var(--s-1)}` and `.w-head .sub{max-width:100%;overflow:hidden;text-overflow:ellipsis}`. This changes every card's head and is untested.",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Draw the measure's target as a dashed line, the way SLEEP does (7 hrs, 10,000 steps)?",
+    "Draw the stretch's average as a faint flat line across the chart?",
+    "Mark the lowest and highest reading on the line?",
+    "Show the stretch before as a faint second line to compare against?"
+   ]
+  },
+  {
+   "id": "sleep",
+   "summary": "Seven nights as bars, the target as a dotted line, nights on target lit gold. The average and count match a hand count. Hovering a bar shows the night only in the header line.",
+   "defects": [
+    {
+     "title": "Hovering shows the night in the header, not at the bar",
+     "detail": "onMove stops chart.js drawing the tag above the bar.",
+     "evidence": "r2-probe.json scrub.sleep: tagAtPoint null, header '5.5 hrs, Sun, Oct 4'.",
+     "where": "index.html 2590-2591 and 2602-2605",
+     "fix": "`c.scrub(bars.filter(b => b[1] != null), { fmt: p => Number(p[1]).toFixed(1) + ' hrs \u00b7 ' + Day.short(days[p[0]].d) });` and delete subOf/kept.",
+     "objective": true,
+     "severity": "medium"
+    }
+   ],
+   "suggestions": [
+    "Let the menu pick 7, 14 or 30 nights, like the other cards?",
+    "Label the dotted target line ('7 hrs')?",
+    "Show when you left the PC the night before under each bar, from DESK TIME?",
+    "Show last week's average beside this week's?"
+   ]
+  },
+  {
+   "id": "lockedin",
+   "summary": "Four averages two by two (training, meals, calories, steps), each with the stretch before. Every number matched a hand count, and it is the best-looking of the six. The one gap: a store with no TRAIN data reads as zero training.",
+   "defects": [
+    {
+     "title": "Shows 0.0 training a week when TRAIN has never been used",
+     "detail": "On a store with no sets at all, it reads 'TRAINING 0.0 a week, 0 sessions in 7 days', which says he did not train when it is not known. CALORIES and STEPS already show a dash when nothing is logged.",
+     "evidence": "r2-empty.json lockedin: 'TRAINING 0.0 a week 0 sessions in 7 days before: 0.0 a week ... CALORIES \u2014 ... STEPS \u2014'.",
+     "where": "index.html 2830-2832",
+     "fix": "`const trains = Rec.all('set').length > 0; g.appendChild(trains ? cell('TRAINING', num(perWk(a), 1), 'a week', a.sessions + ' session' + (a.sessions === 1 ? '' : 's') + ' in ' + n + ' days', 'before: ' + num(perWk(b), 1) + ' a week') : cell('TRAINING', '\u2014', '', 'nothing logged in TRAIN', ''));`",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Add sleep as a fifth number (hours a night, nights on target)?",
+    "Add protein a day against the STATUS target?",
+    "Put the range in the title (LOCKED IN \u00b7 30 days), like WEIGHT does?",
+    "Let a tap on each number open the app it comes from (TRAIN or STATUS)?"
+   ]
+  },
+  {
+   "id": "checkins",
+   "summary": "Days since the last check-in in big type, with the weight and how many answers. Reads cleanly, but it misses check-ins that are only photos and says 'today' three times.",
+   "defects": [
+    {
+     "title": "A check-in with only photos is not seen",
+     "detail": "The widget looks at cval and checkin rows. CHECK IN's own list of check-in days (checkinDates, checkin/index.html 381) also counts cphoto. A day of photos with no answers shows 'No check-ins yet.'",
+     "evidence": "r2-probe.json photoOnly: after adding one front photo 3 days ago, the card says 'CHECK IN none yet No check-ins yet.'",
+     "where": "index.html 3687-3694",
+     "fix": "`dates() { const s = new Set(), t = LifeOS.day(); ['cval', 'cphoto', 'checkin'].forEach(ty => Rec.all(ty).forEach(r => { if (String(r.key).indexOf('|') < 0 && r.date && r.date <= t) s.add(r.date); })); return Array.from(s).sort(); }, last() { const d = WIDGETS.checkins.dates(); return d.length ? d[d.length - 1] : null; },`. Rec.all returns rows without copying payloads, so big photo rows cost nothing.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Says 'today' three times",
+     "detail": "The header says 'last Oct 7', the big type says 'TODAY' and the line under it says 'checked in today'.",
+     "evidence": "r2-desk.json checkins: 'CHECK IN last Oct 7 TODAY checked in today \u00b7 80.9 on the scale \u00b7 5 answers'.",
+     "where": "index.html 3694",
+     "fix": "Make the header line the count: `sub: () => { const n = WIDGETS.checkins.dates().length; return n ? n + ' check-in' + (n === 1 ? '' : 's') : 'none yet'; }` (uses dates() from the fix above).",
+     "objective": false,
+     "severity": "low"
+    },
+    {
+     "title": "Empty state explains the app, with a 16px-tall link",
+     "detail": "'No check-ins yet. CHECK IN takes the photos and the week.' The title already opens CHECK IN.",
+     "evidence": "r2-empty.json: target 54x16 span.link 'CHECK IN'.",
+     "where": "index.html 3697",
+     "fix": "`body.appendChild(el('div', 'empty', 'No check-ins'));`",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Show the change in weight and waist since the check-in before?",
+    "Show the last front photo as a small picture on the card?",
+    "Pick a check-in day and have the card count down to it?",
+    "Put kg after the scale weight?"
+   ]
+  },
+  {
+   "id": "beside",
+   "summary": "Strips of chosen measures on one 30-day axis (sleep as a line, training volume as bars from zero) with drag-to-read. It is hidden from ADD A WIDGET, but a copy already on the board still draws. Its range menu ticks the wrong option, and its volume counts warm-ups.",
+   "defects": [
+    {
+     "title": "Show menu ticks '90 days' while the card draws 30",
+     "detail": "draw() falls back to 30 days, but widgetMenu and widgetChoices fall back to `W.day0 || 90`, and BESIDE is the only ranged widget with no day0.",
+     "evidence": "Opened the card menu, then Show: ['30 days', '90 days [CHECKED]', 'a year'], while the axis runs 8 Sep to 7 Oct.",
+     "where": "index.html 2073",
+     "fix": "Add `day0: 30,` after the `days:` line of WIDGETS.beside.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Training volume counts warm-ups and today's waiting planned sets",
+     "detail": "The volume read sums every set. TRAIN's rule, and the root brief's known trap, say warm-ups are out and a planned set waiting today does not count yet.",
+     "evidence": "6 Oct bar reads 17,888 kg. It includes a marked 67.5 kg x 8 warm-up, and working sets alone total 17,348. On 2 Oct it is 8,721 against 8,001.",
+     "where": "index.html 2086",
+     "fix": "`const rows = Rec.all('set', { date: d }).filter(r => !setIsWarm(r.payload || {}) && setCounts(r.payload || {}, d, LifeOS.day()));`",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Header reads '\u2014kg' when there is no value",
+     "detail": "The unit is stuck onto the dash.",
+     "evidence": "Empty store: 'TRAINING VOLUME \u2014kg nothing in 30 days'.",
+     "where": "index.html 2137",
+     "fix": "`Chart.header({ size: 'sm', label: m.label, value: last ? fmt(last[1]) : '\u2014', unit: last ? m.unit : '', ... })`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Its empty message can never show",
+     "detail": "Training volume, spending and logged always exist as measures, so with nothing logged the card draws a label over a blank strip at least 72px tall instead of one plain line.",
+     "evidence": "Empty-store run: only 'TRAINING VOLUME \u2014kg nothing in 30 days' above an empty strip.",
+     "where": "index.html 2121-2125",
+     "fix": "Before drawing, test whether any picked measure has a reading: `if (!picked.some(m => { for (let k = 0; k < days; k++) if (m.read(LifeOS.shift(from, k)) != null) return true; })) { body.appendChild(el('div', 'empty', 'Nothing in ' + days + ' days.')); return; }`",
+     "objective": false,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Keep BESIDE off the widget list, or bring it back with its SLEEP \u00b7 MOOD \u00b7 ENERGY preset?",
+    "Make dragging on one strip show that date on every strip at once?",
+    "Add calories per day (from STATUS meals) as a measure?",
+    "Name the range in the header (BESIDE \u00b7 30 DAYS), the way WEIGHT does?"
+   ]
+  },
+  {
+   "id": "workdone",
+   "summary": "A clean right-aligned table of counts and averages for 7, 30 and 90 days that fits its 6x5 card at desktop and phone. Two of its numbers disagree with LOCKED IN on the same board, and the 7-day food averages include today's unfinished day.",
+   "defects": [
+    {
+     "title": "Meals tracked counts foods, not meals",
+     "detail": "Every meal row is one food. LOCKED IN groups foods logged within 45 minutes into one meal, but WORK DONE counts every food row. So the same board says 67 meals in a week on one card and 26 on the other.",
+     "evidence": "Demo on 2026-10-07: WORK DONE 7D 'Meals tracked 67'. LOCKED IN, 7 days to yesterday: '26 meals, 7 of 7 days logged'. That same span holds 73 meal rows. Code: index.html 2721 pushes every meal row and 2727 sums their count.",
+     "where": "index.html 2719-2727 (WIDGETS.workdone.draw, counts)",
+     "fix": "After `days` is built, add `const S = {}; spans.forEach(n => { S[n] = WIDGETS.lockedin.sums(n, today); });` and change lines 2726-2727 to `['Times trained', n => S[n].sessions],` and `['Meals tracked', n => S[n].meals],`. The `trained` map on line 2720 can then go (keep `logged[r.date] = 1` for sets).",
+     "objective": true,
+     "severity": "high"
+    },
+    {
+     "title": "7-day Calories and Protein include today's unfinished day",
+     "detail": "Today has only part of its food logged, so it drags the 7-day average down. LOCKED IN ends at yesterday for exactly this reason. Here the 7D column shows no day-count note, so the partial day passes as a full one.",
+     "evidence": "Demo at 14:57: today has 562.5 kcal logged. The 7D cell shows 1,571. Over the seven finished days the average is 1,684.",
+     "where": "index.html 2745-2749 (the kcal/p averages)",
+     "fix": "Line 2747: `Object.keys(mealsBy).forEach(d => { if (d >= today) return; v[d] = mealsBy[d].reduce((a, m) => a + (Number(m[k]) || 0), 0); });`. The 7D cell then reads 1,684 with a '6d' note.",
+     "objective": true,
+     "severity": "high"
+    },
+    {
+     "title": "Times trained ignores TRAIN's own counting rule",
+     "detail": "Any set row marks a day trained. That includes a day with only warm-ups, and today's planned sets that have not been done yet. TRAIN.counts and LOCKED IN both leave those out, so loading today's routine in TRAIN marks today trained here before a set is lifted.",
+     "evidence": "Code: line 2720 has no setIsWarm/setCounts test. LOCKED IN's line 2797 has both. The two agree on the demo (3 and 3) only because it has no waiting plan sets.",
+     "where": "index.html 2720, 2726",
+     "fix": "Use `S[n].sessions` from the meals fix (WIDGETS.lockedin.sums already applies `!setIsWarm(p) && setCounts(p, date, today)`).",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Bullets written and Days logged count lines the apps write for him",
+     "detail": "WEALTH writes a todo for each bill (src 'wealth'), ARC writes one for each review (src 'arc'), and QUESTS turns the morning brief into todos every day (src 'brief'). All of these count as bullets he wrote and as days he logged, so a day he did nothing still counts as logged.",
+     "evidence": "Line 2722 adds every note row with no src test. The root CLAUDE.md note and brief types say these sources write note rows. The demo has none, so this was not seen in numbers.",
+     "where": "index.html 2722",
+     "fix": "`Rec.all('note').forEach(r => { const s = r.payload && r.payload.src; if (r.date >= from && s !== 'wealth' && s !== 'arc' && s !== 'brief') { bullets.push(r.date); logged[r.date] = 1; } });`",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Day-count notes at 9.5px, and the table's type and spacing are raw px",
+     "detail": "The '6d' under each average is 9.5px, below the 12px floor, and nothing like it appears in any sibling widget. The table uses 13px text and raw 4px/8px/10px padding (hard constraint 9).",
+     "evidence": "Harness at 1920 and 390: 'tiny text 9.5px: small \"6d\"'. CSS lines 513-519. Tried in the page with the fix below: the 6x5 card at 1920 gave body 453/453 with no scroll, and the notes read cleanly beside the numbers.",
+     "where": "index.html CSS 513-519; JS 2763-2765",
+     "fix": "CSS: `table.wd{width:100%;border-collapse:collapse;font-size:var(--f-2)}` \u00b7 `table.wd th{...;padding:0 0 var(--s-1) var(--s-2)}` \u00b7 `table.wd td{padding:var(--s-1) 0 var(--s-1) var(--s-2);...}` \u00b7 `table.wd td small{display:inline;font-size:var(--f-1);color:var(--dim2);margin-right:var(--s-1)}` \u00b7 `table.wd tr.grp td{...;padding-top:var(--s-3);...}`. JS: put the note before the number: `'<td title=\"...\">' + (got.length < n ? '<small>' + got.length + 'd</small>' : '') + m.toLocaleString(...) + '</td>'`.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "First group heading repeats the card title",
+     "detail": "The card is titled WORK DONE and its first section is also headed WORK DONE.",
+     "evidence": "Desktop PNG: 'WORK DONE' title, then the gold group label 'WORK DONE' straight under the 7D/30D/90D header.",
+     "where": "index.html 2754",
+     "fix": "`let rows = '<tr class=\"grp\"><td colspan=\"' + (spans.length + 1) + '\">COUNTS</td></tr>';`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Weight row has no unit while its siblings do",
+     "detail": "Rows read 'Sleep, hrs', 'Protein, g' and then plain 'Weight'.",
+     "evidence": "Desktop PNG averages block. The weight field's unit is 'kg'.",
+     "where": "index.html 2742",
+     "fix": "`measure('weight', 'Weight, ' + ((fields.weight && fields.weight.unit) || 'kg'), 1);`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "A fresh store shows a grid of zeros",
+     "detail": "With no rows at all, the card draws eight zeros under 7D and 30D instead of one plain fact.",
+     "evidence": "Empty-store harness text: 'Times trained 0 0 Meals tracked 0 0 Days logged 0 0 Bullets written 0 0'.",
+     "where": "index.html after 2730",
+     "fix": "`if (!Object.keys(logged).some(d => inSpan(d, 30))) { body.appendChild(el('div', 'empty', 'Nothing logged in 30 days.')); return; }`",
+     "objective": false,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Add a training volume row (weight x reps per week) under Times trained?",
+    "Make tapping a row open the app it comes from (TRAIN, STATUS, LOG)?",
+    "Merge WORK DONE and LOCKED IN into one card, since both average training and meals?",
+    "Add a 365-day column once a year of records exists?"
+   ]
+  }
+ ],
+ "audit_leads": [
+  {
+   "file": "index.html",
+   "line": 2225,
+   "category": "bug",
+   "severity": "medium",
+   "title": "TRAIN widgets count warmups and today's not-yet-done routine sets",
+   "description": "The root brief's Known traps say any reader of TRAIN's set rows must apply TRAIN's rule: warmups out, and today's waiting plan sets ({plan:1, done:0}) do not count (TRAIN.counts). index.html already has setIsWarm and setCounts for this, and BODY HEATMAP and LOCKED IN use them. These do not: TRAINING (2225 to 2233: sets, reps and volume, with trainLastDay picking the day), TRAINING VOLUME (2265 to 2267), WORK DONE's Times trained (2720), TRAINING BLOCK (3676: warmups out but waiting plan sets in) and BESIDE's Training volume (2086).",
+   "failure_scenario": "Checked in headless Chromium. Today holds one routine-filled set (100kg x 5, plan 1, done 0) and one set with the comment 'warmup' (60kg x 5). TRAINING shows 'today', 2 SETS, 10 REPS, 800 VOLUME KG, though TRAIN counts no work today (setCounts returns false). Pressing LOG ALL on a routine in the morning makes the board claim a session before he has lifted. TRAINING BLOCK adds a session and its working sets, and WORK DONE counts the day as trained.",
+   "proposed_fix": "In each of these readers, skip a set unless !setIsWarm(p) && setCounts(p, r.date, LifeOS.day()). TRAINING should also pick its day from sets that pass that filter, not from trainLastDay's raw rows.",
+   "user_visible": true,
+   "needs_tom": false
+  },
+  {
+   "file": "index.html",
+   "line": 2727,
+   "category": "bug",
+   "severity": "low",
+   "title": "WORK DONE 'Meals tracked' counts foods, LOCKED IN counts sittings",
+   "description": "WORK DONE's Meals tracked adds up meal rows, and STATUS writes one meal row per food served. LOCKED IN (2801 to 2804) counts foods logged within 45 minutes of each other as one meal, because, in its own comment, 'a meal is a sitting, not a food'. Two cards on the same board both say MEALS TRACKED and disagree.",
+   "failure_scenario": "Breakfast logged as eggs, rice and coffee is 3 meal rows. WORK DONE counts it as 3 meals tracked; LOCKED IN counts 1. Over a week WORK DONE comes out about three times higher.",
+   "proposed_fix": "Count sittings in WORK DONE with the same 45-minute grouping as LOCKED IN, ideally as one shared helper. Or rename the row 'Foods logged'.",
+   "user_visible": true,
+   "needs_tom": true
+  }
+ ]
+}

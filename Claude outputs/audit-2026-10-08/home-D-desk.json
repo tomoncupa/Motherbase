@@ -1,0 +1,692 @@
+{
+ "widgets": [
+  {
+   "id": "spend",
+   "summary": "Clean at desktop and phone: a big total, a comparison line and ranked account bars. But 'this week' is really the last 7 days, the amounts have no peso sign, and money moved (loan payments, savings transfers) is counted as spending.",
+   "defects": [
+    {
+     "title": "'This week' is the last 7 days, not this week",
+     "detail": "The total sums today and the six days before it, and the comparison uses the seven days before that. SESSIONS on the same board uses THIS WEEK to mean since Monday, so the same words mean two different things on one screen.",
+     "evidence": "Demo, today Wed 2026-10-07: the card says '2,835 this week'. Summed from the spend rows by hand: last 7 days = 2,835, since Monday 2026-10-05 = 2,287. The 7 days before = 2,861, and the card's '26 less' matches that.",
+     "where": "index.html 2612 (sub), 2635-2637 (Chart.header unit and sub)",
+     "fix": "Change the words and keep the rolling window: line 2612 `sub: () => 'the last 7 days against the 7 before',`; in Chart.header use `unit: 'in 7 days'` and `sub: Math.abs(diff) < 1 ? 'the same as the 7 days before' : peso(Math.abs(diff)) + (diff > 0 ? ' more' : ' less') + ' than the 7 days before'`.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Counts money moved as spending",
+     "detail": "Every spend row is summed. WEALTH's law 2 says paying a debt or filling a pot is not spending, and WEALTH leaves out any spend whose category is in the 'move' group (Debt payment, Savings transfer). A loan bill ticked as paid writes a spend row filed as Debt payment, so it would go into SPEND's weekly total while WEALTH leaves it out.",
+     "evidence": "index.html 2617-2622 adds every Rec.all('spend') row with no filter. wealth/index.html 580-595: catOf (mark, else rule) and isMove = catGrp(catOf(s)) === 'move'. wealth/CLAUDE.md: a loan's payments are bills 'filed as Debt payment, never spending', and ticking a bill writes a spend.",
+     "where": "index.html 2614-2625 (week())",
+     "fix": "At the top of draw add: `const nrm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); const RU = Rec.all('rule').map(r => r.payload).filter(x => x && x.match).sort((a, b) => nrm(b.match).length - nrm(a.match).length); const moved = r => { const m = Rec.get('mark', null, r.date + '|' + r.key) || {}; let c = m.cat; if (!c) { const t = nrm(r.payload.note); const hit = t && RU.find(x => t.indexOf(nrm(x.match)) > -1); c = hit ? hit.cat : ''; } return !!c && (Rec.get('cat', null, c) || {}).grp === 'move'; };`. Then make the first line inside the forEach `if (moved(r)) return;`. This copies WEALTH's catOf/isMove (wealth/index.html 558-595).",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "A spend with no account shows the raw word 'unassigned', and a key and a name split one account into two bars",
+     "detail": "A blank account becomes the key 'unassigned', printed in lowercase as a bar name. spend.acct can be the name ('GCash') or the key ('gcash'), since WEALTH's acctKey accepts both. The widget looks up only by key, so rows saved both ways would draw two GCash bars.",
+     "evidence": "A seeded spend with acct '' gave the bar 'unassigned 50 2%'. Rec.map('acct') keys are bank, card, cash, gcash, while the demo's spend rows carry names (Card, Cash, GCash).",
+     "where": "index.html 2620, 2638-2639",
+     "fix": "Add `const A = Rec.map('acct') || {}; const acctOf = v => { if (!v) return ''; if (A[v]) return v; const lv = String(v).toLowerCase(); return Object.keys(A).find(k => String(A[k].name || '').toLowerCase() === lv) || v; };`. Line 2620 becomes `const k = acctOf(r.payload.acct);`, and line 2639 becomes `name: A[k] ? A[k].name : (k || 'No account')`.",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "No peso sign on any amount",
+     "detail": "The total, the difference and every bar amount are bare numbers. POTS and BILLS on the same board show \u20b1.",
+     "evidence": "Card text: '2,835 this week 26 less than last week Card 2,287 81%'. POTS: '\u20b120,000 / \u20b1100,000'.",
+     "where": "index.html 2635-2640",
+     "fix": "Use the existing peso(): `value: peso(now.total)`, peso(Math.abs(diff)) in the sub, and pass `fmt: peso` to Chart.shares: `Chart.shares(rows, { max: 5, total: now.total, fmt: peso })`.",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Split the week by WEALTH category (Groceries, Transport, Outside food) instead of by account?",
+    "Add seven small day bars under the total, so a heavy day stands out?",
+    "Let the right-click menu pick the stretch: 7 days, this month or 30 days?",
+    "Make each bar tappable so it opens STATUS's Money tab?"
+   ]
+  },
+  {
+   "id": "bills",
+   "summary": "A list of WEALTH's bill todos with a tick box and the due date. Ticking works: the row goes and the note is marked done. The tick box sits a line below the words, one-line rows are 64px tall, and the empty text is untrue.",
+   "defects": [
+    {
+     "title": "Tick box sits 13px below the words; one-line rows are 64px tall",
+     "detail": "The box is centred in a 44px button that also has the row's 8px padding and a 2px margin above it. The words and the due date sit at the top, so the box lines up with nothing. One-line rows are 64px tall, while MEALS rows on the same board are 44px. The same CSS draws TODO's rows, so they show the same fault.",
+     "evidence": "Measured in a bill row: box centre 33px from the row top, first line of text centre 20px, due words centre 16px, row height 64. Meal row 44, todo row 64. The PNG shows the box near the bottom of each plate and the words at the top.",
+     "where": "index.html 381-387 (.row.mb-bullet, .row.mb-bullet .k, .row .d)",
+     "fix": "`.row.mb-bullet{align-items:flex-start;padding-top:0;padding-bottom:0}`; in `.row.mb-bullet .k` change `margin-top:2px` to `margin-top:0`; add `.row.mb-bullet .tx{padding-block:calc((var(--tap,44px) - var(--lh-body) * 1em) / 2)}` and `.row.mb-bullet > .d{line-height:var(--tap,44px)}`. A one-line row is then 44px, with box, words and due date on one centre line. Longer text still wraps downward.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "The empty state says something untrue, and the demo shows 'nothing due' with six bills set up",
+     "detail": "The empty text says WEALTH adds a bill 'a few days before it is due'. It actually writes a todo up to 30 days ahead (BILL_TODO_DAYS = 30), and only when WEALTH is opened. So after a bill is ticked here, the next one does not appear until WEALTH is opened again, and meanwhile the card says nothing is due.",
+     "evidence": "wealth/index.html 4301 BILL_TODO_DAYS = 30; billTodoSync runs on WEALTH's open (7185). The demo store has 6 bill rows (Music due Oct 9, Internet due Oct 12) and 0 wealth notes, and the card reads 'nothing due \u00b7 No bills coming up'.",
+     "where": "index.html 3803 (sub), 3806 (empty)",
+     "fix": "3803: `return n ? n + ' coming up' : 'none listed';` 3806: `el('div', 'empty', 'No bills listed. WEALTH lists each one up to 30 days ahead, each time it opens.')`",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "An overdue bill looks the same as one due next week",
+     "detail": "'2d late' is drawn in the same faint 10px grey as 'Oct 12'. TODAY already marks lateness with --warn on .row.late .t, so the same signal is available here.",
+     "evidence": "Seeded rent due 2 days ago: tail '2d late' is computed color rgb(127,147,168) (--dim2) at 10px, the same as 'Oct 12'.",
+     "where": "index.html 3808, CSS near 387",
+     "fix": "3808: `L.forEach(x => { const d = todoFrom(x); const r = tickRow(x, x.date, d ? dueWords(d) : ''); if (d && d < LifeOS.day()) r.querySelector('.d').classList.add('late'); list.appendChild(r); });` and add CSS `.row .d.late{color:var(--warn,var(--acc))}`.",
+     "objective": false,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Show the total due in the next 30 days in the header, e.g. '\u20b120,646 in 30 days'?",
+    "Put an UNDO on a snackbar when a bill is ticked as paid, since the row vanishes at once?",
+    "Read bills straight from WEALTH's bill list so the card stays right even when WEALTH has not been opened lately?",
+    "Show which account each bill comes out of (GCash, Bank)?"
+   ]
+  },
+  {
+   "id": "pots",
+   "summary": "A meter per savings pot in WEALTH's purple, with saved and target amounts. Reads well at both widths, but a pot with no target shows an empty bar, the header has no sub-line, and Taller/Shorter do nothing.",
+   "defects": [
+    {
+     "title": "A pot with no target draws an empty bar",
+     "detail": "With no target, the share is passed as 0, so a pot holding \u20b18,000 draws an empty track. That reads as nothing saved. MACROS does the same for a macro with no target.",
+     "evidence": "Seeded 'Car fund' (no target, \u20b18,000 moved in): text 'Car fund \u20b18,000', meter widths ['20%','20%','0%'].",
+     "where": "index.html 1871-1879 (meter), 3822 (pots), 3603 (macros)",
+     "fix": "In meter(), after setting innerHTML add `if (share == null) return w;`. Pots line 3822: `of ? b / of : null`. Macros line 3603: `of ? got / of : null`. A pot or macro without a target then shows its amount line and no bar.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "No header sub-line, unlike every sibling",
+     "detail": "POTS defines no sub, so its header is the name alone. SPEND, BILLS, MACROS, MEALS and DRINKS all carry one.",
+     "evidence": "Desktop and phone PNGs: the POTS header is empty on the right. The WIDGETS entry at 3813-3825 has no sub.",
+     "where": "index.html 3814 (add after nm line)",
+     "fix": "Add `sub: () => { const P = Rec.map('pot') || {}; if (!Object.keys(P).length) return 'no pots'; let t = 0; Rec.all('move').forEach(r => { const m = r.payload; if (m.pot && P[m.pot]) t += (m.dir === 'out' ? -1 : 1) * (Number(m.amt) || 0); }); return peso(t) + ' in pots'; },`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Pot names are lowercase with wide letter spacing, while MACROS' labels are capitals",
+     "detail": ".mline span uses Chakra Petch with .14em tracking, which is set for capital labels (PROTEIN, CARBS). User-typed pot names come out as spaced-out lowercase ('E m e r g e n c y  fund'), and MACROS' labels in the same meter look different.",
+     "evidence": "Computed .mline span: letter-spacing 1.68px, font 'Chakra Petch'. PNG: 'Emergency fund' in wide tracking next to MACROS' 'PROTEIN'.",
+     "where": "index.html 473 (.mline span)",
+     "fix": "`.mline span{font-family:var(--f1);letter-spacing:.14em;color:var(--dim2);text-transform:uppercase}`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Taller and Shorter in the menu do nothing on fit cards (POTS, MACROS, DRINKS)",
+     "detail": "Fit cards are sized to their contents and ignore the saved height. The menu still offers Taller and Shorter, which change the saved number but nothing on screen.",
+     "evidence": "Pressed through the right-click menu in Chromium: POTS Taller saved h 3\u21924, drawn 156\u2192156px; MACROS 3\u21924, 240\u2192240px. SPEND, which is not a fit card, went 240\u2192324px.",
+     "where": "index.html 4756-4757 (widgetMenu)",
+     "fix": "`cfg.h < 8 && !W.fit ? { label: 'Taller', fn: () => set('h', 1) } : null,` and `cfg.h > 2 && !W.fit ? { label: 'Shorter', fn: () => set('h', -1) } : null,`",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Show what is left to reach each target, e.g. '\u20b180,000 to go'?",
+    "Show the date each pot last got money?",
+    "Let a tap on a pot put money in or take it out without opening WEALTH?"
+   ]
+  },
+  {
+   "id": "macros",
+   "summary": "Four meters (protein, carbs, fat, calories), each with amount, target and what is left. Neat and correct against the demo's meals. A missing figure counts as 0, and with no targets set the card shows nothing of what was eaten.",
+   "defects": [
+    {
+     "title": "A missing figure is counted as 0",
+     "detail": "Since STATUS 1.0.58, a one-off meal with no carbs, fat or calories leaves those fields off the row (blank means not known). macroToday adds Number(undefined)||0, so the totals look complete when they are not. If every meal lacks fat, FAT reads '0g / 70g \u00b7 70g left'.",
+     "evidence": "Seeded 'Protein shake' with only p: 24: CALORIES read '1,880 / 2,250 \u00b7 370 left' with the shake counted as 0 kcal, and nothing on the card says one meal had no figure.",
+     "where": "index.html 1385-1389 (macroToday), 3598-3604",
+     "fix": "`function macroToday(key, o) { let n = 0, known = 0, all = 0; Rec.all('meal', { date: LifeOS.day() }).forEach(r => { all++; const v = r.payload[key]; if (v == null || v === '' || !isFinite(Number(v))) return; known++; n += Number(v); }); if (o) { o.known = known; o.all = all; } return n; }`. In draw: `const o = {}, got = macroToday(x[0], o), of = Number(t[x[0]]) || 0, miss = o.all - o.known; let val = o.all && !o.known ? 'not known' : Math.round(got).toLocaleString() + x[2]; if (of) val += ' / ' + Math.round(of).toLocaleString() + x[2]; if (of && (o.known || !o.all)) val += got > of ? ' \u00b7 ' + Math.round(got - of).toLocaleString() + x[2] + ' over' : ' \u00b7 ' + Math.round(of - got).toLocaleString() + x[2] + ' left'; if (miss && o.known) val += ' \u00b7 ' + miss + ' without';`",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "With no targets set, the card hides what was eaten",
+     "detail": "If no target is set, the card shows only 'No targets set' and none of the day's protein, carbs, fat or calories. A client with no targets gets a dead card.",
+     "evidence": "index.html 3594-3597 returns before any meter is drawn. Empty-store run: 'MACROS 0 kcal so far today No targets set. They live in STATUS.'",
+     "where": "index.html 3594-3597",
+     "fix": "Remove the early return. Draw the four meters as normal; with the meter() change from POTS, a macro without a target gets no bar. After the loop add `if (!rows.some(x => Number(t[x[0]]) > 0)) body.appendChild(el('div', 'empty', 'No targets set in <span class=\"link\" onclick=\"go(\\'status\\')\">STATUS</span>'));`",
+     "objective": false,
+     "severity": "medium"
+    }
+   ],
+   "suggestions": [
+    "Add sodium and potassium lines, since STATUS already holds targets for them (3,000 mg and 4,200 mg in the demo)?",
+    "Show an over-target line's number in the warning colour, the way WEALTH shows an allowance passed?",
+    "Let the right-click menu switch between today and yesterday?"
+   ]
+  },
+  {
+   "id": "meals",
+   "summary": "Today's logged foods as green plates with time, name, serving, calories and protein. Fine with three rows, but by midday the newest meals are below the fold, the numbers are the smallest and faintest text on the card, and an unknown figure shows as '0 kcal'.",
+   "defects": [
+    {
+     "title": "The newest meals are hidden below the fold at the default size",
+     "detail": "Rows are sorted oldest first in a fixed 4x3 card that fits 3 rows. Tom logs each food separately (the demo breakfast alone is 3 rows), so by lunch the meal just logged is out of sight until he scrolls.",
+     "evidence": "Seeded 8 meals today: body scrollHeight 400 against clientHeight 201. Only 7:25, 7:26 and 7:27 AM show; 12:00 PM to 6:00 PM are below the fold.",
+     "where": "index.html 3613-3616",
+     "fix": "Draw newest first: line 3613 `const m = WIDGETS.meals.today().slice().reverse();` (sub only uses the count, so it is unaffected).",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "A missing figure shows as '0 kcal'",
+     "detail": "A one-off meal logged with protein only has no kcal field. The row prints '0 kcal'. STATUS prints '-' for the same meal (STATUS 1.0.58).",
+     "evidence": "Seeded 'Protein shake' {p: 24}: row reads '1:00 PM Protein shake one off 0 kcal \u00b7 24g P'.",
+     "where": "index.html 3620",
+     "fix": "`const num = (v, u) => v == null || v === '' || !isFinite(Number(v)) ? '-' : Math.round(Number(v)) + u;` then `'<span class=\"d kc\">' + num(p.kcal, ' kcal') + ' \u00b7 ' + num(p.p, 'g P') + '</span>'`",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Calories and protein are the smallest, faintest text on the card",
+     "detail": "The numbers are the point of each row but use the shared .row .d micro label: 10px, --dim2. That is below the 12px floor of the type scale and fainter than the food name.",
+     "evidence": "Computed font-size of `.row .d` in MEALS: 10px, colour --dim2 #7F93A8. The PNG shows '303 kcal \u00b7 11g P' as the faintest text on the card.",
+     "where": "index.html 3620 (class), CSS after 387",
+     "fix": "Give the span a class `d kc` (see the fix above) and add `.row .d.kc{font-size:var(--f-1);color:var(--dim);font-variant-numeric:tabular-nums}`.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Times read '7:25 AM' while the rest of the board writes '7:25am'",
+     "detail": "clock12 uses the browser's locale format. MIN2 (TODAY's stated times, journal lines) writes '7:25am'. TODAY uses clock12 for unstated times too (line 2195), so it mixes both formats itself.",
+     "evidence": "MEALS row: '7:25 AM Rolled oats'. MIN2 at line 1232 returns e.g. '10:45pm'.",
+     "where": "index.html 1235 (clock12)",
+     "fix": "`const clock12 = ts => { const d = new Date(ts); return MIN2(d.getHours() * 60 + d.getMinutes()); };` This fixes MEALS and TODAY at once.",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "The sub-line says 'nothing eaten', but the app only knows what was logged",
+     "detail": "The header claims he ate nothing, while the body under it says 'Nothing logged today'.",
+     "evidence": "Empty-store run: 'MEALS nothing eaten yet today Nothing logged today. Log food in STATUS.'",
+     "where": "index.html 3611",
+     "fix": "`return m.length ? m.length + ' logged today' : 'nothing logged today';`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "The empty-state link is a 16px-tall target",
+     "detail": "The 'STATUS' link in the empty text is the only control on the card and is 42x16. The same goes for every .empty .link on the board: POTS 'WEALTH' 46x16, MACROS 'STATUS', DRINKS 'Open ELEMENT'.",
+     "evidence": "Harness, empty store: 'target 42x16: span.link \"STATUS\"' on MEALS and MACROS, 'target 46x16' on POTS.",
+     "where": "index.html 364 (.link)",
+     "fix": "Add `.empty .link{position:relative;display:inline-block}` and `.empty .link::after{content:'';position:absolute;left:50%;top:50%;width:max(100%,var(--tap,44px));height:var(--tap,44px);transform:translate(-50%,-50%)}`",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Put the day's total calories and protein in the header instead of the count of entries?",
+    "Group the rows under Breakfast, Lunch, Dinner and Snacks, the way KITCHEN plans them?",
+    "Show KITCHEN's planned foods not eaten yet under what is logged?",
+    "Make a row tappable so it opens that meal in STATUS for editing?"
+   ]
+  },
+  {
+   "id": "drinks",
+   "summary": "The next two ELEMENT drinks as tappable plates with when and what to weigh. Tapping opens ELEMENT over the board (checked). It is empty every morning until ELEMENT has been opened, the timing line is 10px, and the copy is chatty.",
+   "defects": [
+    {
+     "title": "Timing line at 10px, with raw px in the drinks CSS",
+     "detail": "The line under each drink name ('about 5:15pm, 45 minutes before a 6:00pm start') is 10px, below the 12px floor. The rules use raw px for size and spacing, which hard constraint 9 forbids.",
+     "evidence": "Measured: `.row.drink .n small` 10px, `.dl` 12px. CSS lines 509-510: font-size:10px, margin-top:2px, margin-top:4px, font-size:12px.",
+     "where": "index.html 509-510",
+     "fix": "`.row.drink .n small{display:block;color:var(--dim2);font-size:var(--f-1);font-family:var(--f1);letter-spacing:.06em;margin-top:var(--s-1)}` and `.row.drink .dl{display:block;margin-top:var(--s-1);font-size:var(--f-1);color:var(--dim)}`",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Instructions in the header and the empty state; the done state is chatty",
+     "detail": "The header sub-line is an instruction ('open ELEMENT to plan today'). The empty text is a two-part instruction. The all-done text is prose ('Every drink today has gone down.'). House copy is a bare fact.",
+     "evidence": "Demo, desktop and phone: 'DRINKS open ELEMENT to plan today \u00b7 Nothing planned for today yet. Open ELEMENT and it works the day out.'",
+     "where": "index.html 2661, 2670-2671, 2676",
+     "fix": "2661: `if (!p) return 'no plan today';` 2670-2671: `el('div', 'empty', 'No drinks planned today. <span class=\"link\">Open ELEMENT</span>')` (keep the onclick line). 2676: `el('div', 'empty', 'All drinks taken today')`",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Have DRINKS work out today's plan itself, so it is filled in before ELEMENT is opened each morning?",
+    "Let a drink be ticked as taken right on the card?",
+    "Put the time of the next drink in the header, e.g. 'next 5:15pm'?"
+   ]
+  },
+  {
+   "id": "desktime",
+   "summary": "Three stats (today, off last night, usual) over today's top programs. The numbers check out by hand (1:27am, a median of 1:45am over 14 nights), but at its default size two of the six programs fall below the fold, and the stat boxes hug their text.",
+   "defects": [
+    {
+     "title": "Two of six programs hidden at default size; read-only lines drawn as 44px plates",
+     "detail": "Each program is a full-height coloured plate that looks like a button but does nothing. Six plates plus the stats overflow the default 4x4 card, so the last two programs need a scroll. The duration, which is the point of each row, is the smallest and faintest text on it (10px dim2).",
+     "evidence": "Seeded run at 1920: 'body content taller than card: 352 > 285'. The PNG shows Windows Explorer cut off and OBS Studio out of view. Chart.shares was tried in the page and its rows are 46px (367/285), so it does not fix this. Ruled lines were tried in the page: rows 30-31px, body 285/285, all six visible.",
+     "where": "index.html 2559-2565; CSS after 534",
+     "fix": "Draw the rows as ruled lines, as STREAKS does: `const list = el('div'); S.slice(0, 6).forEach(r => { const row = el('div', 'hrow'); row.innerHTML = '<span class=\"n\">' + esc(r.payload.app || r.key) + '</span><span class=\"d\">' + deskHM(r.payload.s) + '</span>'; list.appendChild(row); }); body.appendChild(list);`. Add the CSS rule `.hrow .d{flex:0 0 auto;font-family:var(--f1);font-size:var(--f-1);letter-spacing:.06em;color:var(--txt);font-variant-numeric:tabular-nums}`. drawHome only plates `.row`, so these stay lines.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Stat boxes have no padding, so labels touch the border",
+     "detail": "Block draws .stat as a filled box with a border, and themes may not add padding. The home screen gives it none, so 'OFF LAST NIGHT' sits 1px from the box edge.",
+     "evidence": "Measured at 390: .stat padding 0px, border 1px, label inset [1,1] px. Visible in the desktop and phone PNGs. With the fix applied in the page the boxes read properly (desktime-fix2.png).",
+     "where": "index.html CSS 446 and 492 (.stats/.stat)",
+     "fix": "`.stat{padding:var(--s-1) var(--s-2);border-radius:var(--radius-md,6px)}` and line 492 `font-size:var(--f-5)` in place of 19px. One rule fixes DESK TIME, SPEAK and SESSIONS together.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Durations written like clock times",
+     "detail": "'4:13' TODAY sits right beside '1:27am' and '1:45am'. The rows show '1:30' and '0:45', which read as times of day.",
+     "evidence": "Seeded PNG: '4:13 TODAY | 1:27am OFF LAST NIGHT'. deskHM is used only by this widget.",
+     "where": "index.html 1661 (deskHM)",
+     "fix": "`const deskHM = s => { const m = Math.round(s / 60); return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + zpad(m % 60) + 'm'; };` gives '4h 13m', '1h 30m', '45m' (tried in the page; it fits).",
+     "objective": false,
+     "severity": "low"
+    },
+    {
+     "title": "Empty state is an explanation, not a fact",
+     "detail": "'Nothing yet. STATUS on the PC keeps this while it is open.' The System says a bare fact.",
+     "evidence": "Demo and empty runs at 1920 and 390.",
+     "where": "index.html 2550",
+     "fix": "`el('div', 'empty', 'No desk time recorded. STATUS on the PC records it.')`",
+     "objective": false,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Show the last 14 bedtimes as a row of dots, so a drift later is easy to see?",
+    "Put yesterday's total beside today's?",
+    "Let him group programs into his own buckets (CapCut and OBS as Editing)?",
+    "Change the header line, which repeats USUAL, to 'today and the last 14 nights'?"
+   ]
+  },
+  {
+   "id": "speakw",
+   "summary": "Four stats for SPEAK's last 7 days (takes, minutes, days, passed). They match SPEAK's own counting, warm-ups included, and the card fits 4x2. The empty state cheers him on and its link is a tiny target.",
+   "defects": [
+    {
+     "title": "Empty state encourages, and its link is a 37x16 target",
+     "detail": "'No takes in the last 7 days. SPEAK is one tap away.' is encouragement, which The System copy rule forbids. The inline 'SPEAK' link is a 37x16 target, and the card title already opens SPEAK.",
+     "evidence": "Harness at 1920, 390 and empty: 'target 37x16: span.link \"SPEAK\"'.",
+     "where": "index.html 3760",
+     "fix": "`if (!w.length) { body.appendChild(el('div', 'empty', 'No takes in the last 7 days.')); return; }`",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Stat boxes have no padding",
+     "detail": "This is the same .stat box as DESK TIME: the labels TAKES, MINUTES, DAYS and PASSED run edge to edge inside their borders.",
+     "evidence": "Seeded PNG at 1920. .stat padding measured 0px.",
+     "where": "index.html CSS 446/492",
+     "fix": "The same rule as DESK TIME: `.stat{padding:var(--s-1) var(--s-2);border-radius:var(--radius-md,6px)}`.",
+     "objective": true,
+     "severity": "medium"
+    }
+   ],
+   "suggestions": [
+    "Draw minutes per day as 7 small bars, so a missed day shows?",
+    "Count passed out of drill takes only (5 of 15), leaving the warm-ups out?",
+    "Show the next drill SPEAK has lined up for today?",
+    "Add words spoken this week, from the transcripts?"
+   ]
+  },
+  {
+   "id": "life",
+   "summary": "A square per year with the current year lit, a big '32 / 80', and optional bands with a legend. Set age and Set birth year work through the menu. The band legend falls below the fold at default size, the old 'youth/old age' words survive in four places, and its settings sit on a separate menu that only a hold on the body opens.",
+   "defects": [
+    {
+     "title": "Current year looks the same as the years lived when no bands are set",
+     "detail": "Without bands, the years lived are --acc and the current year is --warn. In Block those are gold and amber, almost the same colour.",
+     "evidence": "Same pair as THE YEAR, measured: --warn rgb(255,179,71) against --acc rgb(240,179,35) is 1.05:1.",
+     "where": "index.html 3196",
+     "fix": "`'background:' + (i === age ? 'var(--txt)' : ((youth || old) ? tint(cols[band]) : 'var(--acc)'))`",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Band legend cut off at default size, drawn at 9px, and the card is sized in raw px",
+     "detail": "At the default 4x3 the legend that names the bands sits below the fold. It is drawn at 9px, and the head (28px/16px), grid gap (3px), corners (2px) and chips (9px, 5px) are raw px (hard constraint 9).",
+     "evidence": "Seeded run at 1920: 'body content taller than card: 210 > 201'. 'tiny text 9px: div \"EARLY\"'. Tried in the page with the legend on the number's line: 201/201 at 1920 and 148/148 at 390 (life-fix.png).",
+     "where": "index.html 3117-3120, 3188-3189, 3195, 3221-3236",
+     "fix": "Wrap the number and legend in one row: `const top = el('div'); top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--s-2)'; body.appendChild(top); top.appendChild(head);`. Set head to `font-size:var(--f-7)` with no margin, and its span to `font-size:var(--f-3)`. Use grid `gap:var(--s-1)` and squares `border-radius:var(--radius-sm)`. For the legend: `top.appendChild(key)` with no margin-top, chips `font-size:var(--f-1);gap:var(--s-1)`, chip square `width:var(--s-2);height:var(--s-2)`.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "'Youth' and 'old age' are still on screen after the bands were renamed",
+     "detail": "D4 (2026-10-05) renamed the bands EARLY, MIDDLE and LATE before clients see them. The header line still reads 'youth to 25 \u00b7 old age from 65'. The menu says Youth ends at, Old age starts at, Youth colour and Old age colour. A square's menu says 'Youth ends at 10', and its hover says 'age 40 \u00b7 youth'.",
+     "evidence": "Seeded header: '32 of 80 \u00b7 youth to 25 \u00b7 old age from 65' above a legend reading 'EARLY to 25 / MIDDLE 25\u201365 / LATE from 65'. Phone hold sheet lists 'Youth ends at, Old age starts at, Youth colour \u2026 Old age colour'. Square menu: 'Youth ends at 10 / Old age starts at 10 / Clear both'.",
+     "where": "index.html 3074-3078, 3173-3180, 3193-3194, 3205-3206",
+     "fix": "sub: `return ageNow(b) + ' of ' + (Rec.setting('lifeos', 'span') || 80);` (the legend already names the bands). Menu labels: 'First band ends at', 'Last band starts at', 'First band colour', 'Middle band colour', 'Last band colour', matching the existing 'Name the bands' wording. Square menu: `'First band ends at ' + i`, `'Last band starts at ' + i`. Hover: `b.title = 'age ' + i + ((youth || old) ? ' \u00b7 ' + bandName(band) : '');`",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Its settings live on a second menu that only a hold on the body opens",
+     "detail": "Right-clicking the body opens LIFE's menu, while right-clicking the title opens the card menu (move, size, remove), so one card has two different menus. On a phone, Set age and the bands open only by holding the squares, with nothing on screen saying so (DOCTRINE law 6). They are also missing from ADD A WIDGET's settings page.",
+     "evidence": "Phone hold on the body opened 'LIFE: Set age \u2026 Name the bands'. The card has one button (the remove x) and no dots. body.oncontextmenu calls stopPropagation (line 3185).",
+     "where": "index.html 3126-3186",
+     "fix": "Move askNum, askName, bandName, colourItems and the lifeMenu item list out of draw() into `WIDGETS.life.items()` (it reads born, span, youth, old and the colour settings itself). Add `menu: () => WIDGETS.life.items(),` and delete lines 3185-3186. Right-click or hold anywhere on the card then gives one menu, and the colour and name submenus also appear on the widget's settings page through widgetChoices.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Enter does not confirm the number and name dialogs",
+     "detail": "Typing a value and pressing Enter leaves the sheet open and saves nothing. SET has to be clicked.",
+     "evidence": "Desktop run: Set how many years, typed 90, Enter: span still unset, sheet still open. Clicking SET with 30 in Set age worked (born became 1996, head '30 / 80').",
+     "where": "index.html 3126 and 3146 (UI.dialog calls)",
+     "fix": "Add `enter: h => { const b = h.box.querySelector('.mb-sheet-foot .go'); if (b) b.click(); },` to both dialog option objects, as FORGE does (forge/index.html 745).",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Birth-year field is a 32px target with raw px and no button",
+     "detail": "The first thing the card asks for is a 110x32 box styled inline in raw px. It has no label and no SET button, and saves only on Enter or blur. The copy is an instruction.",
+     "evidence": "Empty store: input 110x32, style 'width:110px;margin-top:8px;padding:6px 8px;\u2026;border-radius:6px'. The harness flags 'target 110x32: input'.",
+     "where": "index.html 3083-3094",
+     "fix": "`body.appendChild(el('div', 'empty', 'No birth year.')); const inp = UI.field('number', { placeholder: 'Birth year, e.g. 1994' }); const go = tbtn('SET', () => { const v = parseInt(inp.value, 10); if (v > 1900 && v < 2100) { Rec.setting('lifeos', 'born', v); drawHome(); } }, 'go'); inp.onkeydown = e => { if (e.key === 'Enter') go.click(); }; const row = el('div', 'tbar'); row.appendChild(inp); row.appendChild(go); body.appendChild(row); return;`",
+     "objective": true,
+     "severity": "medium"
+    }
+   ],
+   "suggestions": [
+    "Set a birth date instead of a year, so the lit square moves on your birthday rather than on 1 January?",
+    "Show each colour as a swatch beside Colour 1 to 6 in the menu?",
+    "Let a year carry a short note (started coaching, opened the gym) that shows when you point at it?",
+    "Light the years you have trained, from TRAIN's first set onward?"
+   ]
+  },
+  {
+   "id": "year",
+   "summary": "365 tiny squares with the days gone in gold. The count in the header is right (280 of 365 on 7 Oct), but today is invisible, the days left barely show, and the grid fills a quarter of its card.",
+   "defects": [
+    {
+     "title": "Today's square cannot be told from the days gone",
+     "detail": "Today is --warn and the past is --acc. In Block that is amber next to gold.",
+     "evidence": "Measured: today rgb(255,179,71) against past rgb(240,179,35), 1.05:1. Not visible in the desktop or phone PNGs.",
+     "where": "index.html 3060",
+     "fix": "Make today `var(--txt)` (see the class-based code under the next fix: `.yeargrid i.now{background:var(--txt)}`). Tried in the page: a clear white square (year-fix.png).",
+     "objective": true,
+     "severity": "high"
+    },
+    {
+     "title": "The days left in the year barely show",
+     "detail": "Future days are --panel2 on the card, so the year reads as a gold bar with no end. In the desktop shot the whole last row (85 days) is not visible.",
+     "evidence": "Measured: --panel2 rgb(19,27,38) against the card is about 1.2:1. The desktop PNG shows three gold rows and no fourth.",
+     "where": "index.html 3058-3060",
+     "fix": "Draw future days as empty outlined slots: `.yeargrid i{display:block;aspect-ratio:1;border-radius:var(--radius-sm);box-shadow:inset 0 0 0 var(--border-width,1px) var(--line2)}` with `.yeargrid i.on{background:var(--acc);box-shadow:none}` and `.yeargrid i.now{background:var(--txt);box-shadow:none}`.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "The grid fills a quarter of its card, in raw px",
+     "detail": "At the default 5x2 the squares are 6px and the grid is 30px tall in a 117px body, so three quarters of the card is empty. The sizes are inline raw px (6px, 2px, 1px).",
+     "evidence": "Measured: 94 columns, 6px squares, grid 30px against body 117px. Tried the fix in the page: 53 columns x 7 rows, 12px squares, grid 97px, body 117/117 (year-fix.png).",
+     "where": "index.html 3055-3062; CSS near 446",
+     "fix": "JS: `const grid = el('div', 'yeargrid'); for (let i = 1; i <= all; i++) { const b = el('i', i < gone ? 'on' : i === gone ? 'now' : ''); b.title = Day.label(LifeOS.shift(y + '-01-01', i - 1)); grid.appendChild(b); }`. CSS: `.yeargrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--s-3),1fr));gap:calc(var(--s-1) / 2)}` plus `@media(max-width:820px){.yeargrid{grid-template-columns:repeat(auto-fill,minmax(var(--s-2),1fr))}}` and the three `.yeargrid i` rules above.",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "A square says nothing when pointed at",
+     "detail": "No square carries its date, so pointing at one tells nothing.",
+     "evidence": "Measured: today's square title is ''.",
+     "where": "index.html 3058",
+     "fix": "`b.title = Day.label(LifeOS.shift(y + '-01-01', i - 1));` (included in the grid fix).",
+     "objective": false,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Fill the days you trained (from TRAIN) brighter than days that just passed?",
+    "Leave a small gap at each new month so months can be counted?",
+    "Lay the squares out as weeks, 7 rows with Monday on top, like a calendar?",
+    "Add a second copy option that shows only this month, bigger?"
+   ]
+  },
+  {
+   "id": "clock",
+   "summary": "A big 24-hour time with the date under it. Clean, but it uses its own font sizes (the date is 11px) and its right-click Taller and Shorter do nothing.",
+   "defects": [
+    {
+     "title": "Taller and Shorter in the card menu do nothing",
+     "detail": "All eight desk widgets are 'fit' cards, which size themselves to their contents. widgetMenu still offers Taller and Shorter. These change cfg.h, but fitGrid overwrites --ch with the measured height, so the card never changes. The same dead items appear on TIMER, STOPWATCH, INTERVALS, ALARMS, COUNTDOWN, CALENDAR and WORLD CLOCK.",
+     "evidence": "Playwright, right-click CLOCK > Taller twice: layout h went 2 > 3 > 4 and the card stayed 156px (--ch=2) each time. The menus on intervals, worldclock and alarms list both items.",
+     "where": "index.html lines 4756-4757 (widgetMenu)",
+     "fix": "!W.fit && cfg.h < 8 ? { label: 'Taller', fn: () => set('h', 1) } : null,\n!W.fit && cfg.h > 2 ? { label: 'Shorter', fn: () => set('h', -1) } : null,",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "Raw pixel sizes, and the date sits below the 12px scale",
+     "detail": "The time is 34px and the date is 11px, both written as inline cssText. That breaks hard constraint 9 and the 12px floor, and it does not match the TIMER and STOPWATCH faces beside it (30px, --f-7).",
+     "evidence": "Computed style: clock face 34px with font-variant-numeric normal; date 11px. The .tface used by TIMER and STOPWATCH is 30px (--f-7).",
+     "where": "index.html lines 2952-2955 (WIDGETS.clock.draw)",
+     "fix": "const big = el('div', 'tface');\nconst sub = el('div', 'tphase');\n(delete both style.cssText lines; .tface gives var(--f-7) in --txt, .tphase gives var(--f-1) in --dim2 with the same spaced capitals)",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "The minute changes up to 10 seconds late",
+     "detail": "The face only refreshes every 10 seconds, so after the minute turns the clock can show the old time for up to 10 seconds.",
+     "evidence": "Code: setInterval(..., 10000) at line 2962. Nothing else repaints the face.",
+     "where": "index.html line 2962",
+     "fix": "const id = setInterval(() => { if (!body.isConnected) return clearInterval(id); tick(); }, 1000);",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Show the big clock as 2:48pm, like World Clock, Alarms and your journal, instead of 14:48?",
+    "Put today's plan under the date, e.g. \"Push day \u00b7 3 todos left\"?",
+    "Make the clock bigger than the timer faces, since it is the hero of your default board?"
+   ]
+  },
+  {
+   "id": "timer",
+   "summary": "Shows 00:00 with 1m, 3m, 5m, SET and STOP. Counting, double-press to replace a running timer, and typing 2.5 or 75 all work. On hover the whole card jumps down 16px.",
+   "defects": [
+    {
+     "title": "Hovering any card pushes its contents down 16px",
+     "detail": "The remove button appears in the card head on hover. It is 32px tall, so the head grows from 37px to 53px and everything below moves down. In a fit card the bottom row then gets cut or scrolls, just as the mouse arrives to press it. This happens on every widget on the board. It was measured here and on STOPWATCH, where the newest lap went half under the edge.",
+     "evidence": "Timer, mouse away: head 37px, body 117/117. Hover: head 53px, body 101/101 (content shifted 16px). With the fix CSS injected, hover gives head 37px, body 117/117, and the remove button still shows.",
+     "where": "index.html lines 296-297 (.w-head .x,.w-head .mv)",
+     "fix": ".w-head .x,.w-head .mv{display:none;color:var(--dim2);font-size:15px;line-height:1;\n  width:32px;height:32px;flex:0 0 auto;border-radius:var(--radius-sm,6px);background:var(--panel2);\n  margin-block:calc(var(--s-2) * -1)}",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "STOP shows when nothing is running",
+     "detail": "STOP is always on the bar and does nothing when the timer is idle. STOPWATCH and INTERVALS only show buttons that do something in their current state.",
+     "evidence": "Idle bar reads '1m|3m|5m|SET|STOP'. Pressing STOP at 00:00 changes nothing.",
+     "where": "index.html lines 2974 and 3038",
+     "fix": "Before line 2974 add `let stopB;`. Change line 2974 to: const show = now => { const l = s.left(now || Date.now()); face.textContent = mmss(l); face.classList.toggle('idle', !l); if (stopB) stopB.style.display = l ? '' : 'none'; };\nChange line 3038 to: bar.appendChild(stopB = tbtn('STOP', () => { s.end = 0; show(); })); show();",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "Its dialog title is in sentence case; every sibling's is in capitals",
+     "detail": "'Set the timer' sits beside NEW ALARM, CHANGE THE ALARM, COUNT DOWN TO and INTERVALS.",
+     "evidence": "Phone sheet text: 'Set the timer \u2715 Minutes, or minutes and seconds CANCEL START'.",
+     "where": "index.html line 3010",
+     "fix": "title: 'SET THE TIMER', width: 320, focus: true,",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Turn the numbers gold while the timer is counting, so a running timer is obvious from across the room?",
+    "Swap 1m, 3m, 5m for your usual rest times, such as 90s, 2m and 3m?",
+    "Show the number keypad on the phone when you tap the face to set it?"
+   ]
+  },
+  {
+   "id": "stopwatch",
+   "summary": "START, LAP, STOP, GO ON and RESET all work by mouse and by tap. The card does not grow when laps are added and then jumps size on the next redraw, and its digits wobble.",
+   "defects": [
+    {
+     "title": "Laps hide below the edge, then the card jumps size on any redraw",
+     "detail": "The card sizes itself to its contents only when the whole board is redrawn. Pressing LAP adds rows, but the card stays 2 rows tall, so the laps scroll out of sight. The next store change (any tick, any sync) redraws the board and the card jumps to 3 rows. After RESET it stays big until the next redraw, then shrinks. A fixed 3-row card with the laps scrolling inside never moves.",
+     "evidence": "After 4 laps: card 156px, body content 169 > 101, only 'LAP 4' visible (screenshot). After drawHome: card 240px. After RESET then drawHome: 156px. With fit removed and the .laps CSS injected: 240px idle, 240px with 7 laps, 240px after a redraw, laps 136/109 scrolling inside.",
+     "where": "index.html line 3832 (stopwatch definition) and CSS line 462 (.laps)",
+     "fix": "Line 3832: stopwatch: { nm: 'STOPWATCH', w: 3, h: 3, grp: 'DESK',   (drop fit: 1)\nLine 462: .laps{display:flex;flex-direction:column;gap:var(--s-1);font-size:var(--f-1);flex:1 1 auto;min-height:0;overflow:auto}",
+     "objective": true,
+     "severity": "medium"
+    },
+    {
+     "title": "The digits wobble because the display font has no tabular figures",
+     "detail": ".tface asks for tabular-nums, but Chakra Petch ignores it, so each digit is a different width. The stopwatch changes ten times a second and its right edge jumps by up to 17px. The same happens on TIMER and INTERVALS.",
+     "evidence": "Measured at 30px: '1111' is 47.8px and '0000' is 80.2px. '00:01.1' is 96.5px and '00:00.0' is 113.8px. '11:11.1' is the same 72.22px with and without tabular-nums.",
+     "where": "index.html after line 1690 (helper), CSS line 448, face writes at lines 2974, 3857, 3884, 3890",
+     "fix": "After mmss add: const faceText = (f, t) => { if (f.dataset.t === t) return; f.dataset.t = t; f.innerHTML = t.replace(/\\d/g, '<i class=\"dg\">$&</i>'); };\nAdd CSS after line 448: .tface .dg{font-style:normal;display:inline-block;width:.67em;text-align:center}\nReplace each `face.textContent = X` in TIMER, STOPWATCH and INTERVALS with `faceText(face, X)`.",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Mark the fastest and slowest lap?",
+    "Keep a running stopwatch or timer going through a page reload? Right now a reload stops it.",
+    "Show the average lap under the laps?"
+   ]
+  },
+  {
+   "id": "intervals",
+   "summary": "READY, then WORK and REST with round and time left, a chime when done, and presets on the menu. It runs correctly, but on first open its buttons are cut off, and after it finishes it shows a PAUSE button that starts a new run.",
+   "defects": [
+    {
+     "title": "On first open the START and SET buttons are cut off",
+     "detail": "A fit card is measured once, when the board is first drawn. That happens before Chakra Petch and IBM Plex Sans have loaded, so the card is sized for the fallback font. When the real fonts arrive, the text gets taller and nothing measures again. INTERVALS loses the bottom 19px, half of its button row. CALENDAR loses its third todo the same way.",
+     "evidence": "Demo board at 1920x1000: intervals card 156px, body 136 > 117, START/SET cut in the screenshot. Calling fitGrid() after load: 240px, 201/201. With Google Fonts blocked, the fallback measures 156px (2 rows) and Chakra Petch measures 240px (3 rows). Calendar: 576px (567 > 537) at first, 660px after fitGrid().",
+     "where": "index.html line 1130 (the fonts listener)",
+     "fix": "if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { fitTabs(); if (view === 'home') fitGrid(); });\nif (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (view === 'home') fitGrid(); }).catch(() => {});",
+     "objective": true,
+     "severity": "high"
+    },
+    {
+     "title": "After the last round it shows PAUSE, and PAUSE starts a new run",
+     "detail": "The ticker calls step() before paint(). step() clears t0 when the run ends, so paint's `was` is already false and render() never runs. The face says READY while the bar still reads PAUSE and RESET, and pressing PAUSE starts another full run.",
+     "evidence": "Set to 2s on, 1s off, 1 round, START, waited 4s: bar 'PAUSE|RESET|SET' with face 'READY 00:02'. Pressing the first button gave 'WORK 00:02', a new run.",
+     "where": "index.html line 3924",
+     "fix": "s.paint = now => { if (!face.isConnected) return; show(now); const want = s.t0 ? 'PAUSE' : (s.acc ? 'GO ON' : 'START'); if (!bar.firstChild || bar.firstChild.textContent !== want) render(); };",
+     "objective": true,
+     "severity": "medium"
+    }
+   ],
+   "suggestions": [
+    "Make WORK and REST readable from the floor: a bigger phase word, and the card edge lights up during WORK?",
+    "Add a 10-second get-ready count before round 1?",
+    "Let you save your own interval setups to the Presets menu?"
+   ]
+  },
+  {
+   "id": "alarms",
+   "summary": "Alarm rows show a time, a label, the days, an ON button and a remove button, and the sheet sets time, label and days. The empty message repeats the header, and on the phone the days get cut off.",
+   "defects": [
+    {
+     "title": "The empty message repeats the header",
+     "detail": "The header already says 'rings while this screen is open', and the empty message says it again. An empty state should be a bare fact.",
+     "evidence": "Empty card text: 'ALARMS rings while this screen is open No alarms. They ring on any device with this screen open. + ALARM'.",
+     "where": "index.html line 3992",
+     "fix": "if (!L.length) body.appendChild(el('div', 'empty', 'No alarms'));",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "On the phone, an alarm's days are cut off",
+     "detail": "The days sit on the same line as the label inside a 140px box that cuts with an ellipsis, so the days go first ('Leave for the gym every d\u2026').",
+     "evidence": "390x844 touch: .row .n 'Leave for the gym every day' scrollWidth 170 > clientWidth 140.",
+     "where": "index.html line 3977 and CSS line 469",
+     "fix": "Line 3977: r.appendChild(el('span', 'n', esc(a.label || 'Alarm') + ' <i class=\"srv blk\">' + esc(say) + '</i>'));\nAfter line 469 add: .srv.blk{display:block;margin-left:0}",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Use the suite's on/off switch instead of the ON and OFF word buttons?",
+    "Ring for QUESTS todos that have a time, without making a separate alarm?",
+    "Offer a one-off alarm (just tomorrow) beside the repeating ones?"
+   ]
+  },
+  {
+   "id": "countdown",
+   "summary": "Date rows show days to go (TODAY on the day, dimmed with 'd ago' once past), with add and remove. The header wording breaks on the day and the day before, and the empty message gives instructions.",
+   "defects": [
+    {
+     "title": "The header says '0 days to Deload' on the day, and '1 days' the day before",
+     "detail": "The row says TODAY while the header says 0 days. Day.diff of 1 reads '1 days to \u2026'.",
+     "evidence": "With a countdown dated today: header '0 days to Deload', row 'TODAY Deload Oct 7'. The plural is written unconditionally at line 4004.",
+     "where": "index.html line 4004",
+     "fix": "sub: () => { const n = WIDGETS.countdown.list().filter(x => x.date >= LifeOS.day())[0]; if (!n) return ''; const k = Day.diff(n.date, LifeOS.day()), nm = n.name || 'it'; return k === 0 ? nm + ' today' : k + (k === 1 ? ' day' : ' days') + ' to ' + nm; },",
+     "objective": true,
+     "severity": "low"
+    },
+    {
+     "title": "The empty message gives instructions instead of a fact",
+     "detail": "'A comp, a trip, a deadline: add a date and it counts the days.' and a header of 'days until the dates you set'. The System copy rule is a bare fact, and the + DATE button already says what to do.",
+     "evidence": "Empty card text: 'COUNTDOWN days until the dates you set A comp, a trip, a deadline: add a date and it counts the days. + DATE'.",
+     "where": "index.html line 4022 (and line 4004 for the header)",
+     "fix": "if (!L.length) body.appendChild(el('div', 'empty', 'No dates'));\n(the header fix above already returns '' when there is no date)",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Hide past dates a week after they pass, instead of keeping them struck through?",
+    "Count down to the end of your current TRAIN block by itself?",
+    "Show long counts in weeks, e.g. \"8 wk 3 d\"?"
+   ]
+  },
+  {
+   "id": "worldclock",
+   "summary": "City rows show the time, the city, and today/yesterday with the offset. The maths is right (London \u22127h, LA \u221215h), and adding a city from the menu works. The card carries an empty 84px band at the bottom.",
+   "defects": [
+    {
+     "title": "A 3px overshoot adds an empty row of card",
+     "detail": "Four cities need 243px against a 240px three-row card, so the card snaps to four rows (324px) with about 80px of empty space under the list.",
+     "evidence": "Card 324px with the list ending near 230px (screenshot). With the row gap at --s-1 (4px): card 240px, body 201/201.",
+     "where": "index.html line 4117 (WIDGETS.worldclock.draw)",
+     "fix": "const list = el('div', 'rowlist'); list.style.gap = 'var(--s-1)';",
+     "objective": true,
+     "severity": "low"
+    }
+   ],
+   "suggestions": [
+    "Drop \"today\" and only say \"tomorrow\" or \"yesterday\" when the day is different?",
+    "Dim a city's row when it is night there, so you know whether to message?",
+    "Label a city with the client who lives there, e.g. \"London \u00b7 Paolo\"?"
+   ]
+  }
+ ],
+ "audit_leads": [
+  {
+   "file": "index.html",
+   "line": 3924,
+   "category": "bug",
+   "severity": "low",
+   "title": "INTERVALS still shows PAUSE and RESET after the last round ends",
+   "description": "s.paint is meant to redraw the buttons when the run stops, by comparing !!s.t0 before and after show(). The 100ms ticker calls s.step(now) before s.paint(now), and step has already set t0 to 0 on the last round. So 'was' is already false, nothing ever differs, and render() never runs.",
+   "failure_scenario": "Checked in headless Chromium with work 1s, rest 0, 1 round. Press START and wait 2s: the face reads READY 00:01 but the buttons still say PAUSE, RESET, SET. Pressing PAUSE starts a new run.",
+   "proposed_fix": "Remember whether it was running on the tool itself (s.wasRunning), or have step() set a flag when it finishes, and call render() from paint when that changes.",
+   "user_visible": true,
+   "needs_tom": false
+  },
+  {
+   "file": "index.html",
+   "line": 1381,
+   "category": "bug",
+   "severity": "medium",
+   "title": "MACROS reads a different calorie target than STATUS shows",
+   "description": "statusTargets returns the raw `status.targets` setting and falls back to all zeros. STATUS's calorie target is calTarget() (status/index.html 1573): mode 'tdee' uses TD.targetIntake(), mode 'macros' uses 4/4/9 of the macro targets that `macroOn` switches on, and only 'fixed' uses targets.kcal. With no targets row, STATUS uses its defaults (175/200/80/2220).",
+   "failure_scenario": "Tom sets STATUS's calorie target to come from his measured TDEE. STATUS then says, for example, 2,450 kcal left of 2,450, while the home screen's MACROS CALORIES line measures against the old fixed targets.kcal: a different 'left' and a different bar. On a device with no targets row (a new client), STATUS shows 175g protein and 2,220 kcal as targets, while MACROS says 'No targets set. They live in STATUS.'",
+   "proposed_fix": "Read STATUS's own rule. Use the same defaults as STATUS's TARGETS(). Honour `status.calMode`: for 'macros', add 4/4/9 over `status.macroOn`. For 'tdee', the TDEE target intake is needed, so move calTarget into shared/measure.js (a foundation change) and have STATUS and the home screen both call it.",
+   "user_visible": true,
+   "needs_tom": false
+  }
+ ]
+}

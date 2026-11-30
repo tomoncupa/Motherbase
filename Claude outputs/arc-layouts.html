@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARC Layout Options</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#080B10;--panel:#0E141D;--line:#1E2A38;--ink:#DBE7F0;--mut:#7F93A8;--gold:#F0B323}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'IBM Plex Sans',system-ui,sans-serif;padding:24px 16px 48px}
+h1{font:700 26px 'Chakra Petch',sans-serif;margin:0 0 4px;letter-spacing:.04em}
+.lead{color:var(--mut);margin:0 0 24px;max-width:860px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:16px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px}
+.head{display:flex;gap:12px;align-items:baseline}
+.num{font:700 22px 'Chakra Petch',sans-serif;color:var(--gold);min-width:28px}
+.name{font:600 18px 'Chakra Petch',sans-serif}
+.who{color:var(--mut);font-size:13px;margin:2px 0 10px 40px}
+svg{width:100%;height:300px;display:block;background:var(--bg);border-radius:6px}
+.note{margin:10px 0 0;font-size:14px}
+.note b{color:var(--gold);font-weight:600}
+.rec{outline:2px solid var(--gold)}
+</style></head><body>
+<h1>ARC · HOW OTHER APPS LAY OUT A MAP</h1>
+<p class="lead">The same small branch of your skill tree, drawn the way six mind map apps arrange it. Each line underneath says what it would do to your 247-node map. Answer with a number.</p>
+<div class="grid" id="grid"></div>
+<script>
+const TREE=['Life Maxxing',[
+  ['Physical Health',[['Training',[['Program Design'],['Form & Technique'],['Intensity']]],['Nutrition',[['Protein'],['Calories']]],['Sleep']]],
+  ['Mental Health',[['Stoicism'],['Mood Control']]],
+  ['Life Skills',[['Productivity',[['Time Blocking'],['Todo Lists']]],['Decision Making']]],
+  ['Habits & Routines',[['Discipline'],['The Habit Loop',[['Trigger'],['Reward']]]]]
+]];
+const HUES=['#7EE8FA','#6EE7A8','#FFB347','#FF6B81','#A78BFA'];
+function build(t,d=0,parent=null,hue=null){
+  const n={t:t[0],d,kids:[],parent,w:Math.round(t[0].length*6.6+18),h:24};
+  n.hue=d===1?HUES[(parent.kids.length)%HUES.length]:hue;
+  (t[1]||[]).forEach(k=>n.kids.push(build(k,d+1,n,n.hue)));
+  return n;
+}
+const all=r=>[r,...r.kids.flatMap(all)];
+
+/* 1 · org chart: every tier a row */
+function org(r){
+  const W=n=>n._w??=Math.max(n.w+14,n.kids.reduce((s,k)=>s+W(k),0));
+  (function p(n,x){n.x=x+W(n)/2-n.w/2;n.y=n.d*62;let cx=x;n.kids.forEach(k=>{p(k,cx);cx+=W(k)})})(r,0);
+  return 'v';
+}
+/* 2 · org chart, last tier stacked */
+function orgStack(r){
+  const leafy=n=>n.kids.length&&n.kids.every(k=>!k.kids.length);
+  const W=n=>n._w??=leafy(n)?Math.max(n.w,14+Math.max(...n.kids.map(k=>k.w)))+14:Math.max(n.w+14,n.kids.reduce((s,k)=>s+W(k),0));
+  (function p(n,x,y){n.x=x+(leafy(n)?0:W(n)/2-n.w/2);n.y=y;
+    if(leafy(n)){n.kids.forEach((k,i)=>{k.x=n.x+14;k.y=y+34+i*32;k.stack=1})}
+    else{let cx=x;n.kids.forEach(k=>{p(k,cx,y+62);cx+=W(k)})}})(r,0,0);
+  return 'v';
+}
+/* 3 · branch columns: top tier across, everything under it an indented list */
+function columns(r){
+  r.y=0;let x=0;
+  r.kids.forEach(b=>{
+    b.y=62;b.x=x;let y=b.y+34,maxw=b.w;
+    (function walk(n){n.kids.forEach(k=>{k.x=b.x+14*(k.d-1);k.y=y;k.stack=1;y+=32;maxw=Math.max(maxw,k.x-b.x+k.w);walk(k)})})(b);
+    x+=maxw+22;
+  });
+  r.x=(x-22)/2-r.w/2;
+  return 'v';
+}
+/* 4 · logic chart: grows to the right */
+function logic(r,dir=1){
+  const colW={};all(r).forEach(n=>colW[n.d]=Math.max(colW[n.d]||0,n.w));
+  const colX={0:0};for(let d=1;colW[d];d++)colX[d]=colX[d-1]+colW[d-1]+36;
+  let y=0;
+  (function p(n){n.x=dir>0?colX[n.d]:-colX[n.d]-n.w;if(!n.kids.length){n.y=y;y+=32}else{n.kids.forEach(p);n.y=(n.kids[0].y+n.kids[n.kids.length-1].y)/2}})(r);
+  return 'h';
+}
+/* 5 · balanced: half the branches left, half right */
+function balanced(r){
+  const L={...r,kids:r.kids.slice(2)},R={...r,kids:r.kids.slice(0,2)};
+  logic(R,1);logic(L,-1);
+  const off=(R.y-L.y);L.kids.forEach(k=>all(k).forEach(n=>n.y+=off));
+  r.y=R.y;r.x=0;
+  r.kids=[...R.kids,...L.kids];
+  return 'c';
+}
+/* 6 · radial */
+function radial(r){
+  const leaves=n=>n._l??=n.kids.length?n.kids.reduce((s,k)=>s+leaves(k),0):1;
+  r.x=-r.w/2;r.y=-12;
+  (function p(n,a0,a1){let a=a0;n.kids.forEach(k=>{const span=(a1-a0)*leaves(k)/leaves(n),m=a+span/2,R=k.d*120;
+    k.x=Math.cos(m)*R-k.w/2;k.y=Math.sin(m)*R*0.8-12;p(k,a,a+span);a+=span})})(r,0,Math.PI*2);
+  return 's';
+}
+
+const OPTS=[
+ [org,'Org chart','XMind Org Chart, Lucidchart, what ARC does now',
+  'Every tier one row. With 247 nodes the rows run very wide: <b>the picture you just sent</b>.'],
+ [orgStack,'Org chart, last tier stacked','Lucidchart, draw.io compact org chart',
+  'Rows for the upper tiers, the bottom tier hangs as a short list under its parent. Roughly half as wide as 1.'],
+ [columns,'Branch columns','XMind Tree Chart, Whimsical, Heptabase',
+  'Top node, then the big branches across one row; everything under a branch is an indented list going down. Narrow and tall, reads like a skill tree. <b>Recommended.</b>'],
+ [logic,'Logic chart','XMind Logic Chart, MindManager right map',
+  'Grows left to right, each tier a column. Tall rather than wide, but the hierarchy runs sideways, not top-down.'],
+ [balanced,'Balanced mind map','MindNode, MindMeister, XMind default',
+  'Top node in the middle, branches split left and right. The classic mind map look; tiers read sideways.'],
+ [radial,'Radial','Coggle, SimpleMind',
+  'Rings around the top node, one ring per tier. Pretty when small; at 247 nodes the outer rings crowd.'],
+];
+
+function draw(svg,r,kind){
+  const ns=all(r),pad=16;
+  const x0=Math.min(...ns.map(n=>n.x))-pad,y0=Math.min(...ns.map(n=>n.y))-pad;
+  const x1=Math.max(...ns.map(n=>n.x+n.w))+pad,y1=Math.max(...ns.map(n=>n.y+n.h))+pad;
+  svg.setAttribute('viewBox',`${x0} ${y0} ${x1-x0} ${y1-y0}`);
+  let s='';
+  ns.forEach(n=>n.kids.forEach(k=>{
+    const c=k.hue,o='stroke="'+c+'" stroke-opacity=".55" fill="none" stroke-width="1.4"';
+    if(k.stack){const px=n.x+6,py=n.y+n.h;s+=`<path d="M${px} ${py}V${k.y+k.h/2}H${k.x}" ${o}/>`}
+    else if(kind==='v'){const ax=n.x+n.w/2,ay=n.y+n.h,bx=k.x+k.w/2,by=k.y,my=(ay+by)/2;s+=`<path d="M${ax} ${ay}V${my}H${bx}V${by}" ${o}/>`}
+    else if(kind==='h'){const ax=n.x+n.w,ay=n.y+n.h/2,bx=k.x,by=k.y+k.h/2,mx=(ax+bx)/2;s+=`<path d="M${ax} ${ay}H${mx}V${by}H${bx}" ${o}/>`}
+    else if(kind==='c'){const right=k.x>n.x,ax=right?n.x+n.w:n.x,ay=n.y+n.h/2,bx=right?k.x:k.x+k.w,by=k.y+k.h/2,mx=(ax+bx)/2;s+=`<path d="M${ax} ${ay}C${mx} ${ay} ${mx} ${by} ${bx} ${by}" ${o}/>`}
+    else s+=`<line x1="${n.x+n.w/2}" y1="${n.y+n.h/2}" x2="${k.x+k.w/2}" y2="${k.y+k.h/2}" ${o}/>`;
+  }));
+  ns.forEach(n=>{
+    const top=n.d===0;
+    s+=`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="5" fill="${top?'#F0B323':'#0E141D'}" stroke="${top?'#F0B323':n.hue}" stroke-opacity="${top?1:.6}"/>`;
+    if(!top)s+=`<rect x="${n.x}" y="${n.y}" width="3" height="${n.h}" rx="1.5" fill="${n.hue}"/>`;
+    s+=`<text x="${n.x+(top?n.w/2:9)}" y="${n.y+16}" font-family="IBM Plex Sans" font-size="11.5" font-weight="${n.d<2?600:400}" fill="${top?'#080B10':'#DBE7F0'}" ${top?'text-anchor="middle"':''}>${n.t.replace(/&/g,'&amp;')}</text>`;
+  });
+  svg.innerHTML=s;
+}
+const grid=document.getElementById('grid');
+OPTS.forEach(([fn,name,who,note],i)=>{
+  const t=document.createElement('div');t.className='tile'+(i===2?' rec':'');
+  t.innerHTML=`<div class="head"><span class="num">${i+1}</span><span class="name">${name}</span></div><div class="who">${who}</div><svg></svg><p class="note">${note}</p>`;
+  grid.appendChild(t);
+  const r=build(TREE);const kind=fn(r);draw(t.querySelector('svg'),r,kind);
+});
+</script></body></html>

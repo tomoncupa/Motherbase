@@ -1,0 +1,218 @@
+<title>Archive Sweep</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a needs-you strip, then one filtered list of numbered rows. Block skin, dark only. */
+:root{
+  color-scheme:dark;
+  --page:#080B10;--panel:#0E141D;--raised:#131B26;--raised2:#1B2634;
+  --line:#1E2A38;--line2:#2B3A4D;
+  --text:#DBE7F0;--text2:#B8C9D8;--muted:#7F93A8;
+  --gold:#F0B323;--good:#6EE7A8;--wait:#FFB347;--bad:#FF6B81;
+  --head:"Chakra Petch",ui-sans-serif,system-ui,sans-serif;
+  --body:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --r:6px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
+  --f12:12px;--f14:14px;--f16:16px;--f20:20px;--f24:24px;--f32:32px;
+}
+html,body{background:var(--page);color:var(--text)}
+body{font-family:var(--body);font-size:var(--f14);line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-block:var(--s5) var(--s6);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:var(--s5)}
+h1{font-family:var(--head);font-weight:700;font-size:var(--f32);margin:0;letter-spacing:.02em;text-wrap:balance}
+.sub{color:var(--muted);margin:var(--s1) 0 0;max-width:75ch}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--s3)}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--s3) var(--s4);display:grid;gap:2px}
+.stat b{font-family:var(--head);font-size:var(--f32);font-weight:600;line-height:1.1}
+.stat span{color:var(--muted);font-size:var(--f12);text-transform:uppercase;letter-spacing:.08em}
+.stat.you b{color:var(--gold)}
+.tabs{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.tab{font-family:var(--head);font-weight:600;font-size:var(--f14);letter-spacing:.06em;text-transform:uppercase;min-height:44px;padding:0 var(--s4);border-radius:var(--r);border:1px solid var(--line2);background:var(--panel);color:var(--text2);cursor:pointer;display:inline-flex;align-items:center;gap:var(--s2)}
+.tab[aria-pressed="true"]{border-color:var(--gold);color:var(--text);background:var(--raised)}
+.tab .n{color:var(--muted);font-weight:500}
+.tab[aria-pressed="true"] .n{color:var(--gold)}
+.tab:focus-visible,.btn:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.group{display:grid;gap:var(--s3)}
+.group h2{font-family:var(--head);font-size:var(--f14);font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:var(--s3) 0 0}
+.row{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--s4);display:grid;grid-template-columns:44px minmax(0,1fr);gap:var(--s3) var(--s4)}
+.row.done{background:transparent;border-style:dashed}
+.num{font-family:var(--head);font-weight:600;font-size:var(--f20);color:var(--muted);line-height:1.2;display:inline-grid;font-variant-numeric:tabular-nums}
+.main{display:grid;gap:var(--s2);min-width:0}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3)}
+.title{font-family:var(--head);font-weight:600;font-size:var(--f16);margin:0}
+.meta{color:var(--muted);font-size:var(--f12)}
+.left{margin:0;color:var(--text2);max-width:80ch}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:var(--f12);color:var(--text2);border:1px solid var(--line2);border-radius:999px;padding:2px 10px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:none}
+.pill.open .dot{background:var(--muted)}.pill.working .dot{background:var(--wait)}.pill.done .dot{background:var(--good)}.pill.blocked .dot{background:var(--bad)}.pill.you .dot{background:var(--gold)}
+.note{margin:0;font-size:var(--f14);color:var(--text);background:var(--raised);border-radius:var(--r);padding:var(--s2) var(--s3);border-left:3px solid var(--line2);max-width:80ch}
+.note small{display:block;color:var(--muted);font-size:var(--f12);text-transform:uppercase;letter-spacing:.08em}
+.act{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:flex-start}
+textarea{width:100%;min-height:76px;resize:vertical;background:var(--page);color:var(--text);border:1px solid var(--line2);border-radius:var(--r);padding:var(--s2) var(--s3);font:inherit;font-size:var(--f16)}
+.ans{display:grid;gap:var(--s2);width:100%}
+.btn{min-height:44px;padding:0 var(--s4);border-radius:var(--r);border:1px solid var(--line2);background:var(--raised);color:var(--text);font:600 var(--f14)/1 var(--body);cursor:pointer;display:inline-flex;align-items:center;gap:var(--s2)}
+.btn.primary{border-color:var(--gold)}
+.btn[disabled]{opacity:.55;cursor:default}
+.btn .dot{background:var(--good)}.btn.bad .dot{background:var(--bad)}
+.btn[aria-pressed="true"]{border-color:var(--text2);background:var(--raised2)}
+.empty,.status{color:var(--muted);margin:0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--raised2);border:1px solid var(--line2);border-radius:var(--r);padding:var(--s3) var(--s4);color:var(--text)}
+.toast.bad{border-color:var(--bad)}
+@media (max-width:520px){.row{grid-template-columns:32px minmax(0,1fr);padding:var(--s3)}h1{font-size:var(--f24)}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Archive Sweep</h1>
+    <p class="sub">Every open point left in the 68 sessions archived on 16 Nov. Answer, tick or test the gold ones; Claude works the rest and updates this page as it goes.</p>
+  </header>
+
+  <section class="strip" aria-label="Where it stands">
+    <div class="stat you"><b id="sYou">0</b><span>Need you</span></div>
+    <div class="stat"><b id="sClaude">0</b><span>Claude is fixing</span></div>
+    <div class="stat"><b id="sDone">0</b><span>Done</span></div>
+    <div class="stat"><b id="sAll">0</b><span>Open points</span></div>
+  </section>
+
+  <nav class="tabs" aria-label="Show">
+    <button class="tab" data-f="you" aria-pressed="true">Needs you <span class="n" id="tYou">0</span></button>
+    <button class="tab" data-f="claude" aria-pressed="false">Claude <span class="n" id="tClaude">0</span></button>
+    <button class="tab" data-f="done" aria-pressed="false">Done <span class="n" id="tDone">0</span></button>
+    <button class="tab" data-f="all" aria-pressed="false">All <span class="n" id="tAll">0</span></button>
+  </nav>
+
+  <p class="status" id="status">Loading the list.</p>
+  <main id="list"></main>
+</div>
+
+<script>
+const KIND = {ask:"Question", you:"Your step", device:"Test on your device", fix:"Claude fixes"};
+const GROUP_ORDER = ["ask","you","device","fix"];
+const GROUP_NAME = {ask:"Questions", you:"Your steps", device:"Test on your device", fix:"Claude fixes"};
+let items = [], filter = "you", db = null, canWrite = true;
+try { const f = localStorage.getItem("sweepFilter"); if (f) filter = f; } catch (e) {}
+
+const $ = id => document.getElementById(id);
+function toast(msg, bad){ const t=document.createElement("div"); t.className="toast"+(bad?" bad":""); t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),3000); }
+
+function needsYou(it){
+  if (it.status === "done") return false;
+  if (it.kind === "ask") return !it.answer;
+  if (it.kind === "you") return true;
+  if (it.kind === "device") return !it.result;
+  return false;
+}
+function isDone(it){ return it.status === "done"; }
+function inClaude(it){ return !isDone(it) && !needsYou(it); }
+
+function pillFor(it){
+  if (isDone(it)) return ["done","Done"];
+  if (needsYou(it)) return ["you", it.kind==="ask"?"Waiting on your answer":it.kind==="device"?"Waiting on your test":"Waiting on you"];
+  if (it.status === "working") return ["working","Claude is on it"];
+  if (it.status === "blocked") return ["blocked","Stuck"];
+  if (it.kind === "fix") return ["open","Queued for Claude"];
+  return ["open","Claude acts on it next"];
+}
+
+function counts(){
+  const you=items.filter(needsYou).length, claude=items.filter(inClaude).length, done=items.filter(isDone).length;
+  $("sYou").textContent=you; $("sClaude").textContent=claude; $("sDone").textContent=done; $("sAll").textContent=items.length;
+  $("tYou").textContent=you; $("tClaude").textContent=claude; $("tDone").textContent=done; $("tAll").textContent=items.length;
+}
+
+function visible(){
+  if (filter==="you") return items.filter(needsYou);
+  if (filter==="claude") return items.filter(inClaude);
+  if (filter==="done") return items.filter(isDone);
+  return items;
+}
+
+function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+
+function rowFor(it){
+  const r=el("article","row"+(isDone(it)?" done":"")); r.dataset.id=it.id;
+  r.appendChild(el("div","num",String(it.n)));
+  const m=el("div","main");
+  const top=el("div","top");
+  top.appendChild(el("h3","title",it.title));
+  const [pc,pt]=pillFor(it); const p=el("span","pill "+pc); p.appendChild(el("span","dot")); p.appendChild(document.createTextNode(pt)); top.appendChild(p);
+  m.appendChild(top);
+  m.appendChild(el("div","meta",KIND[it.kind]+" · "+(it.app||"")+(it.session?" · from “"+it.session+"”":"")));
+  if (it.left) m.appendChild(el("p","left",it.left));
+  if (it.answer && it.kind==="ask"){ const n=el("p","note"); n.appendChild(el("small",null,"Your answer")); n.appendChild(document.createTextNode(it.answer)); m.appendChild(n); }
+  if (it.result){ const n=el("p","note"); n.appendChild(el("small",null,"Your test")); n.appendChild(document.createTextNode((it.result==="works"?"Works":"Broken")+(it.resultNote?": "+it.resultNote:""))); m.appendChild(n); }
+  if (it.claudeNote){ const n=el("p","note"); n.appendChild(el("small",null,"Claude")); n.appendChild(document.createTextNode(it.claudeNote)); m.appendChild(n); }
+  m.appendChild(actionsFor(it));
+  r.appendChild(m);
+  return r;
+}
+
+function actionsFor(it){
+  const a=el("div","act");
+  if (!canWrite || !db) return a;
+  if (it.kind==="ask"){
+    const box=el("div","ans");
+    const ta=el("textarea"); ta.id="ans-"+it.id; ta.defaultValue=it.answer||""; ta.placeholder="Your answer"; ta.setAttribute("aria-label","Answer to "+it.n);
+    const b=el("button","btn primary",it.answer?"Change answer":"Save answer");
+    b.onclick=()=>save(it,b,{answer:ta.value.trim()},"Saved");
+    box.appendChild(ta); box.appendChild(b); a.appendChild(box);
+  } else if (it.kind==="you"){
+    if (!isDone(it)){ const b=el("button","btn primary","Mark done"); b.onclick=()=>save(it,b,{status:"done"},"Marked done"); a.appendChild(b); }
+    else { const b=el("button","btn","Not done after all"); b.onclick=()=>save(it,b,{status:"open"},"Reopened"); a.appendChild(b); }
+  } else if (it.kind==="device"){
+    const ta=el("textarea"); ta.id="dev-"+it.id; ta.defaultValue=it.resultNote||""; ta.placeholder="What you saw (optional)"; ta.setAttribute("aria-label","Test note for "+it.n);
+    const box=el("div","ans"); box.appendChild(ta);
+    const row=el("div","act");
+    const ok=el("button","btn"); ok.appendChild(el("span","dot")); ok.appendChild(document.createTextNode("Works")); ok.setAttribute("aria-pressed",String(it.result==="works"));
+    const no=el("button","btn bad"); no.appendChild(el("span","dot")); no.appendChild(document.createTextNode("Broken")); no.setAttribute("aria-pressed",String(it.result==="broken"));
+    ok.onclick=()=>save(it,ok,{result:"works",resultNote:ta.value.trim()},"Saved");
+    no.onclick=()=>save(it,no,{result:"broken",resultNote:ta.value.trim()},"Saved");
+    row.appendChild(ok); row.appendChild(no); box.appendChild(row); a.appendChild(box);
+  }
+  return a;
+}
+
+async function save(it,btn,patch,okMsg){
+  const label=btn.textContent; btn.disabled=true; btn.textContent="Saving…";
+  try { await db.collection("items").doc(it.id).update(Object.assign({updatedBy:"tom",updated:new Date().toISOString()},patch)); toast(okMsg); }
+  catch(e){ btn.disabled=false; btn.textContent=label; if(e&&e.code==="invalid_argument"){canWrite=false;} toast("Not saved. "+(e&&e.message?e.message:""),true); }
+}
+
+let pending=false;
+document.addEventListener("focusout",()=>setTimeout(()=>{ if(pending && !typing()){ pending=false; render(); } },0));
+function typing(){ const a=document.activeElement; return a && a.tagName==="TEXTAREA" && a.value !== (a.defaultValue||""); }
+function render(){
+  counts();
+  if (typing()){ pending=true; return; }
+  const list=$("list"); list.textContent="";
+  const vis=visible();
+  if (!vis.length){ list.appendChild(el("p","empty",filter==="you"?"Nothing waits on you.":filter==="done"?"Nothing done yet.":"Nothing here.")); return; }
+  for (const g of GROUP_ORDER){
+    const rows=vis.filter(i=>i.kind===g).sort((a,b)=>a.n-b.n);
+    if(!rows.length) continue;
+    const sec=el("section","group"); sec.appendChild(el("h2",null,GROUP_NAME[g]+" · "+rows.length));
+    rows.forEach(i=>sec.appendChild(rowFor(i)));
+    list.appendChild(sec);
+  }
+}
+
+document.querySelectorAll(".tab").forEach(t=>{
+  t.setAttribute("aria-pressed",String(t.dataset.f===filter));
+  t.onclick=()=>{ filter=t.dataset.f; try{localStorage.setItem("sweepFilter",filter);}catch(e){}
+    document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-pressed",String(x===t))); render(); };
+});
+
+(async()=>{
+  const timer=setTimeout(()=>{ $("status").textContent="The list can't be reached yet."; },10000);
+  db = window.claude ? await window.claude.use("db") : null;
+  if(!db){ clearTimeout(timer); $("status").textContent="Sign in to claude.ai to see the list."; return; }
+  try{ const user=await window.claude.use("user"); if(user){ const c=await user.can("data.write"); if(c===false) canWrite=false; } }catch(e){}
+  db.collection("items").onSnapshot(snap=>{
+    if(!snap.metadata.fromCache) clearTimeout(timer);
+    items=snap.docs.map(d=>Object.assign({id:d.id},d.data()));
+    $("status").hidden = items.length>0;
+    if(!items.length) $("status").textContent="No open points loaded yet.";
+    render();
+  },err=>{ clearTimeout(timer); $("status").hidden=false; $("status").textContent="The list stopped updating. Reopen the page."; });
+})();
+</script>

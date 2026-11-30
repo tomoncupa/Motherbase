@@ -1,0 +1,239 @@
+<title>FLOW Travel Card</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one home-screen card in the middle of the page; inside it, where you are on top, two levels below. Block theme only. */
+:root{
+  --bg:#080B10; --panel:#0E141D; --raise:#131B26; --line:#1E2A38; --line2:#2B3A4D;
+  --ink:#DBE7F0; --ink2:#B8C9D8; --mut:#7F93A8; --acc:#F0B323; --acc-d:#7A5C14;
+  --g:#6EE7A8; --r:#FF6B81; --t:#FFB347; --d:#6C8CFF; --dark:#080B10;
+  --fd:"Chakra Petch",ui-sans-serif,system-ui,sans-serif; --fb:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --rad:6px; --tap:44px; color-scheme:dark;
+}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-family:var(--fb);font-size:14px;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:980px;margin:0 auto;display:grid;grid-template-columns:minmax(0,480px) minmax(0,1fr);gap:32px;align-items:start}
+@media (max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.note h1{font-family:var(--fd);font-size:20px;letter-spacing:.06em;margin:0 0 8px}
+.note p{color:var(--ink2);margin:0 0 12px;max-width:60ch;line-height:1.5}
+.note b{color:var(--ink)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--rad);padding:16px;display:flex;flex-direction:column;gap:12px;min-height:540px;overflow:hidden;position:relative}
+.head{display:flex;align-items:baseline;gap:8px}
+.head .nm{font-family:var(--fd);font-weight:700;letter-spacing:.12em;font-size:14px}
+.head .sub{color:var(--mut);font-size:12px}
+.trail{display:flex;gap:6px;align-items:center;min-height:32px;flex-wrap:wrap}
+.crumb{font-size:12px;color:var(--ink2);background:var(--bg);border:1px solid var(--line);border-radius:var(--rad);padding:0 8px;min-height:28px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;position:relative}
+.crumb::after{content:'';position:absolute;inset:-8px 0}
+.crumb i{width:8px;height:8px;border-radius:2px;background:var(--k)}
+.crumb.nowc{border-color:var(--acc-d);color:var(--acc)}
+.sep{color:var(--mut);font-size:12px}
+.stage{position:relative;flex:1}
+.lv0{display:flex;flex-direction:column;gap:8px}
+.blk{position:relative;background:var(--k);color:var(--dark);border-radius:var(--rad);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;user-select:none;border:0;font:inherit}
+.top{min-height:84px;padding:12px}
+.top .n{font-family:var(--fd);font-weight:600;font-size:20px;line-height:1.2}
+.top .s{font-size:12px;margin-top:4px;opacity:.8}
+.top.now{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--acc)}
+.top.now::after{content:'';position:absolute;inset:-5px;border-radius:9px;box-shadow:0 0 0 2px var(--acc);animation:pulse 2.4s ease-out infinite;pointer-events:none}
+@keyframes pulse{0%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(1.06)}}
+.acts{display:flex;gap:8px}
+.btn{min-height:var(--tap);padding:0 14px;border-radius:var(--rad);border:1px solid var(--line2);background:var(--raise);color:var(--ink);font-family:var(--fd);font-size:13px;letter-spacing:.06em;cursor:pointer}
+.btn.acc{background:var(--acc);border-color:var(--acc);color:var(--dark)}
+.btn[hidden]{display:none}
+.lv1{display:flex;gap:10px;margin-top:16px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x mandatory}
+.col{flex:1 0 128px;max-width:200px;display:flex;flex-direction:column;gap:6px;scroll-snap-align:start;position:relative}
+.lab{align-self:center;font-size:12px;color:var(--ink2);background:var(--panel);padding:0 4px;white-space:nowrap;min-height:18px;line-height:18px;position:relative;z-index:2}
+.mid{min-height:56px;padding:8px;font-size:13px;font-weight:500;line-height:1.25}
+.lv2{display:flex;flex-direction:column;gap:6px;margin-top:22px;position:relative}
+.small{min-height:36px;padding:6px 8px;font-size:12px;line-height:1.2;opacity:.82}
+.small:hover,.mid:hover{filter:brightness(1.08)}
+.more{font-size:12px;color:var(--mut);text-align:center}
+svg.wires{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+svg.wires path{fill:none;stroke:var(--line2);stroke-width:1.5}
+svg.wires path.gold{stroke:var(--acc)}
+.ghost{position:absolute;pointer-events:none;z-index:5}
+.pick{display:flex;flex-direction:column;gap:6px}
+.pick h3{font-family:var(--fd);font-size:12px;letter-spacing:.14em;color:var(--mut);margin:16px 0 4px;font-weight:600;text-transform:uppercase}
+.pick ol{margin:0;padding-left:20px;color:var(--ink2);line-height:1.6}
+@media (prefers-reduced-motion:reduce){.top.now::after{animation:none}}
+</style>
+
+<div class="wrap">
+  <div class="card" id="card">
+    <div class="head"><span class="nm">FLOW</span><span class="sub" id="sub"></span></div>
+    <div class="trail" id="trail"></div>
+    <div class="stage" id="stage"></div>
+  </div>
+  <div class="note">
+    <h1>Mockup: the FLOW card</h1>
+    <p><b>Click any block below the top one.</b> It flies up to become the top, the blocks that come after it rise in beneath, and the lines draw themselves in. The row of small blocks at the top is where you came from; click one to travel back.</p>
+    <p>Your real spot (gold ring) is <b>Wake up bad</b>. Travelling ahead only looks; <b>I'M HERE</b> is what moves you and logs it. <b>BACK TO NOW</b> returns to your real spot.</p>
+    <p>Built on your 2020 chart. Nothing here is saved.</p>
+    <div class="pick">
+      <h3>Click through these</h3>
+      <ol><li>Brush Teeth, then Weigh in, then Salt Drink: a straight chain.</li><li>Down time: eight ways out, scroll sideways.</li><li>The small blocks at the top to travel back.</li></ol>
+    </div>
+  </div>
+</div>
+
+<script>
+const B = {
+  alarm:['Bed time alarm','t'], bed:['Go to bed on time, Proper sleep prep, ZMA','g'], tape:["Play tomorrow's videotape",'g'],
+  late:['Sleep Late, Bring phone to bed, No ZMA','r'], well:['Sleep well','g'], sbad:['Sleep bad','r'], good:['Wake up good','g'],
+  wbad:['Wake up bad','r'], fix:['Fix Bed','g'], lie:['Lie there for a bit','r'], more:['Try to get some more sleep','g'],
+  teeth:['Brush Teeth, Wash Face, Poop','g'], down:['Down time','d'], post:['Write post','g'], weigh:['Weigh in, Record','g'],
+  night:['Night routine alarm','t'], book:['Read a book','g'], salt:['Salt Drink, 2 Scoops, Sunlight Exposure','g'], client:['Client Check-ins','g'],
+  bag:["Prepare tomorrow's bag and clothes",'g'], content:['Make content','g'], caf:['Caffeine, Pre-training shower','g'],
+  stories:['Make stories and post','g'], todo:["Write tomorrow's to-do's",'g'], watch:['Watch something','r'], train:['Train','g'],
+  bujo:['BuJoToDo sync','g'], games:['Video games','r'], reset:['Reset Gym, Post-training Shower, Post-training meal','g'], daylio:['Daylio','g'],
+  browse:['Idle browsing','r'], check:["Check and accomplish to-do's",'g'], shower:['Shower','g'], manga:['Read manga/webcomics','r'],
+};
+const A = [['alarm','bed','Follow'],['alarm','late','Ignore'],['bed','well'],['bed','sbad','Insomnia'],['bed','tape'],['tape','well'],['late','sbad'],
+  ['well','good','7-8 hrs'],['sbad','wbad'],['wbad','teeth','Essentials only'],['wbad','fix','Try to have a nice day'],['wbad','lie'],
+  ['lie','teeth','Get up eventually'],['lie','more'],['more','wbad'],['more','good'],['good','fix','Immediately'],['fix','teeth','Immediately'],
+  ['teeth','weigh','Immediately'],['weigh','salt','Immediately'],['salt','caf','1 hr 15 min'],['salt','client'],['client','stories'],['stories','caf'],
+  ['caf','train','15 min'],['train','reset','5 min'],['reset','check','30 min'],['check','down',"All to-do's done"],
+  ['down','night'],['down','post'],['down','book'],['down','content'],['down','watch'],['down','games'],['down','browse'],['down','manga'],
+  ['night','bag','Immediately'],['bag','todo','Immediately'],['todo','bujo','Immediately'],['bujo','daylio','Immediately'],['daylio','shower','Immediately'],
+  ['shower','alarm','Some down time']];
+const outs = id => A.filter(a => a[0] === id);
+const K = k => 'var(--' + k + ')';
+const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let NOW = 'wbad', walked = ['alarm', 'late', 'sbad', 'wbad'];
+let view = 'wbad', trail = [];       // trail: blocks travelled through to reach view, oldest first
+
+const $ = s => document.querySelector(s);
+function el(t, c, h) { const n = document.createElement(t); if (c) n.className = c; if (h != null) n.innerHTML = h; return n; }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function draw() {
+  $('#sub').textContent = view === NOW ? 'at ' + B[NOW][0] : 'looking ahead from ' + B[NOW][0];
+  const tr = $('#trail'); tr.innerHTML = '';
+  trail.forEach((id, i) => {
+    const c = el('button', 'crumb' + (id === NOW ? ' nowc' : ''), '<i style="--k:' + K(B[id][1]) + '"></i>' + esc(short(B[id][0])));
+    c.dataset.id = id; c.onclick = () => back(i, c);
+    tr.appendChild(c);
+    tr.appendChild(el('span', 'sep', '›'));
+  });
+  if (!trail.length) tr.appendChild(el('span', 'sep', 'The blocks you travel through line up here.'));
+
+  const st = $('#stage'); st.innerHTML = '';
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'wires'); st.appendChild(svg);
+  const top = el('div', 'lv0');
+  const tb = el('div', 'blk top' + (view === NOW ? ' now' : ''), '<span class="n">' + esc(B[view][0]) + '</span><span class="s">' + (view === NOW ? 'You are here' : 'Looking ahead') + '</span>');
+  tb.style.setProperty('--k', K(B[view][1])); tb.id = 'topblk';
+  top.appendChild(tb);
+  const acts = el('div', 'acts');
+  const here = el('button', 'btn acc', "I'M HERE"); here.hidden = view === NOW; here.onclick = () => { NOW = view; walked.push(view); trail = []; draw(); flash(); };
+  const now = el('button', 'btn', 'BACK TO NOW'); now.hidden = view === NOW; now.onclick = () => jumpNow();
+  acts.appendChild(here); acts.appendChild(now);
+  if (view !== NOW) top.appendChild(acts);
+  st.appendChild(top);
+
+  const l1 = el('div', 'lv1');
+  const ways = outs(view);
+  if (!ways.length) l1.appendChild(el('div', 'more', 'Nothing comes after this block.'));
+  ways.forEach(w => {
+    const col = el('div', 'col');
+    col.appendChild(el('span', 'lab', w[2] ? esc(w[2]) : ''));
+    const b = el('button', 'blk mid', esc(B[w[1]][0])); b.style.setProperty('--k', K(B[w[1]][1])); b.dataset.id = w[1];
+    b.onclick = () => travel(w[1], b);
+    col.appendChild(b);
+    const l2 = el('div', 'lv2');
+    const next = outs(w[1]);
+    next.slice(0, 3).forEach(n => {
+      const s = el('button', 'blk small', esc(B[n[1]][0])); s.style.setProperty('--k', K(B[n[1]][1])); s.dataset.id = n[1]; s.dataset.via = w[1];
+      s.onclick = () => travel(n[1], s, w[1]);
+      l2.appendChild(s);
+    });
+    if (next.length > 3) l2.appendChild(el('div', 'more', '+' + (next.length - 3) + ' more'));
+    col.appendChild(l2);
+    l1.appendChild(col);
+  });
+  st.appendChild(l1);
+  requestAnimationFrame(() => wires(svg, tb, l1));
+}
+const short = s => s.split(',')[0];
+
+/* right-angle wires: top block down to each block in row two, each of those down to its first next block */
+function wires(svg, tb, l1) {
+  const o = $('#stage').getBoundingClientRect(), R = e => { const r = e.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }; };
+  const t = R(tb), sc = l1.scrollLeft;
+  let d = [];
+  const kids = [...l1.querySelectorAll('.mid')];
+  kids.forEach(k => {
+    const r = R(k), cx = r.x + r.w / 2, my = t.y + t.h + 20;
+    if (r.x + r.w < 0 || r.x > o.width) return;
+    d.push('M' + (t.x + t.w / 2) + ',' + (t.y + t.h) + ' L' + (t.x + t.w / 2) + ',' + my + ' L' + cx + ',' + my + ' L' + cx + ',' + (r.y - 2));
+    const first = k.parentElement.querySelector('.small');
+    if (first) { const f = R(first); d.push('M' + cx + ',' + (r.y + r.h) + ' L' + cx + ',' + (f.y - 2)); }
+  });
+  svg.innerHTML = d.map(p => '<path d="' + p + '"/>').join('');
+  if (REDUCE) return;
+  svg.querySelectorAll('path').forEach((p, i) => {
+    const L = p.getTotalLength(); p.style.strokeDasharray = L; p.style.strokeDashoffset = L;
+    p.animate([{ strokeDashoffset: L }, { strokeDashoffset: 0 }], { duration: 380, delay: 160 + i * 25, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
+  });
+}
+
+/* ── the travel ──
+   The block you clicked flies to the top slot (it is lifted out as a ghost
+   and flown there), the old picture lifts and fades, and what comes after it
+   rises in from below, one column after another. */
+function travel(id, from, via) {
+  const card = $('#card').getBoundingClientRect(), f = from.getBoundingClientRect();
+  const ghost = from.cloneNode(true); ghost.classList.add('ghost');
+  Object.assign(ghost.style, { left: (f.left - card.left) + 'px', top: (f.top - card.top) + 'px', width: f.width + 'px', height: f.height + 'px', margin: 0 });
+  const old = $('#stage').cloneNode(true); old.removeAttribute('id'); old.classList.add('ghost');
+  const so = $('#stage').getBoundingClientRect();
+  Object.assign(old.style, { left: (so.left - card.left) + 'px', top: (so.top - card.top) + 'px', width: so.width + 'px' });
+  trail.push(view); if (via) trail.push(via);
+  view = id;
+  draw();
+  if (REDUCE) return;
+  $('#card').appendChild(old); $('#card').appendChild(ghost);
+  from.style.visibility = 'hidden';
+  const tb = $('#topblk'), t = tb.getBoundingClientRect();
+  tb.style.visibility = 'hidden';
+  old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-24px) scale(.97)' }], { duration: 260, easing: 'ease-in', fill: 'forwards' }).onfinish = () => old.remove();
+  ghost.animate([
+    { left: ghost.style.left, top: ghost.style.top, width: ghost.style.width, height: ghost.style.height, borderRadius: '6px' },
+    { left: (t.left - card.left) + 'px', top: (t.top - card.top) + 'px', width: t.width + 'px', height: t.height + 'px', borderRadius: '6px' }
+  ], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }).onfinish = () => { ghost.remove(); tb.style.visibility = ''; };
+  rise();
+}
+function rise() {
+  if (REDUCE) return;
+  [...document.querySelectorAll('#stage .col')].forEach((c, i) => {
+    c.animate([{ opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: 180 + i * 60, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+  });
+  const acts = document.querySelector('#stage .acts');
+  if (acts) acts.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 300, fill: 'backwards' });
+}
+/* travelling back: the crumb you clicked grows into the top slot */
+function back(i, from) {
+  const id = trail[i];
+  trail = trail.slice(0, i);
+  const card = $('#card').getBoundingClientRect(), f = from.getBoundingClientRect();
+  view = id; draw();
+  if (REDUCE) return;
+  const tb = $('#topblk'), t = tb.getBoundingClientRect();
+  tb.animate([
+    { transform: 'translate(' + (f.left - t.left) + 'px,' + (f.top - t.top) + 'px) scale(' + (f.width / t.width) + ',' + (f.height / t.height) + ')', opacity: .6 },
+    { transform: 'none', opacity: 1 }
+  ], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  tb.style.transformOrigin = '0 0';
+  rise();
+}
+function jumpNow() {
+  const i = trail.indexOf(NOW);
+  if (i > -1) { const c = document.querySelectorAll('#trail .crumb')[i]; return back(i, c); }
+  trail = []; view = NOW; draw(); rise();
+}
+function flash() {
+  if (REDUCE) return;
+  $('#topblk').animate([{ boxShadow: '0 0 0 3px var(--bg),0 0 0 5px var(--acc),0 0 40px 10px rgba(240,179,35,.5)' }, { boxShadow: '0 0 0 3px var(--bg),0 0 0 5px var(--acc),0 0 0 0 rgba(240,179,35,0)' }], { duration: 700, easing: 'ease-out' });
+  rise();
+}
+draw(); rise();
+</script>

@@ -1,0 +1,204 @@
+<title>BLOCK Flow tab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a mock of BLOCK's window. Tab bar, then the flow canvas beside a Today rail; the rail drops below on a narrow screen. Block theme only, on purpose. */
+:root{
+  --bg:#080B10; --panel:#0E141D; --raise:#131B26; --raise2:#1B2634;
+  --line:#1E2A38; --line2:#2B3A4D;
+  --ink:#DBE7F0; --ink2:#B8C9D8; --mut:#7F93A8;
+  --acc:#F0B323; --acc-d:#7A5C14;
+  --good:#6EE7A8; --warn:#FFB347; --bad:#FF6B81; --down:#6CB6FF;
+  --fd:"Chakra Petch",ui-sans-serif,system-ui,sans-serif;
+  --fb:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  --r:6px; --tap:44px;
+  color-scheme:dark;
+}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-family:var(--fb);font-size:14px;line-height:1.45;padding-block:16px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.note{max-width:75ch;color:var(--ink2);font-size:14px;margin:0 0 12px}
+.note b{color:var(--ink)}
+.win{border:1px solid var(--line);border-radius:var(--r);background:var(--bg);overflow:hidden}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.logo{font-family:var(--fd);font-weight:700;color:var(--acc);letter-spacing:.06em;font-size:18px}
+.tabs{display:flex;gap:4px;border:1px solid var(--line);border-radius:var(--r);padding:4px}
+.tabs span{font-family:var(--fd);font-size:14px;padding:6px 12px;border-radius:var(--r);color:var(--ink2)}
+.tabs span.on{background:var(--acc);color:var(--bg);font-weight:600}
+.tabs span.new{outline:1px dashed var(--acc-d);outline-offset:2px}
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line)}
+.pill{font-family:var(--fd);font-size:13px;border:1px solid var(--line2);border-radius:var(--r);padding:0 12px;min-height:var(--tap);display:inline-flex;align-items:center;gap:8px;color:var(--ink);background:var(--raise)}
+.pill.acc{border-color:var(--acc-d);color:var(--acc)}
+.mode{display:flex;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden}
+.mode span{font-family:var(--fd);font-size:13px;padding:0 14px;min-height:var(--tap);display:flex;align-items:center;color:var(--ink2)}
+.mode span.on{background:var(--raise2);color:var(--ink)}
+.muted{color:var(--mut);font-size:13px}
+.grow{flex:1}
+.key{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--ink2)}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.body{display:grid;grid-template-columns:minmax(0,1fr) 320px}
+@media (max-width:900px){.body{grid-template-columns:minmax(0,1fr)}}
+.canvas{overflow:auto;border-right:1px solid var(--line);min-width:0;
+  background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:24px 24px}
+.canvas svg{display:block;width:960px;max-width:none;height:auto}
+.rail{padding:16px;display:flex;flex-direction:column;gap:16px;min-width:0;background:var(--panel)}
+.h{font-family:var(--fd);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:0}
+.walk{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none}
+.walk li{display:flex;gap:8px;align-items:baseline;font-size:14px}
+.walk .t{font-family:var(--fd);font-size:12px;color:var(--mut);width:60px;flex:0 0 auto;text-align:right}
+.walk .k{width:10px;height:10px;border-radius:3px;flex:0 0 auto;align-self:center}
+.walk .via{color:var(--mut);font-size:12px}
+.here{border:1px solid var(--acc-d);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--raise)}
+.here .nm{font-family:var(--fd);font-size:18px;font-weight:600}
+.choice{display:flex;align-items:center;gap:8px;min-height:var(--tap);padding:0 12px;border:1px solid var(--line2);border-radius:var(--r);background:var(--bg);font-size:14px;color:var(--ink)}
+.choice .arrow{font-family:var(--fd);font-size:12px;color:var(--mut)}
+.choice .k{width:10px;height:10px;border-radius:3px}
+.choice .n{margin-left:auto;font-family:var(--fd);font-size:12px;color:var(--mut)}
+.next{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.next div{display:flex;gap:8px}
+.next .t{font-family:var(--fd);font-size:12px;color:var(--mut);width:60px;text-align:right}
+.next .why{color:var(--mut);font-size:12px}
+.status{border:1px solid var(--line);border-radius:var(--r);padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:6px}
+.jl{display:flex;gap:8px;align-items:baseline;font-size:14px}
+.jl .m{font-family:var(--fd);color:var(--mut);width:12px;text-align:center}
+.jl .tm{margin-left:auto;font-family:var(--fd);font-size:12px;color:var(--mut);white-space:nowrap}
+.foot{font-size:12px;color:var(--mut);padding:8px 12px;border-top:1px solid var(--line)}
+</style>
+
+<p class="note"><b>Mockup, nothing built.</b> BLOCK's new Flow tab, drawn from your 2020 chart. Plan it on the left; on the day, the right side follows it. The counts on the arrows and the times are made up for the picture.</p>
+
+<div class="win">
+  <div class="top">
+    <span class="logo">BLOCK</span>
+    <div class="tabs"><span>Day</span><span>Schedule</span><span class="on new">Flow</span><span>Summary</span></div>
+    <span class="grow"></span>
+    <div class="key">
+      <span><i style="background:var(--good)"></i>Toward your goals</span>
+      <span><i style="background:var(--bad)"></i>Away from them</span>
+      <span><i style="background:var(--warn)"></i>Trigger</span>
+      <span><i style="background:var(--down)"></i>Down time</span>
+    </div>
+  </div>
+  <div class="bar">
+    <span class="pill acc">Low day ▾</span>
+    <span class="muted">Starts from Bed time alarm. Runs every day.</span>
+    <span class="grow"></span>
+    <div class="mode"><span>Plan</span><span class="on">Today</span></div>
+    <span class="pill">+ Box</span>
+  </div>
+  <div class="body">
+    <div class="canvas"><svg id="flow" viewBox="0 0 960 900" role="img" aria-label="The Low day flow, from bed time alarm to down time"></svg></div>
+    <aside class="rail">
+      <div>
+        <p class="h">Today so far</p>
+        <ul class="walk">
+          <li><span class="t">10:30pm</span><span class="k" style="background:var(--warn)"></span>Bed time alarm <span class="via">Ignore</span></li>
+          <li><span class="t">1:10am</span><span class="k" style="background:var(--bad)"></span>Sleep late</li>
+          <li><span class="t">7:40am</span><span class="k" style="background:var(--bad)"></span>Wake up bad</li>
+        </ul>
+      </div>
+      <div class="here">
+        <p class="h">You are at</p>
+        <span class="nm">Wake up bad</span>
+        <span class="choice"><span class="k" style="background:var(--good)"></span>Brush teeth <span class="arrow">Essentials only</span><span class="n">6 of 14</span></span>
+        <span class="choice"><span class="k" style="background:var(--down)"></span>Lie there for a bit <span class="arrow">Too flat</span><span class="n">3 of 14</span></span>
+      </div>
+      <div>
+        <p class="h">If you pick Brush teeth</p>
+        <div class="next">
+          <div><span class="t">7:45am</span>Brush teeth <span class="why">now</span></div>
+          <div><span class="t">7:50am</span>Salt drink <span class="why">straight after</span></div>
+          <div><span class="t">9:05am</span>Caffeine <span class="why">1 hr 15 min after</span></div>
+        </div>
+      </div>
+      <div>
+        <p class="h">In STATUS, today</p>
+        <div class="status">
+          <div class="jl"><span class="m">–</span>Bed time alarm: Ignore<span class="tm">10:30pm</span></div>
+          <div class="jl"><span class="m">–</span>Wake up bad<span class="tm">7:40am</span></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+  <div class="foot">Gold is the path taken today. A gap on an arrow sets the next box's time; boxes with no gap keep the time you gave them.</div>
+</div>
+
+<script>
+const C = { g: 'var(--good)', r: 'var(--bad)', t: 'var(--warn)', d: 'var(--down)' };
+const W = 172, H = 50;
+const N = {
+  A: ['Bed time alarm', 't', 450, 50, '10:30pm'],
+  B: ['Lights out', 'g', 290, 150, '10:45pm'],
+  C: ['Sleep late', 'r', 610, 150, '1:10am'],
+  E: ['Wake up good', 'g', 250, 250, ''],
+  F: ['Wake up bad', 'r', 560, 250, '7:40am'],
+  G: ['Brush teeth', 'g', 400, 350, '7:45am'],
+  Hh: ['Lie there for a bit', 'd', 760, 350, ''],
+  J: ['Salt drink', 'g', 400, 445, '7:50am'],
+  K: ['Caffeine', 'g', 400, 545, '9:05am'],
+  L: ['Deep work', 'g', 240, 645, ''],
+  M: ['Inbox, train light', 'g', 560, 645, ''],
+  Nn: ['Down time', 'd', 400, 745, ''],
+  O: ['Read', 'g', 130, 850, ''],
+  P: ['Walk', 'g', 310, 850, ''],
+  Q: ['Video games', 'r', 490, 850, ''],
+  R: ['Eat junk food', 'r', 670, 850, ''],
+  S: ['Craving', 't', 850, 745, ''],
+  T: ['Water, wait it out', 'g', 850, 850, ''],
+};
+const E = [
+  ['A', 'B', 'Follow', '9 of 14'], ['A', 'C', 'Ignore', '5 of 14', 1],
+  ['B', 'E', 'Slept well'], ['B', 'F', 'Insomnia'], ['C', 'F', '', '', 1],
+  ['E', 'G', 'Immediately'], ['F', 'G', 'Essentials only', '6 of 14'], ['F', 'Hh', 'Too flat', '3 of 14'],
+  ['Hh', 'G', 'Get up', '', 0, 'side'],
+  ['G', 'J', 'Immediately'], ['J', 'K', '1 hr 15 min'],
+  ['K', 'L', 'Woke up good'], ['K', 'M', 'Woke up bad'],
+  ['L', 'Nn', "All to-do's done"], ['M', 'Nn', "All to-do's done"],
+  ['Nn', 'O', ''], ['Nn', 'P', ''], ['Nn', 'Q', ''], ['Nn', 'R', ''],
+  ['S', 'R', 'Give in'], ['S', 'T', 'Wait 10 min'],
+];
+const NOW = 'F', WALKED = { A: 1, C: 1, F: 1 };
+const svg = document.getElementById('flow'), ns = 'http://www.w3.org/2000/svg';
+const mk = (tag, a, parent) => { const e = document.createElementNS(ns, tag); for (const k in a) e.setAttribute(k, a[k]); (parent || svg).appendChild(e); return e; };
+const defs = mk('defs', {});
+[['ah', 'var(--line2)'], ['ahg', 'var(--acc)']].forEach(([id, c]) => {
+  const m = mk('marker', { id, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
+  mk('path', { d: 'M0,0 L10,5 L0,10 z', fill: c }, m);
+});
+const lab = [];
+E.forEach(([a, b, text, n, gold, side]) => {
+  const s = N[a], t = N[b];
+  let d, mx, my;
+  if (side) {
+    const x1 = s[2] - W / 2, x2 = t[2] + W / 2, y = s[3];
+    d = `M${x1},${y} L${x2 + 2},${y}`; mx = (x1 + x2) / 2; my = y;
+  } else {
+    const x1 = s[2], y1 = s[3] + H / 2, x2 = t[2], y2 = t[3] - H / 2 - 2, k = (y2 - y1) / 2;
+    d = `M${x1},${y1} C${x1},${y1 + k} ${x2},${y2 - k} ${x2},${y2}`; mx = (x1 + x2) / 2; my = (y1 + y2) / 2;
+  }
+  mk('path', { d, fill: 'none', stroke: gold ? 'var(--acc)' : 'var(--line2)', 'stroke-width': gold ? 2.5 : 1.5, 'marker-end': gold ? 'url(#ahg)' : 'url(#ah)' });
+  if (text) lab.push([mx, my, text, n, gold]);
+});
+lab.forEach(([x, y, text, n, gold]) => {
+  const full = n ? text + '  ' + n : text;
+  const w = full.length * 6.6 + 16;
+  mk('rect', { x: x - w / 2, y: y - 11, width: w, height: 22, rx: 4, fill: 'var(--bg)', stroke: gold ? 'var(--acc-d)' : 'var(--line)' });
+  const tx = mk('text', { x: x - w / 2 + 8, y: y + 4, 'font-family': 'Chakra Petch, sans-serif', 'font-size': 12, fill: gold ? 'var(--acc)' : 'var(--ink2)' });
+  tx.textContent = text;
+  if (n) { const sp = mk('tspan', { fill: 'var(--mut)', dx: 8 }, tx); sp.textContent = n; }
+});
+Object.keys(N).forEach(k => {
+  const [name, kind, x, y, time] = N[k];
+  const g = mk('g', {});
+  const now = k === NOW, walked = WALKED[k];
+  mk('rect', { x: x - W / 2, y: y - H / 2, width: W, height: H, rx: 6, fill: now ? 'var(--raise2)' : 'var(--panel)',
+    stroke: now ? 'var(--acc)' : walked ? 'var(--acc-d)' : 'var(--line2)', 'stroke-width': now ? 2 : 1 }, g);
+  mk('rect', { x: x - W / 2 + 1, y: y - H / 2 + 6, width: 4, height: H - 12, rx: 2, fill: C[kind] }, g);
+  const nm = mk('text', { x: x - W / 2 + 14, y: time ? y - 3 : y + 5, 'font-family': 'IBM Plex Sans, sans-serif', 'font-size': 14, 'font-weight': 500, fill: 'var(--ink)' }, g);
+  nm.textContent = name;
+  if (time) { const t = mk('text', { x: x - W / 2 + 14, y: y + 15, 'font-family': 'Chakra Petch, sans-serif', 'font-size': 12, fill: walked ? 'var(--ink2)' : 'var(--mut)' }, g); t.textContent = time + (walked ? '' : ', planned'); }
+  if (kind !== 'g') { mk('rect', { x: x + W / 2 - 26, y: y - 9, width: 18, height: 18, rx: 4, fill: walked ? C[kind] : 'none', stroke: walked ? C[kind] : 'var(--line2)' }, g); }
+  else { mk('rect', { x: x + W / 2 - 26, y: y - 9, width: 18, height: 18, rx: 4, fill: 'none', stroke: 'var(--line2)' }, g); }
+});
+</script>

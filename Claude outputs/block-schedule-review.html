@@ -1,0 +1,176 @@
+<title>BLOCK Schedule Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column; faults as a table, then before/after pairs, then the pick list. Block, dark only. */
+:root{
+  --bg:#080B10;--panel:#0E141D;--raise:#131B26;--raise2:#1B2634;--line:#1E2A38;--line2:#2B3A4D;
+  --ink:#DBE7F0;--ink2:#B8C9D8;--mut:#7F93A8;--acc:#F0B323;--good:#6EE7A8;--warn:#FFB347;--bad:#FF6B81;
+  --fd:"Chakra Petch",system-ui,sans-serif;--fb:"IBM Plex Sans",system-ui,sans-serif;--r:6px;
+  color-scheme:dark;
+}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.55 var(--fb)}
+.wrap{max-width:980px;margin:0 auto;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:32px}
+h1,h2,h3{font-family:var(--fd);letter-spacing:.06em;margin:0;text-wrap:balance}
+h1{font-size:32px;font-weight:700}
+h2{font-size:20px;text-transform:uppercase;letter-spacing:.12em;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h3{font-size:16px}
+p{margin:0;max-width:75ch}
+.mut{color:var(--mut)}
+.verdict{background:var(--panel);border:1px solid var(--line2);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:8px}
+.verdict b{color:var(--acc);font-family:var(--fd);letter-spacing:.06em}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r)}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th,td{text-align:left;padding:12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--fd);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);background:var(--panel)}
+tr:last-child td{border-bottom:0}
+td.n{font-family:var(--fd);color:var(--mut);width:24px}
+.cost{font-family:var(--fd);font-size:12px;letter-spacing:.08em;padding:2px 8px;border-radius:var(--r);border:1px solid}
+.hi{color:var(--bad);border-color:var(--bad)}.md{color:var(--warn);border-color:var(--warn)}.lo{color:var(--mut);border-color:var(--line2)}
+.fix{display:flex;flex-direction:column;gap:12px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px}
+.mock{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.tag{font-family:var(--fd);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.tag.after{color:var(--acc)}
+/* mock parts */
+.in{height:36px;border-radius:var(--r);padding:0 10px;display:flex;align-items:center;font-size:14px}
+.in.white{background:#FFFFFF;color:#DBE7F0}
+.in.dark{background:var(--bg);border:1px solid var(--line2);color:var(--ink)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{height:36px;padding:0 14px;border:1px solid var(--acc);color:var(--acc);border-radius:var(--r);display:inline-flex;align-items:center;font-family:var(--fd);font-size:13px;letter-spacing:.06em;background:transparent}
+.days7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dbox{background:var(--raise);border:1px solid var(--line);border-radius:var(--r);height:110px;padding:6px;font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
+.dbox b{color:var(--ink);font-family:var(--fd)}
+.dbox .e{margin-top:auto;margin-bottom:auto;text-align:center}
+.dsel{background:var(--raise);border:1px solid var(--line);border-radius:var(--r);padding:6px;font-size:12px;display:flex;flex-direction:column;gap:4px}
+.dsel b{font-family:var(--fd)}
+.dsel span{border:1px solid var(--line2);border-radius:var(--r);padding:4px 6px;color:var(--ink2)}
+.dsel.on{border-color:var(--acc)}
+.hab{display:flex;align-items:center;gap:8px;background:var(--raise);border:1px solid var(--line);border-left:3px solid #8b7cf6;border-radius:var(--r);padding:8px}
+.hab .nm{font-weight:600}
+.grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,auto);gap:3px;margin-left:auto}
+.grid i{display:block;border:1px solid var(--line2);border-radius:2px}
+.grid.sm i{width:8px;height:8px}
+.grid.lg{margin-left:0}
+.grid.lg i{width:18px;height:18px}
+.grid i.on{background:var(--good);border-color:var(--good)}
+.dots{display:inline-flex;gap:4px}.dots i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--mut)}.dots i.on{background:var(--good);border-color:var(--good)}
+.st{font-family:var(--fd);font-size:12px;color:var(--good);border:1px solid var(--good);border-radius:var(--r);padding:1px 6px}
+.w{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:8px;min-height:150px}
+.wh{display:flex;justify-content:space-between;font-family:var(--fd);letter-spacing:.12em;font-size:14px}
+.wh span{color:var(--mut);font-size:12px;letter-spacing:.04em}
+.wrow{display:flex;align-items:center;gap:8px;background:var(--raise2);border:1px solid var(--line2);border-radius:var(--r);padding:8px 10px;font-size:14px}
+.wrow .ck{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--mut)}
+.wrow .t{margin-left:auto;color:var(--mut);font-size:13px;display:flex;gap:8px;align-items:center}
+.empty{color:var(--mut);font-size:14px;margin:auto 0;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+ol.picks{margin:0;padding-left:24px;display:flex;flex-direction:column;gap:10px}
+ol.picks li::marker{font-family:var(--fd);color:var(--acc)}
+.rec{color:var(--acc);font-family:var(--fd);font-size:12px;letter-spacing:.1em;margin-left:6px}
+code{font-size:13px;color:var(--ink2)}
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:8px">
+    <span class="tag">BLOCK 1.0.27 · home screen 16 Nov 2026</span>
+    <h1>Schedule page and widgets</h1>
+  </header>
+
+  <section class="verdict">
+    <b>NO, NOT YET.</b>
+    <p>The layout holds up: the week across the top, Every and Habits side by side, no sideways scroll at 1280, 1920 or 3840 wide. One real bug: the boxes you type a new Every or Habit into are white with near-white text, so you can't read what you type.</p>
+    <p>On your data the page is mostly empty. Last night's backup has no Every blocks, no habits and no weekday with a day on it, so you get seven tall "rest day" boxes and two add forms. The home widget on your board says "No Every blocks or habits" and gives you no way to add one.</p>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2>What is wrong</h2>
+    <p class="mut">Measured in a headless browser at 1920 × 1080 on the demo person, and against your backup from 16 Nov.</p>
+    <div class="tbl"><table>
+      <thead><tr><th></th><th>Fault, measured</th><th>Rule it breaks</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td class="n">1</td><td>The add boxes on Every and Habits are white (#FFFFFF) with text in #DBE7F0, about 1.3 to 1. Typed names are close to invisible.</td><td>Words read at 4.5 to 1 or better</td><td><span class="cost hi">HIGH</span></td></tr>
+        <tr><td class="n">2</td><td>With no weekday set, the week is seven empty boxes, each 220px tall, each saying "rest day, pick a routine above". That's the top third of the screen with nothing in it.</td><td>Don't send him to a screen that has nothing for him; use wide screens well</td><td><span class="cost md">MEDIUM</span></td></tr>
+        <tr><td class="n">3</td><td>Habit squares are 12 × 12px. The habit row is 817px wide and its grid is pushed into the right-hand corner.</td><td>Targets big enough to hit; use wide screens well</td><td><span class="cost md">MEDIUM</span></td></tr>
+        <tr><td class="n">4</td><td>59 bits of text on the page are under 12px (labels at 10.5 and 11px).</td><td>Smallest reading size is 12px</td><td><span class="cost md">MEDIUM</span></td></tr>
+        <tr><td class="n">5</td><td>The home widget's empty state is words only, with no button. Your board shows exactly that, since you have none set up.</td><td>An empty state names the one action that fills it, as a button</td><td><span class="cost md">MEDIUM</span></td></tr>
+        <tr><td class="n">6</td><td>The widget shows a habit as "0 of 2 this week" and nothing else. The page shows dots for this week and a streak; the widget drops both.</td><td>The board does the app's job without opening the app</td><td><span class="cost lo">LOW</span></td></tr>
+        <tr><td class="n">7</td><td>Em dashes on screen: "— rest day —", "— none —" and several tooltips.</td><td>No em dashes on screen</td><td><span class="cost lo">LOW</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="fix">
+    <h2>1 · Add boxes you can read</h2>
+    <div class="pair">
+      <div class="mock"><span class="tag">Now</span><div class="row"><div class="in white" style="flex:1">Haircut</div><div class="btn">Add</div></div></div>
+      <div class="mock"><span class="tag after">After</span><div class="row"><div class="in dark" style="flex:1">Haircut</div><div class="btn">Add</div></div></div>
+    </div>
+  </section>
+
+  <section class="fix">
+    <h2>2 · An empty week takes one row</h2>
+    <p class="mut">A weekday with no day on it shrinks to its name and picker. One that runs a day keeps its full column of blocks.</p>
+    <div class="pair">
+      <div class="mock"><span class="tag">Now</span>
+        <div class="days7">
+          <div class="dbox"><b>Mon</b><span class="e">rest day</span></div><div class="dbox"><b>Tue</b><span class="e">rest day</span></div><div class="dbox"><b>Wed</b><span class="e">rest day</span></div><div class="dbox"><b>Thu</b><span class="e">rest day</span></div><div class="dbox"><b>Fri</b><span class="e">rest day</span></div><div class="dbox"><b>Sat</b><span class="e">rest day</span></div><div class="dbox"><b>Sun</b><span class="e">rest day</span></div>
+        </div>
+      </div>
+      <div class="mock"><span class="tag after">After</span>
+        <span class="mut" style="font-size:13px">No day runs on any weekday yet.</span>
+        <div class="days7">
+          <div class="dsel on"><b>Mon</b><span>None</span></div><div class="dsel"><b>Tue</b><span>None</span></div><div class="dsel"><b>Wed</b><span>None</span></div><div class="dsel"><b>Thu</b><span>None</span></div><div class="dsel"><b>Fri</b><span>None</span></div><div class="dsel"><b>Sat</b><span>None</span></div><div class="dsel"><b>Sun</b><span>None</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="fix">
+    <h2>3 · Habit squares you can hit</h2>
+    <div class="pair">
+      <div class="mock"><span class="tag">Now</span>
+        <div class="hab"><span class="nm">Read</span><div class="grid sm" id="g1"></div></div>
+      </div>
+      <div class="mock"><span class="tag after">After</span>
+        <div class="hab" style="flex-direction:column;align-items:flex-start"><div class="row" style="width:100%"><span class="nm">Read</span><span class="dots"><i class="on"></i><i class="on"></i><i></i></span><span class="st">4 weeks</span></div><div class="grid lg" id="g2"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="fix">
+    <h2>5 + 6 · The widget</h2>
+    <div class="pair">
+      <div class="mock"><span class="tag">Now, on your board</span>
+        <div class="w"><div class="wh">EVERY &amp; HABITS<span>none set up</span></div><div class="empty">No Every blocks or habits</div></div>
+      </div>
+      <div class="mock"><span class="tag after">After, empty</span>
+        <div class="w"><div class="wh">EVERY &amp; HABITS<span>none set up</span></div><div class="empty">No Every blocks or habits.<span class="btn">Add one</span></div></div>
+      </div>
+      <div class="mock"><span class="tag">Now, with habits</span>
+        <div class="w"><div class="wh">EVERY &amp; HABITS<span>nothing owed</span></div>
+          <div class="wrow"><span class="ck"></span>Swim<span class="t">0 of 2 this week</span></div></div>
+      </div>
+      <div class="mock"><span class="tag after">After, with habits</span>
+        <div class="w"><div class="wh">EVERY &amp; HABITS<span>nothing owed</span></div>
+          <div class="wrow"><span class="ck"></span>Swim<span class="t"><span class="dots"><i class="on"></i><i></i></span><span class="st">3 weeks</span></span></div></div>
+      </div>
+    </div>
+    <p class="mut">"Add one" opens BLOCK on Schedule with the cursor in the Habits box.</p>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2>Pick what to build</h2>
+    <ol class="picks">
+      <li>Add boxes you can read.<span class="rec">RECOMMENDED</span> <span class="mut">A bug, so it ships even if you pick nothing else.</span></li>
+      <li>An empty week takes one row.</li>
+      <li>Habit squares at 18px, with dots and the streak above the grid.</li>
+      <li>Text at 12px or more, and no em dashes, across the page.</li>
+      <li>Widget: an Add one button when empty, and dots and streak on habit rows.</li>
+    </ol>
+    <p class="mut">Answer with numbers, for example "1, 2, 5". Everything picked ships in one push.</p>
+  </section>
+</div>
+
+<script>
+// fill the two habit grids with a believable six weeks of ticks
+[['g1',6],['g2',6]].forEach(([id,w])=>{const g=document.getElementById(id);const on=[1,3,8,9,12,15,17,22,23,26,29,31,36];for(let i=0;i<w*7;i++){const c=document.createElement('i');if(on.includes(i))c.className='on';g.appendChild(c);}});
+</script>
