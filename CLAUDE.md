@@ -105,7 +105,7 @@ Do not break these. Ask first if you think one needs to change.
 
    **ARC, BLOCK and STYLE are desktop only.** Tom, 2026-09-14: they are not
    meant to work on a phone. FORGE, built 2026-09-24 to work like BLOCK, is
-   desktop only too, and so is LOADOUT (Tom, 2026-11-24). Do not spend work making them stack or fit a
+   desktop only too, and so is TOOLS, `loadout/` (Tom, 2026-11-24). Do not spend work making them stack or fit a
    thumb, and a phone-width failure in one of them is not a bug. They are used sitting down, with a mouse, to plan,
    build, review and compare. Hover is allowed, density can be tighter, dialogs
    may sit in the middle of the screen rather than rising from the bottom, and
@@ -1157,7 +1157,7 @@ own brief since 2026-09-22.
 | `system/` | NOTICE, status window pictures. Tom only. Brief: `system/CLAUDE.md`. |
 | `mix/` | ELEMENT, the electrolyte bench. Tom only. Brief: `mix/CLAUDE.md`. |
 | `coach/` | COACH, Tom's clients in a PC box. Tom only. Brief: `coach/CLAUDE.md`. |
-| `loadout/` | LOADOUT, tools for changing a pattern; equipped tools are QUESTS todos. Client build, desktop only, also `Personal Design Toolkit.exe` on its own. Brief: `loadout/CLAUDE.md`. |
+| `loadout/` | TOOLS (LOADOUT until 2026-11-30), tools for changing a pattern; equipped tools are QUESTS todos. Client build, desktop only, also `Personal Design Toolkit.exe` on its own. Brief: `loadout/CLAUDE.md`. |
 | `forge/` | FORGE, the program builder. Weeks of days of exercises, sent through COACH to TRAIN. Tom only, desktop only. Brief: `forge/CLAUDE.md`. |
 | `receipts/` | RECEIPTS, a receipt photo turned into rows. Tom only. Brief: `receipts/CLAUDE.md`. |
 | `flow/` | FLOW, BLOCK's flow on the phone: the travel card (`Flow.card`), today's notes and bullets. Phone, client build. Brief: `flow/CLAUDE.md`. |

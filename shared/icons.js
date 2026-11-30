@@ -335,7 +335,7 @@ const APP_ART = {
      right-angle lines, as his 2020 chart and the travel card draw them.
      Picked by the build session, not by Tom yet. */
   flow:    { c: GOLD, g: '<rect class="f" x="8" y="2.5" width="8" height="5.5" rx="1"/><path d="M12 8v3.5M5.75 11.5h12.5M5.75 11.5V15M18.25 11.5V15"/><rect class="h" x="2" y="15" width="7.5" height="5.5" rx="1"/><rect x="14.5" y="15" width="7.5" height="5.5" rx="1"/>' },
-  /* LOADOUT, 2026-11-24: a pegboard with two tools hanging on it, the ones
+  /* TOOLS (loadout/), 2026-11-24: a pegboard with two tools hanging on it, the ones
      taken down to try. Picked by the build session, not by Tom yet. */
   loadout: { c: GOLD, g: '<rect class="f" x="2.5" y="2.5" width="19" height="19" rx="2"/><circle class="s n" cx="7" cy="6" r=".9"/><circle class="s n" cx="12" cy="6" r=".9"/><circle class="s n" cx="17" cy="6" r=".9"/><path d="M7 6.9v2.6M5 9.5h4v9H5zM17 6.9v2.1"/><circle cx="17" cy="11.5" r="2.5"/><path d="M17 14v4.5"/>' },
   system:  { c: GOLD, big: 1, g: '<path class="f" d="M4.5 1.5h15l3 3v15l-3 3h-15l-3-3v-15z"/><path d="M1.5 6.5h21"/><circle class="s n" cx="4.5" cy="4" r=".8"/><path class="s n" d="M11.35 9.5h1.3l-.3 7.5h-.7z"/><circle class="s n" cx="12" cy="19.3" r=".85"/>' },

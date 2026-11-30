@@ -1,4 +1,8 @@
-# LOADOUT
+# TOOLS
+
+Named LOADOUT until 2026-11-30 (Tom: "we're renaming this to TOOLS"). The folder,
+the app id and the rows keep `loadout`: `tools/` is the repo's helper folder, and
+renaming rows would orphan saved work.
 
 Tools for changing a pattern. 214 of them hang on a wall (habit science, CBT,
 ACT, schema, DBT, motivational interviewing, mindfulness, positive psychology,
@@ -67,6 +71,18 @@ links and the home button. On its first open it moves the old toolkit's
 localStorage) and renames the old keys `.moved`. **Rebuild the exe after
 every change here.** `desktop/toolkit/page/` is the toolkit's old source,
 kept until Tom removes it; nothing reads it.
+
+## Layout (Tom, 2026-11-30: "Do all 6")
+
+- One bar row: search, the views, and Filters (the count of filters on); the
+  dropdowns and family chips sit behind it. Copy kit is in Settings, TOOLS.
+- Cards: no family label on the wall (the shelf says it), a family-colour left
+  edge, the whole description, and words for the codes (stage, evidence,
+  Alone or With help). A technique keeps its number; My kit shows the family.
+- Nothing saved and nothing filtered: three steps above the wall.
+- "What this is" closes itself the first time a tool opens, unless he set it.
+- The tool panel is the suite sheet (`mb-veil`, `mb-sheet wide`, `on`), with
+  Escape, the back gesture and a press outside closing it.
 
 ## Look
 

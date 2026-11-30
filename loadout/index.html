@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.1, 2026-11-24">
-<title>LOADOUT</title>
+<meta name="mb-version" content="1.0.2, 2026-11-30">
+<title>TOOLS</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#080B10">
 <link href="../shared/fonts/fonts.css" rel="stylesheet">
@@ -21,7 +21,8 @@
 <script src="../shared/journal.js"></script>
 <style>
 
-/* LOADOUT, made 2026-11-24 from the Personal Design Toolkit. Tom: "integrate
+/* TOOLS (named LOADOUT until 2026-11-30; the folder and rows keep that name,
+   because tools/ is the repo's helper folder), made 2026-11-24 from the Personal Design Toolkit. Tom: "integrate
    this into Motherbase", named LOADOUT, "redesign it to fall into with MB
    styling", "let the MB work perfectly with QUEST". Desktop only, like ARC,
    BLOCK and FORGE: worksheets are filled in sitting down. The 44px targets
@@ -54,7 +55,9 @@ h1 { font-family: var(--font-display); font-weight: var(--w-bold); font-size: va
 .tally b { display: block; font-family: var(--font-display); font-size: var(--f-6); color: var(--text-1); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 
 .bar { position: sticky; top: var(--safe-t); z-index: 20; background: var(--surface-1); border-block: var(--border-width) solid var(--border); box-shadow: var(--e-1); }
-.bar .wrap { display: flex; flex-direction: column; gap: var(--s-2); padding-block: var(--s-3); }
+.bar .wrap { display: flex; flex-direction: column; gap: var(--s-2); padding-block: var(--s-2); }
+.filters { display: flex; flex-direction: column; gap: var(--s-2); }
+#filtn:not(:empty) { color: var(--accent); margin-left: var(--s-1); }
 .row { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
 .search { flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: var(--s-2); border: var(--border-width) solid var(--border); border-radius: var(--radius-md); padding: 0 var(--s-3); background: var(--surface-2); min-height: var(--tap); }
 .search input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; min-height: 42px; }
@@ -83,14 +86,16 @@ main { padding-block: var(--s-5) var(--s-6); display: flex; flex-direction: colu
 .subhead { font-family: var(--font-mono); font-size: var(--f-1); text-transform: uppercase; letter-spacing: .07em; color: var(--text-muted); margin: var(--s-4) 0 var(--s-2); grid-column: 1 / -1; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(214px, 1fr)); gap: var(--s-3); }
 
-.tag { position: relative; text-align: left; display: flex; flex-direction: column; gap: var(--s-2); min-height: 156px; padding: var(--s-4) var(--s-4) var(--s-3); background: var(--surface-1); border: var(--border-width) solid var(--border); border-radius: var(--radius-md); box-shadow: var(--e-1); cursor: pointer; transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
+.tag { position: relative; text-align: left; display: flex; flex-direction: column; gap: var(--s-2); min-height: calc(var(--s-10) + var(--s-6)); padding: var(--s-4) var(--s-4) var(--s-3); background: var(--surface-1); border: var(--border-width) solid var(--border); border-left: var(--s-1) solid var(--c, var(--accent)); border-radius: var(--radius-md); box-shadow: var(--e-1); cursor: pointer; transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out); }
 .tag:hover { transform: translateY(-2px); box-shadow: var(--e-3); }
 .tag .top { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
 .hole { width: 12px; height: 12px; border-radius: 50%; border: 3px solid var(--c); background: var(--surface-2); flex: none; }
 .code { font-family: var(--font-mono); font-size: var(--f-1); letter-spacing: .04em; color: var(--c); font-weight: var(--w-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stg { margin-left: auto; font-family: var(--font-mono); font-size: var(--f-1); color: var(--text-muted); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
 .tag h3 { margin: 0; font-family: var(--font-display); font-weight: var(--w-bold); font-size: var(--f-3); line-height: 1.2; text-wrap: balance; }
-.tag p { margin: 0; color: var(--text-muted); font-size: var(--f-1); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tag p { margin: 0; color: var(--text-2); font-size: var(--f-2); line-height: 1.45; }
+.tag .foot { gap: var(--s-1) var(--s-2); }
+.tag .foot > span:not(.pill) { font-family: var(--font-body); }
 .foot { margin-top: auto; display: flex; align-items: center; gap: var(--s-3); font-size: var(--f-1); color: var(--text-muted); font-family: var(--font-mono); flex-wrap: wrap; }
 .pips { display: inline-flex; gap: 3px; }
 .pips i { width: 6px; height: 6px; border-radius: 50%; border: var(--border-width) solid var(--text-muted); }
@@ -204,8 +209,8 @@ main { padding-block: var(--s-5) var(--s-6); display: flex; flex-direction: colu
 .audit pre { margin: 0; padding: var(--s-4); background: var(--surface-2); border: var(--border-width) solid var(--border); border-radius: var(--radius-md); overflow: auto; max-height: 420px; font-family: var(--font-mono); font-size: var(--f-1); line-height: 1.55; white-space: pre-wrap; }
 
 /* drawer */
-.scrim { position: fixed; inset: 0; background: var(--overlay); z-index: 40; }
-.drawer { position: fixed; z-index: 50; top: 0; right: 0; bottom: 0; width: min(720px, 100%); background: var(--surface-1); border-left: var(--border-width) solid var(--border); box-shadow: var(--e-4); display: flex; flex-direction: column; padding-top: var(--safe-t); padding-bottom: var(--safe-b); padding-right: var(--safe-r); }
+.mb-sheet.lo-sheet { --mb-w: calc(var(--s-10) * 7.5); height: 88vh; max-height: 88vh; font-size: var(--f-2); line-height: var(--lh-body); }
+.lo-sheet .x { border-radius: var(--radius-md); }
 .d-head { padding: var(--s-4) var(--s-5) var(--s-3); border-bottom: var(--border-width) solid var(--border); display: flex; flex-direction: column; gap: var(--s-3); }
 .d-top { display: flex; gap: var(--s-3); align-items: flex-start; }
 .d-top .t { flex: 1; min-width: 0; }
@@ -391,7 +396,6 @@ main { padding-block: var(--s-5) var(--s-6); display: flex; flex-direction: colu
   .tag { min-height: 140px; padding: var(--s-3); }
   .tag h3 { font-size: var(--f-2); }
   .stg { display: none; }
-  .drawer { top: auto; width: 100%; height: 92vh; border-left: 0; border-top: var(--border-width) solid var(--border); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; padding-left: var(--safe-l); }
   .d-head, .d-body, .d-foot { padding-left: var(--s-4); padding-right: var(--s-4); }
   .tabs { padding: 0 var(--s-4); }
   .d-top h2 { font-size: var(--f-5); }
@@ -414,12 +418,17 @@ main { padding-block: var(--s-5) var(--s-6); display: flex; flex-direction: colu
 }
 @media (prefers-reduced-motion: reduce) { .tag { transition: none; } .tag:hover { transform: none; } }
 .auditwrap { padding-block: 0 var(--s-6); }
+.firsts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); }
+.first { display: flex; align-items: center; gap: var(--s-3); min-height: var(--tap); padding: var(--s-3) var(--s-4); text-align: left; background: var(--surface-1); border: var(--border-width) solid var(--border); border-radius: var(--radius-md); font-size: var(--f-3); }
+button.first { cursor: pointer; border-color: var(--border-strong); }
+button.first:hover { border-color: var(--accent); }
+.first b { font-family: var(--font-display); font-size: var(--f-6); color: var(--accent); }
 .emptygo { justify-content: center; margin-top: var(--s-3); }
 </style>
 </head>
 <body>
 <header class="lo-top">
-  <h1 class="logo">LOAD<b>OUT</b></h1>
+  <h1 class="logo">TOO<b>LS</b></h1>
   <div class="spacer"></div>
   <div class="tally" id="tally"></div>
   <button type="button" class="mb-btn mb-press mb-tap" id="setBtn">SETTINGS</button>
@@ -474,7 +483,9 @@ main { padding-block: var(--s-5) var(--s-6); display: flex; flex-direction: colu
         <button type="button" data-view="entries" aria-pressed="false">My entries <span id="entn"></span></button>
         <button type="button" data-view="board" aria-pressed="false">My board <span id="boardn"></span></button>
       </div>
+      <button type="button" class="btn ghost" id="filt" aria-expanded="false" aria-controls="filters">Filters <span id="filtn"></span></button>
     </div>
+    <div class="filters" id="filters" hidden>
     <div class="row">
       <select id="stage" aria-label="Stage"><option value="">Any stage</option></select>
       <select id="fit" aria-label="Kind of pattern"><option value="">Any kind of pattern</option></select>
@@ -495,10 +506,9 @@ main { padding-block: var(--s-5) var(--s-6); display: flex; flex-direction: colu
         <option value="3">Strong only</option>
       </select>
       <button type="button" class="btn ghost" id="reset">Clear filters</button>
-      <button type="button" class="btn" id="copy">Copy kit</button>
-      <span class="status" id="sync">Saves as you go. Back up from Settings, DATA.</span>
     </div>
     <div class="chips" id="chips" role="group" aria-label="Families"></div>
+    </div>
   </div>
 </div>
 
@@ -520,11 +530,10 @@ main { padding-block: var(--s-5) var(--s-6); display: flex; flex-direction: colu
   </details>
 </div>
 
-<div class="scrim" id="scrim" hidden></div>
-<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden></aside>
+<div class="mb-veil lo-veil" id="scrim" hidden><aside class="mb-sheet wide lo-sheet" id="drawer" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden></aside></div>
 
 <script>
-const APP = { id: 'loadout', name: 'LOADOUT', types: ['lpick', 'lentry', 'lcard', 'ltap'] };
+const APP = { id: 'loadout', name: 'TOOLS', types: ['lpick', 'lentry', 'lcard', 'ltap'] };
 /* `?solo=1`: opened by Personal Design Toolkit.exe (desktop/toolkit), on a PC
    with no suite beside it. No QUESTS to write todos into, no goals and no
    home screen, so those parts stay out. Everything else is the same app. */
@@ -536,7 +545,10 @@ Rec.declare(APP.id, APP.types);
 /* LOADOUT writes QUESTS's todos (`note`, STATUS's shape) and its #loadout
    project, and reads QUESTS's goals, so a device where those apps were never
    opened still carries them on this app's tab. */
-IO.register({ app: APP.id, name: 'LOADOUT', types: APP.types, reads: { status: ['note'], quest: ['aim', 'project'] } });
+IO.register({ app: APP.id, name: 'TOOLS', types: APP.types, reads: { status: ['note'], quest: ['aim', 'project'] } });
+/* the tool panel wears the suite sheet (mb-veil, mb-sheet), whose styles ui.js
+   puts in on first use; UI.digits on a spare node is the cheapest call that does it */
+UI.digits(document.createElement('i'), '');
 </script>
 <script>
 /* Tool database with fill-in templates. No acronyms anywhere a person reads.
@@ -1910,6 +1922,7 @@ const PROMPT = "PATTERN AUDIT. Paste into the Claude panel in Main Menu.exe.\n\n
   const STG = {}; STAGES.forEach(function (s, i) { STG[s.id] = Object.assign({ i: i }, s); });
   const COMB = { C: 'Capability', O: 'Opportunity', M: 'Motivation' };
   const EVN = ['Not rated alone', 'Emerging', 'Moderate', 'Strong'];
+  const EVW = ['Evidence not rated', 'Some evidence', 'Good evidence', 'Strong evidence'];
   const STANDALONE = true; /* no Claude reflection button inside the suite */
   const STATES = [['pick', 'Picked'], ['try', 'Trying'], ['keep', 'Kept'], ['drop', 'Dropped']];
   const STATE_NAME = { pick: 'Picked', try: 'Trying', keep: 'Kept', drop: 'Dropped' };
@@ -2026,7 +2039,7 @@ const PROMPT = "PATTERN AUDIT. Paste into the Claude panel in Main Menu.exe.\n\n
     function open(id) { return Rec.all('note').filter(function (r) { return r.key.indexOf('lo-' + id + '-') === 0 && r.payload && r.payload.kind === 'todo' && !r.payload.of; }); }
     function project() {
       const key = 'loadout';
-      if (!Rec.get('project', null, key) && !Rec.tombstone('project', null, key)) { const n = Rec.all('project').length; Rec.set('project', null, key, { name: 'LOADOUT', slot: (n % 6) + 1, ord: n }); }
+      if (!Rec.get('project', null, key) && !Rec.tombstone('project', null, key)) { const n = Rec.all('project').length; Rec.set('project', null, key, { name: 'TOOLS', slot: (n % 6) + 1, ord: n }); }
       return key;
     }
     function sync(id) {
@@ -2115,12 +2128,17 @@ const PROMPT = "PATTERN AUDIT. Paste into the Claude panel in Main Menu.exe.\n\n
   function tagHTML(t) {
     const p = picks[t.id], s = p ? p.s : '', n = entriesFor(t.id).length;
     return '<button type="button" class="tag" data-id="' + t.id + '" data-s="' + s + '" style="--c: ' + famC(t.f) + '" aria-label="' + esc(t.n) + (s ? ', ' + STATE_NAME[s] : '') + '">' +
-      '<span class="top"><span class="hole"></span><span class="code">' + esc(label(t)) + '</span><span class="stg">' + esc(STG[t.stage].name) + '</span></span>' +
+      (t.f === 'bct' || ui.view !== 'wall' ? '<span class="code">' + esc(label(t)) + '</span>' : '') +
       '<h3>' + esc(t.n) + '</h3><p>' + esc(t.d) + '</p>' +
-      '<span class="foot">' + pips(t.e) + '<span>' + (t.solo ? 'Solo' : 'With help') + '</span>' + (n ? '<span>' + n + (n === 1 ? ' entry' : ' entries') + '</span>' : '') + (s ? '<span class="pill">' + STATE_NAME[s] + '</span>' : '') + '</span></button>';
+      '<span class="foot"><span>' + esc(STG[t.stage].name) + '</span><span>' + EVW[t.e] + '</span><span>' + (t.solo ? 'Alone' : 'With help') + '</span>' + (n ? '<span>' + n + (n === 1 ? ' entry' : ' entries') + '</span>' : '') + (s ? '<span class="pill">' + STATE_NAME[s] + '</span>' : '') + '</span></button>';
   }
   function renderWall() {
     const out = []; let shown = 0;
+    /* nothing saved yet and nothing filtered: three steps before the 214 tiles */
+    if (!PLAN.hasAny() && !ui.q && !filtCount()) out.push('<section class="firsts" aria-label="Where to start">' +
+      '<button type="button" class="first" data-open="h-log"><b>1</b><span>Log the pattern each time it happens, for two weeks.</span></button>' +
+      '<button type="button" class="first" data-open="l-check"><b>2</b><span>Run the check that names what is missing.</span></button>' +
+      '<div class="first"><b>3</b><span>Pick one or two tools below and press Trying.</span></div></section>');
     FAMILIES.forEach(function (f) {
       const list = TOOLS.filter(function (t) { return t.f === f.id && matches(t); });
       if (!list.length) return;
@@ -2214,10 +2232,14 @@ const PROMPT = "PATTERN AUDIT. Paste into the Claude panel in Main Menu.exe.\n\n
     const bn = Object.keys(board).length; $('#boardn').textContent = bn ? '(' + bn + ')' : '';
   }
   function render() {
-    renderTally();
+    renderTally(); updFilt();
     if (ui.view === 'plan') PLAN.render(); else if (ui.view === 'wall') renderWall(); else if (ui.view === 'path') renderPath(); else if (ui.view === 'kit') renderKit(); else if (ui.view === 'board') renderBoard(); else renderEntries();
   }
+  /* how many filters are on, beside the button that opens them */
+  function filtCount() { return ['stage', 'fit', 'comb', 'who', 'ev'].filter(function (k) { return ui[k]; }).length + Object.keys(ui.fams).filter(function (k) { return ui.fams[k]; }).length; }
+  function updFilt() { const n = filtCount(), b = $('#filtn'); if (b) b.textContent = n ? n : ''; }
   function renderChips() {
+    updFilt();
     $('#chips').innerHTML = FAMILIES.map(function (f) {
       const n = TOOLS.filter(function (t) { return t.f === f.id; }).length;
       return '<button type="button" class="chip" data-f="' + f.id + '" aria-pressed="' + (!!ui.fams[f.id]) + '" style="--c: ' + famC(f.id) + '"><i></i>' + esc(f.name) + ' <small>' + n + '</small></button>';
@@ -2475,7 +2497,7 @@ const PROMPT = "PATTERN AUDIT. Paste into the Claude panel in Main Menu.exe.\n\n
   function refreshCalcs() { const t = byId[ui.open]; if (!t) return; $$('#drawer [data-calc]').forEach(function (el) { el.innerHTML = calcHTML(el.dataset.calc, t); }); }
 
   /* ── drawer ── */
-  let lastFocus = null;
+  let lastFocus = null, release = null;
   function blankForm(t) {
     const v = {};
     (t.tp || []).forEach(function (f) { if (f.t === 'date' && (f.k === 'date' || f.k === 'week')) v[f.k] = today(); if (f.t === 'time' && f.k === 'time') v[f.k] = nowTime(); });
@@ -2490,6 +2512,8 @@ const PROMPT = "PATTERN AUDIT. Paste into the Claude panel in Main Menu.exe.\n\n
   function openTool(id, opts) {
     const t = byId[id]; if (!t) return;
     if (!ui.open) lastFocus = document.activeElement;
+    { const g = $('#guide'); if (g && g.open && readFlag('guideOpen') === null) g.open = false; }
+    if (!ui.open && window.Mobile && Mobile.trap) release = Mobile.trap(closeTool);
     PLAN.toolClosed(id);
     ui.open = id; ui.confirm = null;
     ui.tab = (opts && opts.tab) || 'fill';
@@ -2498,10 +2522,13 @@ const PROMPT = "PATTERN AUDIT. Paste into the Claude panel in Main Menu.exe.\n\n
     if (opts && opts.entry && entries[opts.entry]) { ui.editing = opts.entry; ui.form = clone(entries[opts.entry].v); ui.draft = false; ui.tab = 'fill'; }
     drawDrawer();
     $('#scrim').hidden = false; $('#drawer').hidden = false;
+    requestAnimationFrame(function () { $('#scrim').classList.add('on'); $('#drawer').classList.add('on'); });
     setTimeout(function () { const x = $('#drawer .x'); if (x) x.focus(); }, 0);
   }
   function closeTool() {
     ui.open = null; ui.editing = null; ui.shown = null;
+    if (release) { const r = release; release = null; r(); }
+    $('#scrim').classList.remove('on'); $('#drawer').classList.remove('on');
     $('#scrim').hidden = true; $('#drawer').hidden = true;
     render();
     if (lastFocus && lastFocus.focus && document.body.contains(lastFocus)) lastFocus.focus();
@@ -2570,7 +2597,7 @@ const PROMPT = "PATTERN AUDIT. Paste into the Claude panel in Main Menu.exe.\n\n
     const keepScroll = $('#drawer .d-body') ? $('#drawer .d-body').scrollTop : 0;
     $('#drawer').innerHTML =
       '<div class="d-head" style="--c: ' + famC(t.f) + '"><div class="d-top"><span class="hole" style="margin-top:6px"></span><div class="t"><span class="code">' + esc(t.f === 'bct' ? 'Technique ' + t.code + ' · ' + BCT_GROUPS[t.grp] : FAM[t.f].name) + '</span><h2 id="d-title">' + esc(t.n) + '</h2></div>' +
-      '<button type="button" class="x" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>' +
+      '<button type="button" class="x mb-x mb-tap" aria-label="Close">' + ((window.Icons && Icons.svg('close')) || '×') + '</button></div>' +
       '<div class="stages" aria-label="Stage: ' + esc(STG[t.stage].name) + '">' + STAGES.map(function (s, i) { return '<span class="' + (i === si ? 'on' : (nxs.indexOf(i) >= 0 ? 'nx' : '')) + '"><b>' + esc(s.name) + '</b><i>' + (i + 1) + '</i></span>'; }).join('') + '</div></div>' +
       '<div class="tabs" role="tablist">' + tabs.map(function (x) { return '<button type="button" role="tab" data-tab="' + x[0] + '" aria-selected="' + (ui.tab === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>' +
       '<div class="d-body" role="tabpanel">' + body + '</div>' +
@@ -2736,7 +2763,14 @@ const PROMPT = "PATTERN AUDIT. Paste into the Claude panel in Main Menu.exe.\n\n
     if (moved) toast('Brought in ' + moved + ' items from the old toolkit.');
     Object.keys(picks).forEach(function (id) { if (byId[id]) LINK.sync(id); });
   });
-  $('#setBtn').addEventListener('click', function () { UI.settings(APP.id); });
+  $('#setBtn').addEventListener('click', function () {
+    UI.settings(APP.id, [{ id: 'tools', name: 'TOOLS', draw: function (pane) {
+      pane.innerHTML = '<p class="mut">Copies every tool in your kit, with its state and start day, as plain text.</p>';
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'mb-btn mb-press mb-tap'; b.textContent = 'COPY KIT';
+      b.addEventListener('click', function () { copy(kitText(), 'Kit copied'); }); pane.appendChild(b);
+      const n = document.createElement('p'); n.className = 'mut'; n.textContent = 'Everything saves as you go. DATA backs it up and restores it.'; pane.appendChild(n);
+    } }]);
+  });
   $('#homeBtn').addEventListener('click', function () { location.href = '../index.html'; });
   if (SOLO) {
     $('#homeBtn').hidden = true;
@@ -2817,9 +2851,9 @@ const PROMPT = "PATTERN AUDIT. Paste into the Claude panel in Main Menu.exe.\n\n
   document.addEventListener('change', function (e) { const m = e.target.closest('[data-move]'); if (!m) return; const k = m.dataset.move; board[k] = Object.assign({}, board[k], { lane: m.value }); saveBoard(k); toast('Moved'); renderBoard(); });
   $('#drawer').addEventListener('toggle', function (e) { if (e.target.id === 'intro') writeFlag('introOpen', e.target.open); }, true);
   (function () { const g = $('#guide'), v = readFlag('guideOpen'); if (v !== null) g.open = v; g.addEventListener('toggle', function () { writeFlag('guideOpen', g.open); }); })();
-  $('#scrim').addEventListener('click', closeTool);
+  $('#scrim').addEventListener('click', function (e) { if (e.target === this) closeTool(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && ui.open) closeTool(); });
-  $('#copy').addEventListener('click', function () { copy(kitText(), 'Kit copied'); });
+  $('#filt').addEventListener('click', function () { const f = $('#filters'), open = f.hidden; f.hidden = !open; this.setAttribute('aria-expanded', open); });
   $('#copyprompt').addEventListener('click', function () { copy(PROMPT, 'Prompt copied'); });
   $('#copyboth').addEventListener('click', function () { const k = kitText(), en = allEntriesText(); copy(PROMPT + (k ? '\n\n' + k : '') + (PLAN.tapsText() ? '\n\n' + PLAN.tapsText() : '') + (en ? '\n\nSAVED ENTRIES\n\n' + en : ''), 'Prompt, kit and entries copied'); });
 })();
