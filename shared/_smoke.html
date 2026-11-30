@@ -406,7 +406,9 @@ async function run() {
       setTimeout(wait, 30);
     })();
   });
-  ok('rec: TRAIN\'s sets are the type kept out of the open', Rec.lazy.join() === 'set' && Rec.loaded('note'));
+  ok('rec: TRAIN\'s sets are the type kept out of the open', Rec.lazy.indexOf('set') >= 0 && Rec.loaded('note'));
+  /* 2026-11-30: SPEAK's recordings are kept out too, and live sync never waits for them */
+  ok('rec: SPEAK\'s recordings are kept out, device only', Rec.lazy.join() === 'set,smodel,tclip' && (Rec.lazySync || []).join() === 'set', Rec.lazy.join() + ' / ' + (Rec.lazySync || []).join());
   if (Rec.stats().idb) {
     const lzA = 'smoke-lazyA-' + Date.now(), lzB = 'smoke-lazyB-' + Date.now(), lzD = '1900-01-02';
     Rec.set('set', lzD, lzA, { ex: 'smoke', kg: 60, r: 5, u: 'kg', done: 1 });

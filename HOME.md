@@ -848,3 +848,7 @@ A card for BLOCK's Flow tab (Tom picked "the box you're on and what comes next o
 ## 1.0.139, 2026-11-18: FLOW is the travel card
 
 Tom: "put the block I'm currently on the top layer, and then show me the next 2 levels", travel down the list, "cool animations". The card body is `Flow.card` (shared/flow.js), the same card as the new FLOW phone app (`flow/`, now on the roster with `phone: 1`). Drawn `quiet` so a board redraw does not replay the lines; where he was looking survives a redraw. Mockup Tom saw: claude.ai/artifact/61ohjQ3WkohnRRVd1LdKsT. Driven in headless Chromium at 420 wide: drawn at Weigh in, travelled to Salt Drink. `.flnow` and `.flway` CSS are left unused.
+
+## 2026-11-30, HOME 1.0.143: one board drawn at open, not two
+
+`LifeOS.on` answers the moment it is called, and `LifeOS.ready`'s `go()` drew the board straight after, so every open built every card twice (about 0.9 s of work at a 4x CPU slowdown, measured on his backup). The first answer now only reads the layout (`homeBooted`); `go()` draws it.

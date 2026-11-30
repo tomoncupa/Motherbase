@@ -887,7 +887,15 @@ function maybeReady() {
    the storage event) is already stored, so a page not holding the type
    simply ignores it. `Rec.need()` is how anything that must see every row,
    a backup, live sync, the sheet, waits. */
-const LAZY = { set: 1 };
+const LAZY = { set: 1, tclip: 2, smodel: 2 };
+/* 2 is DEVICE ONLY (2026-11-30): SPEAK's recordings and shadow clips, each
+   past 64KB so live sync never carries one. On the PC they were 45 of the
+   58 MB in the store (43 rows), and every app read and parsed all of them on
+   every open, so each desktop program held 123 MB and HOME's Rec.ready took
+   3.5 s at a phone's speed. They are read only when asked for BY NAME (SPEAK
+   declares them, a Rec.get of one) or by a whole-store Rec.need() (a backup,
+   a restore); a sweep of "every kept-out type" (export, newerThan, types,
+   stats with no types, live sync's Rec.need(Rec.lazySync)) leaves them out. */
 const LZ = Object.create(null);     /* type -> { state: 1 loading, 2 in; early; q: [waiting work]; p } */
 let missN = 0;                      /* reads that found a kept-out type not in yet */
 const lazyTypes = () => Object.keys(LAZY).sort();
@@ -906,7 +914,8 @@ function touch(t) {
   if (!LZ[t]) lazyLoad(t);
   if (LZ[t].state !== 2) missN++;
 }
-function touchAll(types) { (types && types.length ? types : lazyTypes()).forEach(touch); }
+const syncTypes = () => lazyTypes().filter(t => LAZY[t] === 1);
+function touchAll(types) { (types && types.length ? types : syncTypes()).forEach(touch); }
 
 function lazyLoad(type) {
   if (LZ[type]) return LZ[type].p;
@@ -1074,6 +1083,8 @@ const Rec = {
   loaded(type) { return loaded(type); },
   /** the types kept out of the open */
   get lazy() { return lazyTypes(); },
+  /** the kept-out types live sync carries: every one but the device-only recordings */
+  get lazySync() { return syncTypes(); },
   /** How many reads so far found a kept-out type not in yet. A screen can
       compare it before and after drawing something, and draw a placeholder
       rather than an empty answer; the rows' arrival is announced. */

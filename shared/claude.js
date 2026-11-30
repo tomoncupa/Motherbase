@@ -281,7 +281,7 @@ function applyNew() {
   });
   if (!todo.length) return Promise.resolve();
   const notes = todo.some(x => x[2].do === 'note' || x[2].do === 'plan');
-  return g.Rec.need().then(() => notes ? needJournal() : null).then(function () {
+  return g.Rec.need(g.Rec.lazySync).then(() => notes ? needJournal() : null).then(function () {
     todo.forEach(function (x) {
       const out = apply(x[2]);
       mark(x[0], x[1], out);

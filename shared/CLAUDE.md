@@ -591,6 +591,13 @@ and 2.05 s once TRAIN had opened once; TRAIN's first paint 0.87 s to 0.47 s.
   once (`IO.loadCloud`). `import.js` is fetched by the home screen only when
   a spreadsheet is brought in. The home screen asks for one app's file (a
   HEAD) when that app's frame is first made, not all fifteen on every open.
+- **SPEAK's recordings are kept out too, device only** (2026-11-30): `tclip`
+  and `smodel` are LAZY 2 in `records.js`. They were 45 of the PC store's
+  58 MB and every app parsed them on every open (123 MB a desktop program;
+  STATUS's Rec.ready 2.07 s, now 1.37 s, at 4x CPU slowdown on his backup).
+  Read only by name (SPEAK declares them) or by a whole `Rec.need()`; a sweep
+  with no types (export, newerThan, types, stats) leaves them out, and
+  `cloud.js` 0.2.13 and `claude.js` wait on `Rec.need(Rec.lazySync)`.
 - **Sets are kept out of the open** (`records.js`, KEPT OUT; the root brief's
   data model has the rules). Rec.ready waits for a kept-out type only when
   something touched it before ready. `cloud.js` 0.2.3 starts nothing until

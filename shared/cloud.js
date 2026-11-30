@@ -1,4 +1,4 @@
-/* shared/cloud.js — 0.2.12 — Firebase as a SECOND sync, beside the Google Sheet,
+/* shared/cloud.js — 0.2.13 — Firebase as a SECOND sync, beside the Google Sheet,
    and since 0.2.0 the trays a client and the coach send each other things by.
 
    Tom, 2026-09-20: "Keep the google sheet sync, I like it". So this is not a
@@ -1017,7 +1017,7 @@ function start() {
      smoke checks' stand-in store has no `need` and goes straight on. */
   found = found.then(function (me) {
     var R = store();
-    return me && !probe && R && R.need ? R.need().then(function () { mark('need'); return me; }) : me;
+    return me && !probe && R && R.need ? R.need(R.lazySync).then(function () { mark('need'); return me; }) : me;
   });
   /* 0.2.9 (2026-11-16): and until IndexedDB has really answered. Rec.ready
      and Rec.need go ahead on localStorage alone after 2.5 s, and the desktop

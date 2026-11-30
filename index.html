@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.142, 2026-11-30">
+<meta name="mb-version" content="1.0.143, 2026-11-30">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -9446,9 +9446,18 @@ $('#grid').addEventListener('focusout', () => {
   if (!homeHeld) return;
   setTimeout(() => { if (homeHeld && view === 'home' && !moving && !sizing) redrawHome(); }, 0);
 });
-/* any change from any app repaints home — the frames repaint themselves */
-LifeOS.on(() => { if (view === 'home' && !moving && !sizing) redrawHome(); });
+/* any change from any app repaints home — the frames repaint themselves.
+   LifeOS.on answers once the moment it is called, and LifeOS.ready's go()
+   draws the board straight after: two whole boards at every open, 0.9 s of
+   work at a phone's speed (2026-11-30). The first answer only reads the
+   layout; go() draws it. */
+let homeBooted = false;
+LifeOS.on(() => {
+  if (!homeBooted) { reloadLayout(); return; }
+  if (view === 'home' && !moving && !sizing) redrawHome();
+});
 LifeOS.ready(() => {
+  homeBooted = true;
   wipeOnOpen();
   LifeOS.prune(800);
   go(location.hash.slice(1) || 'home');
