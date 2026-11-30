@@ -72,17 +72,51 @@ localStorage) and renames the old keys `.moved`. **Rebuild the exe after
 every change here.** `desktop/toolkit/page/` is the toolkit's old source,
 kept until Tom removes it; nothing reads it.
 
-## Layout (Tom, 2026-11-30: "Do all 6")
+## Layout (Tom, 2026-11-30: "A and C", "a more minimalist look")
 
-- One bar row: search, the views, and Filters (the count of filters on); the
-  dropdowns and family chips sit behind it. Copy kit is in Settings, TOOLS.
-- Cards: no family label on the wall (the shelf says it), a family-colour left
-  edge, the whole description, and words for the codes (stage, evidence,
-  Alone or With help). A technique keeps its number; My kit shows the family.
-- Nothing saved and nothing filtered: three steps above the wall.
-- "What this is" closes itself the first time a tool opens, unless he set it.
-- The tool panel is the suite sheet (`mb-veil`, `mb-sheet wide`, `on`), with
-  Escape, the back gesture and a press outside closing it.
+1.0.3 replaced 1.0.2's six views. The app is built around one pattern and
+the one next step, not around the 214 tools.
+
+- **Three tabs**, words with a gold underline in the top bar: **My pattern**
+  (opens here, always), **Tools** (By stage, the old Path, or All cards, the
+  old Wall; search and Filters live only here), **Journal** (Entries or
+  Board). My plan and My kit folded into My pattern. Old view names still
+  work through `setView` (`wall`, `path`, `entries`, `board`).
+- **It happened +1** sits in the top bar on every tab.
+- **One pattern at a time** (Tom picked A; one or several was left to the
+  recommendation). The setting `loadout.pattern` `{name, since, skip}`,
+  written only when he names, renames (the title is an input), starts a new
+  pattern (Settings, TOOLS, NEW PATTERN: `since` is now, counts restart,
+  saved work stays) or skips watching. No new row type. Unnamed, the name
+  is read off the newest entry with a `pattern` field, as before.
+- **The road**, five steps worked out on every draw, never stored: Watch it
+  (14 days since the first time, or 10 times, or skipped), Find the gap (an
+  `l-check` entry since `since` that `gapOf` can read), Pick 1 or 2 (any
+  Trying, or a Kept or Dropped since `since`), Try it (the oldest Trying
+  started more than 14 days ago), Keep or drop. A later step done marks the
+  earlier ones done. `TEST_DAYS` is 14, the two-phase self-test's window
+  (1.0.2 said test on day 28 in one place; it is 14 everywhere now).
+- **Times it happened** are presses plus Pattern log entries; a press within
+  ten minutes of a log entry counts once.
+- **One card for now**, the only filled surface on the page: step 1 points
+  at the counter and the Pattern log; step 2 is **C, the matchmaker**, the
+  capability, opportunity, motivation check as four plain questions, saved
+  as an ordinary `l-check` entry; step 3 lists `GAP[gap].tools` with Try it;
+  step 4 lists the tools being tried, "Done today" from an entry or a ticked
+  QUESTS todo; step 5 shows before and since a week and Keep or Drop.
+  "Pick another tool" and "Answer the four questions again" show step 3 or
+  2 without moving the road (`force`).
+- `GAP` and `gapOf` are top level: the check's worksheet and My pattern read
+  the same answer.
+- Under the card, only lists that hold something: In my kit, When the urge
+  hits, What I have learned, My plans. Printing is three quiet links.
+- **The tool panel** has one stage line ("Stage 4 of 6: Act · 15 min once ·
+  alone") instead of six tab-like strips. Picked is labelled **Save for
+  later** (state `pick` unchanged).
+- **The manual and the audit prompt moved to Settings**: HOW IT WORKS (the
+  `#howto` template) and PATTERN AUDIT (not in the standalone program).
+- Quieter: stage columns have no boxes, the toolbar's toggles are underlined
+  rather than filled, Try it is an outline button.
 
 ## Look
 
@@ -94,7 +128,8 @@ not a theme, and that is the only hex in the file.
 
 ## Not yet
 
-- Seen in Tom's real window: only in headless Chromium and WebKit
-  (`_review.html` 216/216 and 232/232, and LOADOUT's own click tests).
+- Seen in Tom's real window: only in headless Chromium. 1.0.3 was not run
+  in WebKit (the cloud session that built it had none).
+- The standalone exe has not been rebuilt for 1.0.3 (needs the PC's Go).
 - The claude.ai artifact Pattern Toolwall is the old page.
 - The icon (a pegboard with two tools) was picked by the build session.
