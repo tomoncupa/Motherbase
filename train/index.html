@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.98, 2026-11-24">
+<meta name="mb-version" content="1.0.99, 2026-11-30">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -9427,7 +9427,7 @@ TRAIN.copyDay = function (from, to, opts) {
   var changes = { from: from };
   /* A copy is the same session again, so it carries the name, which is what
      it is compared by. A name already on the day stays. */
-  if (src.name && !(Rec.get('session', to, '') || {}).name) changes.name = src.name;
+  if (src.name && !(Rec.get('session', to, '') || {}).name) changes.name = TRAIN.seriesName(src.name, to);
   if (opts.note && src.note) changes.note = src.note;
   if (opts.time && src.start) {
     changes.start = shiftIso(src.start, to);
@@ -9437,6 +9437,24 @@ TRAIN.copyDay = function (from, to, opts) {
   TRAIN.reindex();
   TRAIN.assertTick(to);
   return made;
+};
+
+/* A copied name gets its place in the series (Tom, 2026-11-30: "Always put
+   a number in sequence for the copied movements"): Legs copied is Legs N,
+   where N counts the days of that name in this training block up to and
+   including this one, so a new block starts again at 1. With no block it
+   counts every day of that name. nameKey drops the number when matching. */
+TRAIN.seriesName = function (nm, date) {
+  nm = String(nm || '').trim();
+  var base = nm.replace(/[\s#._-]*\d+$/, '').trim();
+  if (!base) return nm;
+  var key = TRAIN.nameKey(nm), sp = TRAIN.phaseOn(date), n = 1;
+  Rec.all('session').forEach(function (r) {
+    if (!r.date || r.date >= date || (sp && r.date < sp.from)) return;
+    if (TRAIN.nameKey(r.payload && r.payload.name) !== key || !TRAIN.setsOn(r.date).length) return;
+    n++;
+  });
+  return base + ' ' + n;
 };
 
 /* Every set of an exercise's most recent day before `before`, warmups and
