@@ -42,6 +42,8 @@ FAMILIES = {
     'Jost': ('400;500;700', 'ofl/jost'),
     'DotGothic16': ('400', 'ofl/dotgothic16'),
     'Bungee': ('400', 'ofl/bungee'),
+    'Kalam': ('400;700', 'ofl/kalam'),
+    'Karla': ('400;500;700', 'ofl/karla'),
 }
 
 def slug(name):
