@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.11, 2026-10-25">
+<meta name="mb-version" content="1.0.12, 2026-12-02">
 <title>ELEMENT</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -357,7 +357,9 @@ const IN = [
   ['win',    21,   'Micro window, days'],
   ['pitch',  2,    'Number of day pitchers'],
   ['trainAt', '17:00', 'Training starts'],
-  ['bed',    '22:30', 'Bedtime'],
+  ['preLead', 60,  'Pre-workout, minutes before'],
+  ['prePitch', 2,  'Pre-workout drink is day pitcher'],
+  ['bed',   '22:30', 'Bedtime'],
   ['saltCut', '18:00', 'No salt on food after'],
   ['litres', 1.0,  'Litres per pitcher'],
   ['splitK', 50,   'Potassium, % in day pitchers'],
@@ -490,7 +492,7 @@ function bodyKg() {
 const trainedToday = () => {
   const o = S.get('in.trained', null);
   if (o != null) return !!o;
-  return !!Rec.get('session', today(), '') || Rec.all('set', { date: today() }).length > 0;
+  return !!Rec.get('session', today(), '') || Rec.all('set', { date: today() }).length > 0 || !!blockTrain();
 };
 const sessionMin = () => {
   const o = S.get('in.sess', null);
@@ -503,6 +505,8 @@ const sessionMin = () => {
     const m = Math.round((new Date(s.end) - new Date(s.start)) / 60000);
     if (isFinite(m) && m > 0) return m;
   }
+  const b = blockTrain();
+  if (b && b.dur > 0) return b.dur;
   return DEF.sess;
 };
 
@@ -569,7 +573,19 @@ const nowMins = () => { const d = new Date(); return d.getHours() * 60 + d.getMi
 function trainStart() {
   const s = Rec.get('session', today(), '');
   if (s && s.start) { const d = new Date(s.start); return { m: d.getHours() * 60 + d.getMinutes(), from: 'TRAIN' }; }
+  const b = blockTrain();
+  if (b) return { m: b.s, from: 'BLOCK', name: b.name };
   return { m: hm(v('trainAt')), from: 'set' };
+}
+/* Tom, 2026-12-02: "I'd like it to read when my training block is from my
+   block calendar." Today's published BLOCK plan, the timed block whose whole
+   name is a training word. Whole name, so "Pre Training Nutrition" and
+   "Post Training Steps" are not taken for the session itself. */
+const TRAIN_NAMES = ['train', 'training', 'lift', 'lifting', 'workout', 'gym', 'gym session', 'training session'];
+function blockTrain() {
+  const p = Rec.get('plan', today(), 'routine');
+  const bl = (p && p.blocks) || [];
+  return bl.find(b => b && b.s != null && TRAIN_NAMES.indexOf(String(b.name || '').trim().toLowerCase()) > -1) || null;
 }
 
 /* ══════════════ HOW MUCH GETS IN ══════════════
@@ -671,7 +687,9 @@ function compute() {
       mg: kDay, g: grams(kDay, v('pctK')), home: 'meal' });
   }
   doses.push({ id: 'k-night', nut: 'k', name: 'Potassium citrate', mg: kNight, g: grams(kNight, v('pctK')), home: 'night' });
-  doses.push({ id: 'salt-pre', nut: 'na', name: 'Table salt', mg: preSalt, g: grams(preSalt, v('pctNa')), home: 'pre' });
+  const prePitch = Math.round(v('prePitch'));
+  const preHome = trained && prePitch >= 1 && prePitch <= pitchers ? 'pitcher' + prePitch : 'pre';
+  doses.push({ id: 'salt-pre', nut: 'na', name: 'Table salt', mg: preSalt, g: grams(preSalt, v('pctNa')), home: preHome });
   doses.push({ id: 'salt-bottle', nut: 'na', name: 'Table salt', mg: bottleSalt, g: grams(bottleSalt, v('pctNa')), home: 'bottle' });
   doses.push({ id: 'salt-food', nut: 'na', name: 'Salt on food', mg: foodSalt, g: grams(foodSalt, v('pctNa')), home: 'meal' });
   doses.push({ id: 'mg-meal', nut: 'mg', name: 'Magnesium glycinate', mg: mgMeal, g: grams(mgMeal, v('pctMg')), home: 'meal' });
@@ -720,7 +738,8 @@ function compute() {
     sweatL: sweatL, sweatNa: sweatNa, replace: replace,
     naGoal: naGoal, kGoal: kGoal, mgGoal: mgGoal, znGoal: znGoal, kg: kg,
     naAdd: naAdd, kShort: kShort, kRoom: kRoom, pitchers: pitchers,
-    doses: doses, supp: supp, znPlan: znPlan, znWant: znWant, tStart: ts.m, tFrom: ts.from,
+    doses: doses, supp: supp, znPlan: znPlan, znWant: znWant, tStart: ts.m, tFrom: ts.from, tName: ts.name,
+    preHome: preHome,
   };
 }
 
@@ -798,10 +817,17 @@ function slotOf(d, L, live) {
 }
 const ALL_SLOTS = c => {
   const s = [];
-  for (let i = 1; i <= c.pitchers; i++) s.push({ id: 'pitcher' + i, nm: 'DAY PITCHER ' + i, sub: r1(v('litres')) + ' L' });
-  const st = c.tStart, src = c.tFrom === 'TRAIN' ? 'from TRAIN' : 'from your setting';
-  if (c.trained) s.push({ id: 'pre', nm: 'PRE-WORKOUT',
-    sub: st == null ? '30 to 60 minutes before' : 'about ' + clock(st - 45) + ', 45 minutes before a ' + clock(st) + ' start ' + src });
+  const st = c.tStart, lead = Math.max(0, v('preLead'));
+  const src = c.tFrom === 'TRAIN' ? 'from TRAIN' : c.tFrom === 'BLOCK' ? 'from BLOCK' : 'from your setting';
+  const preSub = st == null ? lead + ' minutes before training'
+    : 'about ' + clock(st - lead) + ', ' + (lead === 60 ? '1 hour' : lead + ' minutes') + ' before ' +
+      (c.tFrom === 'BLOCK' ? 'your ' + clock(st) + ' ' + c.tName + ' block' : 'a ' + clock(st) + ' start') + ' ' + src;
+  for (let i = 1; i <= c.pitchers; i++) {
+    const pre = c.trained && c.preHome === 'pitcher' + i;
+    s.push({ id: 'pitcher' + i, nm: 'DAY PITCHER ' + i + (pre ? ' · PRE-WORKOUT' : ''),
+      sub: r1(v('litres')) + ' L' + (pre ? ' · ' + preSub : '') });
+  }
+  if (c.trained && c.preHome === 'pre') s.push({ id: 'pre', nm: 'PRE-WORKOUT', sub: preSub });
   if (c.trained) s.push({ id: 'bottle', nm: 'TRAINING BOTTLE',
     sub: st == null ? 'sipped through the session' : clock(st) + ' to ' + clock(st + c.sess) + ', through the session' });
   /* Tom, 2026-09-20: "I don't want it to assume any meals." It used to say
@@ -991,7 +1017,9 @@ function inputsCard() {
   g4.appendChild(field('capZn1', 'Zinc single-dose cap, mg', { step: 1 }));
   g4.appendChild(field('capZnT', 'Zinc total ceiling, mg', { step: 1 }));
   g4.appendChild(field('capMg', 'Magnesium supplement cap, mg', { step: 25 }));
-  g4.appendChild(field('trainAt', 'Training starts', { time: true, hint: 'used when TRAIN has no session started today' }));
+  g4.appendChild(field('trainAt', 'Training starts', { time: true, hint: 'used when TRAIN has no session started today and BLOCK has no Train block' }));
+  g4.appendChild(field('preLead', 'Pre-workout, minutes before', { step: 5 }));
+  g4.appendChild(field('prePitch', 'Pre-workout drink is day pitcher', { step: 1, hint: 'its salt goes in that pitcher on a training day. 0 keeps a PRE-WORKOUT card of its own' }));
   g4.appendChild(field('bed', 'Bedtime', { time: true }));
   g4.appendChild(field('saltCut', 'No salt on food after', { time: true, hint: 'facial bloat: salt eaten late is held overnight' }));
   g4.appendChild(field('win', 'Micro window, days', { step: 1, hint: 'vitamin A, copper and liver are averaged over this many days' }));
