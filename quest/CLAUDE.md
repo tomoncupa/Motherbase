@@ -560,3 +560,7 @@ to track a metric that's not currently in the system"):
   the form, a new measure, checkpoints added and removed, the four tiers'
   tasks and their repeats, the switch both ways keeping text, no errors,
   nothing sideways. WebKit review 232 of 232. Not on the iPhone.
+
+## Polish (Tom, 2026-12-01: "I want quests to look this polished", a Todoist Today screenshot; 1.0.45)
+
+Craft taken from Todoist, not its look: the side and the header are one surface (`--surface-1`) framing the list on the page colour; the side's names at `--f-2` in `--text-2`, the open view tinted with the accent and its count right-aligned; no card behind the add line; section actions (Reschedule, One by one) are plain accent words, no underline; a row's own buttons are muted, only priority keeps its colour; the source word has no box; Filter sits in the title's row when no filter is on. CSS only, through tokens, plus the Filter move, so a theme (the bullet journal theme being drawn alongside) changes all of it. Kept on purpose, from Tom's own decisions above: STATUS's square box (no priority-coloured circle), newspaper columns past 1240px, and his words never ellipsed (DESIGN.md).
