@@ -174,3 +174,14 @@ Tom: "let me ctrl scroll to zoom in on the day planner", "The check ins and onli
 - **A block's name fits before it hides**: whole, else wrapped onto more lines, else squeezed to 90/80/70% of `--f-1`, then without its length, and only then hidden. Words under the routine's bar still hide (the bar covers them).
 - **Sources**: each timed quest says QUESTS, STATUS, BLOCK or its other source (`plSrc`, QUESTS's own names and its rule for an unstamped row); a Google event says Google; a routine's bar says BLOCK where that costs the bar no extra line, and its tooltip always says it.
 
+## 1.0.44, 2026-12-02: PLAN wears the Day's look
+
+Tom: "make the whole look of everything in block follow its original, idk why plan mode looks so different". Rules that stand (one CSS block after the Plan styles, "PLAN wears the Day's own parts"):
+
+- **Each pane is a lane card**: the Day lane's border, 11px corner and glass gradient, on the page with gaps between (the dividers still drag; their line shows on hover). Pane headers are named like a routine (display font, sentence case, `--f-2`), with a hairline under them like a lane head.
+- **Rows are the bin's chips**: quests, chips, main quests and the log line take the Day's 1px border, 3px colour stripe, 6px corner and panel ground; boxes tick like a block's (16px, 5px corner, tinted by its colour).
+- **Inside a PLAN pane `--radius-sm` is `--radius-md`**, so every corner there is the Day's.
+- **Routines on the calendar** are small lanes (glass, sentence-case name); their blocks and the pop-out's rows are the Day's block cards with the time in the block's colour.
+- **BLOCK's own Add a quest stamps `src: 'block'`**, so it reads BLOCK, not STATUS.
+- **The pop-out sits in the calendar's own coordinates**, so a zoomed, scrolled calendar keeps it beside its routine (it opened 1,600px off screen at zoom).
+
