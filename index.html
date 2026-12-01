@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.146, 2026-12-01">
+<meta name="mb-version" content="1.0.147, 2026-12-02">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -814,6 +814,7 @@ body.dragging #cardframes{z-index:0}
 .row.mixr .mb-input{flex:0 0 auto;width:6.5em;min-height:var(--tap,44px);text-align:right;font-variant-numeric:tabular-nums}
 .row.mixr .u{color:var(--dim2)}
 .row.mixr.done .n{color:var(--dim)}
+.row.mixr .n small{display:block;font-size:var(--f-1);color:var(--dim2);font-variant-numeric:tabular-nums}
 .mixfeed{position:fixed;width:0;height:0;border:0;visibility:hidden;pointer-events:none}
 /* WORK DONE */
 table.wd{width:100%;border-collapse:collapse;font-size:var(--f-2)}
@@ -3577,8 +3578,19 @@ const WIDGETS = {
           if (typeof Mobile !== 'undefined') Mobile.feedback(t ? 'untick' : 'success');
           drawHome();
         };
+        /* Tom, 2026-12-02: "show me how much actual element I'm getting".
+           The mg of the mineral itself under the powder's name, at the plan's
+           own strength, and it follows the box as he types. */
+        const per = x.g > 0 && x.mg > 0 ? x.mg / x.g : W.per[x.nut] || 0;
+        const EL = { na: 'sodium', k: 'potassium', zn: 'zinc', mg: 'magnesium' }[x.nut];
+        const nm = el('div', 'n', esc(x.name));
+        const got = el('small');
+        const showGot = v => { got.textContent = EL && per ? Math.round(v * per).toLocaleString() + ' mg ' + EL : ''; };
+        showGot(g);
+        nm.appendChild(got);
+        box.addEventListener('input', () => { const v = grams(box.value); if (v != null) showGot(v); });
         r.appendChild(ck);
-        r.appendChild(el('div', 'n', esc(x.name)));
+        r.appendChild(nm);
         r.appendChild(box);
         r.appendChild(el('span', 'u', 'g'));
         return r;

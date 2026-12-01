@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.12, 2026-12-02">
+<meta name="mb-version" content="1.0.13, 2026-12-02">
 <title>ELEMENT</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -906,7 +906,9 @@ function publishPlan(c) {
   const L = layout(), live = SLOTS(c);
   const drinks = live.map(s => ({
     id: s.id, nm: s.nm, sub: s.sub,
-    doses: c.doses.filter(d => slotOf(d, L, live) === s.id && d.mg > 0.5)
+    /* the pre-workout salt is always listed on a training day, even at 0,
+       so the home card has a sodium box to type into (Tom, 2026-12-02) */
+    doses: c.doses.filter(d => slotOf(d, L, live) === s.id && (d.mg > 0.5 || (d.id === 'salt-pre' && c.trained)))
       .map(d => ({ id: d.id, name: d.name, g: +d.g.toFixed(3), nut: d.nut, mg: Math.round(d.mg) })),
   })).filter(x => x.doses.length);
   const plan = { date: today(), drinks: drinks };
