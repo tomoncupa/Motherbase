@@ -234,16 +234,12 @@
     const L = LEVEL(src) ? lastOf(sr, t) : latest(sr, t);
     if (!L && D().diff(t, begun(a, cut)) < 7) return { auto: '', line: 'No reading yet this chapter' };
     if (!L) return { auto: 'adj', line: 'No reading in 14 days' };
-    /* a measure is the average of the last 7 days' readings, so one heavy morning
-       cannot flip the call (2026-11-16); a lift is its best of the last 14 days */
-    const wk = Object.keys(sr).filter(d => d <= t && D().diff(t, d) < 7).map(d => sr[d]);
-    const now = src.kind === 'lift' ? L.v : LEVEL(src) ? L.last : wk.length ? wk.reduce((x, y) => x + y, 0) / wk.length : L.last;
+    /* a measure is its newest reading, the number STATUS shows (Tom, 2026-12-02: "I don't want a 7 day
+       average"; the average of 2026-11-16 read 205.6 beside STATUS's 203.3); a lift is its best of the last 14 days */
+    const now = src.kind === 'lift' ? L.v : L.last;
     const start = +src.start, target = +src.target;
     const aim = 'aim ' + show(target) + (a.by ? ' by ' + D().short(a.by) : '');
-    /* say which number it is: a measure's call is its 7-day average, and STATUS shows the
-       newest reading, so the line names both (Tom, 2026-12-02: "Now 205.6" beside STATUS's 203.3) */
-    const avg = src.kind !== 'lift' && !LEVEL(src) && wk.length > 1;
-    const head = avg ? '7-day avg ' + show(now) + ' (last ' + show(L.last) + ')' : 'Now ' + show(now);
+    const head = 'Now ' + show(now);
     if ((now - target) * dir >= 0) return { auto: 'on', line: head + ', ' + aim + '. Reached' };
     const b0 = begun(a, cut);
     if (!a.by || a.by <= b0) {
@@ -259,8 +255,7 @@
     const sr = series(src), L = LEVEL(src) ? lastOf(sr, D().today()) : latest(sr, D().today());
     if (L && LEVEL(src)) return L.last;
     if (L && src.kind === 'lift') return L.v;
-    if (L) { const wk = Object.keys(sr).filter(d => d <= D().today() && D().diff(D().today(), d) < 7).map(d => sr[d]);
-      return wk.length ? wk.reduce((x, y) => x + y, 0) / wk.length : L.last; }
+    if (L) return L.last;
     const ds = Object.keys(sr).sort();
     return ds.length ? sr[ds[ds.length - 1]] : null;
   }
