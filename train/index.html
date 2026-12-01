@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.99, 2026-11-30">
+<meta name="mb-version" content="1.0.100, 2026-12-01">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -4590,12 +4590,10 @@ function drawTrack(m) {
   };
   bar.appendChild(save); bar.appendChild(clear);
   pad.appendChild(bar);
-  /* Setup sits under SAVE, never above the weight (Tom, 2026-11-16: "We
-     want as little data as possible before the input for weight and reps.
-     put the settings between the save button and the actual save"). It is
-     still what the next SAVE records. */
-  var suLine = setupLine(exId, ex);
-  if (suLine) pad.appendChild(suLine);
+  /* Setup is off TRACK since 1.0.100 (Tom, 2026-12-01: "Remove setup
+     options in the main view its too clutter"). It still carries to the
+     next SAVE as it did; More, Setup shows and changes it (setupDialog with
+     draft), and each set row still says what changed. */
   below.forEach(function (el) { pad.appendChild(el); });
   m.appendChild(pad);
 
@@ -12542,7 +12540,7 @@ function setupFor(s, date) {
    the pencil edits the list. Nothing at all on an exercise with no setup,
    so the screen costs no room for it; Add Setup is in More and in a set's
    comment box. It changes only the draft: nothing is written until SAVE. */
-function setupLine(exId, ex) {
+function setupLine(exId, ex, noPencil) {
   var defs = (ex && ex.setup) || [];
   if (!defs.length) return null;
   var su = TRAIN.draftSU || (TRAIN.draftSU = {});
@@ -12570,6 +12568,7 @@ function setupLine(exId, ex) {
       box.appendChild(w);
     }
   });
+  if (noPencil) return box;
   var ed = UI.el('button', 'ico mb-press mb-tap');
   ed.type = 'button';
   ed.innerHTML = ico('edit');
@@ -12578,7 +12577,10 @@ function setupLine(exId, ex) {
   box.appendChild(ed);
   return box;
 }
-TRAIN.setupDialog = function (exId) {
+/* `draft` (More, Setup, on TRACK): the sheet also shows what the next SAVE
+   or UPDATE records, changed in place, above the list of fields. That line
+   lived on TRACK under SAVE from 1.0.86 to 1.0.99. */
+TRAIN.setupDialog = function (exId, draft) {
   var ex = TRAIN.exercises()[exId];
   if (!ex) return;
   /* One step (1.0.84): ADD, or Enter, saves the field there and then, and
@@ -12610,9 +12612,27 @@ TRAIN.setupDialog = function (exId) {
     title: 'SETUP', width: 440,
     body: function (b) {
       var who = UI.el('div', 'empty'); who.textContent = ex.name; b.appendChild(who);
+      var now = null, nowHead = null;
+      if (draft && TRAIN.suFor === exId) {
+        nowHead = UI.el('div', 'mb-group');
+        nowHead.textContent = TRAIN.sel ? 'THIS SET' : 'NEXT SET';
+        b.appendChild(nowHead);
+        now = UI.el('div', 'sunow');
+        b.appendChild(now);
+        var g0 = UI.el('div', 'mb-group'); g0.textContent = 'FIELDS'; b.appendChild(g0);
+      }
       var list = UI.el('div', 'sulist');
       b.appendChild(list);
       paint = function () {
+        if (now) {
+          now.innerHTML = '';
+          var line = setupLine(exId, { setup: defs }, true);
+          if (line) now.appendChild(line);
+          else { var e0 = UI.el('div', 'empty'); e0.textContent = 'Add a field below, then set it here.'; now.appendChild(e0); }
+          var hint = UI.el('div', 'empty');
+          hint.textContent = TRAIN.sel ? 'UPDATE records it.' : 'SAVE records it, and it carries to the next set.';
+          if (line) now.appendChild(hint);
+        }
         list.innerHTML = '';
         if (!defs.length) { var none = UI.el('div', 'empty'); none.textContent = 'Nothing yet'; list.appendChild(none); }
         defs.forEach(function (d, i) {
@@ -12767,6 +12787,7 @@ document.getElementById('moreBtn').onclick = function (e) {
   if (scr === 'training') {
     var id = TRAIN.exId, date = TRAIN.date;
     items = [
+      { label: 'Setup', fn: function () { TRAIN.setupDialog(id, true); } },
       { label: 'Add Warmups', fn: function () { TRAIN.addWarmups(id, date); } },
       { label: 'Copy Previous Sets', fn: function () { TRAIN.copyPreviousSets(id); } },
       { label: 'Plate Calculator', fn: function () {
@@ -12784,7 +12805,6 @@ document.getElementById('moreBtn').onclick = function (e) {
       { label: 'Merge Into…', fn: function () { TRAIN.startMerge(id); } },
       { label: 'Add Goal', fn: function () { TRAIN.goalDialog(null, id); } },
       { label: 'Edit Exercise', fn: function () { TRAIN.exerciseDialog(id); } },
-      { label: 'Edit Setup', fn: function () { TRAIN.setupDialog(id); } },
       { label: 'Settings', fn: function () { TRAIN.settings(); } },
       { label: 'Remove Exercise', kind: 'bad', fn: function () { TRAIN.removeFromDay(date, id); } },
     ];

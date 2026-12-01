@@ -321,21 +321,23 @@ straps go on after a couple of working sets. (HISTORY.md: Setup on one line, and
 - **Nothing goes above WEIGHT on TRACK** (Tom, 2026-11-16: "We want as
   little data as possible before the input for weight and reps"). The
   stepper box starts with its WEIGHT label. Under SAVE, in this order: the
-  setup line, the faded last-time line, the coach's line (1.0.88: "Move
-  the faded last time numbers below save"), then the logged sets.
+  faded last-time line, the coach's line (1.0.88: "Move the faded last
+  time numbers below save"), then the logged sets.
 - **Last session's comment shows faded on today's same working set**
   (`.ghostnote`, 1.0.88; Tom: "last set's notes to show up as faded out
   text so it's clear that this is last session's notes ... unless
   anything is written, just keep it there"): set N against last time's
   set N, warmups out, muted and slanted, never stored. His own comment
   replaces it; the comment box shows it as the placeholder.
-- **One line under SAVE** (`setupLine`, 1.0.86), above the logged sets, only
-  on an exercise that has setup: chips for toggles, small boxes for
-  settings, a pencil for the list. Tapping a setting's name puts the caret
-  in its box.
+- **Setup is not on TRACK** (1.0.100, Tom 2026-12-01: "Remove setup options
+  in the main view its too clutter"). It lived under SAVE from 1.0.86 to
+  1.0.99. Now More, **Setup** (first item) opens the SETUP sheet: NEXT SET
+  (THIS SET with a set loaded) is the line (`setupLine` with no pencil):
+  chips for toggles, small boxes for settings, then the list of fields.
   **It is exactly what SAVE or UPDATE records**, and changing it writes
-  nothing until then. No setup, no line: Add Setup is in More and in a set's
-  comment box, which also edits a past set's setup.
+  nothing until then. It carries by itself, so most sets never open it; a
+  set row still says what changed. A set's comment box also edits a past
+  set's setup. Do not put it back on TRACK.
 - **The next set takes the last set DONE today, with or without setup**: a
   set with everything off says off. The first set of a session takes the
   first set done last session. A planned set not yet done says nothing
