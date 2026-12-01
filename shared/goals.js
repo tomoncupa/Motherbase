@@ -240,15 +240,19 @@
     const now = src.kind === 'lift' ? L.v : LEVEL(src) ? L.last : wk.length ? wk.reduce((x, y) => x + y, 0) / wk.length : L.last;
     const start = +src.start, target = +src.target;
     const aim = 'aim ' + show(target) + (a.by ? ' by ' + D().short(a.by) : '');
-    if ((now - target) * dir >= 0) return { auto: 'on', line: 'Now ' + show(now) + ', ' + aim + '. Reached' };
+    /* say which number it is: a measure's call is its 7-day average, and STATUS shows the
+       newest reading, so the line names both (Tom, 2026-12-02: "Now 205.6" beside STATUS's 203.3) */
+    const avg = src.kind !== 'lift' && !LEVEL(src) && wk.length > 1;
+    const head = avg ? '7-day avg ' + show(now) + ' (last ' + show(L.last) + ')' : 'Now ' + show(now);
+    if ((now - target) * dir >= 0) return { auto: 'on', line: head + ', ' + aim + '. Reached' };
     const b0 = begun(a, cut);
     if (!a.by || a.by <= b0) {
-      return { auto: (now - start) * dir > 0 ? 'on' : 'adj', line: 'Now ' + show(now) + ', ' + aim };
+      return { auto: (now - start) * dir > 0 ? 'on' : 'adj', line: head + ', ' + aim };
     }
     const frac = Math.min(1, Math.max(0, D().diff(t, b0) / D().diff(a.by, b0)));
     const pace = start + (target - start) * frac, done = (now - start) * dir, need = (pace - start) * dir;
     const auto = done >= need ? 'on' : done >= need / 2 ? 'adj' : 'off';
-    return { auto: auto, line: 'Now ' + show(now) + ', ' + aim + '. On pace: ' + show(pace) };
+    return { auto: auto, line: head + ', ' + aim + '. On pace: ' + show(pace) };
   }
   /* where a measure stands today, kept on the goal as `src.start` when it is set */
   function startOf(src) {
