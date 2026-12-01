@@ -177,6 +177,7 @@ class Menu : Form
         new Setup(c, HOSTED, Log).Attach();
         Updater.Start(Log);
         Caption(c);
+        Sizer(c);
         c.Navigate(pageUrl);
 
         /* â”€â”€ never a one way trip â”€â”€
@@ -223,6 +224,48 @@ class Menu : Form
             if (p.Length == 3 && int.TryParse(p[0], out r) && int.TryParse(p[1], out g) && int.TryParse(p[2], out b))
                 PaintBar(Color.FromArgb(r, g, b));
         };
+    }
+
+    /* ── the board button sizes the window (2026-12-01) ──
+       Tom, of the home screen's board button: "I expect this to actually
+       resize the actual window". The page posts `mbsize:<board>:<css width>`
+       when he picks Small, 1920 or Wide; the window takes the width that
+       board is drawn at, full height, on the screen it is on. Wide, and
+       1920 on a screen no wider than a 1920 board, maximise. A board the
+       screen cannot hold (Wide on a 1920 screen) leaves the window as it is
+       and the page keeps the board he picked, drawn to fit. CSS pixels are
+       turned into window pixels by the ratio the page and the web view
+       measure right now, so any display scale comes out right. */
+    void Sizer(CoreWebView2 c)
+    {
+        c.WebMessageReceived += (s, e) =>
+        {
+            string m;
+            try { m = e.TryGetWebMessageAsString(); } catch { return; }
+            if (m == null || !m.StartsWith("mbsize:")) return;
+            string[] p = m.Substring(7).Split(':');
+            int css;
+            if (p.Length == 2 && int.TryParse(p[1], out css)) SizeFor(p[0], css);
+        };
+    }
+
+    void SizeFor(string board, int css)
+    {
+        if (css <= 0 || web.Width <= 0) return;
+        int want = board == "wide" ? 3840 : board == "std" ? 1920 : board == "tab" ? 1280 : 0;
+        int least = board == "wide" ? 2880 : board == "std" ? 1440 : 0;
+        if (want == 0) return;
+        double k = web.Width / (double)css;
+        var wa = Screen.FromControl(this).WorkingArea;
+        int edge = Width - ClientSize.Width;
+        int fits = (int)((wa.Width - edge) / k);
+        Log("board " + board + ": screen holds " + fits + " css px");
+        if (fits < least) return;
+        if (board == "wide" || want >= fits) { WindowState = FormWindowState.Maximized; return; }
+        if (WindowState != FormWindowState.Normal) { WindowState = FormWindowState.Normal; edge = Width - ClientSize.Width; }
+        int w = (int)Math.Round(want * k) + edge;
+        int x = Math.Max(wa.Left, Math.Min(Left, wa.Right - w));
+        Bounds = new Rectangle(x, wa.Top, w, wa.Height);
     }
 
     void PaintBar(Color bg)

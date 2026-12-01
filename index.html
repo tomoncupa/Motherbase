@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.145, 2026-11-30">
+<meta name="mb-version" content="1.0.146, 2026-12-01">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -6820,6 +6820,38 @@ function resetBoard() {
     layout.push(setSpot(c, place(spotOf(c))));
   });
 }
+/* ── the pick sizes the window where it can (2026-12-01) ──
+   Tom: "I expect this to actually resize the actual window". Main Menu.exe
+   takes `mbsize:<board>:<css width>` and sizes itself to that board
+   (MenuApp.cs, SizeFor). An installed app window may resize itself, so it
+   is asked with resizeTo; an ordinary browser tab ignores that and keeps
+   the picked board, drawn to fit. Once the window has the picked board's
+   width, the pick is let go and the board follows the window again, so a
+   window dragged narrower afterwards changes board the way it always did. */
+const HOST_SIZES = !!(window.chrome && chrome.webview && window.top === window);
+const APP_WINDOW = !HOST_SIZES && matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches;
+const WANT_W = { tab: 1280, std: 1920, wide: 3840 };
+let sizedBy = '';
+function sizeWindow(b) {
+  if (HOST_SIZES) {
+    sizedBy = b;
+    try { chrome.webview.postMessage('mbsize:' + b + ':' + innerWidth); } catch (e) { sizedBy = ''; }
+  } else if (APP_WINDOW) {
+    sizedBy = b;
+    try {
+      const sw = screen.availWidth, w = Math.min(WANT_W[b] + (outerWidth - innerWidth), sw);
+      moveTo(Math.max(screen.availLeft || 0, Math.min(screenX, (screen.availLeft || 0) + sw - w)), screen.availTop || 0);
+      resizeTo(w, screen.availHeight);
+    } catch (e) { sizedBy = ''; }
+  }
+}
+/* the window now has the board he asked it for: follow the window again */
+function letPickGo() {
+  if (!sizedBy || sizedBy !== boardPick || autoBoard() !== boardPick) return;
+  sizedBy = ''; boardPick = '';
+  try { localStorage.removeItem(PICK_KEY); } catch (e) {}
+  drawBoardBtn();
+}
 /* the board button says which board is on screen; a board picked by hand
    reads brighter, and its title says so */
 function drawBoardBtn() {
@@ -6831,6 +6863,7 @@ function drawBoardBtn() {
 }
 /* the window crossed 1440 or 2880px, or a board was picked: take that board */
 function useBoard() {
+  letPickGo();
   const b = boardFor();
   if (b === BOARD) return;
   BOARD = b;
@@ -9507,7 +9540,7 @@ $('#btnData').onclick = dataPanel;
 $('#btnWidget').onclick = () => widgetPicker();
 $('#btnBoard').onclick = ev => {
   const r = ev.currentTarget.getBoundingClientRect();
-  const pick = b => { boardPick = b; try { if (b) localStorage.setItem(PICK_KEY, b); else localStorage.removeItem(PICK_KEY); } catch (e) {} drawHome(); drawBoardBtn(); };
+  const pick = b => { boardPick = b; try { if (b) localStorage.setItem(PICK_KEY, b); else localStorage.removeItem(PICK_KEY); } catch (e) {} drawHome(); drawBoardBtn(); if (b) sizeWindow(b); };
   UI.menu(r.left, r.bottom + 4, [
     { label: 'Follow the window (' + BOARD_NAME[autoBoard()] + ')', check: !boardPick, fn: () => pick('') },
     '-',
