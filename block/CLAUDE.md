@@ -155,3 +155,14 @@ Tom, from a paper habit tracker ("something like this"), picked A: every habit o
 - **The Floor**: up to `FLOOR_MAX` (5) habits, `floor: 1` on the rhythm row, set from the habit's menu ("Make it Floor" / "Take off the Floor"). Floor rows sit on top behind one hairline; a day's number is underlined in `--good` when every Floor habit begun by then was done (`floorDays`, pure). The footer says "Floor held n of m days". Today counts only once it holds.
 - Not the Flow's floor (boxes on a flow, `Flow.floorMet`), which drives BLOCK's own streak. The two are separate on purpose; joining them is Tom's call.
 - Tested: headless Chromium at 1600, four seeded habits, a click ticks and lights the day; self-test 64 of 66, the two drag checks failing the same way on main.
+
+## 1.0.42, 2026-12-01: PLAN, midnight to midnight and Main quests
+
+Tom: "start and end at midnight", "softer corners for the blocks, like how they actually appear in BLOCK/Day", "This plan should be Main Quests", "quests related to Main Quests should appear under the relevant ones", overlapping events "sorted by priority for now, most on the left". Rules that stand (they replace the wake-to-lights-out span in 1.0.38):
+
+- **The calendar runs 12am to 12am**, always. Anything past midnight is cut at the bottom edge (`cap` in `plDrawCal`); something starting after midnight is not drawn.
+- **Plan blocks are drawn like the Day's**: each its own card, `--radius-md`, the Day's gradient and tinted border, 2px apart. Clusters, quests and Google events take `--radius-md` too. A main quest's block stays stronger with a 4px stripe.
+- **Main quests** is the old This plan pane: the planned and open hours in its heading, each main quest with its ✓/✕ (the why is its tooltip), and that day's quests linked to it (`Goals.of`) nested under it as full quest rows (`plQRow`: tick, time menu, drag). Those quests leave Quests to do: a list never shows twice. Out of room, the main quest with most rows gives up its last one to "+N more" (`plFitAims`). The pane is as tall as it needs, up to 62% of the column, until the divider is dragged.
+- **Overlaps go left by priority** (`plPack(items, rank)`): inside a group that overlaps, the most important takes the left column, then the earliest. A timed quest ranks by QUESTS's `pri`, a routine piece by its most important block's `pri`, a Google event has none. Nothing that overlaps nothing moves.
+- Tested in headless Chromium on the demo at 1920: hours 12am to 12am, nothing past the bottom, P1/P2/none quests left to right, a lone quest full width, 15 linked quests nested with "+2 more", 6px corners. Review 238/238 Chromium desk, 254/254 phone.
+
