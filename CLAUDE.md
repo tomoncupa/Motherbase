@@ -455,7 +455,7 @@ Chosen **per app**, so ARC can be Doodle while BLOCK is Ice. **Block is the
 default** (Tom, 2026-09-14): an app with no theme chosen opens in Block, with a
 gold accent, `#F0B323`. It sits first in `skins.json` because first is what
 `Skins.restore` falls back to, so keep it first. Eighteen of them, in
-`skins.json` (twenty-three since the five reel themes, 2026-10-05), and every one differs by more than its colours. Ember, Violet,
+`skins.json` (twenty-three since the five reel themes, 2026-10-05; twenty-four since Dot grid, the bullet journal, 2026-12-01), and every one differs by more than its colours. Ember, Violet,
 Matrix and Mono were dropped on 2026-08-21: they were Ice with a different
 accent hex and nothing else. Changing one colour is an edit in STYLE, not a
 whole theme. `_smoke.html` now fails if two themes share a shape.
