@@ -95,7 +95,7 @@ DROP_SHARED = ['claude.js']   # cloud.js went to clients 2026-09-23, Tom: "push 
 # ── the five themes ───────────────────────────────────────────────────────
 # Order matters: skins.js falls back to skins[0] when nothing is saved, so
 # whatever sits first here is what a client sees on their very first open.
-KEEP_THEMES = ['block', 'ice', 'chalkboard', 'sketch', 'doodle', 'bujo']
+KEEP_THEMES = ['block', 'ice', 'chalkboard', 'sketch', 'doodle', 'bujo', 'inkpage']
 RENAME_THEMES = {'block': 'Default', 'ice': 'System'}
 
 # The Windows package, so a copy someone was given keeps itself current
