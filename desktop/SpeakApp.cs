@@ -401,6 +401,8 @@ class Speak : Form
         c.WebMessageReceived += Message;
         /* tells the page Claude can rewrite a take here, and what this program's settings are */
         c.AddScriptToExecuteOnDocumentCreatedAsync("window.MB_REFINE=1;window.MB_HEAR=1;window.MB_EXE=" + App.State(mini) + ";");
+        /* signed in to LIVE SYNC with OUTER HEAVEN's account (AutoSign.cs) */
+        AutoSign.Attach(c, null);
         c.Navigate(pageUrl);
     }
 
