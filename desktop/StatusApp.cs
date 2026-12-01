@@ -296,6 +296,8 @@ class App : Form
             e2.Handled = true;
             try { System.Diagnostics.Process.Start(e2.Uri); } catch { }
         };
+        /* signed in to LIVE SYNC with OUTER HEAVEN's account (AutoSign.cs) */
+        AutoSign.Attach(c, Log);
         c.Navigate(pageUrl);
     }
 

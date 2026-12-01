@@ -1,4 +1,4 @@
-/* shared/cloud.js — 0.2.14 — Firebase as a SECOND sync, beside the Google Sheet,
+/* shared/cloud.js — 0.2.15 — Firebase as a SECOND sync, beside the Google Sheet,
    and since 0.2.0 the trays a client and the coach send each other things by.
 
    Tom, 2026-09-20: "Keep the google sheet sync, I like it". So this is not a
@@ -399,17 +399,60 @@ if (LEAD && g.top !== g) g.addEventListener('message', function (e) {
   var d = e.data;
   if (!d || typeof d !== 'object' || !d.mbHandoff || probe) return;
   if (e.source !== g.parent || !/^http:\/\/(127\.0\.0\.1|localhost):8777$/.test(e.origin)) return;
-  var j = d.mbHandoff, c = cfg.cfg || BUILT_IN, t = j && j.stsTokenManager;
-  if (!j || typeof j.uid !== 'string' || !/^[A-Za-z0-9]{10,64}$/.test(j.uid) || !t || typeof t.refreshToken !== 'string') return;
-  if (j.apiKey !== c.apiKey || j.appName !== 'motherbase') return;
-  if (started || (cfg.uid && cfg.uid !== j.uid)) return;
-  try { localStorage.setItem(SKEY, JSON.stringify(j)); } catch (x) { return; }
-  cfg.on = 1; cfg.uid = j.uid; cfg.email = j.email || ''; cfg.lost = ''; csave();
-  note('', 1);
-  /* Firebase already started here signed out reads its slot only at start */
-  if (fb) { g.location.reload(); return; }
-  boot();
+  handoff(d.mbHandoff);
 });
+
+/* ── the desktop programs' hand-off (0.2.15) ──
+
+   Tom, 2026-12-01: "Remove having to log in to motherbase. It has to be
+   automatic." Main Menu, STATUS, SPEAK and Backup.exe on his PC ask OUTER
+   HEAVEN for the same record ROOM gets (desktop/AutoSign.cs) and call
+   `Cloud.handoff(user)` on every page they open, in the top document. A copy
+   given to someone else never calls it.
+
+   Used only when this device is not signed in: a sign-in that holds is never
+   touched, and a device that knows another account never takes it. Firebase
+   reads IndexedDB first, so a dead sign-in still there would beat the copy;
+   when Google then signs the device out, the copy is put back and the page
+   reloads once (signedOut), by which time Firebase has emptied IndexedDB.
+   Each record is tried once per tab (sessionStorage), so a record Google
+   refuses can never loop the page. */
+var HKEY = 'mb.handoff';
+var handed = null;        /* the record handed this open, for signedOut */
+function handOk(j) {
+  var c = cfg.cfg || BUILT_IN, t = j && j.stsTokenManager;
+  if (!j || typeof j.uid !== 'string' || !/^[A-Za-z0-9]{10,64}$/.test(j.uid) || !t || typeof t.refreshToken !== 'string') return false;
+  return j.apiKey === c.apiKey && j.appName === 'motherbase';
+}
+function handTag(j) { return j.uid + ':' + j.stsTokenManager.refreshToken.slice(-16); }
+function handTried(tag, k) {
+  try {
+    if (g.sessionStorage.getItem(k) === tag) return true;
+    g.sessionStorage.setItem(k, tag);
+  } catch (x) {}
+  return false;
+}
+function handoff(j) {
+  if (probe || !LEAD || isFile() || !handOk(j)) return false;
+  if (cfg.uid && cfg.uid !== j.uid) return false;
+  handed = j;
+  if (started) return false;
+  if (handTried(handTag(j), HKEY)) return false;
+  try { localStorage.setItem(SKEY, JSON.stringify(j)); } catch (x) { return false; }
+  cfg.on = 1; cfg.uid = j.uid; cfg.email = j.email || cfg.email || ''; cfg.lost = ''; csave();
+  note('', 1);
+  /* Firebase already running reads its slot only at start: reload, but only
+     once it has said there is nobody signed in here */
+  if (fb) {
+    try {
+      var a = g.firebase.auth(fb);
+      var off = a.onAuthStateChanged(function (u) { off(); if (!u) g.location.reload(); });
+    } catch (x) {}
+    return true;
+  }
+  boot();
+  return true;
+}
 
 /* ── signing in ──
 
@@ -1020,8 +1063,15 @@ function unlisten() {
   query = null;
 }
 
+var starting = null;   /* a start on its way: a second caller waits on it (0.2.15) */
 function start() {
   if (started) return Promise.resolve(false);
+  if (starting) return starting;
+  starting = start1();
+  starting.then(function () { starting = null; }, function () { starting = null; });
+  return starting;
+}
+function start1() {
   if (!probe) {
     if (!cfg.on || !cfg.cfg) return Promise.resolve(false);
     if (!LEAD) return Promise.resolve(false);   /* one connection per document */
@@ -1144,6 +1194,11 @@ function signedOut() {
   /* Signed out with the second copy on offer: Google refused it too (watched
      2026-11-16 with a made-up copy: 400 INVALID_ID_TOKEN), so it goes. */
   if (offered) { dropSignIn(); offered = false; }
+  /* a desktop program handed this page a sign-in: put it back and open
+     again, once per record (the desktop programs' hand-off, 0.2.15) */
+  if (handed && !probe && !handTried(handTag(handed), HKEY + '.again')) {
+    try { localStorage.setItem(SKEY, JSON.stringify(handed)); cfg.on = 1; cfg.lost = ''; csave(); g.location.reload(); return; } catch (x) {}
+  }
   if (cfg.on && !cfg.lost) { cfg.lost = new Date().toLocaleString(); cfg.lostKept = keptIn(); csave(); }
   note('Google has signed this device out' + (cfg.lost ? ' (noticed ' + cfg.lost + ')' : '') +
     '. Nothing syncs from here until you sign in again', 0);
@@ -1593,6 +1648,7 @@ var Cloud = {
   forget: function () { dropSignIn(); stop(); fb = null; cfg = { cfg: BUILT_IN, on: 0, uid: '', email: '', at: '', sentAt: '', gotAt: '', lost: '', pushed: '', seen: '' }; csave(); say(); },
 
   signIn: signIn,
+  handoff: handoff,
   signOut: signOut,
   calConnect: calConnect,
   calToken: calToken,

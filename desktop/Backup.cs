@@ -172,6 +172,9 @@ class Backup : Form
             poll.Tick += (s3, e3) => Ask();
             poll.Start();
         };
+        /* signed in to LIVE SYNC with OUTER HEAVEN's account (AutoSign.cs), so a
+           backup never waits on a sync that was signed out */
+        AutoSign.Attach(c, null);
         string inbox = InboxScript();
         if (inbox != null) c.AddScriptToExecuteOnDocumentCreatedAsync(inbox).ContinueWith(t => BeginInvoke((Action)(() => c.Navigate(url))));
         else c.Navigate(url);
