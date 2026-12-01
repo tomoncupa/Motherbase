@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.29, 2026-12-01">
+<meta name="mb-version" content="1.0.30, 2026-12-01">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -90,6 +90,11 @@ body.pane .nopane{display:none}
 .bar[hidden]{display:none}
 .bar .grp{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2) var(--s-4)}
 .bar .k{font-size:var(--f-2);color:var(--text-muted);min-width:var(--s-9)}
+/* Five sorts are wider than a phone: the panel never passes the screen, and
+   a row of choices too long for it scrolls sideways inside itself. */
+.bar{max-width:calc(100vw - var(--s-4))}
+.bar .grp{max-width:100%}
+.bar .mb-seg{max-width:100%;overflow-x:auto;scrollbar-width:none}
 .tg{display:inline-flex;align-items:center;gap:var(--s-2)}
 .tg .tl{font-size:var(--f-3);color:var(--text-2);cursor:pointer;user-select:none;white-space:nowrap}
 /* A row of switches inside a Settings row. */
@@ -276,6 +281,18 @@ textarea.sum{display:block;resize:none;field-sizing:content;white-space:pre-wrap
 .bls{position:relative;z-index:1;display:flex;flex-direction:column;gap:var(--s-1);
   padding:var(--s-2) var(--s-4) var(--s-3) var(--s-6);max-width:90ch}
 .bls:empty{padding:0}
+/* Grouped: todos, then notes, each under a small name with a line between;
+   side by side on a page wide enough, stacked below that. */
+.bls.grouped{gap:var(--s-3)}
+.bg{display:flex;flex-direction:column;gap:var(--s-1);min-width:0}
+.bgn{font-size:var(--f-2);color:var(--text-muted);letter-spacing:var(--track-cap)}
+.bls.stack .bg+.bg{padding-top:var(--s-3);box-shadow:inset 0 var(--border-width) 0 var(--border)}
+.bls.cols{display:grid;grid-template-columns:repeat(auto-fit, minmax(calc(var(--s-10) * 2), 1fr));column-gap:var(--s-6);max-width:none}
+/* Tom, 2026-12-01, circled: the empty heading space after the last column.
+   With the Day column dragged narrower, the room left over goes to the last
+   column rather than sitting empty after it. */
+.cal.dfixed:not(.one) .heads>.c:last-child,.cal.dfixed:not(.one) .drow>.xc:last-child{flex-grow:1}
+.cal.dfixed:not(.one) .drow>.xn:last-child{justify-content:flex-start}
 .bl{display:flex;align-items:baseline;gap:var(--s-3);min-width:0;
   font-size:var(--tb, var(--f-4));line-height:var(--lh-tight);cursor:pointer}
 /* The mark, the words and the time are shared/journal.js, drawn the way
@@ -715,7 +732,15 @@ function publishNotes(d) { return Journal.publishNotes(d, APP.id); }
    the old name for an entry. Cancelled lines show nowhere. */
 const shown = () => { const v = S.get('show', null); return Array.isArray(v) ? v : NOTE_KINDS.map(k => k.id); };
 const sortMode = () => S.get('sort', 'time');
-const SORTS = [{ id: 'time', name: 'By time' }, { id: 'manual', name: 'As arranged' }, { id: 'newest', name: 'Latest first' }];
+const SORTS = [{ id: 'time', name: 'By time' }, { id: 'manual', name: 'As arranged' }, { id: 'newest', name: 'Latest first' },
+  { id: 'kind', name: 'By kind' }, { id: 'az', name: 'A to Z' }];
+/* Tom, 2026-12-01: "more comprehensive bullet organization. Todo and quests
+   together, or grouped vertically or along 2 columns". Todos (his own and
+   QUESTS's, which are todo lines too) apart from entries, events and ideas:
+   one list, the two stacked, or the two side by side. */
+const GROUPS = [{ id: 'none', name: 'One list' }, { id: 'stack', name: 'Todos, then notes' }, { id: 'cols', name: 'Side by side' }];
+const groupMode = () => { const v = S.get('group', 'none'); return GROUPS.some(g => g.id === v) ? v : 'none'; };
+const KIND_ORDER = { todo: 0, event: 1, entry: 2, idea: 3 };
 
 let byDay = new Map();
 let byKey = new Map();
@@ -784,6 +809,8 @@ function indexJournal() {
     if (a.open !== b.open) return a.open ? -1 : 1;
     if (mode === 'manual') return (a.p.ord || 0) - (b.p.ord || 0) || (a.p.t || 0) - (b.p.t || 0);
     if (mode === 'newest') return (b.p.t || 0) - (a.p.t || 0);
+    if (mode === 'kind') return KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || sortClock(a.p) - sortClock(b.p) || (a.p.t || 0) - (b.p.t || 0);
+    if (mode === 'az') return String(a.p.text || '').localeCompare(String(b.p.text || ''), undefined, { sensitivity: 'base', numeric: true });
     return sortClock(a.p) - sortClock(b.p) || (a.p.t || 0) - (b.p.t || 0);
   };
   byDay.forEach(list => list.sort(cmp));
@@ -1165,7 +1192,12 @@ function dayHTML(p, page) {
   /* Tom, 2026-10-18: "Put the bullets below." In the notebook the date band
      comes first, then a line per column, then the bullets, so the day's
      cell is drawn in two halves and the bullets go last. */
-  const bulletsHTML = '<div class="bw">' + graphHTML(p.from) + '<div class="bls">' + list.map(bulletHTML).join('') + '</div></div>';
+  const gm = groupMode(), todos = list.filter(x => x.kind === 'todo'), notes = list.filter(x => x.kind !== 'todo');
+  const grp = (cls, name, xs) => '<div class="bg ' + cls + '"><span class="bgn">' + name + '</span>' + xs.map(bulletHTML).join('') + '</div>';
+  const bulletsHTML = '<div class="bw">' + graphHTML(p.from) +
+    (gm !== 'none' && todos.length && notes.length
+      ? '<div class="bls grouped ' + gm + '">' + grp('bt', 'Todos', todos) + grp('bn', 'Notes', notes) + '</div>'
+      : '<div class="bls">' + list.map(bulletHTML).join('') + '</div>') + '</div>';
   const cells = visibleX().map(k => {
     if (k === 'd' && book) return '';
     if (k === 'd') {
@@ -1937,6 +1969,7 @@ function drawBar() {
   const g2 = UI.el('div', 'grp');
   g2.appendChild(UI.el('span', 'k', 'Lines in a day'));
   g2.appendChild(UI.segmented(SORTS, sortMode(), v => { S.set('sort', v); }));
+  g2.appendChild(UI.segmented(GROUPS, groupMode(), v => { S.set('group', v); }));
   bar.appendChild(g2);
 
   const L = LEVELS[level];
