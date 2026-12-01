@@ -166,3 +166,11 @@ Tom: "start and end at midnight", "softer corners for the blocks, like how they 
 - **Overlaps go left by priority** (`plPack(items, rank)`): inside a group that overlaps, the most important takes the left column, then the earliest. A timed quest ranks by QUESTS's `pri`, a routine piece by its most important block's `pri`, a Google event has none. Nothing that overlaps nothing moves.
 - Tested in headless Chromium on the demo at 1920: hours 12am to 12am, nothing past the bottom, P1/P2/none quests left to right, a lone quest full width, 15 linked quests nested with "+2 more", 6px corners. Review 238/238 Chromium desk, 254/254 phone.
 
+## 1.0.43, 2026-12-01: PLAN zoom, squeezed names, sources
+
+Tom: "let me ctrl scroll to zoom in on the day planner", "The check ins and online coaching could display its text, just a bit squeezed", "I want it to show me where events come from, whether BLOCK, Quests, or STATUS". Rules that stand:
+
+- **Ctrl + scroll zooms the calendar**, 1x to 8x (`PL.zoom`, `plZoomWheel`); the minute under the pointer stays under it, and past 1x the calendar body scrolls (the one exception to "nothing scrolls"). Kept for the session (`PL.topM` holds the scroll across redraws), never saved. Drops onto the day read the scroll.
+- **A block's name fits before it hides**: whole, else wrapped onto more lines, else squeezed to 90/80/70% of `--f-1`, then without its length, and only then hidden. Words under the routine's bar still hide (the bar covers them).
+- **Sources**: each timed quest says QUESTS, STATUS, BLOCK or its other source (`plSrc`, QUESTS's own names and its rule for an unstamped row); a Google event says Google; a routine's bar says BLOCK where that costs the bar no extra line, and its tooltip always says it.
+
