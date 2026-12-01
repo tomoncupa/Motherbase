@@ -237,8 +237,9 @@ having to log in to motherbase. It has to be automatic"). Main Menu, STATUS,
 SPEAK and Backup.exe ask OUTER HEAVEN on the same PC for its Motherbase
 sign-in (`/api/motherbase/handoff`, `desktop/AutoSign.cs`) and hand it to
 `Cloud.handoff`, which uses it only while that device is signed out, once per
-record per tab. A copy given to someone else never asks. Needs OUTER HEAVEN
-signed in to Motherbase (its Settings, Motherbase); the phone and Chrome still
+record per tab. A copy given to someone else never asks. When OUTER HEAVEN
+holds none, a program that is signed in hands its own to OUTER HEAVEN
+(`/api/desk/mbconnect`), so one sign-in anywhere on the PC covers both. The phone and Chrome still
 sign in by hand, since no https page can reach a program on the PC.
 
 **It never puts an older copy over a newer one** (since 2026-09-30). A

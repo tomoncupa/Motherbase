@@ -87,6 +87,7 @@ if ($LASTEXITCODE -ne 0) { Write-Output "SPEAK build failed."; exit $LASTEXITCOD
 $backup = Join-Path $dir 'Backup.exe'
 & $csc -nologo -target:winexe -out:"$backup" `
   -reference:System.dll -reference:System.Core.dll -reference:System.Windows.Forms.dll -reference:System.Drawing.dll `
+  -reference:System.Web.Extensions.dll `
   -reference:"$lib\Microsoft.Web.WebView2.Core.dll" `
   -reference:"$lib\Microsoft.Web.WebView2.WinForms.dll" `
   (Join-Path $dir 'Backup.cs') (Join-Path $dir 'Hosted.cs') (Join-Path $dir 'AutoSign.cs')
