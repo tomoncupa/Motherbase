@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.42, 2026-12-01">
+<meta name="mb-version" content="1.0.43, 2026-12-01">
 <title>BLOCK — routine scheduler</title>
 <link rel="icon" href="icon-192.png">
 <!-- No font link. skins.js fetches the face the chosen theme asks for and
@@ -627,7 +627,12 @@ button.moc:hover{border-color:var(--good)}
 .pl-ad{flex:1;display:flex;flex-wrap:wrap;gap:var(--s-1);justify-content:flex-end;min-width:0}
 .pl-adev{padding:var(--s-1) var(--s-2);border-radius:var(--radius-sm);border-left:3px solid var(--info);background:color-mix(in srgb,var(--info) 18%,var(--panel));font-size:var(--f-1)}
 .pl-calb{flex:1;position:relative;min-height:0;overflow:hidden}
-.pl-grid{position:absolute;inset:0}
+.pl-calb.zoom{overflow-y:auto;overflow-x:hidden}
+.pl-src{font-style:normal;font-weight:500;font-family:var(--font-display);letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);white-space:nowrap}
+.pl-qc .pl-src{margin-left:var(--s-1)}
+.pl-sl.tight{line-height:1;padding-top:0;padding-bottom:0}
+.pl-sl.wrap span{white-space:normal}
+.pl-grid{position:absolute;left:0;right:0;top:0}
 .pl-hr{position:absolute;left:0;right:0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .pl-hr span{position:absolute;left:var(--s-1);top:-8px;font-family:var(--font-display);font-size:var(--f-1);color:var(--text-muted);background:var(--bg);padding:0 var(--s-1);line-height:1.2}
 .pl-track{position:absolute;left:56px;right:4px;top:0;bottom:0}
@@ -2751,7 +2756,7 @@ let RULECHK = { byItem: new Map(), byRule: new Map(), count: 0 };
    `shift` keyed `b|<block id>` (see `bShift`). Every other week is untouched.
    A main quest's colour is its linked QUESTS project's colour, else its place
    in the list: QUESTS keeps no colour on the main quest itself. */
-const PL = { date: null, open: null, logD: null, cal: {}, calBusy: '' };
+const PL = { date: null, open: null, logD: null, cal: {}, calBusy: '', zoom: 1, topM: null };
 const PL_SNAP = 5;
 const plSlug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /* past 3pm the night's planning is for tomorrow; before that, today */
@@ -3212,7 +3217,9 @@ function renderPlan() {
   root.appendChild(rt);
 
   if (window.Icons && Icons.paint) Icons.paint(root);
-  plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol);
+  body._draw = () => { body.innerHTML = ''; plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol); };
+  body._draw();
+  plZoomWheel(body);
   root.querySelectorAll('.pl-list').forEach(plFit);
   root.querySelectorAll('.pl-aims').forEach(plFitAims);
 }
@@ -3287,6 +3294,9 @@ function plPack(items, rank) {
   return items;
 }
 const plPri = x => +(x && x.pri) || 4;
+/* where a quest came from, named the way QUESTS names it (quest/index.html SRC_NAME) */
+const PL_SRC = { quest: 'QUESTS', status: 'STATUS', block: 'BLOCK', arc: 'ARC', wealth: 'WEALTH', brief: 'BRIEF', todoist: 'TODOIST', goals: 'MAIN QUESTS', woop: 'QUESTS', loadout: 'TOOLS', kitchen: 'KITCHEN' };
+const plSrc = x => { const s = x.src || (('pri' in x && 'proj' in x && 'rep' in x) ? 'quest' : 'status'); return PL_SRC[s] || String(s).toUpperCase(); };
 
 /* a bottom edge that drags: a block's or a quest's length, in fives */
 function plEdge(host, len0, ppm, show, done) {
@@ -3326,8 +3336,41 @@ function plTopEdge(host, lo, hi, ppm, show, done, tip, step) {
   host.appendChild(h);
 }
 
+/* Ctrl + scroll zooms the calendar: the minute under the pointer stays put,
+   and past 1x the calendar scrolls. Kept for the session, not saved */
+const PL_ZMAX = 8;
+function plZoomWheel(body) {
+  body.addEventListener('scroll', () => {
+    if (PL.zoom > 1) PL.topM = +body.dataset.s0 + (body.scrollTop) / +body.dataset.ppm;
+  }, { passive: true });
+  let want = null, at = 0;
+  body.addEventListener('wheel', ev => {
+    if (!ev.ctrlKey && !ev.metaKey) return;
+    ev.preventDefault();
+    const b = body.getBoundingClientRect();
+    at = ev.clientY - b.top;
+    if (want == null) {
+      want = PL.zoom;
+      requestAnimationFrame(() => {
+        const ppm0 = +body.dataset.ppm, pad = +body.dataset.pad, s0 = +body.dataset.s0;
+        const m = s0 + (body.scrollTop + at - pad) / ppm0;
+        PL.zoom = want; want = null;
+        PL.topM = null;
+        body._draw();
+        const ppm = +body.dataset.ppm;
+        body.scrollTop = Math.max(0, pad + (m - s0) * ppm - at);
+        PL.topM = PL.zoom > 1 ? s0 + body.scrollTop / ppm : null;
+      });
+    }
+    const k = Math.exp(-Math.max(-200, Math.min(200, ev.deltaY)) / 400);
+    want = Math.max(1, Math.min(PL_ZMAX, want * k));
+  }, { passive: false });
+}
+
 function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol) {
-  const H = body.clientHeight || 600, PAD = 10;
+  const zoom = PL.zoom || 1;
+  body.classList.toggle('zoom', zoom > 1);
+  const H = (body.clientHeight || 600) * zoom, PAD = 10;
   const ppm = (H - PAD * 2) / (s1 - s0);
   const y = m => PAD + (m - s0) * ppm;
   /* the day ends at midnight: nothing is drawn past it */
@@ -3350,7 +3393,7 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol) {
     if (e.s >= s1) return;
     const top = y(e.s), ht = cap(top, Math.max(16, (e.e - e.s) * ppm - 2));
     const bg = el('div', 'pl-evbg'); bg.style.top = top + 'px'; bg.style.height = ht + 'px';
-    const b = el('div', 'pl-ev', '<b>' + esc(e.t) + '</b> <span>' + fmt(e.s) + ' - ' + fmt(e.e) + '</span>');
+    const b = el('div', 'pl-ev', '<b>' + esc(e.t) + '</b> <span>' + fmt(e.s) + ' - ' + fmt(e.e) + '</span> <i class="pl-src">Google</i>');
     b.style.top = top + 'px'; b.style.minHeight = ht + 'px';
     b.style.setProperty('--i', e.col); b.style.setProperty('--n', e.ncol);
     b.title = e.t + (e.cal ? ' · ' + e.cal : '');
@@ -3359,7 +3402,7 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol) {
   /* timed quests: the box is as tall as the time it takes, and grows to hold its words */
   plPack(qs.filter(x => x.at).map(x => { const s = hm2min(x.at); return { x, s, e: Math.max(plQEnd(x), s + 20) }; }), q => plPri(q.x)).forEach(q => {
     const x = q.x;
-    const b = el('div', 'pl-qc' + (x.done ? ' done' : ''), '<span>' + esc(x.text) + '</span>');
+    const b = el('div', 'pl-qc' + (x.done ? ' done' : ''), '<span>' + esc(x.text) + '</span><i class="pl-src">' + esc(plSrc(x)) + '</i>');
     b.style.top = y(q.s) + 'px'; b.style.minHeight = cap(y(q.s), Math.max(18, (q.e - q.s) * ppm - 2)) + 'px';
     b.style.setProperty('--i', q.col); b.style.setProperty('--n', q.ncol);
     const col = qCol(x); if (col) b.style.setProperty('--q', col);
@@ -3420,12 +3463,12 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol) {
       segs.appendChild(sg);
     });
     c.appendChild(segs);
-    const bar = el('div', 'pl-rtb', '<b>' + esc(pc.L.name) + '</b><span>' + fmt(pc.s) + ' - ' + fmt(pc.e) + '</span><em>' + plLen(pc.mins) + '</em>');
+    const bar = el('div', 'pl-rtb', '<b>' + esc(pc.L.name) + '</b><span>' + fmt(pc.s) + ' - ' + fmt(pc.e) + '</span><i class="pl-src">BLOCK</i><em>' + plLen(pc.mins) + '</em>');
     c.appendChild(bar);
     const span0 = pc.e - pc.s;
     plEdge(c, span0, ppm, n => { c.style.height = Math.max(20, n * ppm) + 'px'; bar.querySelector('span').textContent = fmt(pc.s) + ' - ' + fmt(pc.s + n); bar.querySelector('em').textContent = plLen(n); }, n => plSizeRoutine(pc, n));
     const re = c.lastChild; re.classList.add('rt'); re.dataset.tip = 'Drag to stretch or shrink all of <b>' + esc(pc.L.name) + '</b> on ' + esc(plDay(d)) + ', every block by the same share';
-    c.dataset.tip = '<b>' + esc(pc.L.name) + '</b>: click for its blocks, drag to move them all on ' + esc(plDay(d)) + '. A block\'s edges change its length; the edge under the routine stretches all of it';
+    c.dataset.tip = '<b>' + esc(pc.L.name) + '</b>, from BLOCK: click for its blocks, drag to move them all on ' + esc(plDay(d)) + '. A block\'s edges change its length; the edge under the routine stretches all of it';
     plRoutineDrag(c, pc, ppm, d);
     tr.appendChild(c);
     clusters.push({ c, bar, segs });
@@ -3434,14 +3477,31 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol) {
     const n = nowMin();
     if (n >= s0 && n <= s1) { const ln = el('div', 'pl-now'); ln.style.top = y(n) + 'px'; g.appendChild(ln); }
   }
+  g.style.height = H + 'px';
   body.appendChild(g);
+  if (zoom > 1 && PL.topM != null) body.scrollTop = Math.max(0, (PL.topM - s0) * ppm);
   /* a block name shows only where it fits whole; the bar's height pushes the first ones down */
   clusters.forEach(({ bar, segs }) => {
+    /* every routine is BLOCK's: the word stays only where it costs the bar no extra line */
+    const src = bar.querySelector('.pl-src'), h1 = bar.offsetHeight;
+    src.style.display = 'none';
+    if (bar.offsetHeight < h1) src.remove(); else src.style.display = '';
     const bh = bar.offsetHeight;
     segs.querySelectorAll('.pl-seg').forEach(sg => {
       const lab = sg.firstChild, top = parseFloat(sg.style.top) || 0, pad = Math.max(0, bh - top);
       lab.style.paddingTop = pad + 'px';
-      if (lab.scrollHeight > sg.clientHeight + 1 || lab.firstChild.scrollWidth > lab.firstChild.clientWidth + 1) lab.classList.add('hide');
+      /* too big: squeeze the words smaller, then drop the length, before giving up */
+      const fits = () => lab.scrollHeight <= sg.clientHeight + 1 && lab.firstChild.scrollWidth <= lab.firstChild.clientWidth + 1;
+      if (fits()) return;
+      /* room to wrap: the words take two lines rather than shrink */
+      lab.classList.add('wrap');
+      if (fits()) return;
+      lab.classList.remove('wrap');
+      lab.classList.add('tight');
+      const squeeze = () => { for (const k of [1, .9, .8, .7]) { lab.style.fontSize = 'calc(var(--f-1) * ' + k + ')'; if (fits()) return true; } return false; };
+      if (squeeze()) return;
+      lab.lastChild.style.display = 'none';
+      if (!squeeze()) { lab.style.fontSize = ''; lab.lastChild.style.display = ''; lab.classList.remove('tight'); lab.classList.add('hide'); }
     });
   });
   const open = D.rts.find(r => r.L.id === PL.open);
@@ -3534,7 +3594,7 @@ function plDragOnto(node, label, onDrop, ignore) {
       const b = body.getBoundingClientRect();
       if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) return null;
       const s0 = +body.dataset.s0, ppm = +body.dataset.ppm;
-      const m = s0 + (e.clientY - b.top - (+body.dataset.pad || 0)) / ppm;
+      const m = s0 + (e.clientY - b.top + body.scrollTop - (+body.dataset.pad || 0)) / ppm;
       return Math.round(m / PL_SNAP) * PL_SNAP;
     };
     const end = () => { if (ghost) ghost.remove(); if (mark) mark.remove(); ghost = mark = null; node.classList.remove('lifted'); };
