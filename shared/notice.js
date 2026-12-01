@@ -129,6 +129,9 @@
        Notice.draw(q, style, o)        the window alone, a canvas 1080 wide
          o.head     the heading when the text has no # line
          o.rewards  q => the lines under REWARDS or EFFECTS; typed ones if absent
+         o.scale    pixels per unit of the 360-wide window, 3 when absent; a page
+                    showing it smaller draws it at the size it shows, so the
+                    type is not a 1080 picture shrunk soft (ROOM, 2026-12-02)
        Notice.compose(canvas, win, style, o)   the window laid on a story or post
 
      Everything below this line until THE ENGINE ends was lifted as it was;
@@ -221,6 +224,7 @@
      three times that, so the file is 1080 wide and the type is sharp. */
   const T = 360, M = 24, W = T - 2 * M, P = 22, SC = 3;
 
+  const scOf = o => o && o.scale > 0 ? Math.min(8, o.scale) : SC;
   function faceOf(st, px, w) { return (w || 700) + ' ' + px + 'px "' + st.face + '", "Chakra Petch", sans-serif'; }
   function bodyOf(st, px, w) { return (w || 500) + ' ' + px + 'px "' + st.body + '", system-ui, sans-serif'; }
 
@@ -251,7 +255,7 @@
   function layout(q, st, ctx, draw, o) {
     const ink = st.ink, X = M + P, CW = W - 2 * P, CX = M + W / 2;
     let y = M + P;
-    const glowOn = (c, b) => { if (!draw) return; ctx.shadowColor = c; ctx.shadowBlur = b * SC; };
+    const glowOn = (c, b) => { if (!draw) return; ctx.shadowColor = c; ctx.shadowBlur = b * scOf(o); };
     const glowOff = () => { if (!draw) return; ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; };
     const text = (s, x, yy, font, color, align, glow) => {
       ctx.font = font;
@@ -392,7 +396,7 @@
     st = typeof st === 'string' || !st ? get(st) : st;
     o = o || {};
     const c = document.createElement('canvas');
-    const ctx = c.getContext('2d');
+    const ctx = c.getContext('2d'), SC = scOf(o);
     ctx.scale(SC, SC);
     const bottom = layout(q, st, ctx, false, o);
     const H = bottom - M;                     // box height
