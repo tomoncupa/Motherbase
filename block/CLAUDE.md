@@ -145,3 +145,13 @@ Tom: "Yes, resize", to all four offered. Rules that stand:
 - **Day, the same edges, on the template** (the Day edits the weekday, PLAN edits one date): a block's top edge trades minutes with the block above; an anchored block moves its `at`; the first block in a timed routine moves the routine's start (or that date's moved start). The strip under a routine's blocks (`.lane-size`, shows on hover) scales every block in it. Compact blocks (under 10m) carry no grips, as before.
 - **Pane heights** were already one divider per column (1.0.39): This plan / Not planned yet, Quests to do / Log. Nothing added.
 - Tested in headless Chromium on the demo at 1920, real mouse: the line between two blocks (7:03 to 7:01), a first block's start (7:00 to 6:55), Undo, a routine 12m to 36m in proportion, a quest 3pm to 2:30pm with its end kept, a Day line (30m/40m to 10m/1h) and a Day routine (1h10 to 1h50). Review 238/238 Chromium. WebKit not run (not installed in the cloud container).
+
+## 1.0.41, 2026-12-01: the Month grid and the Floor
+
+Tom, from a paper habit tracker ("something like this"), picked A: every habit on one month grid in BLOCK. Rules that stand:
+
+- **Month** is a full-width section under Every and Habits on the Schedule page (`#month`, `renderMonth`). A row a Habit (`kind: 'anytime'`, tracked blocks included), a column a day of the calendar month, ‹ › to step months (never past this one; `rhMonthAt`, not saved). A square ticks the same shared `tick` as the Habits grid (`rhToggle`). Before a habit began: nothing; the future: dashed and dead.
+- **A miss is a blank square, never a cross** (one miss is forgiven silently). No overall percentage: each row ends "done/days so far", today counted only once ticked.
+- **The Floor**: up to `FLOOR_MAX` (5) habits, `floor: 1` on the rhythm row, set from the habit's menu ("Make it Floor" / "Take off the Floor"). Floor rows sit on top behind one hairline; a day's number is underlined in `--good` when every Floor habit begun by then was done (`floorDays`, pure). The footer says "Floor held n of m days". Today counts only once it holds.
+- Not the Flow's floor (boxes on a flow, `Flow.floorMet`), which drives BLOCK's own streak. The two are separate on purpose; joining them is Tom's call.
+- Tested: headless Chromium at 1600, four seeded habits, a click ticks and lights the day; self-test 64 of 66, the two drag checks failing the same way on main.

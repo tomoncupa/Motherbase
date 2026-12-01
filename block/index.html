@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.40, 2026-11-30">
+<meta name="mb-version" content="1.0.41, 2026-12-01">
 <title>BLOCK — routine scheduler</title>
 <link rel="icon" href="icon-192.png">
 <!-- No font link. skins.js fetches the face the chosen theme asks for and
@@ -439,7 +439,7 @@ main{display:flex;flex:1;min-height:0}
 /* ---------- schedule: week, every and habits on one page ---------- */
 #sched{flex:1;overflow:auto;padding:var(--s-3);display:flex;flex-direction:column;gap:var(--s-5);min-width:0}
 #sched.hide{display:none}
-#sched #week,#sched #every,#sched #anytime{flex:none;overflow:visible;padding:0;max-width:none}
+#sched #week,#sched #every,#sched #anytime,#sched #month{flex:none;overflow:visible;padding:0;max-width:none}
 #sched #week{overflow-x:auto}
 .schpair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));gap:var(--s-5);align-items:start}
 .schsec{display:flex;flex-direction:column;gap:var(--s-2);min-width:0}
@@ -490,6 +490,28 @@ main{display:flex;flex:1;min-height:0}
 .rhc:hover{border-color:var(--good)}
 .rhc.on{background:var(--good);border-color:var(--good)}
 .rhc.now{outline:1px solid var(--text-muted);outline-offset:1px}
+/* ---------- the month: every habit on one grid ---------- */
+.mobar{display:flex;align-items:center;gap:var(--s-2)}
+.mobar .wbnote{flex:1;min-width:0}
+.monav{min-width:var(--tap);min-height:var(--tap);display:flex;align-items:center;justify-content:center}
+.molab{font-family:var(--f1);letter-spacing:.05em;color:var(--text-1);white-space:nowrap}
+.mowrap{overflow-x:auto;min-width:0}
+.mogrid{display:grid;column-gap:var(--s-1);row-gap:var(--s-1);align-items:center;width:max-content}
+.mon{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:var(--s-1) var(--s-2);
+  border-left:3px solid var(--c);color:var(--text-1);cursor:context-menu}
+.mod{width:var(--s-4);text-align:center;font-size:var(--f-1);line-height:1;color:var(--text-muted);padding-bottom:var(--s-1)}
+.mod.now{color:var(--text-1)}
+.mod.held{box-shadow:inset 0 -2px 0 var(--good);color:var(--text-1)}
+.moc{display:block;width:var(--s-4);height:var(--s-4);padding:0;border:1px solid var(--line);border-radius:var(--radius-sm);background:transparent}
+button.moc{cursor:pointer}
+button.moc:hover{border-color:var(--good)}
+.moc.on{background:var(--good);border-color:var(--good)}
+.moc.now{outline:1px solid var(--text-muted);outline-offset:1px}
+.moc.off{visibility:hidden}
+.moc.fut{border-style:dashed;opacity:.5}
+.moct{font-size:var(--f-1);color:var(--text-muted);white-space:nowrap;padding-left:var(--s-2);font-variant-numeric:tabular-nums}
+.mosep{grid-column:1/-1;border-top:1px solid var(--line2)}
+.mofoot{margin-top:var(--s-2)}
 /* the Day's column for Every and Anytime: not a routine, so dashed and not draggable */
 .alsoday{flex:0 0 264px;align-self:flex-start;display:flex;flex-direction:column;gap:var(--s-1);
   padding:var(--s-2);border:1px dashed var(--line);border-radius:var(--radius-sm);background:var(--panel)}
@@ -1014,6 +1036,8 @@ footer .sp{flex:1}
         <section class="schsec"><h2 class="schh">Every</h2><div id="every"></div></section>
         <section class="schsec"><h2 class="schh">Habits</h2><div id="anytime"></div></section>
       </div>
+      <!-- Month (1.0.41, Tom 2026-12-01): every habit on one grid, a day a column -->
+      <section class="schsec"><h2 class="schh">Month</h2><div id="month"></div></section>
     </div>
     <div id="sum" class="hide"></div>
     <div id="flowv" class="hide"></div>
@@ -3536,7 +3560,7 @@ function render() {
   if (S.view === 'day') renderDateBar(db);
   renderTabs(); renderBin();
   if (S.view === 'day') renderBoard();
-  else if (sched) { renderWeek(); renderEvery(); renderAnytime(); } else if (S.view === 'flow') renderFlow(); else if (S.view === 'plan') renderPlan(); else renderSum();
+  else if (sched) { renderWeek(); renderEvery(); renderAnytime(); renderMonth(); } else if (S.view === 'flow') renderFlow(); else if (S.view === 'plan') renderPlan(); else renderSum();
   rhBadge(); renderFoot(); saveQuiet();
 }
 
@@ -5251,7 +5275,7 @@ function renderAnytime() {
   const dots = s => { const k = Math.max(s.of, s.n); if (k > 14) return null; const d = el('span', 'rhdots'); for (let i = 0; i < k; i++) d.appendChild(el('i', i < s.n ? 'on' : '')); return d; };
   const streak = s => s.streak ? el('span', 'rhst', s.streak + ' ' + (s.streak === 1 ? s.per.one : s.per.many)) : null;
   const row = x => {
-    const r = rhRow(x.r, { how: rhTimes(x.r), done: x.s.today, extra: dots(x.s), below: rhGrid(x.r, x.dates, x.s.made, today) },
+    const r = rhRow(x.r, { how: rhTimes(x.r) + (x.r.floor ? ', Floor' : ''), done: x.s.today, extra: dots(x.s), below: rhGrid(x.r, x.dates, x.s.made, today) },
       x.s.n + ' of ' + x.s.of + ' this ' + x.s.per.one, x.s.met ? 'met' : '');
     const st = streak(x.s);
     if (st) { st.dataset.tip = '<b>Streak</b>: ' + x.s.per.many + ' with the target met. A short ' + x.s.per.one + ' with any tick keeps it going, and one empty ' + x.s.per.one + ' is forgiven.'; r.insertBefore(st, r.querySelector('.rhs')); }
@@ -5260,6 +5284,109 @@ function renderAnytime() {
   rhGroup(p, 'Still to do', list.filter(x => !x.s.met).map(row));
   rhGroup(p, 'Target met', list.filter(x => x.s.met).map(row));
   p.querySelectorAll('.rhgrid').forEach(w => { w.scrollLeft = w.scrollWidth - w.clientWidth - (rhScroll[w.dataset.rh] || 0); });
+}
+
+/* ── the month: every habit on one grid ──
+   Tom, 2026-12-01, from a paper habit tracker: a row a habit, a column a
+   day, so one day can be read down the page. It reads the same ticks as
+   the Habits grids and writes them the same way. A miss is a blank square,
+   never a cross: one miss is forgiven silently. Up to FLOOR_MAX habits can
+   be the Floor (`floor: 1` on the rhythm row, set from the habit's menu):
+   they sit on top, and a day's number is underlined when every Floor habit
+   that had begun by then was done. Today counts only once it holds. */
+const FLOOR_MAX = 5;
+let rhMonthAt = null;
+/** The days the Floor held. `floors` is [{made, done: {date: 1}}]. A day
+    before any Floor habit began is not counted, and today counts only if it
+    held, because a half-done today is still open. */
+function floorDays(floors, from, to, today) {
+  const held = [], counted = [];
+  for (let d = from, g = 0; d <= to && g < 400; d = Day.shift(d, 1), g++) {
+    const live = floors.filter(f => f.made <= d);
+    if (!live.length) continue;
+    const ok = live.every(f => f.done[d]);
+    if (d === today && !ok) continue;
+    counted.push(d);
+    if (ok) held.push(d);
+  }
+  return { held: held, counted: counted };
+}
+function renderMonth() {
+  const p = $('#month'); if (!p) return;
+  p.innerHTML = '';
+  const today = todayKey(), cur = today.slice(0, 7);
+  if (!rhMonthAt || rhMonthAt > cur) rhMonthAt = cur;
+  const first = rhMonthAt + '-01', last = Day.shift(rhAdd(first, 1, 'month'), -1), n = +last.slice(8);
+  const end = last < today ? last : today;
+  const log = rhLog();
+  const list = rhythms('anytime').map(r => {
+    const dates = log[rhTick(r)] || [], done = {};
+    dates.forEach(d => { done[d] = 1; });
+    return { r: r, done: done, made: rhMade(r, dates, today) };
+  });
+  const floors = list.filter(x => x.r.floor), rest = list.filter(x => !x.r.floor);
+  const fd = floors.length ? floorDays(floors, first, end, today) : null;
+  const held = {}; if (fd) fd.held.forEach(d => { held[d] = 1; });
+
+  const bar = el('div', 'weekbar mobar');
+  const nav = (dir, icon, tip) => {
+    const b = el('button', 'btn monav'); b.dataset.icon = icon; b.setAttribute('aria-label', tip); b.dataset.tip = tip;
+    const to = rhAdd(first, dir, 'month').slice(0, 7);
+    if (dir > 0 && to > cur) b.disabled = true;
+    b.onclick = () => { rhMonthAt = to; renderMonth(); if (window.Icons && Icons.paint) Icons.paint(p); };
+    return b;
+  };
+  bar.appendChild(nav(-1, 'prev', 'The month before'));
+  bar.appendChild(el('span', 'molab', RH_MON[+first.slice(5, 7) - 1] + ' ' + first.slice(0, 4)));
+  bar.appendChild(nav(1, 'next', 'The month after'));
+  bar.appendChild(el('span', 'wbnote', 'Every habit on one page. Click a square to tick that day.'));
+  p.appendChild(bar);
+  if (!list.length) { p.appendChild(el('div', 'hint', 'Add a habit above and it gets a row here.')); return; }
+
+  const wrap = el('div', 'mowrap'), g = el('div', 'mogrid');
+  g.style.gridTemplateColumns = 'minmax(6em, 14em) repeat(' + n + ', var(--s-4)) auto';
+  g.appendChild(el('span', ''));
+  for (let i = 1; i <= n; i++) {
+    const d = first.slice(0, 8) + pad(i);
+    const c = el('span', 'mod' + (held[d] ? ' held' : '') + (d === today ? ' now' : ''), String(i));
+    if (held[d]) c.dataset.tip = '<b>' + rhDate(d) + '</b> the Floor held';
+    g.appendChild(c);
+  }
+  g.appendChild(el('span', ''));
+  const rows = floors.concat(rest);
+  rows.forEach((x, ri) => {
+    if (floors.length && ri === floors.length && rest.length) g.appendChild(el('i', 'mosep'));
+    const nm = el('span', 'mon', esc(x.r.name));
+    nm.style.setProperty('--c', x.r.color || PAL[0]);
+    nm.dataset.tip = '<b>' + esc(x.r.name) + '</b> ' + rhTimes(x.r) + (x.r.floor ? ', Floor' : '') + '. Right click for more.';
+    nm.oncontextmenu = e => { e.preventDefault(); rhMenu(x.r, e.clientX, e.clientY); };
+    g.appendChild(nm);
+    let did = 0, of = 0;
+    for (let i = 1; i <= n; i++) {
+      const d = first.slice(0, 8) + pad(i);
+      if (d < x.made) { g.appendChild(el('i', 'moc off')); continue; }
+      if (d > today) { g.appendChild(el('i', 'moc fut')); continue; }
+      const on = !!x.done[d];
+      if (on) did++;
+      if (d < today || on) of++;
+      const b = el('button', 'moc' + (on ? ' on' : '') + (d === today ? ' now' : ''));
+      b.type = 'button'; b.dataset.d = d; b.dataset.r = ri;
+      b.dataset.tip = '<b>' + esc(x.r.name) + '</b>, ' + rhDate(d) + (on ? ': done. Click to untick.' : ': not done. Click to tick.');
+      b.setAttribute('aria-label', x.r.name + ', ' + rhDate(d) + (on ? ', done' : ', not done'));
+      g.appendChild(b);
+    }
+    const ct = el('span', 'moct', of ? did + '/' + of : '');
+    if (of) ct.dataset.tip = 'Done on ' + did + ' of the ' + of + ' days so far this month' + (x.made > first ? ', since it began' : '');
+    g.appendChild(ct);
+  });
+  g.onclick = e => { const b = e.target.closest('button.moc[data-d]'); if (!b) return; e.stopPropagation(); rhToggle(rows[+b.dataset.r].r, b.dataset.d); };
+  wrap.appendChild(g);
+  p.appendChild(wrap);
+  const foot = el('div', 'wbnote mofoot');
+  foot.textContent = fd
+    ? (fd.counted.length ? 'Floor held ' + fd.held.length + ' of ' + fd.counted.length + ' days.' : 'The Floor starts counting tomorrow.')
+    : 'Make up to ' + FLOOR_MAX + ' habits the Floor from their menu, and a day is underlined when all of them are done.';
+  p.appendChild(foot);
 }
 
 /* Only Every carries a number on its tab: owed or due today. A count of
@@ -5277,6 +5404,13 @@ function rhMenu(r, x, y) {
     { head: r.name },
     { label: 'Done on another day…', fn: () => rhBackfill(r) },
     { label: 'How often…', fn: () => rhEdit(r) },
+    ...(every ? [] : [{ label: r.floor ? 'Take off the Floor' : 'Make it Floor', fn: () => {
+        if (!r.floor && (S.rhythms || []).filter(z => z.kind === 'anytime' && z.floor).length >= FLOOR_MAX)
+          return toast('the Floor holds ' + FLOOR_MAX + ' at most. Take one off first.');
+        snap();
+        if (r.floor) delete r.floor; else r.floor = 1;
+        render();
+      } }]),
     { label: 'Rename…', fn: () => {
         const v = prompt('Name', r.name), nm = v && v.trim();
         if (!nm || nm === r.name) return;
@@ -7462,6 +7596,28 @@ function selfTest() {
       LifeOS.done(id, t, false, { src: 'test' });
       S.rhythms = []; render();
       return (!!r && r.act === id && ticked && !inCol) || JSON.stringify({ r: r || null, ticked: ticked, inCol: inCol });
+    });
+    ok('month: the Floor holds on a day only when every Floor habit begun by then was done', () => {
+      const a = { made: '2026-03-01', done: { '2026-03-01': 1, '2026-03-02': 1, '2026-03-03': 1, '2026-03-05': 1 } };
+      const b = { made: '2026-03-03', done: { '2026-03-03': 1, '2026-03-04': 1 } };
+      const r = floorDays([a, b], '2026-03-01', '2026-03-05', '2026-03-05');
+      const t = floorDays([a, b], '2026-03-01', '2026-03-06', '2026-03-06');
+      const got = r.held.join() + '|' + r.counted.length + '|' + t.counted.length;
+      return got === '2026-03-01,2026-03-02,2026-03-03|4|5' || got;
+    });
+    ok('month: a square on the month grid ticks that habit on that day', () => {
+      if (!window.LifeOS) return 'skip: the shared tick log did not load';
+      const t = todayKey(), y = Day.shift(t, -1);
+      S.rhythms = [{ id: 'zzmo', kind: 'anytime', name: 'Zz Month Test', times: 3, made: Day.shift(t, -40), color: PAL[0], floor: 1 }];
+      rhMonthAt = y.slice(0, 7); S.view = 'anytime'; render();
+      const id = LifeOS.slug('Zz Month Test'), cell = () => $('#month button.moc[data-d="' + y + '"]');
+      const had = !!cell();
+      if (had) cell().click();
+      const on = !!LifeOS.isDone(id, y) && !!cell() && cell().classList.contains('on');
+      const lit = !!$('#month .mod.held');
+      LifeOS.done(id, y, false, { src: 'test' });
+      rhMonthAt = null; S.rhythms = []; S.view = 'day'; render();
+      return (had && on && lit) || JSON.stringify({ had: had, on: on, lit: lit });
     });
     ok('every: kept as rows of its own, not folded into a setting', () => {
       S.rhythms = [{ id: 'rhtest', kind: 'every', name: 'Zz Rhythm Test', n: 1, unit: 'day', from: todayKey() }];
