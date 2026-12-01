@@ -232,6 +232,15 @@ sends both back to the folder copy together. Untested: whether Google lets its
 sign-in window open inside a program rather than a browser. If it refuses,
 the programs keep the sheet sync, and that problem gets its own fix.
 
+**Tom's desktop programs sign themselves in** (2026-12-01, Tom: "Remove
+having to log in to motherbase. It has to be automatic"). Main Menu, STATUS,
+SPEAK and Backup.exe ask OUTER HEAVEN on the same PC for its Motherbase
+sign-in (`/api/motherbase/handoff`, `desktop/AutoSign.cs`) and hand it to
+`Cloud.handoff`, which uses it only while that device is signed out, once per
+record per tab. A copy given to someone else never asks. Needs OUTER HEAVEN
+signed in to Motherbase (its Settings, Motherbase); the phone and Chrome still
+sign in by hand, since no https page can reach a program on the PC.
+
 **It never puts an older copy over a newer one** (since 2026-09-30). A
 device sends nothing until it has heard what the cloud holds, and then only
 the rows the cloud lacks or holds older. A device that hears the cloud

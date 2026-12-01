@@ -175,6 +175,8 @@ class Menu : Form
         }
         /* the first-run setup page (SetupPage.cs) */
         new Setup(c, HOSTED, Log).Attach();
+        /* signed in to LIVE SYNC with OUTER HEAVEN's account (AutoSign.cs) */
+        AutoSign.Attach(c, Log);
         Updater.Start(Log);
         Caption(c);
         Sizer(c);
