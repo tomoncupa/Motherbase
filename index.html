@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.147, 2026-12-02">
+<meta name="mb-version" content="1.0.148, 2026-12-02">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -814,6 +814,7 @@ body.dragging #cardframes{z-index:0}
 .row.mixr .mb-input{flex:0 0 auto;width:6.5em;min-height:var(--tap,44px);text-align:right;font-variant-numeric:tabular-nums}
 .row.mixr .u{color:var(--dim2)}
 .row.mixr.done .n{color:var(--dim)}
+.mixw .mixmore{font-size:var(--f-1);color:var(--dim2);padding-top:var(--s-1)}
 .row.mixr .n small{display:block;font-size:var(--f-1);color:var(--dim2);font-variant-numeric:tabular-nums}
 .mixfeed{position:fixed;width:0;height:0;border:0;visibility:hidden;pointer-events:none}
 /* WORK DONE */
@@ -3601,7 +3602,7 @@ const WIDGETS = {
           const rows = s.doses.filter(x => !took[x.id] || partOn(cfg, 'done'));
           if (!rows.length) return;
           out.push(el('div', 'mixd', esc(s.nm) + (partOn(cfg, 'sub') && s.sub ? '<small>' + esc(s.sub) + '</small>' : '')));
-          rows.forEach(x => out.push(row(s, x)));
+          rows.forEach(x => { const r = row(s, x); r.dataset.grp = s.nm; out.push(r); });
         });
         if (!out.length) return;
         list.appendChild(el('div', 'mixh', label));
@@ -3610,6 +3611,11 @@ const WIDGETS = {
       group('AM', p.filter(s => s.id !== 'night'));
       group('NIGHT', p.filter(s => s.id === 'night'));
       if (!list.children.length) { body.appendChild(el('div', 'empty', 'All taken today.')); return; }
+      /* a short card is cut in order and says what it left off (cutInOrder) */
+      list.dataset.cutOrder = '1';
+      const more = el('div', 'mixmore');
+      more.dataset.more = '1';
+      list.appendChild(more);
       body.appendChild(list);
     },
   },
@@ -8499,6 +8505,7 @@ function cutCards(nodes) {
       });
     };
     walk(body);
+    cutInOrder(body, bottom);
     /* a group heading with none of its rows left under it goes too */
     body.querySelectorAll('tr.grp').forEach(g => {
       let x = g.nextElementSibling;
@@ -8519,6 +8526,42 @@ function cutCards(nodes) {
       }
     });
     cutSides(n, body);
+  });
+}
+/* A list where order matters (ELEMENT DOSES, `data-cut-order`) is cut from
+   the first row that does not fit to the end, never a row out of the middle:
+   cut one by one, the salt line went and the next drink's heading slid up
+   into its place, so the salt read as never planned (Tom, 2026-12-02: "I
+   don't see the sodium field"). What went is named on the box's
+   `data-more` line, from each row's `data-grp`. */
+function cutInOrder(body, bottom) {
+  body.querySelectorAll('[data-cut-order]').forEach(box => {
+    const more = box.querySelector(':scope > [data-more]');
+    const kids = [].slice.call(box.children).filter(e => e !== more);
+    if (more) more.classList.add('sz-cut');
+    const first = kids.findIndex(e => e.classList.contains('sz-cut'));
+    if (first < 0) return;
+    kids.slice(first).forEach(e => e.classList.add('sz-cut'));
+    if (!more) return;
+    const say = () => {
+      const gone = kids.filter(e => e.classList.contains('sz-cut') && e.dataset.grp);
+      const grps = gone.map(e => e.dataset.grp).filter((g, i, a) => a.indexOf(g) === i);
+      more.textContent = '+' + gone.length + ' more, in ' + grps.join(', ') + '. Make the card taller to see them.';
+    };
+    more.classList.remove('sz-cut');
+    say();
+    /* the line itself has to fit: give it the room of the last rows shown */
+    for (let i = first - 1; i > 0 && more.getBoundingClientRect().bottom > bottom; i--) {
+      kids[i].classList.add('sz-cut');
+      say();
+    }
+    /* a heading left with nothing under it goes too */
+    for (let i = kids.length - 1; i >= 0; i--) {
+      if (kids[i].classList.contains('sz-cut') || kids[i].dataset.grp) continue;
+      const nx = kids.slice(i + 1).find(e => !e.classList.contains('sz-cut'));
+      if (!nx || !nx.dataset.grp) kids[i].classList.add('sz-cut');
+      else break;
+    }
   });
 }
 /* The same rule across: a word or a number the card or one of its boxes
