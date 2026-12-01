@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.30, 2026-12-01">
+<meta name="mb-version" content="1.0.31, 2026-12-01">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -90,6 +90,7 @@ body.pane .nopane{display:none}
 .bar[hidden]{display:none}
 .bar .grp{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2) var(--s-4)}
 .bar .k{font-size:var(--f-2);color:var(--text-muted);min-width:var(--s-9)}
+.bar .bt{font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-2);letter-spacing:var(--track-cap);color:var(--text-2)}
 /* Five sorts are wider than a phone: the panel never passes the screen, and
    a row of choices too long for it scrolls sideways inside itself. */
 .bar{max-width:calc(100vw - var(--s-4))}
@@ -730,8 +731,15 @@ function publishNotes(d) { return Journal.publishNotes(d, APP.id); }
    written on; a finished todo is on the day it was ticked; an open todo is
    on the day it was written, with a box to tick, and not counted. `para` is
    the old name for an entry. Cancelled lines show nowhere. */
-const shown = () => { const v = S.get('show', null); return Array.isArray(v) ? v : NOTE_KINDS.map(k => k.id); };
-const sortMode = () => S.get('sort', 'time');
+/* Tom, 2026-12-01: "This menu should be different per view". Which kinds
+   show, how a day's lines sort and how they group are kept per view
+   (`showv`, `sortv`, `groupv`: {viewId: value}); a view never set reads the
+   old shared `show`, `sort` and `group`. */
+const viewId = () => LEVELS[level] ? LEVELS[level].id : 'm';
+const perView = (key, dflt) => { const m = S.get(key + 'v', null); return m && m[viewId()] !== undefined ? m[viewId()] : S.get(key, dflt); };
+const setPerView = (key, v) => S.set(key + 'v', Object.assign({}, S.get(key + 'v', null) || {}, { [viewId()]: v }));
+const shown = () => { const v = perView('show', null); return Array.isArray(v) ? v : NOTE_KINDS.map(k => k.id); };
+const sortMode = () => perView('sort', 'time');
 const SORTS = [{ id: 'time', name: 'By time' }, { id: 'manual', name: 'As arranged' }, { id: 'newest', name: 'Latest first' },
   { id: 'kind', name: 'By kind' }, { id: 'az', name: 'A to Z' }];
 /* Tom, 2026-12-01: "more comprehensive bullet organization. Todo and quests
@@ -739,7 +747,7 @@ const SORTS = [{ id: 'time', name: 'By time' }, { id: 'manual', name: 'As arrang
    QUESTS's, which are todo lines too) apart from entries, events and ideas:
    one list, the two stacked, or the two side by side. */
 const GROUPS = [{ id: 'none', name: 'One list' }, { id: 'stack', name: 'Todos, then notes' }, { id: 'cols', name: 'Side by side' }];
-const groupMode = () => { const v = S.get('group', 'none'); return GROUPS.some(g => g.id === v) ? v : 'none'; };
+const groupMode = () => { const v = perView('group', 'none'); return GROUPS.some(g => g.id === v) ? v : 'none'; };
 const KIND_ORDER = { todo: 0, event: 1, entry: 2, idea: 3 };
 
 let byDay = new Map();
@@ -756,7 +764,10 @@ let doneBy = new Map();
 /* Time order is the start, the same as STATUS: Journal.sortClock. */
 function sortClock(p) { return Journal.sortClock(p); }
 
+let indexedFor = '';
+const indexKey = () => shown().join() + '|' + sortMode();
 function indexJournal() {
+  indexedFor = indexKey();
   byDay = new Map(); byKey = new Map(); firstMin = new Map(); doneBy = new Map(); lineCount = 0;
   const show = shown();
   Rec.all('note', {}).forEach(r => {
@@ -1571,6 +1582,10 @@ function placeFocus() {
    the sizes are measured off what is left of the screen. */
 function setLevel(i) {
   level = PANE ? LV('d1') : clamp(i, 0, LEVELS.length - 1);
+  /* each view has its own kinds, sort and grouping */
+  if (indexKey() !== indexedFor) indexJournal();
+  dayCache = new Map();
+  renderedKey = '';
   setWindow(focus);
   applyColW();
   drawBar();
@@ -1954,28 +1969,39 @@ function toggleEl(label, on, onChange, sw) {
   w.appendChild(t);
   return w;
 }
+/* The panel holds only what changes the view that is on (Tom, 2026-12-01:
+   "This menu should be different per view, dont be sloppy"). Month, Quarter
+   and Year draw no lines, so there the kinds only decide what is counted and
+   there is no sort or grouping; Day and List have no order of days; the week
+   choice is Week's alone and the notebook 3 Days'. */
 function drawBar() {
   const bar = $('bar');
   bar.innerHTML = '';
+  const L = LEVELS[level], lines = !L.far, oneDay = !!L.one || (!!L.list && !L.pair && !L.wk) || PANE;
+  bar.appendChild(UI.el('div', 'bt', L.name + ' view'));
   const g = UI.el('div', 'grp');
-  g.appendChild(UI.el('span', 'k', 'Show'));
+  g.appendChild(UI.el('span', 'k', lines ? 'Show' : 'Count'));
   const kinds = NOTE_KINDS.map(k => k.id);
   NOTE_KINDS.forEach(k => g.appendChild(toggleEl(k.plural, shown().indexOf(k.id) > -1,
-    on => { setInList('show', kinds, shown(), k.id, on); })));
+    on => { setPerView('show', kinds.filter(v => v === k.id ? on : shown().indexOf(v) > -1)); })));
   bar.appendChild(g);
 
   /* Two orders that used to share the word "newest": the lines inside a
      day, and the days themselves. Named apart. */
-  const g2 = UI.el('div', 'grp');
-  g2.appendChild(UI.el('span', 'k', 'Lines in a day'));
-  g2.appendChild(UI.segmented(SORTS, sortMode(), v => { S.set('sort', v); }));
-  g2.appendChild(UI.segmented(GROUPS, groupMode(), v => { S.set('group', v); }));
-  bar.appendChild(g2);
+  if (lines) {
+    const g2 = UI.el('div', 'grp');
+    g2.appendChild(UI.el('span', 'k', 'Sort'));
+    g2.appendChild(UI.segmented(SORTS, sortMode(), v => { setPerView('sort', v); }));
+    bar.appendChild(g2);
+    const g4 = UI.el('div', 'grp');
+    g4.appendChild(UI.el('span', 'k', 'Group'));
+    g4.appendChild(UI.segmented(GROUPS, groupMode(), v => { setPerView('group', v); }));
+    bar.appendChild(g4);
+  }
 
-  const L = LEVELS[level];
   const g3 = UI.el('div', 'grp');
   g3.appendChild(UI.el('span', 'k', 'Days'));
-  g3.appendChild(toggleEl('Newest day at the top', desc(), on => setDesc(on)));
+  if (!oneDay) g3.appendChild(toggleEl('Newest day at the top', desc(), on => setDesc(on)));
   if (L.wk) g3.appendChild(UI.segmented(WEEK_FROM, weekFrom(), v => {
     touched = true;
     S.set('weekFrom', v);
@@ -1986,7 +2012,7 @@ function drawBar() {
     S.set('notebook', !!on);
     render(); applySizes(); placeFocus(); showFocus();
   }));
-  bar.appendChild(g3);
+  if (g3.children.length > 1) bar.appendChild(g3);
   markFilters();
 }
 const markFilters = () => $('filterBtn').classList.toggle('on', shown().length < NOTE_KINDS.length);
@@ -1994,7 +2020,9 @@ function openFilters(on) {
   const bar = $('bar'), btn = $('filterBtn');
   bar.hidden = !on;
   btn.setAttribute('aria-expanded', on ? 'true' : 'false');
-  if (on) bar.style.left = Math.max(0, Math.min(btn.offsetLeft, bar.parentNode.clientWidth - bar.offsetWidth)) + 'px';
+  /* measured at the left edge first, so its width is its own and not what
+     the room right of the button left it */
+  if (on) { bar.style.left = '0px'; bar.style.left = Math.max(0, Math.min(btn.offsetLeft, bar.parentNode.clientWidth - bar.offsetWidth)) + 'px'; }
 }
 $('filterBtn').addEventListener('click', () => openFilters($('bar').hidden));
 document.addEventListener('pointerdown', e => {
