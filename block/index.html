@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.43, 2026-12-01">
+<meta name="mb-version" content="1.0.45, 2026-12-02">
 <title>BLOCK — routine scheduler</title>
 <link rel="icon" href="icon-192.png">
 <!-- No font link. skins.js fetches the face the chosen theme asks for and
@@ -595,8 +595,8 @@ button.moc:hover{border-color:var(--good)}
 #planv.hide{display:none}
 .pl-cal{display:flex;flex-direction:column;min-height:0;min-width:0}
 .pl-col{display:grid;min-height:0;min-width:0}
-.pl-colm{grid-template-rows:var(--pl-m,fit-content(62%)) var(--s-2) minmax(0,1fr)}
-.pl-colr{grid-template-rows:var(--pl-r,52%) var(--s-2) minmax(0,1fr)}
+.pl-colm{grid-template-rows:var(--pl-m,fit-content(62%)) var(--s-3) minmax(0,1fr)}
+.pl-colr{grid-template-rows:var(--pl-r,52%) var(--s-3) minmax(0,1fr)}
 .pl-split{position:relative;background:var(--bg);touch-action:none;z-index:3}
 .pl-split::before{content:"";position:absolute;background:var(--line)}
 .pl-split.v{cursor:col-resize}
@@ -656,11 +656,9 @@ button.moc:hover{border-color:var(--good)}
 .pl-sl em{font-style:normal;font-family:var(--font-display);color:var(--text-2);white-space:nowrap}
 .pl-sl.hide{visibility:hidden}
 .pl-edge{position:absolute;left:0;right:0;bottom:-3px;height:7px;cursor:ns-resize;z-index:3;touch-action:none}
-@media (hover:hover){.pl-edge:hover{background:color-mix(in srgb,var(--acc) 60%,transparent)}}
+/* edges are never drawn (Tom, 2026-12-02: a strip read as an event); only the cursor says one is there */
 .pl-edge.top{top:-3px;bottom:auto}
-.pl-edge.rt{bottom:-9px;height:6px;z-index:4;border-radius:var(--radius-sm)}
-@media (hover:hover){.pl-edge.rt{background:color-mix(in srgb,var(--rc) 35%,transparent)}}
-.pl-edge.on{background:var(--acc)}
+.pl-edge.rt{bottom:-4px;height:6px;z-index:4}
 .pl-qc{position:absolute;left:calc(var(--ql,81%) + var(--qw,19%) * var(--i) / var(--n));width:calc(var(--qw,19%) / var(--n) - 2px);border-radius:var(--radius-md);border:1px solid color-mix(in srgb,var(--q,var(--line)) 45%,var(--line));border-left:3px solid var(--q,var(--text-muted));background:color-mix(in srgb,var(--q,var(--text-muted)) 14%,var(--panel));padding:1px var(--s-2);font-size:var(--f-1);line-height:1.25;z-index:2;cursor:grab;touch-action:none;user-select:none}
 .pl-qc.done{opacity:.55}
 .pl-qc.done span{text-decoration:line-through}
@@ -731,6 +729,53 @@ button.pl-box::after{content:"";position:absolute;inset:-6px}
 .pl-ghost{position:fixed;z-index:9999;pointer-events:none;padding:var(--s-1) var(--s-2);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface-2,var(--panel));box-shadow:0 6px 20px rgba(0,0,0,.5);font-size:var(--f-1);display:flex;gap:var(--s-2)}
 .pl-ghost span{font-family:var(--font-display);color:var(--text-muted)}
 .pl-ghost.ok{border-color:var(--acc)} .pl-ghost.ok span{color:var(--acc)}
+/* PLAN wears the Day's own parts (Tom, 2026-12-02: "make the whole look of
+   everything in block follow its original"): each pane a lane card on the
+   page, gaps not hairlines, headers named like a routine, rows drawn as the
+   bin's chips, boxes ticked like a block's, corners the Day's */
+#planv{--radius-sm:var(--radius-md);padding:var(--s-3);gap:0}
+#planv .pl-split{background:transparent}
+#planv .pl-split::before{opacity:0}
+@media (hover:hover){#planv .pl-split:hover::before{opacity:1}}
+#planv .pl-split.on::before{opacity:1}
+.pl-cal,.pl-pane{border:1px solid var(--line);border-radius:11px;background:linear-gradient(180deg,rgba(19,27,38,.75),rgba(11,16,23,.55))}
+.pl-cal{overflow:hidden}
+.pl-pane{padding:0 0 var(--s-3)}
+.pl-pane>*{margin-left:var(--s-3);margin-right:var(--s-3)}
+.pl-pane>.pl-k{margin:0 0 var(--s-1);padding:var(--s-2) var(--s-3);border-bottom:1px solid var(--line)}
+.pl-k{font-family:var(--f1);font-size:var(--f-2);font-weight:600;letter-spacing:.05em;text-transform:none;color:var(--txt)}
+.pl-k span{font-size:var(--f-1);letter-spacing:.04em;color:var(--dim2)}
+.pl-k2{font-family:var(--f1);font-size:var(--f-1);letter-spacing:.16em;color:var(--dim2)}
+.pl-logh{justify-content:space-between}
+.pl-calh{border-bottom:1px solid var(--line)}
+.pl-ib,.pl-btn{border-radius:7px;background:var(--panel);font-family:var(--f1);letter-spacing:.04em;transition:border-color .12s,background .12s,color .12s}
+.pl-ib{border-color:var(--line)}
+@media (hover:hover){.pl-ib:hover{border-color:var(--line2);background:var(--panel2)}}
+.pl-btn{border-color:var(--acc-d);color:var(--acc)}
+.pl-qr,.pl-chip,.pl-aim,.pl-lsum{border:1px solid var(--line);border-left:3px solid var(--q,var(--text-muted));border-radius:6px;background:var(--panel)}
+.pl-qr{padding-right:var(--s-1);min-height:32px}
+.pl-chip{min-height:28px}
+@media (hover:hover){.pl-qr:hover,.pl-chip:hover{background:var(--panel2);border-color:var(--line2);border-left-color:var(--q,var(--text-muted))}}
+.pl-qr+.pl-qr{margin-top:2px}
+.pl-qn,.pl-cn{font-size:var(--f-1);color:var(--txt)}
+.pl-aim{border-left-color:var(--q);padding:var(--s-1) var(--s-2)}
+.pl-an{font-family:var(--f1);letter-spacing:.04em}
+.pl-lsum{border-left-color:var(--line)}
+.pl-box{width:16px;height:16px;border-radius:5px;border:1.5px solid color-mix(in srgb,var(--q,var(--text-muted)) 55%,var(--border-strong));background:rgba(0,0,0,.28)}
+.pl-qr .pl-box{width:16px;height:16px}
+.pl-br .pl-box{border-color:color-mix(in srgb,var(--bc,var(--text-muted)) 55%,var(--border-strong))}
+.pl-box.on{background:var(--good);border-color:var(--good)}
+.pl-rt{border-radius:var(--radius-md);background:linear-gradient(180deg,rgba(19,27,38,.92),rgba(11,16,23,.85));border-color:color-mix(in srgb,var(--rc) 35%,var(--line))}
+.pl-rtb{background:color-mix(in srgb,var(--rc) 10%,transparent);border-bottom-color:var(--line)}
+.pl-rtb span{color:var(--dim)}
+#planv .pl-hr span{background:transparent}
+.pl-rtb b{font-family:var(--f1);font-size:var(--f-1);font-weight:600;letter-spacing:.05em;text-transform:none}
+.pl-poph b{font-family:var(--f1);letter-spacing:.05em;text-transform:none}
+.pl-br{border:1px solid color-mix(in srgb,var(--bc,var(--text-muted)) 40%,var(--surface-1));border-radius:8px;background:linear-gradient(180deg,color-mix(in srgb,var(--bc,var(--text-muted)) 26%,var(--surface-1)),color-mix(in srgb,var(--bc,var(--text-muted)) 13%,var(--surface-1)))}
+.pl-br+.pl-br{margin-top:var(--s-1)}
+.pl-bt{color:color-mix(in srgb,var(--bc,var(--acc)) 80%,var(--text-1))}
+.pl-sl em{color:color-mix(in srgb,var(--bc) 70%,var(--text-1))}
+.pl-qc{border-radius:8px}
 .fbar{display:flex;align-items:center;gap:var(--s-2);flex-wrap:wrap;padding:var(--s-2) var(--s-3);border-bottom:1px solid var(--line)}
 .fbar .btn{min-height:var(--tap);font-size:var(--f-2)}
 .fbar .fpick{color:var(--acc);border-color:var(--acc-d);font-family:var(--f1)}
@@ -2990,7 +3035,7 @@ function plQuestMenu(x, cx, cy) {
 const PL_SPLIT0 = { c: [1.15, 1, .85], m: 0, r: 0 };
 function plSplit() { const v = Rec.setting('block', 'planSplit'); return Object.assign({}, PL_SPLIT0, v || {}); }
 function plApplySplit(root, sp) {
-  root.style.gridTemplateColumns = sp.c.map(f => 'minmax(0,' + f + 'fr)').join(' var(--s-2) ');
+  root.style.gridTemplateColumns = sp.c.map(f => 'minmax(0,' + f + 'fr)').join(' var(--s-3) ');
   root.style.setProperty('--pl-m', sp.m ? sp.m + 'px' : 'fit-content(62%)');
   root.style.setProperty('--pl-r', sp.r ? sp.r + 'px' : '52%');
 }
@@ -3172,7 +3217,7 @@ function renderPlan() {
   const add = el('button', 'pl-ib', ''); add.dataset.icon = 'add'; add.setAttribute('aria-label', 'Add a quest'); add.dataset.tip = 'Add a quest to ' + esc(plDay(d));
   add.onclick = () => {
     const t = prompt('A quest for ' + plDay(d) + ' (a time at the end sets it, like "Call Dan 3pm")');
-    if (t && t.trim()) { Journal.add(d, 'todo', t.trim(), { due: d }, 'block'); renderPlan(); }
+    if (t && t.trim()) { Journal.add(d, 'todo', t.trim(), { due: d, src: 'block' }, 'block'); renderPlan(); }
   };
   qh.appendChild(add); qp.appendChild(qh);
   qp.appendChild(el('div', 'pl-hint', 'Tick to finish. Drag onto the day to set its time. Its time opens Move and Cancel.'));
@@ -3578,7 +3623,9 @@ function plPop(body, r, d, D, y) {
   if (left + p.offsetWidth > bw - 4) left = Math.max(4, cr.l - p.offsetWidth - 8);
   if (left < 4) left = Math.max(4, bw - p.offsetWidth - 4);
   p.style.left = left + 'px';
-  p.style.top = Math.max(4, Math.min(cr.t, bh - p.offsetHeight - 4)) + 'px';
+  /* in the calendar's own coordinates, so a zoomed, scrolled calendar keeps it on screen */
+  const st = body.scrollTop;
+  p.style.top = (st + Math.max(4, Math.min(cr.t, bh - p.offsetHeight - 4))) + 'px';
 }
 
 /* anything dragged onto the calendar lands at the minute under the pointer;
