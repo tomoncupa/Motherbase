@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.128, 2026-12-02">
+<meta name="mb-version" content="1.0.129, 2026-12-02">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -4099,6 +4099,7 @@ function foodPicker() {
         const e = el('button', 'x', '\u270e');
         e.onclick = ev => { ev.stopPropagation(); foodEditor(f); };
         r.appendChild(e);
+        Mobile.hold(r, ev => foodMenu(f, ev, paint), { skip: 'button' });
         list.appendChild(r);
       });
 
@@ -6001,8 +6002,9 @@ function foodRowTyped(d, x, draft) {
         b.addEventListener('mousedown', e => e.preventDefault());
         b.onclick = fn;
         sug.appendChild(b);
+        return b;
       };
-      fs.forEach(f => item(esc(f.name) + (f.brand ? '<b class="brand">' + esc(f.brand) + '</b>' : ''),
+      fs.forEach(f => Mobile.hold(item(esc(f.name) + (f.brand ? '<b class="brand">' + esc(f.brand) + '</b>' : ''),
         [num(f.base.kcal) != null ? Math.round(num(f.base.kcal)) + ' kcal' : '',
          num(f.base.p) != null ? r1(num(f.base.p)) + 'p' : ''].filter(Boolean).join(' · '),
         () => {
@@ -6010,7 +6012,7 @@ function foodRowTyped(d, x, draft) {
              here goes, so leaving the row does not log it twice */
           r._skip = true; nm.value = ''; hideSug(); foodDraftDrop(d, did);
           amountSheet(f);
-        }));
+        }), ev => foodMenu(f, ev, paintSug)));
       ps.forEach(o => item(esc(o.name) + '<b class="brand oncebadge">' + o.n + '× before</b>',
         [o.kcal != null ? Math.round(o.kcal) + ' kcal' : '', o.p != null ? r1(o.p) + 'p' : ''].filter(Boolean).join(' · '),
         () => { nm.value = o.name; fill(o); hideSug(); box.p.focus(); }));
@@ -6324,6 +6326,24 @@ function foodCommit(d, r, x, did, nm, box) {
   if (sum) sum.replaceWith(foodSumCard(d));
   const h = document.querySelector('#foodlog .fhead h2');
   if (h) h.innerHTML = foodLoggedHead(d);
+}
+
+/* A saved food's own menu, on a hold or right click wherever foods are
+   listed (Tom, 2026-12-02: "I made a new rice entry, now I see 2, let me
+   long hold to delete"). Delete has an Undo; meals already logged keep the
+   numbers they were saved with. */
+function foodMenu(f, e, after) {
+  UI.menu(e ? e.clientX : 0, e ? e.clientY : 0, [
+    { label: 'Edit', note: 'The food itself, everywhere', icon: '✎', fn: () => foodEditor(foods()[f.id] || f) },
+    '-',
+    { label: 'Delete', kind: 'bad', icon: '⌫', fn: () => {
+      const row = Rec.get('food', null, f.id);
+      Rec.del('food', null, f.id); Mobile.haptic('warn');
+      if (after) after();
+      draw();
+      UI.undo('removed <b>' + esc(f.name) + '</b>', () => { if (row) Rec.set('food', null, f.id, row); if (after) after(); draw(); });
+    } },
+  ], { title: f.name });
 }
 
 /* a typed meal, kept: Tom, 2026-10-08, a hold option to save it to the foods */
