@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.38, 2026-12-02">
+<meta name="mb-version" content="1.0.39, 2026-12-03">
 <title>WEALTH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -6896,9 +6896,12 @@ const DL_WANT = [
   { id: 'bank', re: '^enc-\\d+_\\d+\\.pdf$' },                         /* enc-0956533_1796251278176.pdf */
   { id: 'gcash', re: '^Transaction History( ?\\(\\d+\\))?\\.xlsx?$' },   /* Transaction History (1).xlsx */
 ];
+/* Always the TOP page's bridge: a message posted from inside a frame goes
+   to WebView2's frame event, which the program does not listen to, and the
+   answer only ever comes back to the top page. WEALTH opened from the home
+   screen is a frame, and the first build asked from there and heard nothing. */
 const dlHost = () => {
-  if (window.mbDownloads) try { return window.chrome.webview; } catch (e) {}
-  try { if (window.top.mbDownloads) return window.top.chrome.webview; } catch (e) {}
+  try { if (window.top.mbDownloads && window.top.chrome && window.top.chrome.webview) return window.top.chrome.webview; } catch (e) {}
   return null;
 };
 function fromDownloads(btn) {
