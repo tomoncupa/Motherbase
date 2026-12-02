@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.37, 2026-11-16">
+<meta name="mb-version" content="1.0.38, 2026-12-02">
 <title>WEALTH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -5079,6 +5079,12 @@ function drawAccounts(m) {
     imp.type = 'button';
     imp.onclick = () => importSheet();
     ib.appendChild(imp);
+    if (dlHost()) {
+      const dl = el('button', 'btn mb-press mb-tap', 'From Downloads');
+      dl.type = 'button';
+      dl.onclick = () => fromDownloads(dl);
+      ib.appendChild(dl);
+    }
     const withLines = as.filter(a => stmtLines(a.id).length);
     if (withLines.length) {
       const see = el('button', 'btn mb-press mb-tap', 'See statement lines');
@@ -5088,6 +5094,8 @@ function drawAccounts(m) {
       ib.appendChild(see);
     }
     c1.appendChild(ib);
+    if (dlHost()) c1.appendChild(el('div', 'note',
+      'From Downloads reads the newest bank PDF (enc-….pdf) and Transaction History.xlsx there, one after the other. Nothing is saved until you apply each one.'));
     const done = Rec.count('recon');
     /* Per account, so an account nothing was ever read from says 0 out loud
        instead of hiding inside a total. */
@@ -6297,7 +6305,7 @@ function ruleSheet(existing) {
         and which of the numbers in it are his own accounts
      3  the questions, one at a time
      4  apply                                                         */
-function importSheet(dropped) {
+function importSheet(dropped, then) {
   let acct = '', stmt = null, settled = null, plan = null, answers = {};
   let dayFirst = null, lastText = '', lastGrid = null, lastShot = null, source = 'text';
   let dropShots = true;
@@ -6871,7 +6879,66 @@ function importSheet(dropped) {
       } else if (dropped && dropped.length) takeFiles(dropped);
     },
     actions: [{ label: 'CLOSE' }],
+    onClose: then ? () => setTimeout(then, 350) : undefined,
   });
+}
+
+/* ── FROM DOWNLOADS ──
+   Tom, 2026-12-02: "a button that checks my downloads folder for files with
+   names very similar to these, opens them, then processes them." Only in
+   the Motherbase program on the PC, which reads the folder and hands the
+   bytes back (desktop/Downloads.cs); a page anywhere else never draws the
+   button. The newest file of each pattern is read in turn, each in its own
+   READ A STATEMENT, the next opening when the last one closes. Reading a
+   file twice is harmless: its lines are already known by their recon rows.
+   A new bank's file name is one more line here, never a rebuild. */
+const DL_WANT = [
+  { id: 'bank', re: '^enc-\\d+_\\d+\\.pdf$' },                         /* enc-0956533_1796251278176.pdf */
+  { id: 'gcash', re: '^Transaction History( ?\\(\\d+\\))?\\.xlsx?$' },   /* Transaction History (1).xlsx */
+];
+const dlHost = () => {
+  if (window.mbDownloads) try { return window.chrome.webview; } catch (e) {}
+  try { if (window.top.mbDownloads) return window.top.chrome.webview; } catch (e) {}
+  return null;
+};
+function fromDownloads(btn) {
+  const wv = dlHost();
+  if (!wv) { UI.toast('Only the Motherbase program on the PC can read Downloads', { bad: true }); return; }
+  const was = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Looking…'; }
+  const give = () => { if (btn) { btn.disabled = false; btn.innerHTML = was; } };
+  const id = 'dl' + Date.now();
+  let done = false;
+  const hear = e => {
+    const m = e.data;
+    if (!m || m.mb !== 'downloads' || m.id !== id) return;
+    done = true;
+    try { wv.removeEventListener('message', hear); } catch (x) {}
+    give();
+    if (m.err) { UI.toast('Could not read Downloads: ' + esc(m.err), { bad: true, ms: 8000 }); return; }
+    const fs = (m.files || []).map(f => {
+      const bin = atob(f.b64), u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      return new File([u], f.name, { lastModified: f.t,
+        type: /\.pdf$/i.test(f.name) ? 'application/pdf' : 'application/octet-stream' });
+    });
+    if (!fs.length) { UI.toast('No bank statement or Transaction History in Downloads', { bad: true, ms: 6000 }); return; }
+    const ago = t => {
+      const d = Math.round((Date.now() - t) / 86400000);
+      return d < 1 ? 'today' : d === 1 ? 'yesterday' : d + ' days old';
+    };
+    UI.toast('Reading ' + fs.map(f => '<b>' + esc(f.name) + '</b> (' + ago(f.lastModified) + ')').join(', then '), { ms: 6000 });
+    const next = i => { if (i < fs.length) importSheet([fs[i]], i + 1 < fs.length ? () => next(i + 1) : null); };
+    next(0);
+  };
+  wv.addEventListener('message', hear);
+  wv.postMessage(JSON.stringify({ mb: 'downloads', op: 'find', id: id, want: DL_WANT.map(w => ({ id: w.id, re: w.re, n: 1 })) }));
+  setTimeout(() => {
+    if (done) return;
+    try { wv.removeEventListener('message', hear); } catch (x) {}
+    give();
+    UI.toast('Downloads did not answer. Close and reopen the Motherbase program', { bad: true, ms: 8000 });
+  }, 15000);
 }
 
 /* Tom, 2026-09-23: "Can it be a simple drag and drop?" A statement or
@@ -7749,6 +7816,7 @@ document.getElementById('fab').onclick = () => {
     { label: 'Spending', note: 'something you bought', fn: () => newSpendSheet() },
     { label: 'A statement', note: 'the PDF or spreadsheet from GCash or the bank', fn: () => importSheet('statement') },
     { label: 'Screenshots', note: 'what the statement does not have yet', fn: () => importSheet('shots') },
+    dlHost() ? { label: 'From Downloads', note: 'the newest bank PDF and Transaction History', fn: () => fromDownloads() } : null,
     { label: 'Count an account', note: 'say what is actually in it', fn: () => {
       const a = accts()[0];
       if (!a) return acctSheet();
@@ -7773,6 +7841,7 @@ document.getElementById('fab').onclick = () => {
   if (TAB === 'accounts') return menu(at, [
     { label: 'A statement', note: 'the PDF or spreadsheet from GCash or the bank', fn: () => importSheet('statement') },
     { label: 'Screenshots', note: 'what the statement does not have yet', fn: () => importSheet('shots') },
+    dlHost() ? { label: 'From Downloads', note: 'the newest bank PDF and Transaction History', fn: () => fromDownloads() } : null,
     { label: 'An account', fn: () => acctSheet() },
     { label: 'A category', fn: () => catSheet() },
     { label: 'A sorting rule', fn: () => ruleSheet() },
