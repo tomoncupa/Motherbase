@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.101, 2026-12-02">
+<meta name="mb-version" content="1.0.102, 2026-12-02">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -1092,11 +1092,33 @@ TRAIN.toKg = function (v, unit) {
    the whole app, which is what totals across exercises use. Not `unit`: the
    importer has written 'kg' there on every FitNotes exercise, from a 0 that
    means "the default". */
+/* With no `wu` chosen, an exercise reads in the unit its LAST weighed set
+   was typed in (1.0.102, Tom 2026-12-02: "Give movements the ability to show
+   up as their native/ last set units so we can avoid awkward 5.7s"): 12.5 lb
+   dumbbells read 12.5 lbs, not 5.7 kgs, in a kilogram app. A new set is saved
+   in this unit, so it holds until he types in the other one or picks one in
+   Edit Exercise. Only an exercise with no weighed set falls to the app's. */
 TRAIN.unit = function (ex) {
   if (ex && typeof ex === 'object' && ex.ex && !ex.name) ex = ex.ex;   /* a set */
-  if (typeof ex === 'string') ex = TRAIN.exercises()[ex];
+  var id = typeof ex === 'string' ? ex : null;
+  if (id) ex = TRAIN.exercises()[id];
   if (ex && (ex.wu === 'kg' || ex.wu === 'lb')) return ex.wu;
-  return Rec.setting(APP.id, 'unit') || 'lb';
+  if (ex && !id) {
+    var all = TRAIN.exercises();
+    for (var k in all) if (all[k] === ex) { id = k; break; }
+  }
+  return (id && TRAIN.lastUnit(id)) || Rec.setting(APP.id, 'unit') || 'lb';
+};
+/* The unit the exercise's latest set with a weight was typed in, or null.
+   Held on the index, so it is worked out once per store change. */
+TRAIN.lastUnit = function (exId) {
+  var idx = TRAIN.idx, lu = idx.lu || (idx.lu = {});
+  if (exId in lu) return lu[exId];
+  var h = idx.byEx[exId] || [], u = null;
+  for (var i = h.length - 1; i >= 0 && !u; i--) {
+    if ((h[i].u === 'kg' || h[i].u === 'lb') && +h[i].kg) u = h[i].u;
+  }
+  return (lu[exId] = u);
 };
 
 /* One decimal always, the way FitNotes prints it: 4.0 kgs, 12.5 kgs. A set
@@ -4315,9 +4337,10 @@ TRAIN.exerciseDialog = function (exId, prefill) {
       /* Its own unit, or the app's. Every set is kept in kilograms, so
          changing this only changes how they read and what a typed number
          means from here on. */
-      var appU = Rec.setting(APP.id, 'unit') || 'lb';
-      b.appendChild(UI.row('Weight unit', 'Default follows Settings, now ' + appU.toUpperCase(),
-        UI.segmented([{ id: '', name: 'DEFAULT' }, { id: 'lb', name: 'LBS' }, { id: 'kg', name: 'KGS' }],
+      var appU = Rec.setting(APP.id, 'unit') || 'lb', lastU = exId ? TRAIN.lastUnit(exId) : null;
+      b.appendChild(UI.row('Weight unit', lastU ? 'Last set reads in the unit it was typed in, now ' + lastU.toUpperCase()
+          : 'Last set uses Settings until a set is logged, now ' + appU.toUpperCase(),
+        UI.segmented([{ id: '', name: 'LAST SET' }, { id: 'lb', name: 'LBS' }, { id: 'kg', name: 'KGS' }],
           wu, function (v) { wu = v; })));
 
       inc = UI.field('decimal', {
