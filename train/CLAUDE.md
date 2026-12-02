@@ -125,7 +125,10 @@ every TRAIN type to COACH's (`set`→`cset`, `exercise`→`cex` and the rest) wi
 ## Weight, distance and time
 
 Every set stores the true value; display converts. **An exercise reads in its
-own unit** (`TRAIN.unit(ex)`), else the app's; a total across exercises stays
+own unit** (`TRAIN.unit(ex)`): the one picked in Edit Exercise (`wu`), else
+the unit its latest weighed set was typed in (`TRAIN.lastUnit`, 1.0.102, Tom
+2026-12-02: "native/ last set units so we can avoid awkward 5.7s"), else the
+app's; a new set saves in it, so it holds. A total across exercises stays
 in the app's unit. One decimal, unit plural (`4.0 kgs`); a length truncates;
 rounding is display only, never written back. A bare number in a time field
 is seconds; FitNotes distance is read as metres (unverified).
