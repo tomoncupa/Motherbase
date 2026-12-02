@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.100, 2026-12-01">
+<meta name="mb-version" content="1.0.101, 2026-12-02">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -132,9 +132,12 @@ body{
 /* ── the top bar ──
    FitNotes: drawer, title, then calendar, add and overflow. Icons are drawn
    here as SVG; nothing is lifted from the app. */
+/* The bar starts right under the phone's status bar: the notch inset or a
+   small gap, never both (1.0.101, Tom 2026-12-02: "reduce the black space
+   at the top a bit more"). Until then it was the inset plus --s-2. */
 header{
   flex:0 0 auto;display:flex;align-items:center;
-  padding:calc(var(--s-2) + var(--safe-t)) var(--s-2) var(--s-2);
+  padding:max(var(--s-2), var(--safe-t)) var(--s-2) var(--s-1);
   background:var(--surface-1);box-shadow:var(--e-1),var(--rim);
 }
 .logo{font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-4);
@@ -178,7 +181,7 @@ header{
 .datebar{border-bottom:calc(var(--border-width) * 2) solid var(--accent)}
 
 main{flex:1;min-height:0;display:flex;flex-direction:column;
-  padding:var(--s-3) var(--s-3) calc(var(--s-5) + var(--safe-b))}
+  padding:var(--s-2) var(--s-3) calc(var(--s-5) + var(--safe-b))}
 .wrap{max-width:calc(var(--s-10) * 5);margin:0 auto;width:100%;flex:1;
   display:flex;flex-direction:column;gap:var(--s-3)}
 
@@ -742,6 +745,8 @@ main.mb-scroll:has(> #main.mv-r),main.mb-scroll:has(> #main.mv-l){overflow-x:hid
 .setup .ico{margin-left:auto}
 .trackbox > .suline{margin-top:var(--s-3)}
 .sulist .ico{color:var(--text-muted)}
+/* last time and the coach, at the top of a set's comment box (1.0.101) */
+.ctxlines{margin-bottom:var(--s-3)}
 
 /* ── the card: a session, a week or a profile, made to be shared ──
    One shape for all three, drawn from tokens only, so the picture is in the
@@ -4487,49 +4492,9 @@ function drawTrack(m) {
      load. */
   var vs = TRAIN.vsFor(date, exId, TRAIN.compareCtx(date));
   var then = vs ? workOn(vs.date, exId) : [];
-  /* Last time and the coach's line sit under SAVE since 1.0.88 (Tom,
-     2026-11-16: "Move the faded last time numbers below save"); built here,
-     placed after the setup line. */
-  var below = [];
-  if (then.length) {
-    var vsName = (Rec.get('session', vs.date, '') || {}).name;
-    /* A faded line under SAVE (above the steppers until 1.0.88), not a card: FitNotes has
-       nothing here, so this has to cost as little room as a line can. Tom,
-       2026-09-22: "small, faded, and unintrusive, maintain the fitnotes
-       layout". One line, cut off with an ellipsis rather than wrapping. */
-    /* Each set is a press (Tom, 2026-11-09: "if I click last sessions
-       numbers let them show up as ghosts on the left"): its numbers load
-       into the steppers as ghosts, the way a suggestion's do, and nothing
-       is saved until SAVE. Drawn as the same words, a dotted line under
-       each so it reads as pressable, and mb-tap catches 44 x 44. */
-    var card = UI.el('div', 'lastline');
-    card.innerHTML = '<div class="lasttime">' + (vsName ? UI.esc(vsName) + ' · ' : '') +
-      UI.esc(dayY(vs.date, date)) + ' · ' +
-      then.map(function (s, i) {
-        return '<button type="button" class="lastset mb-press mb-tap" data-i="' + i + '" aria-label="Load set ' + (i + 1) + ' from last time">' +
-          lastBit(s, f) + (s.split ? ' (' + UI.esc(s.split.text) + (TRAIN.sr(s) !== s.r ? ', counts as ' + TRAIN.showReps(TRAIN.sr(s)) : '') + ')' : '') +
-          '</button>';
-      }).join(', ') + '</div>';
-    card.querySelectorAll('.lastset').forEach(function (bt) {
-      bt.onclick = function () {
-        var s = then[+bt.dataset.i];
-        if (!s) return;
-        Mobile.feedback('select');
-        TRAIN.sel = null;
-        loadDraft(s, true);
-        draw();
-      };
-    });
-    below.push(card);
-  }
-  /* The coach's target, when this was started from a routine a coach sent:
-     the same faded line, under last time. Stated, never checked against. */
-  var coachSays = TRAIN.planFor(date, exId);
-  if (coachSays) {
-    var pl = UI.el('div', 'lastline');
-    pl.innerHTML = '<div class="lasttime">Coach · ' + UI.esc(coachSays) + '</div>';
-    below.push(pl);
-  }
+  /* Last time and the coach's line left TRACK in 1.0.101 (Tom, 2026-12-02:
+     "So much clutter, hide these behind set comments"): they are at the
+     top of every set's comment box now (contextLines). */
   /* Setup lives in each set's comment box now, the way FitNotes keeps
      everything that is not a number. Tom, 2026-09-22: "put our extra input
      features in the comments part of fitnotes because train feels
@@ -4594,7 +4559,6 @@ function drawTrack(m) {
      options in the main view its too clutter"). It still carries to the
      next SAVE as it did; More, Setup shows and changes it (setupDialog with
      draft), and each set row still says what changed. */
-  below.forEach(function (el) { pad.appendChild(el); });
   m.appendChild(pad);
 
   if (mine.length) {
@@ -4999,12 +4963,57 @@ function setMenu(s, date, e) {
   ], 'SET');
 }
 
+/* What a set is measured against and what the coach asked for: under SAVE
+   on TRACK from 1.0.88 to 1.0.100, in the comment box since 1.0.101 (Tom,
+   2026-12-02: "So much clutter, hide these behind set comments"). Last
+   time's sets are each a press that loads it into the steppers as ghosts
+   (Tom, 2026-11-09), closing the box; nothing is saved. Null with neither. */
+function contextLines(exId, date, close) {
+  var f = TRAIN.fieldsOf(exId);
+  var vs = TRAIN.vsFor(date, exId, TRAIN.compareCtx(date));
+  var then = vs ? workOn(vs.date, exId) : [];
+  var coachSays = TRAIN.planFor(date, exId);
+  if (!then.length && !coachSays) return null;
+  var box = UI.el('div', 'ctxlines');
+  if (then.length) {
+    var vsName = (Rec.get('session', vs.date, '') || {}).name;
+    var card = UI.el('div', 'lastline');
+    card.innerHTML = '<div class="lasttime">' + (vsName ? UI.esc(vsName) + ' · ' : '') +
+      UI.esc(dayY(vs.date, date)) + ' · ' +
+      then.map(function (s, i) {
+        return '<button type="button" class="lastset mb-press mb-tap" data-i="' + i + '" aria-label="Load set ' + (i + 1) + ' from last time">' +
+          lastBit(s, f) + (s.split ? ' (' + UI.esc(s.split.text) + (TRAIN.sr(s) !== s.r ? ', counts as ' + TRAIN.showReps(TRAIN.sr(s)) : '') + ')' : '') +
+          '</button>';
+      }).join(', ') + '</div>';
+    card.querySelectorAll('.lastset').forEach(function (bt) {
+      bt.onclick = function () {
+        var s = then[+bt.dataset.i];
+        if (!s) return;
+        Mobile.feedback('select');
+        if (close) close();
+        TRAIN.sel = null;
+        loadDraft(s, true);
+        draw();
+      };
+    });
+    box.appendChild(card);
+  }
+  if (coachSays) {
+    var pl = UI.el('div', 'lastline');
+    pl.innerHTML = '<div class="lasttime">Coach · ' + UI.esc(coachSays) + '</div>';
+    box.appendChild(pl);
+  }
+  return box;
+}
+
 /* FitNotes shows a comment in a small box with Edit and Done. Same shape. */
 function commentDialog(s, date, ghost) {
   var noteEl = null, warmSet = false;
   UI.dialog({
     title: 'COMMENT', width: 420,
     body: function (b, h) {
+      var ctx = contextLines(s.ex, date, function () { h.close(); });
+      if (ctx) b.appendChild(ctx);
       /* last session's comment as the placeholder: faded, never saved */
       var i = noteEl = UI.field('note', { value: s.note || '', placeholder: ghost ? 'Last time: ' + ghost : 'Comment Text ...' });
       b.appendChild(i);
