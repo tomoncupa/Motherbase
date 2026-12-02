@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.122, 2026-11-24">
+<meta name="mb-version" content="1.0.123, 2026-12-02">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -984,26 +984,31 @@ html.deskhost header { padding-right: var(--s-7); }
    Tom, 2026-11-09, picked A of two mockups: the line shared its row with the
    write buttons, the readings, Track and the clock and got about 25px. Now
    three rows: the box; the icons and readings with the status check at the
-   end; the last line with Track and the clock at the end. */
+   end; the last line with Track and the clock at the end.
+   Tom, 2026-12-02, with a mockup: two rows. The box, then the last line
+   with Track and the clock; the icons, readings and check button went. */
 .deskrow {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center; column-gap: var(--s-3);
-  padding-right: calc(var(--tap) - var(--s-2));
+  display: flex; flex-direction: column; min-width: 0;
 }
-.deskrow > .deskdoing { grid-column: 1 / -1; grid-row: 1; min-width: 0; }
-.deskrow > .deskfoot { grid-column: 1; grid-row: 2; align-self: center; margin-top: var(--s-1); }
-.deskrow > .deskfab { grid-column: 3; grid-row: 2; justify-self: end; margin-top: var(--s-1); }
-.deskrow > .deskopen, .deskrow > .deskempty { grid-column: 1; grid-row: 3; align-self: start; margin-top: var(--s-1); }
-.deskrow > .deskplay { grid-column: 2; grid-row: 3; }
-.deskrow > .desktime { grid-column: 3; grid-row: 3; justify-self: end; }
-/* hung from the top of the row with the icons' band, so a wrapping line
-   keeps them beside its first line. Track is drawn 44 and reaches up under
-   the box, which keeps its own pixels (z-index below). */
-.deskrow > .deskplay, .deskrow > .desktime {
-  align-self: start; margin-top: var(--s-1);
+/* the box keeps room on its right for the chevron; the row under it runs
+   the whole width, the clock ending under the chevron as in his mockup */
+body.deskmini .deskrow > .deskdoing { width: auto; margin-right: calc(var(--tap) - var(--s-2)); }
+.desk2 {
+  display: flex; align-items: flex-start; gap: var(--s-3); min-width: 0;
+  margin-top: var(--s-1);
 }
-.deskrow > .deskplay { margin-top: calc(var(--s-1) + (var(--s-5) - var(--tap)) / 2); }
-.deskrow > .desktime { height: var(--s-5); display: flex; align-items: center; }
+.desk2 > .deskopen, .desk2 > .deskempty { flex: 1; min-width: 0; }
+/* Track hangs from the top of the line's band, so a wrapping line keeps it
+   beside its first line; drawn as wide as its band, pressed at 44. */
+.desk2 > .deskplay { margin-top: calc((var(--s-5) - var(--tap)) / 2); }
+.desk2 > .desktime { height: var(--s-5); display: flex; align-items: center; }
+/* the status check button, only while a check waits: drawn in the line's
+   band so the strip does not grow, pressed at 44 */
+.desk2 > .deskfab { width: var(--s-5); height: var(--s-5); }
+.desk2 > .deskfab::after {
+  content: ''; position: absolute;
+  inset: calc((var(--s-5) - var(--tap)) / 2 - var(--border-width));
+}
 /* Tom, 2026-10-19: "add a play button beside the widget box; Enter only
    writes the line." Play writes the line and times it; with the box empty
    and a line running it is Stop. The same 44 the status check button is,
@@ -1025,8 +1030,8 @@ html.deskhost header { padding-right: var(--s-7); }
 .desktime .dg { display: inline-block; width: 1ch; text-align: center; }
 /* Track drawn as wide as its icon's band so the line beside it gets the room;
    still pressed at 44, its target reaching into the gaps either side. */
-.deskrow > .deskplay { width: var(--s-5); position: relative; }
-.deskrow > .deskplay::after {
+.desk2 > .deskplay { width: var(--s-5); position: relative; }
+.desk2 > .deskplay::after {
   content: ''; position: absolute; top: 0; bottom: 0;
   left: calc((var(--s-5) - var(--tap)) / 2); right: calc((var(--s-5) - var(--tap)) / 2);
 }
@@ -1045,14 +1050,14 @@ html.deskhost header { padding-right: var(--s-7); }
   flex: 1; min-width: 0; height: var(--s-5); overflow: hidden;
   display: block; white-space: nowrap; line-height: var(--s-5);
   overflow-wrap: break-word;
-  font-size: var(--f-1); color: var(--text-2);
+  font-size: var(--f-1); color: var(--text-1);
 }
 .deskopen {
   display: flex; align-items: flex-start; gap: var(--s-1); flex: 1; min-width: 0;
   text-align: left; padding: 0; background: none; border: 0;
   color: inherit; font: inherit; cursor: pointer;
 }
-.deskopen:hover .deskline { color: var(--text-1); }
+.deskopen:hover .deskline { color: var(--accent); }
 /* The journal's entry mark is a "·" character, a couple of pixels at this
    size. Drawn as a real dot here so it weighs the same as the todo box. */
 .deskmark .nm-ch, .deskbtn .nm-ch {
@@ -9889,8 +9894,8 @@ function deskBar() {
   const flowId = deskFlowId();
   if (deskFlowOpen && flowId) return deskFlowPick(bar, flowId);
 
-  /* One strip: the box and the icons under it on the left, the time, then the
-     status check. See `.deskrow` for the why. */
+  /* Two rows: the box, then the last line with Track and the clock.
+     See `.deskrow` and `.desk2` for the why. */
   const row = el('div', 'deskrow');
   bar.appendChild(row);
 
@@ -9969,66 +9974,40 @@ function deskBar() {
     deskBar();
   };
   doing.addEventListener('input', paintPlay);
-  row.appendChild(play);
   paintPlay();
   if (hadFocus) setTimeout(() => { doing.focus(); doing.setSelectionRange(doing.value.length, doing.value.length); }, 0);
 
-  /* Under the box: the two ways of writing a line, today's readings, then the
-     line he is on. */
-  const foot = el('div', 'deskfoot');
-  const pair = el('div', 'deskpair');
-  NOTE_KINDS.filter(k => k.id === 'todo' || k.id === 'entry').forEach(k => {
-    const b = el('button', 'deskbtn mb-tap', noteSvg(k.id));
-    b.setAttribute('aria-label', k.label);
-    b.title = k.label;
-    b.onclick = () => { S.set('desk.kind', k.id); deskWrite({ kind: k.id, text: '' }); };
-    pair.appendChild(b);
-  });
-  foot.appendChild(pair);
-
-  /* Today's readings, and only once there are some. An icon and a number
-     rather than MOOD 4, because the face and the bolt already say it. */
-  const chips = el('div', 'deskchips');
-  [['mood', 'mood'], ['energy', 'energy']].forEach(pr => {
-    const f = quickField(pr[0]);
-    if (!f) return;
-    const v = deskShow(f);
-    if (v == null) return;
-    const c = el('div', 'deskchip');
-    c.innerHTML = '<span data-icon="' + pr[1] + '" data-icon-size="14" aria-hidden="true"></span><b>' + esc(v) + '</b>';
-    c.title = String(f.label || f.id);
-    chips.appendChild(c);
-  });
-  if (chips.children.length) foot.appendChild(chips);
+  /* Tom, 2026-12-02, with a mockup: "Change the widget to be closer to the
+     bottom mockup". Two rows: the box, then the last line with Track and the
+     clock at its end. The write buttons, the readings and the status check
+     button are off the strip; the chevron opens the whole app, which has
+     them all. Two things still join the row when they apply: the flow chip
+     with a flow set up, and the status check button while a check waits
+     behind the red dot, since it is the only way to answer that here. */
+  const line2 = el('div', 'desk2');
+  line2.appendChild(lastEl);
   if (flowId) {
     const h = Flow.here(flowId), fk = h && h.box ? h.box : h && h.free ? { name: h.free.free, kind: '' } : h && h.start;
     if (fk) {
       const fc = el('button', 'deskflow mb-tap', '<i style="--k:var(' + ((Flow.KINDS[fk.kind] || {}).token || '--border') + ')"></i><span class="fn">' + (h.box || h.free ? esc(fk.name) : 'Start ' + esc(fk.name)) + '</span>');
       fc.title = (h.box ? 'At ' + fk.name + ' in your flow. ' : '') + 'Pick what comes next';
       fc.onclick = () => { deskFlowOpen = true; deskBar(); };
-      foot.appendChild(fc);
+      line2.appendChild(fc);
     }
   }
-
-  const time = el('div', 'desktime');
-  row.appendChild(time);
-  deskClock();
-  row.appendChild(foot);
-  row.appendChild(lastEl);
-
-  /* last, in the far corner, where the hand goes for it */
-  const fab = el('button', 'deskfab');
-  fab.setAttribute('data-icon', 'mood');
-  fab.setAttribute('data-icon-size', '22');
-  fab.setAttribute('aria-label', 'Status check');
-  fab.title = 'Status check';
-  fab.onclick = () => deskDot ? deskDotOpen() : deskManual();
   if (deskDot) {
-    fab.classList.add('due');
+    const fab = el('button', 'deskfab due');
+    fab.setAttribute('data-icon', 'mood');
+    fab.setAttribute('data-icon-size', '18');
     fab.setAttribute('aria-label', 'A status check is waiting');
     fab.title = 'A status check is waiting';
+    fab.onclick = () => deskDotOpen();
+    line2.appendChild(fab);
   }
-  row.appendChild(fab);
+  line2.appendChild(play);
+  line2.appendChild(el('div', 'desktime'));
+  row.appendChild(line2);
+  deskClock();
 
   /* ── what is left for an S ──
      Tom, 2026-11-04: "for desktop only, a consistent always on top overlay
