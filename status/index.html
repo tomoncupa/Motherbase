@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.127, 2026-12-02">
+<meta name="mb-version" content="1.0.128, 2026-12-02">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -342,8 +342,12 @@ button.islehero{background:none;border:0;padding:0;margin:0;color:inherit;
 
 /* ── the Logged table on Food (2026-10-08): Name, then four numbers ── */
 .fgrid{display:flex;flex-direction:column;gap:var(--s-1)}
-.logrow{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,var(--tap)) var(--s-6);
-  gap:var(--s-1);align-items:start}
+/* Tom, 2026-12-02, his mockup: more room for the name. The four number
+   columns sit side by side with no gap, each a little under a tap wide; a
+   box in one is still a full tap wide, reaching half a gap into each side. */
+.logrow{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,calc(var(--tap) - var(--s-1))) var(--s-6);
+  gap:var(--s-1) 0;align-items:start}
+.logrow > .fnm{padding-right:var(--s-1)}
 .logrow.fhead{align-items:end;color:var(--text-muted);font-size:var(--f-1)}
 .logrow .fh{text-align:center;white-space:nowrap}
 .logrow.fhead h2{margin:0;white-space:nowrap;padding-left:var(--s-2)}
@@ -357,9 +361,11 @@ button.islehero{background:none;border:0;padding:0;margin:0;color:inherit;
 .logrow.guess .fsub .gs{color:var(--guess)}
 /* the grey line runs the whole row, one line, so the time and how much
    are not cut at the name's width (2026-12-02) */
-.logrow .fsub{grid-row:2;grid-column:1 / -1;display:block;min-width:0;color:var(--text-muted);font-size:var(--f-1);
+.logrow .fsub{grid-row:2;grid-column:1 / 5;display:block;min-width:0;color:var(--text-muted);font-size:var(--f-1);
   padding:0 var(--s-2);margin-top:calc(var(--s-3) * -1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .logrow .fsub .gs{color:var(--guess)}
+.logrow .ftime{grid-row:2;grid-column:5 / -1;justify-self:end;color:var(--text-muted);font-size:var(--f-1);
+  white-space:nowrap;margin-top:calc(var(--s-3) * -1)}
 .logrow.fblank input[type=text]:not(:focus),.logrow.fblank .fname:not(:focus){border-color:transparent;border-bottom-color:var(--border);
   background:transparent;border-radius:0}
 .logrow.fblank .fend{height:var(--tap);border-bottom:1px solid var(--border)}
@@ -372,7 +378,8 @@ button.islehero{background:none;border:0;padding:0;margin:0;color:inherit;
 .logrow .fnm small{display:block;color:var(--text-muted);font-size:var(--f-1);white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;padding:var(--s-1) var(--s-2) 0}
 .logrow input[type=text]{height:var(--tap);padding:0 var(--s-2);font-size:var(--f-2)}
-.logrow input.fnum[type=text]{padding:0 var(--s-1);text-align:center;font-family:var(--font-mono)}
+.logrow input.fnum[type=text]{padding:0 var(--s-1);text-align:center;font-family:var(--font-mono);
+  width:calc(100% + var(--s-1));margin-left:calc(var(--s-1) / -2)}
 .logrow .fnum.lock{display:flex;align-items:center;justify-content:center;height:var(--tap);
   font-family:var(--font-mono);font-size:var(--f-2);color:var(--text-2)}
 .logrow.tap{cursor:pointer}
@@ -5807,27 +5814,27 @@ const lockedMeal = x => !!(x.fid || x.src === 'kitchen');
 const foodFig = (k, v) => k === 'kcal' ? String(Math.round(v)) : String(r1(v));
 
 /* the grey line under a meal's name: when, and for a saved food how much */
-function mealMarks(x) {
-  /* when it was eaten: Tom, 2026-09-18, "Food entry should have a time stamp" */
+/* The time a meal was eaten, at the right end of its grey line (Tom,
+   2026-12-02, his mockup: the time under the row's end, the amount under
+   the name). Tom, 2026-09-18: "Food entry should have a time stamp". */
+function mealWhen(x) {
   const when = x.at || (x.t ? Journal.hhmm(x.t) : '');
-  const bits = [when ? clockLabel(when) : ''];
-  if (x.src === 'journal') bits.push('journal');
+  return when ? clockLabel(when) : '';
+}
+/* how much, in his words: "1 Bottle", "x grams", "100 grams" */
+const gramWords = g => g ? (g.v >= 100 ? Math.round(g.v) : r1(g.v)) + (g.u === 'ml' ? ' ml' : ' grams') : '';
+
+/* the grey line under a meal's name: how much, then anything else to know */
+function mealMarks(x) {
+  const bits = [];
   if (lockedMeal(x)) {
-    /* A meal logged before serveLabel existed carries the right `mult` and a
-       label that forgot it. The number on the row is the record, so the count
-       is read back off it rather than trusted from the words.
-       Tom, 2026-09-18: "1 Serving bug still persists". A row whose amount was
-       edited kept its old words, and "1 serving" starts with a digit so the
-       rule below trusted it. The count is worked out from the food's own
-       serving sizes wherever the words name one of them. */
-    /* How much, said once. Tom, 2026-12-02: "Something like cobra doesn't
-       need grams", "Remove the word serving its redundant, why would I want
-       to see the same number twice", "I only need to see 200g not .2x". So:
-       a meal logged by weight, or a part of a serving, says its grams; a
-       whole number of the label serving says nothing for one and "2×" for
-       two; a serving of his own (Pack, Scoop) keeps its name when whole.
-       The count is read off `mult`, never trusted from old words (Tom,
-       2026-09-18, "1 Serving bug still persists"). */
+    /* How much, said once. Tom, 2026-12-02: "Remove the word serving its
+       redundant", "I only need to see 200g not .2x", and in his mockup "1
+       Bottle", "100 grams". A meal logged by weight, to hit, or a part of a
+       serving says its grams; a whole number of servings says how many, in
+       the food's own unit where it has one (1 bottle) or of his own serving
+       (2 Scoop). The count is read off `mult`, never trusted from old words
+       (Tom, 2026-09-18, "1 Serving bug still persists"). */
     const mult = num(x.mult, 1) || 1;
     const said = String(x.serve || '');
     const g = mealGrams(x);
@@ -5836,23 +5843,33 @@ function mealMarks(x) {
     const bare = said.replace(/^[\d.]+\s*×\s*/, '');
     const own = meal1Serve(x) || (fdm && fdm.base ? foodServes(fdm).find(s => s.label === bare) : null) || null;
     const mine = own && !/^1 serving\b/.test(own.label) && !/^100 (g|ml)$/.test(own.label);
+    const unit = String(x.unit || '').trim();
+    const perUnit = unit && !/^(g|ml|serving|servings)$/i.test(unit);
     if (/^[\d.]+ ?(g|ml)$/i.test(said) || /^to (target|hit)\b/.test(said)) {
-      bits.push(g ? gramText(g) : esc(said));
+      bits.push(g ? gramWords(g) : esc(said));
     } else if (mine && whole(mult / (num(own.mult, 1) || 1))) {
-      bits.push(esc(serveLabel(own, mult)));
+      bits.push(Math.round(mult / (num(own.mult, 1) || 1)) + ' ' + esc(own.label));
     } else if (!mine && whole(mult)) {
-      if (Math.round(mult) > 1) bits.push(Math.round(mult) + '×');
+      const n = Math.round(mult * (perUnit ? (num(fdm && fdm.base && fdm.base.amt, 1) || 1) : 1));
+      bits.push(n + ' ' + (perUnit ? esc(unit) : n === 1 ? 'serving' : 'servings'));
     } else if (g) {
-      bits.push(gramText(g));
+      bits.push(gramWords(g));
     } else if (x.amt != null) {
-      bits.push(r1(x.amt) + ' ' + esc(x.unit || ''));
+      bits.push(r1(x.amt) + ' ' + esc(unit));
     }
   }
+  if (x.src === 'journal') bits.push('journal');
   if (x.gs === 'wait') bits.push('<span class="gs">' + (x.shot ? 'guessing from the photo' : 'guessing') + '</span>');
   else if (x.gs === 'claude') bits.push('<span class="gs">guess ' + Math.round(num(x.lo, 0)) + ' to ' + Math.round(num(x.hi, 0)) + ' kcal' + (x.gserve ? ', ' + esc(x.gserve) : '') + '</span>');
   else if (errTag(x.err)) bits.push(errTag(x.err));
   if (x.acct) bits.push(esc(x.acct));
   return bits.filter(Boolean).join(' · ');
+}
+/* the grey line's two ends, under a meal row */
+function mealLine(r, x) {
+  const s = mealMarks(x), w = mealWhen(x);
+  if (s) r.appendChild(el('small', 'fsub', s));
+  if (w) r.appendChild(el('small', 'ftime', esc(w)));
 }
 
 function foodGrid(d, list) {
@@ -5881,7 +5898,7 @@ function foodGrid(d, list) {
 
 function foodLoggedHead(d) {
   const price = dayTotals(d).price;
-  return 'Logged' + (price > 0 ? '<span class="sub">' + esc(money(price)) + '</span>' : '');
+  return 'Item' + (price > 0 ? '<span class="sub">' + esc(money(price)) + '</span>' : '');
 }
 
 /* A meal's name box: one line, as it always was (Tom, 2026-12-02: "don't
@@ -5928,7 +5945,7 @@ function foodRowTyped(d, x, draft) {
   nm.setAttribute('autocapitalize', 'sentences');
   if (!x && !draft) nm.placeholder = '+ add food';
   cell.appendChild(nm);
-  if (x) { const s = mealMarks(x); if (s) r.appendChild(el('small', 'fsub', s)); }
+  if (x) mealLine(r, x);
   r.appendChild(cell);
 
   const box = {};
@@ -6050,8 +6067,7 @@ function foodRowLocked(d, x) {
   const cell = el('div', 'fnm');
   const nm = foodNameBox(x.name);
   cell.appendChild(nm);
-  const s = mealMarks(x);
-  if (s) r.appendChild(el('small', 'fsub', s));
+  mealLine(r, x);
   r.appendChild(cell);
   FOODCOLS.forEach(k => {
     const v = num(x[k[0]]);
