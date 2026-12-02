@@ -76,6 +76,14 @@ the page tells it what to be through a proper message channel.
 Closing the window quits the program, so it can never sit hidden and switched
 off.
 
+## Reading Downloads, for WEALTH
+
+`Downloads.cs` lets a suite page in the Main Menu ask for the newest files in
+Downloads whose names match a pattern it sends, and gets their bytes back.
+Top level of Downloads only, statement kinds of file only (pdf, xlsx, xls,
+csv, tsv, txt), 25 MB at most, five per pattern at most, suite pages only.
+Tom's copy only, like Claude. WEALTH's From Downloads uses it.
+
 ## The Main Menu's title bar
 
 The Main Menu keeps Windows' own title bar, because that is what drags, snaps,

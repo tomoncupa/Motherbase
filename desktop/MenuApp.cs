@@ -173,6 +173,9 @@ class Menu : Form
             claude = new ClaudeBridge(this, c, UseFolder() ? new Uri(root + Path.DirectorySeparatorChar).AbsoluteUri : HOSTED, Log);
             claude.Attach();
         }
+        /* WEALTH's From Downloads button (Downloads.cs). Tom only, like Claude. */
+        if (!Hosted.Client)
+            new DownloadsBridge(this, c, UseFolder() ? new Uri(root + Path.DirectorySeparatorChar).AbsoluteUri : HOSTED, Log).Attach();
         /* the first-run setup page (SetupPage.cs) */
         new Setup(c, HOSTED, Log).Attach();
         /* signed in to LIVE SYNC with OUTER HEAVEN's account (AutoSign.cs) */

@@ -331,6 +331,12 @@ line is filed by a `mark`, never a rule. (HISTORY.md: While importing)
 **A locked spreadsheet opens with its password** (`unlockXlsx`, Excel's
 agile AES lock, WebCrypto only). The password is treated like a PDF's.
 
+**From Downloads** (Tom, 2026-12-02) reads the newest file of each `DL_WANT`
+pattern in his Downloads (a bank's `enc-<n>_<n>.pdf`, GCash's `Transaction
+History.xlsx`) through the Motherbase program (`desktop/Downloads.cs`) and
+puts each through READ A STATEMENT in turn. Drawn only where `mbDownloads`
+answers; a new file name is a line in `DL_WANT`, never a rebuild.
+
 **A statement comment lives in its `recon` row**, merged. (HISTORY.md: Seeing a statement, and commenting on it)
 
 **Account numbers live in `wealth.ids.<account>`, never on `acct`.** (HISTORY.md: How an account is recognised)

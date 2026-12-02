@@ -66,8 +66,8 @@ Free-Exe $menu
 & $csc -nologo -target:winexe -out:"$menu" -win32icon:"$dir\menu.ico" `
   -reference:System.dll -reference:System.Windows.Forms.dll -reference:System.Drawing.dll `
   -reference:"$lib\Microsoft.Web.WebView2.Core.dll" `
-  -reference:"$lib\Microsoft.Web.WebView2.WinForms.dll" -reference:System.Web.Extensions.dll `
-  (Join-Path $dir 'MenuApp.cs') (Join-Path $dir 'ClaudeBridge.cs') (Join-Path $dir 'Hosted.cs') (Join-Path $dir 'SetupPage.cs') (Join-Path $dir 'Updater.cs') (Join-Path $dir 'AutoSign.cs')
+  -reference:"$lib\Microsoft.Web.WebView2.WinForms.dll" -reference:System.Web.Extensions.dll -reference:System.Core.dll `
+  (Join-Path $dir 'MenuApp.cs') (Join-Path $dir 'ClaudeBridge.cs') (Join-Path $dir 'Downloads.cs') (Join-Path $dir 'Hosted.cs') (Join-Path $dir 'SetupPage.cs') (Join-Path $dir 'Updater.cs') (Join-Path $dir 'AutoSign.cs')
 
 if ($LASTEXITCODE -ne 0) { Write-Output "Main Menu build failed."; exit $LASTEXITCODE }
 
