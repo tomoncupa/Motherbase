@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.123, 2026-12-02">
+<meta name="mb-version" content="1.0.124, 2026-12-02">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -994,13 +994,15 @@ html.deskhost header { padding-right: var(--s-7); }
    the whole width, the clock ending under the chevron as in his mockup */
 body.deskmini .deskrow > .deskdoing { width: auto; margin-right: calc(var(--tap) - var(--s-2)); }
 .desk2 {
-  display: flex; align-items: flex-start; gap: var(--s-3); min-width: 0;
+  display: flex; align-items: center; gap: var(--s-3); min-width: 0;
   margin-top: var(--s-1);
 }
 .desk2 > .deskopen, .desk2 > .deskempty { flex: 1; min-width: 0; }
 /* Track hangs from the top of the line's band, so a wrapping line keeps it
    beside its first line; drawn as wide as its band, pressed at 44. */
-.desk2 > .deskplay { margin-top: calc((var(--s-5) - var(--tap)) / 2); }
+/* Tom, 2026-12-02: the line "reasonably bigger, Y aligned to the middle":
+   the row centres everything on one line, Track drawn in the band. */
+.desk2 > .deskplay { height: var(--s-5); }
 .desk2 > .desktime { height: var(--s-5); display: flex; align-items: center; }
 /* the status check button, only while a check waits: drawn in the line's
    band so the strip does not grow, pressed at 44 */
@@ -1032,7 +1034,7 @@ body.deskmini .deskrow > .deskdoing { width: auto; margin-right: calc(var(--tap)
    still pressed at 44, its target reaching into the gaps either side. */
 .desk2 > .deskplay { width: var(--s-5); position: relative; }
 .desk2 > .deskplay::after {
-  content: ''; position: absolute; top: 0; bottom: 0;
+  content: ''; position: absolute; top: calc((var(--s-5) - var(--tap)) / 2); bottom: calc((var(--s-5) - var(--tap)) / 2);
   left: calc((var(--s-5) - var(--tap)) / 2); right: calc((var(--s-5) - var(--tap)) / 2);
 }
 
@@ -1050,7 +1052,7 @@ body.deskmini .deskrow > .deskdoing { width: auto; margin-right: calc(var(--tap)
   flex: 1; min-width: 0; height: var(--s-5); overflow: hidden;
   display: block; white-space: nowrap; line-height: var(--s-5);
   overflow-wrap: break-word;
-  font-size: var(--f-1); color: var(--text-1);
+  font-size: var(--f-2); color: var(--text-1);
 }
 .deskopen {
   display: flex; align-items: flex-start; gap: var(--s-1); flex: 1; min-width: 0;
@@ -2125,6 +2127,18 @@ function stopRunning() {
     Rec.patch('note', r.date, r.key, { dur: Math.max(1, Math.round((Date.now() - p.run) / 60000)), run: undefined });
     publishNotes(r.date);
   });
+}
+/* Tom, 2026-12-02: "I wrote it just now but I set the time to 1 hour ago, so
+   when I press play I want it to start from there." Track runs from the
+   line's own time when that is set and already past on its day, else from
+   now. A time later than now (or a future day) is a plan, so it runs from now. */
+function runFrom(date, at) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(at || ''));
+  if (!m || !date) return Date.now();
+  const d = new Date(date + 'T00:00:00');
+  d.setHours(+m[1], +m[2], 0, 0);
+  const ms = d.getTime();
+  return isFinite(ms) && ms <= Date.now() ? ms : Date.now();
 }
 const addNote = (date, kind, text, extra) => {
   if (kind === 'entry' || kind === 'event') stopRunning();
@@ -5384,7 +5398,7 @@ function noteSheet(x, d) {
         if (moodOn() && moodVal != null) ex.mood = moodVal;
         if (moodOn() && feelOn && feelVal) ex.feel = feelVal;
         /* Track: the clock runs from now, and the time is now unless set */
-        if (track) { ex.run = Date.now(); delete ex.dur; if (!ex.at) ex.now = true; }
+        if (track) { ex.run = runFrom(d, ex.at); delete ex.dur; if (!ex.at) ex.now = true; }
         const nk = addNote(d, kind, text, ex);
         if (moodOn() && moodVal != null) {
           const nr = Rec.get('note', d, nk) || {};
@@ -9950,26 +9964,47 @@ function deskBar() {
 
   const play = el('button', 'deskplay');
   const runningNow = () => Rec.all('note').some(r => r.payload && r.payload.run && !r.payload.dur);
+  /* With the box empty and nothing running, play starts the last line,
+     from its own time (`runFrom`): an entry or event not already timed. */
+  const lastStartable = () => {
+    if (!last) return null;
+    const lp = last.payload;
+    if ((lp.kind || 'entry') !== 'entry' && lp.kind !== 'event') return null;
+    if (lp.dur || lp.run || lp.done) return null;
+    if (last.date > Day.today()) return null;
+    return last;
+  };
   const paintPlay = () => {
-    const stop = !doing.value.trim() && runningNow();
+    const typed = !!doing.value.trim();
+    const stop = !typed && runningNow();
+    const resume = !typed && !stop && lastStartable();
     play.setAttribute('data-icon', stop ? 'stop' : 'play');
     play.setAttribute('data-icon-size', '20');
-    play.classList.toggle('go', !!doing.value.trim() || stop);
-    play.title = stop ? 'Stop the clock' : 'Write this and start the clock';
+    play.classList.toggle('go', typed || stop || !!resume);
+    play.title = stop ? 'Stop the clock'
+      : resume ? 'Time ' + resume.payload.text + (resume.payload.at ? ' from ' + clockLabel(resume.payload.at) : ' from now')
+      : 'Write this and start the clock';
     play.setAttribute('aria-label', play.title);
     if (window.Icons && Icons.paint) Icons.paint(play.parentNode || play);
   };
   play.onclick = () => {
     const text = doing.value.trim();
     if (!text) {
+      const st = !runningNow() && lastStartable();
       if (runningNow()) { stopRunning(); Mobile.feedback('success'); deskBar(); }
+      else if (st) {
+        Rec.patch('note', st.date, st.key, { run: runFrom(st.date, st.payload.at) });
+        publishNotes(st.date);
+        Mobile.feedback('success');
+        deskBar();
+      }
       else doing.focus();
       return;
     }
     deskDoing = '';
     stopRunning();
     const k = doingKind() === 'todo' ? 'entry' : doingKind();
-    addNote(Day.today(), k, text, { now: true, run: Date.now() });
+    addNote(Day.today(), k, text, { now: true, run: runFrom(Day.today(), Journal.readLine(text, Day.today()).at) });
     Mobile.feedback('success');
     deskBar();
   };
