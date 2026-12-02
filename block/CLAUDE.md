@@ -140,7 +140,7 @@ Tom on his real data: glitches, show what is in the blocks, tab order, movable d
 Tom: "Yes, resize", to all four offered. Rules that stand:
 
 - **PLAN, a block's top edge:** against the block straight above it (nothing between but the day's buffer), the line they share moves and both lengths change; with room above, its start moves and its end stays. Both write that date's `shift` `b|<id>` (`dur`, and `at` when the start moves or the block was anchored). One Undo for the pair (`plShiftMany`). A block under 15 minutes on either side moves a minute at a time, else 5.
-- **PLAN, a routine's edge** (the strip just under the cluster): every block in that piece stretches or shrinks by the same share, anchored starts scaled with it (`plSizeRoutine`).
+- **PLAN, a routine's edge** (the routine's own bottom border): every block in that piece stretches or shrinks by the same share, anchored starts scaled with it (`plSizeRoutine`).
 - **PLAN, a timed quest's top edge** moves its `at` and keeps its end (`by`).
 - **Day, the same edges, on the template** (the Day edits the weekday, PLAN edits one date): a block's top edge trades minutes with the block above; an anchored block moves its `at`; the first block in a timed routine moves the routine's start (or that date's moved start). The strip under a routine's blocks (`.lane-size`, shows on hover) scales every block in it. Compact blocks (under 10m) carry no grips, as before.
 - **Pane heights** were already one divider per column (1.0.39): This plan / Not planned yet, Quests to do / Log. Nothing added.
@@ -185,3 +185,6 @@ Tom: "make the whole look of everything in block follow its original, idk why pl
 - **BLOCK's own Add a quest stamps `src: 'block'`**, so it reads BLOCK, not STATUS.
 - **The pop-out sits in the calendar's own coordinates**, so a zoomed, scrolled calendar keeps it beside its routine (it opened 1,600px off screen at zoom).
 
+## 1.0.45, 2026-12-02: no drawn drag edges in PLAN
+
+Tom: "Things should definitely not have distinct draggable handles, that's visually confusing I thought they were events". **A PLAN edge is never drawn**: no fill on hover, none while dragging. Only the resize cursor says it is there; the length readout moving is the feedback. A routine's stretch edge is its own bottom border (6px, the bottom 2px inside and 4px under), not a strip below the cluster; a block's own bottom edge keeps the 4px just above it. The Day's `.lane-size` strip is unchanged.
