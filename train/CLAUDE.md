@@ -320,9 +320,15 @@ straps go on after a couple of working sets. (HISTORY.md: Setup on one line, and
 
 - **Nothing goes above WEIGHT on TRACK** (Tom, 2026-11-16: "We want as
   little data as possible before the input for weight and reps"). The
-  stepper box starts with its WEIGHT label. Under SAVE, in this order: the
-  faded last-time line, the coach's line (1.0.88: "Move the faded last
-  time numbers below save"), then the logged sets.
+  stepper box starts with its WEIGHT label. Under SAVE come the logged sets
+  and nothing else (1.0.101, Tom 2026-12-02: "So much clutter, hide these
+  behind set comments"). The faded last-time line and the coach's line sit
+  at the top of every set's comment box (`contextLines`); a last-time set
+  pressed there closes the box and loads as ghosts. Do not put them back
+  on TRACK.
+- **The bar starts right under the status bar** (1.0.101, Tom: "reduce the
+  black space at the top a bit more"): header padding is the notch inset or
+  `--s-2`, never both, `--s-1` under it, and `main` starts `--s-2` down.
 - **Last session's comment shows faded on today's same working set**
   (`.ghostnote`, 1.0.88; Tom: "last set's notes to show up as faded out
   text so it's clear that this is last session's notes ... unless
@@ -621,7 +627,7 @@ steppers as a GHOST: the placeholder, `--text-muted`, never the value.
 - A set he logged loads as values (his number to correct). After SAVE his
   numbers stay as ghosts, so the same set again is still one press.
 - An exercise with a set waiting opens on it, ghosts showing (`openExercise`).
-- **Tapping one of last time's sets on TRACK loads it as ghosts** (Tom,
+- **Tapping one of last time's sets (in a comment box since 1.0.101) loads it as ghosts** (Tom,
   2026-11-09: "if I click last sessions numbers let them show up as ghosts
   on the left"; `loadDraft(s, true)`): nothing saved, a new set not an
   update, today's setup kept. Each set in the faded line is a button, a
