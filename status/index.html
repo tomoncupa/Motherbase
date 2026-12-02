@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.126, 2026-12-02">
+<meta name="mb-version" content="1.0.127, 2026-12-02">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -355,16 +355,10 @@ button.islehero{background:none;border:0;padding:0;margin:0;color:inherit;
 .logrow.guess{--guess:color-mix(in srgb, var(--data-4) 70%, var(--text-1))}
 .logrow.guess .fnum,.logrow.guess .fnum::placeholder{color:var(--guess)}
 .logrow.guess .fsub .gs{color:var(--guess)}
-/* The name wraps and is never cut (Tom, 2026-12-02: "Give the name column
-   more space"), and the grey line under it runs the whole row, so the time
-   and the grams are never cut either. */
-.logrow .fname{display:block;min-height:var(--tap);height:var(--tap);padding:var(--s-3) var(--s-2);
-  border:1px solid var(--border);border-radius:var(--radius-md);background:var(--surface-2);
-  font-size:var(--f-2);line-height:var(--lh-tight);resize:none;overflow:hidden;
-  overflow-wrap:anywhere}
-.logrow .fname:focus{outline:none;border-color:var(--accent)}
+/* the grey line runs the whole row, one line, so the time and how much
+   are not cut at the name's width (2026-12-02) */
 .logrow .fsub{grid-row:2;grid-column:1 / -1;display:block;min-width:0;color:var(--text-muted);font-size:var(--f-1);
-  padding:0 var(--s-2);margin-top:calc(var(--s-3) * -1);overflow-wrap:anywhere}
+  padding:0 var(--s-2);margin-top:calc(var(--s-3) * -1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .logrow .fsub .gs{color:var(--guess)}
 .logrow.fblank input[type=text]:not(:focus),.logrow.fblank .fname:not(:focus){border-color:transparent;border-bottom-color:var(--border);
   background:transparent;border-radius:0}
@@ -5826,23 +5820,33 @@ function mealMarks(x) {
        edited kept its old words, and "1 serving" starts with a digit so the
        rule below trusted it. The count is worked out from the food's own
        serving sizes wherever the words name one of them. */
+    /* How much, said once. Tom, 2026-12-02: "Something like cobra doesn't
+       need grams", "Remove the word serving its redundant, why would I want
+       to see the same number twice", "I only need to see 200g not .2x". So:
+       a meal logged by weight, or a part of a serving, says its grams; a
+       whole number of the label serving says nothing for one and "2×" for
+       two; a serving of his own (Pack, Scoop) keeps its name when whole.
+       The count is read off `mult`, never trusted from old words (Tom,
+       2026-09-18, "1 Serving bug still persists"). */
     const mult = num(x.mult, 1) || 1;
     const said = String(x.serve || '');
-    const own = meal1Serve(x);
-    const serveText = own ? serveLabel(own, mult)
-      : (Math.abs(mult - 1) > 0.001 && said && !/×/.test(said) && !/^to (target|hit)\b/.test(said) && !/^[\d.]/.test(said))
-        ? r1(mult) + ' × ' + said.replace(/^1\s+/, '') : said;
-    /* grams first: Tom, 2026-12-02, "I want to see how many grams of rice
-       and ground beef I ate". The serving words follow unless they only say
-       the same weight again. */
     const g = mealGrams(x);
-    if (g) bits.push(gramText(g));
-    const plain = /^[\d.]+ ?(g|ml)$/i;
-    if (serveText && !(g && plain.test(serveText))) bits.push(esc(serveText));
-    if (!g && x.amt != null && !/^(g|ml)$/i.test(String(x.unit || '')) && serveText.indexOf(String(x.unit || '')) < 0) bits.push(r1(x.amt) + ' ' + esc(x.unit || ''));
-  } else {
-    const g = mealGrams(x);
-    if (g && x.gr != null) bits.push(gramText(g));
+    const whole = n => n > 0 && Math.abs(n - Math.round(n)) < 0.001;
+    const fdm = x.fid && foods()[x.fid];
+    const bare = said.replace(/^[\d.]+\s*×\s*/, '');
+    const own = meal1Serve(x) || (fdm && fdm.base ? foodServes(fdm).find(s => s.label === bare) : null) || null;
+    const mine = own && !/^1 serving\b/.test(own.label) && !/^100 (g|ml)$/.test(own.label);
+    if (/^[\d.]+ ?(g|ml)$/i.test(said) || /^to (target|hit)\b/.test(said)) {
+      bits.push(g ? gramText(g) : esc(said));
+    } else if (mine && whole(mult / (num(own.mult, 1) || 1))) {
+      bits.push(esc(serveLabel(own, mult)));
+    } else if (!mine && whole(mult)) {
+      if (Math.round(mult) > 1) bits.push(Math.round(mult) + '×');
+    } else if (g) {
+      bits.push(gramText(g));
+    } else if (x.amt != null) {
+      bits.push(r1(x.amt) + ' ' + esc(x.unit || ''));
+    }
   }
   if (x.gs === 'wait') bits.push('<span class="gs">' + (x.shot ? 'guessing from the photo' : 'guessing') + '</span>');
   else if (x.gs === 'claude') bits.push('<span class="gs">guess ' + Math.round(num(x.lo, 0)) + ' to ' + Math.round(num(x.hi, 0)) + ' kcal' + (x.gserve ? ', ' + esc(x.gserve) : '') + '</span>');
@@ -5880,28 +5884,15 @@ function foodLoggedHead(d) {
   return 'Logged' + (price > 0 ? '<span class="sub">' + esc(money(price)) + '</span>' : '');
 }
 
-/* A meal's name box: a one-line box that grows a line at a time, so a long
-   name wraps rather than being cut. Enter never makes a new line (each row's
-   own keydown moves on), and a pasted line break becomes a space. */
+/* A meal's name box: one line, as it always was (Tom, 2026-12-02: "don't
+   change the vertical space things take"). */
 function foodNameBox(v) {
-  const t = document.createElement('textarea');
-  t.className = 'fname'; t.rows = 1; t.autocomplete = 'off'; t.spellcheck = false;
+  const t = document.createElement('input');
+  t.type = 'text'; t.className = 'fname'; t.autocomplete = 'off';
   t.setAttribute('aria-label', 'Name');
   t.value = v || '';
-  t.addEventListener('input', () => {
-    if (/\n/.test(t.value)) t.value = t.value.replace(/\s*\n\s*/g, ' ');
-    foodNameFit(t);
-  });
-  requestAnimationFrame(() => foodNameFit(t));
   return t;
 }
-function foodNameFit(t) {
-  if (!t.isConnected || !t.offsetWidth) return;
-  t.style.height = 'auto';
-  t.style.height = (t.scrollHeight + t.offsetHeight - t.clientHeight) + 'px';
-}
-addEventListener('resize', () => requestAnimationFrame(() =>
-  document.querySelectorAll('.logrow .fname').forEach(foodNameFit)));
 
 /* Enter in a row's last box goes to the next row's name */
 function foodNext(r) {
