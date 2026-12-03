@@ -74,11 +74,10 @@
       var v = dec ? Math.round(p[1] * 10) / 10 : Math.round(p[1]);
       if (!(v > 0)) return;
       var had = Rec.get('ev', p[0], field) || {}, e = Array.isArray(had.e) ? had.e : [];
-      var mine = e.filter(function (x) { return x && x.src === 'phone'; });
-      if (mine.length && mine[mine.length - 1].v === v) return;
-      var keep = e.filter(function (x) { return !(x && x.src === 'phone'); });
-      keep.push({ t: now + n, v: v, src: 'phone' });
-      Rec.set('ev', p[0], field, Object.assign({}, had, { e: keep }));
+      /* Tom, 2026-12-03: the phone's figure replaces the whole day, typed
+         readings too. Nothing to do when the day is already just this figure. */
+      if (e.length === 1 && e[0] && e[0].src === 'phone' && e[0].v === v) return;
+      Rec.set('ev', p[0], field, Object.assign({}, had, { e: [{ t: now + n, v: v, src: 'phone' }] }));
       n++;
     });
     return n;
