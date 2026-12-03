@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.32, 2026-12-03">
+<meta name="mb-version" content="1.0.33, 2026-12-03">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -448,6 +448,70 @@ textarea.sum{display:block;resize:none;field-sizing:content;white-space:pre-wrap
 body.split .cal.list:not(.pair) .lday{display:none}
 body.split .cal.list:not(.pair) .dlist{width:100%}
 
+
+/* ── CALENDAR: a month as a wall calendar (2026-12-03) ──
+   Seven columns, a week a row. A row is at least a sixth of the screen and
+   grows to its busiest day; every bullet wraps, never "...". */
+.cal.grid{display:block}
+.mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:100%;
+  grid-template-rows:auto;grid-auto-rows:minmax(calc((var(--sh) - var(--s-7)) / var(--wks, 5)), auto)}
+.mgrid .wd{position:sticky;top:0;z-index:2;background:var(--surface-1);grid-row:1;align-self:start;
+  padding:var(--s-2) var(--s-3);font-size:var(--f-2);color:var(--text-muted);letter-spacing:var(--track-cap);
+  text-transform:uppercase;box-shadow:inset 0 calc(var(--border-width) * -1) 0 var(--border)}
+.cd{min-width:0;display:flex;flex-direction:column;gap:var(--s-1);padding:var(--s-2) var(--s-3) var(--s-3);
+  box-shadow:inset calc(var(--border-width) * -1) calc(var(--border-width) * -1) 0 var(--border)}
+.cd.live{cursor:pointer}
+.cd.live:hover{background:var(--surface-2)}
+.cd.out{background:var(--surface-1);opacity:.5}
+.cd .cn{align-self:flex-start;background:none;border:0;padding:0 var(--s-1);color:var(--text-2);cursor:pointer;
+  font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--td, var(--f-4));line-height:var(--lh-tight)}
+.cd .cn:hover{text-decoration:underline}
+.cd.off .cn{color:var(--text-muted);opacity:.6;cursor:default}
+.cd.today{background:var(--surface-2);box-shadow:inset 0 var(--s-1) 0 var(--accent),inset calc(var(--border-width) * -1) calc(var(--border-width) * -1) 0 var(--border)}
+.cd.today .cn{color:var(--accent)}
+.cd .cs{font-size:var(--f-3);line-height:var(--lh-tight);color:var(--text-2);overflow-wrap:anywhere}
+.cd .bls{display:flex;flex-direction:column;gap:var(--s-1);padding:0;margin:0;max-width:none}
+.cd .bl{font-size:var(--f-3);gap:var(--s-2);padding:0;margin:0}
+.cd .bl .k{align-self:auto}
+.cd .bl .tx{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+
+/* ── LISTS: quick lists beside the journal, tied to no day (2026-12-03) ── */
+.work{flex:1;min-height:0;display:flex}
+.work>main{min-width:0}
+#lists{flex:0 0 calc(var(--s-10) * 3);display:flex;flex-direction:column;min-height:0;
+  background:var(--surface-1);box-shadow:inset var(--border-width) 0 0 var(--border)}
+#lists[hidden]{display:none}
+.qhd{display:flex;align-items:center;gap:var(--s-2);padding:var(--s-3) var(--s-4)}
+.qt{font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-4)}
+.qtabs{display:flex;flex-wrap:wrap;gap:var(--s-2);padding:0 var(--s-4) var(--s-3)}
+.qtab{display:inline-flex;align-items:center;gap:var(--s-2);min-height:var(--s-7);padding:0 var(--s-3);
+  border:var(--border-width) solid var(--border);border-radius:var(--radius-full);background:var(--surface-2);
+  color:var(--text-2);font:inherit;font-size:var(--f-3);cursor:pointer}
+.qtab.on{border-color:var(--accent);color:var(--text-1)}
+.qtab .qn{font-size:var(--f-2);color:var(--text-muted)}
+.qbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--s-3);padding:0 var(--s-4) var(--s-5)}
+.qname{background:none;border:0;border-bottom:var(--border-width) solid var(--border);color:var(--text-1);
+  font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-5);padding:var(--s-2) 0;min-width:0}
+.qname::placeholder{color:var(--text-2)}
+.qitems{display:flex;flex-direction:column}
+.qi{display:flex;align-items:center;gap:var(--s-3);min-height:var(--s-8);font-size:var(--tb, var(--f-4))}
+.qi+.qi{box-shadow:inset 0 var(--border-width) 0 var(--border)}
+.qi .tx{flex:1;cursor:text;padding:var(--s-1) 0}
+.qi .qx{flex:0 0 auto;background:none;border:0;color:var(--text-muted);cursor:pointer;opacity:.5;padding:var(--s-1)}
+.qi:hover .qx,.qi .qx:focus-visible{opacity:1}
+.qedit,.qadd{flex:1;min-width:0;font:inherit;color:var(--text-1);background:var(--surface-2);
+  border:var(--border-width) solid var(--border);border-radius:var(--radius-md);padding:var(--s-2) var(--s-3)}
+.qadd{flex:0 0 auto;min-height:var(--s-8)}
+.qclear{align-self:flex-start}
+.qdel{align-self:flex-start;background:none;border:0;color:var(--text-muted);font:inherit;font-size:var(--f-2);
+  cursor:pointer;padding:var(--s-2) 0;min-height:var(--s-8)}
+.qdel:hover{color:var(--danger);text-decoration:underline}
+/* A narrow window: the panel comes over the page from the right. */
+@media (max-width: 899px){
+  #lists{position:fixed;right:0;top:0;bottom:0;width:min(100vw, calc(var(--s-10) * 3));z-index:20;box-shadow:var(--e-3)}
+  .qhd{padding-top:calc(var(--s-3) + var(--safe-t))}
+}
+
 #probe{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;width:calc(var(--s-10) * 2)}
 #probe .blk{position:static}
 </style>
@@ -464,6 +528,7 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
   <div id="levels" class="nopane"></div>
   <button id="filterBtn" class="mb-btn mb-press mb-tap" aria-label="Filters" aria-expanded="false" data-icon="filter"></button>
   <button class="mb-btn go mb-press mb-tap" onclick="noteDialog({}, addTarget())">ADD</button>
+  <button id="listsBtn" class="mb-btn mb-press mb-tap nopane" onclick="qlToggle(!qlOpen())" aria-expanded="false" title="Quick lists, tied to no day">LISTS</button>
   <span class="quiet" id="state"></span>
   <div class="spacer"></div>
   <button id="swapBtn" class="mb-btn mb-press mb-tap nopane" onclick="swapSides()" aria-label="Swap sides" title="Swap sides" data-icon="compare"></button>
@@ -471,7 +536,8 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
   <button class="mb-btn mb-press mb-tap nopane" onclick="location.href='../index.html'" aria-label="Home" data-icon="app.home"></button>
   <div class="bar" id="bar" hidden></div>
 </header>
-<main id="scroller" class="mb-scroll"><div class="cal" id="cal"></div></main>
+<div class="work"><main id="scroller" class="mb-scroll"><div class="cal" id="cal"></div></main>
+<aside id="lists" class="nopane" aria-label="Lists" hidden></aside></div>
 <div id="probe" aria-hidden="true"></div>
 
 <script>
@@ -495,7 +561,7 @@ const APP = {
   /* `recap` and `cell` are LOG's own. `note` and `day` are STATUS's shapes;
      LOG writes them by merging into what is there, under the root brief's
      many-writers rule. */
-  types: ['recap', 'cell'],
+  types: ['recap', 'cell', 'qlist', 'qitem'],
 };
 
 Skins.load('../shared/skins.json').then(() => { Skins.restore(APP.id);
@@ -510,7 +576,7 @@ Rec.declare(APP.id, APP.types);
 /* `reads`: the rows LOG shows that other apps write, and whose sheet tab
    holds them. Tom, 2026-09-15: the GitHub copy of LOG never showed STATUS's
    bullets from the phone, because a sync read only LOG's own tab. */
-IO.register({ app: APP.id, name: APP.name, types: ['note', 'day', 'recap', 'cell'],
+IO.register({ app: APP.id, name: APP.name, types: ['note', 'day', 'recap', 'cell', 'qlist', 'qitem'],
   reads: { status: ['note', 'day', 'ev', 'field', 'spend'], quest: ['note'], wealth: ['spend'] } });
 
 const esc = UI.esc;
@@ -560,6 +626,12 @@ const LEVELS = [
   { id: 'd2', name: '2 Days',  n: 2,   cols: [],              list: true, pair: true },
   { id: 'd3', name: '3 Days',  n: 3,   cols: [],              spread: 3 },
   { id: 'w1', name: 'Week',    n: 7,   cols: [],              list: true, wk: true },
+  /* Tom, 2026-12-03: "it's time we add a calendar view". A month as a wall
+     calendar: seven columns, a week a row, each day its line and every
+     bullet, wrapping, so a day is never cut off and a row grows to its
+     busiest day. Drawn like List (`list`), one month at a time; the arrows
+     move a month. */
+  { id: 'mc', name: 'Calendar', n: 31, cols: [],              list: true, grid: true },
   /* Off the strip since 2026-09-22. Tom: "the week and weeks view dont do
      much different from each other, I think just remove the weeks view."
      Kept whole; deleting `off` puts it back. */
@@ -587,6 +659,13 @@ const listMode = () => ONE_PAGE || !!LEVELS[level].list;
   if (!Array.isArray(v) || S.get('listAdded', false)) return;
   if (v.indexOf('ls') < 0) S.set('views', v.concat('ls'));
   S.set('listAdded', true);
+})();
+/* The same for Calendar, 2026-12-03. */
+(function addCalView() {
+  const v = S.get('views', null);
+  if (!Array.isArray(v) || S.get('calAdded', false)) return;
+  if (v.indexOf('mc') < 0) S.set('views', v.concat('mc'));
+  S.set('calAdded', true);
 })();
 
 /* Which views are offered at all. Tom, 2026-09-13: "Right click
@@ -1332,6 +1411,35 @@ function listPick(d) {
   showFocus();
 }
 
+/* ── the Calendar view's month ──
+   Sunday or Monday first, a setting. Days outside the month, before the
+   first record or after today are drawn as empty squares, so the grid keeps
+   its shape. */
+const CAL_FROM = [{ id: 'sun', name: 'Sunday first' }, { id: 'mon', name: 'Monday first' }];
+const calFrom = () => S.get('calFrom', 'sun') === 'mon' ? 'mon' : 'sun';
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function gridHTML() {
+  const m0 = focus.slice(0, 8) + '01', mon = calFrom() === 'mon' ? 1 : 0;
+  const len = new Date(+m0.slice(0, 4), +m0.slice(5, 7), 0).getDate();
+  const lead = (Day.dow(m0) - mon + 7) % 7, start = Day.shift(m0, -lead);
+  const n = Math.ceil((lead + len) / 7) * 7;
+  let out = '<div class="mgrid" style="--wks:' + n / 7 + '">';
+  for (let i = 0; i < 7; i++) out += '<div class="wd">' + WEEKDAYS[(i + mon) % 7].slice(0, 3) + '</div>';
+  for (let i = 0; i < n; i++) {
+    const d = Day.shift(start, i), inM = d.slice(0, 7) === m0.slice(0, 7);
+    if (!inM) { out += '<div class="cd out" aria-hidden="true"></div>'; continue; }
+    const live = d >= FIRST && d <= TODAY;
+    if (!live) { out += '<div class="cd off"><span class="cn">' + +d.slice(8) + '</span></div>'; continue; }
+    const list = byDay.get(d) || [];
+    const note = (Rec.get('day', d, '') || {}).note || '';
+    out += '<div class="cd live' + (d === TODAY ? ' today' : '') + '" data-from="' + d + '">' +
+      '<button type="button" class="cn mb-tap" aria-label="Open ' + attr(Day.label(d, { weekday: 'long', day: 'numeric', month: 'long' })) + '">' + +d.slice(8) + '</button>' +
+      (note ? '<div class="cs">' + esc(note) + '</div>' : '') +
+      (list.length ? '<div class="bls">' + list.map(bulletHTML).join('') + '</div>' : '') + '</div>';
+  }
+  return out + '</div>';
+}
+
 let renderedKey = '';
 function render(force) {
   const list = listMode();
@@ -1344,7 +1452,7 @@ function render(force) {
   const pageDay = ONE_PAGE || !!LEVELS[level].pair || !!LEVELS[level].wk;
   cal.classList.toggle('book', book || pageDay);
   cal.classList.toggle('list', list);
-  if (!list) cal.classList.remove('wk', 'pair');
+  if (!list) cal.classList.remove('wk', 'pair', 'grid');
   cal.style.height = '';
   if (list) {
     /* The list is newest first whatever the timeline's order, and the right
@@ -1353,7 +1461,12 @@ function render(force) {
     const L = LEVELS[level];
     cal.classList.toggle('wk', !!L.wk);
     cal.classList.toggle('pair', !!L.pair);
-    if (L.pair || ONE_PAGE) {
+    cal.classList.toggle('grid', !!L.grid && !ONE_PAGE);
+    if (L.grid && !ONE_PAGE) {
+      cal.innerHTML = gridHTML();
+      blocks = []; aggCols = []; flows = []; dayCol = null;
+      dayEls = [...cal.querySelectorAll('.cd.live')];
+    } else if (L.pair || ONE_PAGE) {
       cal.innerHTML = '<div class="pair' + (ONE_PAGE ? ' one' : '') + '">' + (ONE_PAGE ? [focus] : pairDays()).map(d => '<div class="pg">' + dayHTML(T.dayList[ascIdx(d)], true) + '</div>').join('') + '</div>';
       blocks = []; aggCols = []; flows = []; dayCol = null;
       dayEls = [...cal.querySelectorAll('.pg > .day')];
@@ -1626,9 +1739,10 @@ function openBox(box) {
   touched = true;
   const from = box.dataset.from, to = box.dataset.to || from;
   /* split: a day opens on the other half, and this half stays as it is */
-  if (splitOn() && box.classList.contains('day')) { showInPane(from); Mobile.feedback('open'); return; }
+  const isDay = box.classList.contains('day') || box.classList.contains('cd');
+  if (splitOn() && isDay) { showInPane(from); Mobile.feedback('open'); return; }
   let id = 'd1';
-  if (!box.classList.contains('day')) {
+  if (!isDay) {
     const kind = box.dataset.kind, n = Day.diff(to, from) + 1;
     id = kind === 'year' ? 'y' : kind === 'quarter' ? 'q' : kind === 'month' ? 'm'
       : n <= 1 ? 'd1' : n === 2 ? 'd2' : n === 3 ? 'd3' : 'w1';
@@ -1669,7 +1783,7 @@ function unitStart(d) {
   if (id === 'w1' && weekFrom() === 'last7') return Day.shift(TODAY, -6 - 7 * Math.floor(Math.max(0, Day.diff(TODAY, d)) / 7));
   if (id === 'y') return d.slice(0, 4) + '-01-01';
   if (id === 'q') return d.slice(0, 5) + p2(m - (m - 1) % 3) + '-01';
-  if (id === 'm') return d.slice(0, 8) + '01';
+  if (id === 'm' || id === 'mc') return d.slice(0, 8) + '01';
   return d.slice(0, 8) + p2(STEP_STARTS[id].filter(s => s <= +d.slice(8)).pop());
 }
 function nextStart(u) {
@@ -1677,7 +1791,7 @@ function nextStart(u) {
   if (id === 'w1' && weekFrom() !== 'group') return Day.shift(u, 7);
   if (id === 'y') return (+u.slice(0, 4) + 1) + '-01-01';
   if (id === 'q') return monthOn(u, 3);
-  if (id === 'm') return monthOn(u, 1);
+  if (id === 'm' || id === 'mc') return monthOn(u, 1);
   const len = new Date(+u.slice(0, 4), +u.slice(5, 7), 0).getDate();
   const s = STEP_STARTS[id].find(v => v > +u.slice(8));
   return s && s <= len ? u.slice(0, 8) + p2(s) : monthOn(u, 1);
@@ -1722,6 +1836,7 @@ function goStep(dir) {
 function focusLabel() {
   const yr = d => d.slice(0, 4), mon = d => MONTHS[+d.slice(5, 7) - 1];
   const one = d => Day.label(d, { weekday: 'short' }) + ' ' + +d.slice(8) + ' ' + mon(d).slice(0, 3) + ' ' + yr(d);
+  if (LEVELS[level].grid) return MONTHS[+focus.slice(5, 7) - 1] + ' ' + focus.slice(0, 4);
   if (LEVELS[level].wk || LEVELS[level].pair) {
     const s = LEVELS[level].pair ? pairDays() : weekDays().sort();
     return span(s[0], s[s.length - 1]);
@@ -2002,6 +2117,8 @@ function drawBar() {
     g2.appendChild(UI.el('span', 'k', 'Sort'));
     g2.appendChild(UI.segmented(SORTS, sortMode(), v => { setPerView('sort', v); }));
     bar.appendChild(g2);
+  }
+  if (lines && !L.grid) {
     const g4 = UI.el('div', 'grp');
     g4.appendChild(UI.el('span', 'k', 'Group'));
     g4.appendChild(UI.segmented(GROUPS, groupMode(), v => { setPerView('group', v); }));
@@ -2011,6 +2128,11 @@ function drawBar() {
   const g3 = UI.el('div', 'grp');
   g3.appendChild(UI.el('span', 'k', 'Days'));
   if (!oneDay) g3.appendChild(toggleEl('Newest day at the top', desc(), on => setDesc(on)));
+  if (L.grid) g3.appendChild(UI.segmented(CAL_FROM, calFrom(), v => {
+    touched = true;
+    S.set('calFrom', v);
+    render(true); applySizes();
+  }));
   if (L.wk) g3.appendChild(UI.segmented(WEEK_FROM, weekFrom(), v => {
     touched = true;
     S.set('weekFrom', v);
@@ -2388,6 +2510,15 @@ $('cal').addEventListener('click', e => {
   if (e.target.closest('.sum, .cell, .rz, .heads')) return;
   const tickBox = e.target.closest('button.k');
   if (tickBox) { const x = bulletOf(tickBox.closest('.bl')); if (x) tick(x); return; }
+  /* A calendar day: its number opens it, a bullet edits, blank space adds. */
+  const cd = e.target.closest('.cd.live');
+  if (cd) {
+    if (e.target.closest('.cn')) { openBox(cd); return; }
+    const b = e.target.closest('.bl');
+    if (b) { const x = bulletOf(b); if (x) noteDialog(x, x.day); return; }
+    noteDialog({}, cd.dataset.from);
+    return;
+  }
   const box = e.target.closest('.day, .agg .blk');
   if (!box) return;
   if (e.target.closest('.lab, .mo')) { openBox(box); return; }
@@ -2434,6 +2565,15 @@ Mobile.hold($('cal'), e => {
     ].filter(Boolean), { title: x.p.text || '' });
     return;
   }
+  const cd = e.target.closest('.cd.live');
+  if (cd) {
+    const d = cd.dataset.from;
+    UI.menu(e.clientX, e.clientY, [
+      { label: 'Open', fn: () => openBox(cd) },
+      Day.editable(d) ? { label: 'Add a bullet', fn: () => noteDialog({}, d) } : null,
+    ].filter(Boolean), { title: Day.label(d, { weekday: 'short', day: 'numeric', month: 'long' }) });
+    return;
+  }
   const box = e.target.closest('.day, .agg .blk');
   if (!box) return;
   const d = box.dataset.from;
@@ -2460,7 +2600,7 @@ window.addEventListener('mouseup', e => {
 /* In List, Up and Down move through the days: Up is the newer day, as the
    list reads, Down the older. Not while typing, or with a menu or box open. */
 window.addEventListener('keydown', e => {
-  if (!T || !listMode() || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  if (!T || !listMode() || LEVELS[level].grid || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
   if (e.altKey || e.ctrlKey || e.metaKey || (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]'))) return;
   if (document.querySelector('[aria-modal="true"], .mb-menu')) return;
   e.preventDefault();
@@ -2634,16 +2774,231 @@ if (!PANE) addEventListener('message', e => {
      than a class, so a redraw of the days keeps it. */
   let s = $('sentDay');
   if (!s) { s = document.createElement('style'); s.id = 'sentDay'; document.head.appendChild(s); }
-  s.textContent = '.day[data-from="' + d + '"],.lrow[data-d="' + d + '"]{outline:calc(var(--border-width,1px) * 2) solid var(--accent);outline-offset:calc(var(--border-width,1px) * -2)}';
+  s.textContent = '.day[data-from="' + d + '"],.cd[data-from="' + d + '"],.lrow[data-d="' + d + '"]{outline:calc(var(--border-width,1px) * 2) solid var(--accent);outline-offset:calc(var(--border-width,1px) * -2)}';
   const off = () => { s.textContent = ''; ['pointerdown', 'wheel', 'keydown'].forEach(t => removeEventListener(t, off, true)); };
   ['pointerdown', 'wheel', 'keydown'].forEach(t => addEventListener(t, off, true));
 });
-Rec.ready(soon);
+/* ══════════════════════ LISTS ══════════════════════
+   Tom, 2026-12-03: "Any way we can start doing some sort of impromptu list
+   in LOG". A quick list started on the spot (groceries, packing, things to
+   ask), kept beside the journal and tied to no day, so it never counts as
+   a bullet and never lands on a date. LISTS in the header opens the panel
+   on the right; it stays open over a reload.
+
+   Rows, never a blob: a list is a `qlist` row (key its id, undated,
+   `{name, ord, made}`) and every item its own `qitem` row (key
+   `<list id>|<item id>`, undated, `{text, done, doneAt, ord, t}`), so
+   ticking one item on the phone and adding another on the PC both survive.
+   Every change is a patch, never a rebuilt payload. */
+const QL_NAME = 'List';
+const qlLists = () => Rec.all('qlist').map(r => Object.assign({ key: r.key }, r.payload))
+  .sort((a, b) => (a.ord || 0) - (b.ord || 0) || (a.made || 0) - (b.made || 0) || a.key.localeCompare(b.key));
+const qlItems = id => Rec.all('qitem').filter(r => r.key.indexOf(id + '|') === 0)
+  .map(r => Object.assign({ key: r.key }, r.payload))
+  /* open items first, in the order written; ticked ones sink, latest tick first */
+  .sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || (a.done ? (b.doneAt || 0) - (a.doneAt || 0) : (a.ord || a.t || 0) - (b.ord || b.t || 0)));
+const qlId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const qlOpen = () => !!S.get('listsOpen', false);
+const qlCur = () => {
+  const ls = qlLists(), v = S.get('listCur', '');
+  return ls.some(l => l.key === v) ? v : ls.length ? ls[0].key : '';
+};
+/* A typing box inside the panel holds the redraw until it is left. */
+let qlPending = false;
+const qlTyping = () => { const a = document.activeElement; return !!(a && a.closest && a.closest('#lists') && /^(INPUT|TEXTAREA)$/.test(a.tagName)); };
+
+function qlToggle(on) {
+  S.set('listsOpen', !!on);
+  qlShow();
+  Mobile.feedback('toggle');
+  if (on) setTimeout(() => { const f = $('lists').querySelector('.qadd'); if (f) f.focus(); }, 40);
+}
+function qlShow() {
+  const on = qlOpen();
+  document.body.classList.toggle('lists', on);
+  $('lists').hidden = !on;
+  $('listsBtn').setAttribute('aria-expanded', on ? 'true' : 'false');
+  if (on) qlDraw();
+}
+function qlNew() {
+  const key = qlId(), ls = qlLists();
+  Rec.set('qlist', null, key, { name: '', ord: ls.length ? Math.max.apply(null, ls.map(l => l.ord || 0)) + 1 : 1, made: Date.now() });
+  S.set('listCur', key);
+  qlDraw();
+  setTimeout(() => { const f = $('lists').querySelector('.qname'); if (f) f.focus(); }, 40);
+}
+function qlAdd(text) {
+  text = String(text || '').trim();
+  if (!text) return;
+  let cur = qlCur();
+  /* Typing into the panel with no list yet starts one. Impromptu means no
+     setup step. */
+  if (!cur) { cur = qlId(); Rec.set('qlist', null, cur, { name: '', ord: 1, made: Date.now() }); S.set('listCur', cur); }
+  const now = Date.now();
+  Rec.set('qitem', null, cur + '|' + qlId(), { text, done: false, ord: now, t: now });
+  Mobile.feedback('tick');
+}
+function qlTick(key) {
+  const it = Rec.get('qitem', null, key);
+  if (!it) return;
+  Rec.patch('qitem', null, key, it.done ? { done: false, doneAt: null } : { done: true, doneAt: Date.now() });
+  Mobile.feedback(it.done ? 'toggle' : 'tick');
+}
+function qlDelItem(key) {
+  const keep = Rec.get('qitem', null, key);
+  if (!keep) return;
+  Rec.del('qitem', null, key);
+  UI.undo('Removed <b>' + esc(keep.text || '') + '</b>', () => Rec.set('qitem', null, key, keep));
+}
+function qlClearTicked() {
+  const cur = qlCur(), gone = qlItems(cur).filter(i => i.done);
+  if (!gone.length) return;
+  const keep = gone.map(i => [i.key, Rec.get('qitem', null, i.key)]);
+  gone.forEach(i => Rec.del('qitem', null, i.key));
+  UI.undo('Cleared ' + gone.length + ' ticked', () => keep.forEach(([k, p]) => p && Rec.set('qitem', null, k, p)));
+}
+function qlDelList(key) {
+  const l = Rec.get('qlist', null, key);
+  if (!l) return;
+  const items = qlItems(key).map(i => [i.key, Rec.get('qitem', null, i.key)]);
+  items.forEach(([k]) => Rec.del('qitem', null, k));
+  Rec.del('qlist', null, key);
+  UI.undo('Deleted <b>' + esc(l.name || QL_NAME) + '</b>', () => {
+    Rec.set('qlist', null, key, l);
+    items.forEach(([k, p]) => p && Rec.set('qitem', null, k, p));
+    S.set('listCur', key);
+  });
+}
+const qlName = (l, i) => (l.name || '').trim() || QL_NAME + ' ' + (i + 1);
+
+function qlDraw() {
+  const box = $('lists');
+  if (!qlOpen()) return;
+  if (qlTyping()) { qlPending = true; return; }
+  const ls = qlLists(), cur = qlCur(), l = ls.find(x => x.key === cur), items = cur ? qlItems(cur) : [];
+  const ticked = items.filter(i => i.done).length;
+  box.innerHTML =
+    '<div class="qhd"><span class="qt">Lists</span><div class="spacer"></div>' +
+      '<button type="button" class="mb-btn mb-press mb-tap qnew">NEW LIST</button>' +
+      '<button type="button" class="mb-btn mb-press mb-tap qclose" aria-label="Close lists" data-icon="close"></button></div>' +
+    (ls.length > 1 ? '<div class="qtabs">' + ls.map((x, i) => '<button type="button" class="qtab mb-tap' + (x.key === cur ? ' on' : '') + '" data-l="' + attr(x.key) + '">' +
+      esc(qlName(x, i)) + '<span class="qn">' + qlItems(x.key).filter(t => !t.done).length + '</span></button>').join('') + '</div>' : '') +
+    '<div class="qbody mb-scroll">' +
+      (l ? '<input class="qname" type="text" maxlength="60" data-l="' + attr(cur) + '" placeholder="' + attr(qlName(l, ls.indexOf(l))) + '" value="' + attr(l.name || '') + '" aria-label="List name">' : '') +
+      '<div class="qitems">' + items.map(i => '<div class="qi mb-bullet' + (i.done ? ' done' : '') + '" data-k="' + attr(i.key) + '">' +
+        '<button type="button" class="k mb-tap" aria-label="' + (i.done ? 'Untick' : 'Tick') + '">' + Journal.markHTML('todo') + '</button>' +
+        '<span class="tx">' + esc(i.text || '') + '</span>' +
+        '<button type="button" class="qx mb-tap" aria-label="Remove" data-icon="close"></button></div>').join('') + '</div>' +
+      '<input class="qadd" type="text" maxlength="200" placeholder="' + (l ? 'Add an item' : 'Start a list: type an item') + '" aria-label="Add an item">' +
+      (ticked ? '<button type="button" class="mb-btn mb-press mb-tap qclear">CLEAR ' + ticked + ' TICKED</button>' : '') +
+      (l ? '<button type="button" class="qdel">Delete this list</button>' : '') +
+    '</div>';
+  if (window.Icons) Icons.paint(box);
+}
+/* An item's words edit in place: a click turns them into a box, Enter or
+   leaving saves, Escape puts them back, saving it empty removes it. */
+function qlEdit(row) {
+  const key = row.dataset.k, it = Rec.get('qitem', null, key);
+  if (!it) return;
+  const tx = row.querySelector('.tx'), inp = document.createElement('input');
+  inp.type = 'text'; inp.className = 'qedit'; inp.maxLength = 200; inp.value = it.text || '';
+  inp.setAttribute('aria-label', 'Edit item');
+  tx.replaceWith(inp);
+  let done = false;
+  const finish = save => {
+    if (done) return;
+    done = true;
+    const v = inp.value.trim();
+    if (save && v !== (it.text || '')) { if (v) Rec.patch('qitem', null, key, { text: v }); else qlDelItem(key); }
+    qlDraw();
+  };
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+  });
+  inp.addEventListener('blur', () => finish(true));
+  UI.focusSoon(inp);
+}
+$('lists').addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('.qclose')) { qlToggle(false); return; }
+  if (t.closest('.qnew')) { qlNew(); return; }
+  if (t.closest('.qclear')) { qlClearTicked(); return; }
+  if (t.closest('.qdel')) {
+    const cur = qlCur(), n = qlItems(cur).length;
+    if (!n) { qlDelList(cur); return; }
+    UI.confirm('Delete this list?', n + (n === 1 ? ' item goes' : ' items go') + ' with it. Undo is offered.', { yes: 'DELETE', danger: true }).then(ok => { if (ok) qlDelList(cur); });
+    return;
+  }
+  const tab = t.closest('.qtab');
+  if (tab) { S.set('listCur', tab.dataset.l); qlDraw(); return; }
+  const row = t.closest('.qi');
+  if (!row) return;
+  if (t.closest('.qx')) { qlDelItem(row.dataset.k); return; }
+  if (t.closest('.k')) { qlTick(row.dataset.k); return; }
+  if (t.closest('.tx')) qlEdit(row);
+});
+$('lists').addEventListener('keydown', e => {
+  const t = e.target;
+  if (t.classList.contains('qadd') && e.key === 'Enter') {
+    e.preventDefault();
+    const v = t.value;
+    t.value = '';
+    qlAdd(v);
+    /* the box stays where it is and keeps the caret for the next item */
+    qlPending = true;
+    qlRedrawKeepingAdd();
+    return;
+  }
+  if (t.classList.contains('qname') && (e.key === 'Enter' || e.key === 'Escape')) {
+    e.preventDefault();
+    if (e.key === 'Escape') t.value = t.defaultValue;
+    const f = $('lists').querySelector('.qadd');
+    if (f) f.focus(); else t.blur();
+  }
+  if (e.key === 'Escape' && t.classList.contains('qadd')) { t.blur(); qlToggle(false); }
+});
+$('lists').addEventListener('focusout', e => {
+  const t = e.target;
+  /* saved a moment later, once the caret has landed in its next box, so the
+     redraw this write starts waits for that box rather than wiping it */
+  if (t.classList.contains('qname')) setTimeout(() => {
+    const v = t.value.trim(), l = Rec.get('qlist', null, t.dataset.l);
+    if (l && v !== (l.name || '')) Rec.patch('qlist', null, t.dataset.l, { name: v });
+  }, 0);
+  setTimeout(() => { if (qlPending && !qlTyping()) { qlPending = false; qlDraw(); } }, 0);
+});
+/* After an Enter in the add box: draw the new item, put the caret back. */
+function qlRedrawKeepingAdd() {
+  qlPending = false;
+  const a = document.activeElement;
+  if (a) a.blur();
+  qlDraw();
+  const f = $('lists').querySelector('.qadd');
+  if (f) f.focus();
+  const b = $('lists').querySelector('.qbody');
+  if (b) b.scrollTop = b.scrollHeight;
+}
+/* Right click on a list's tab: rename or delete it. */
+Mobile.hold($('lists'), e => {
+  const tab = e.target.closest('.qtab');
+  if (!tab) return;
+  const key = tab.dataset.l;
+  UI.menu(e.clientX, e.clientY, [
+    { label: 'Rename', fn: () => { S.set('listCur', key); qlDraw(); const f = $('lists').querySelector('.qname'); if (f) UI.focusSoon(f); } },
+    '-',
+    { label: 'Delete', kind: 'bad', fn: () => qlDelList(key) },
+  ], { title: tab.firstChild ? tab.firstChild.textContent : QL_NAME });
+}, { skip: 'input,.k,.qx' });
+qlShow();
+
+Rec.ready(() => { soon(); qlDraw(); });
 /* Only a write LOG draws from redraws it: a tick in BLOCK or a device row
    from live sync used to redraw every day. An empty list is a re-read of
    the whole store, so it still redraws. */
 const DRAWS = /^(note|day|ev|meal|spend|cell|recap|field|session|set)$/;
 Rec.on(list => {
+  if (!Array.isArray(list) || !list.length || list.some(r => r && (r.type === 'qlist' || r.type === 'qitem' || (r.type === 'setting' && /^log\.list/.test(r.key || ''))))) qlDraw();
   if (Array.isArray(list) && list.length &&
       !list.some(r => r && (DRAWS.test(r.type) || (r.type === 'setting' && /^log\./.test(r.key || ''))))) return;
   soon();
