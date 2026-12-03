@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.39, 2026-12-03">
+<meta name="mb-version" content="1.0.40, 2026-12-03">
 <title>WEALTH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -2883,6 +2883,7 @@ function mergeStatement(hit, acctId, shot) {
     if (row.src === 'shot') { ch.note = hit.line.desc; ch.src = 'stmt'; }
   }
   if (shot && !row.t && hit.line.time) ch.t = stampFor(hit.match.date, hit.line.time);
+  if (type === 'paid' && !row.client && !isLoanIn(row) && clientOfPayer(hit.line.desc)) ch.client = clientOfPayer(hit.line.desc);
   Rec.set(type, hit.match.date, hit.match.key, merge(row, ch));
   /* The bank's date is the date it cleared, and a row's date is its key, so
      moving it means rewriting it. Only done when they actually differ. */
@@ -2909,7 +2910,7 @@ function addStatement(hit, acctId, shot) {
        unless he files it. */
     if (hit.kind === 'out') Rec.set('spend', hit.line.date, key, { amt: amt, acct: acctLabel(acctId),
       note: hit.line.desc, t: hit.line.time ? t : 0, src: 'shot', shot: hit.id });
-    else Rec.set('paid', hit.line.date, key, { amt: amt, acct: acctId, client: '',
+    else Rec.set('paid', hit.line.date, key, { amt: amt, acct: acctId, client: clientOfPayer(hit.line.desc),
       note: hit.line.desc, t: hit.line.time ? t : 0, src: 'shot', shot: hit.id });
   } else if (hit.kind === 'out') {
     Rec.set('spend', hit.line.date, key, { amt: amt, acct: acctLabel(acctId), note: hit.line.desc,
@@ -2920,7 +2921,7 @@ function addStatement(hit, acctId, shot) {
        Unsure, until he remembers. It still counts as money out. */
     else if (payeeOf(hit.line.desc).person) setMark({ date: hit.line.date, key: key }, { cat: ONETIME, tag: UNSURE });
   } else {
-    Rec.set('paid', hit.line.date, key, { amt: amt, acct: acctId, client: '',
+    Rec.set('paid', hit.line.date, key, { amt: amt, acct: acctId, client: clientOfPayer(hit.line.desc),
       note: hit.line.desc, t: t, src: 'stmt', stmt: hit.id, bank: hit.line.desc, ref: hit.line.ref || undefined });
   }
   Rec.set('recon', null, hit.id, { d: hit.line.desc, amt: hit.line.amt, acct: acctId,
@@ -4704,6 +4705,37 @@ function namePayer(note, name) {
   S.set('payers', book);
   return true;
 }
+/* Which client a sender is (Tom, 2026-12-03: "the accounts still dont show
+   up as paid"). A statement's money in arrived with no client, so every
+   imported payment read as a one-off and his clients read as late. Once he
+   puts a client on a payment, its sender is remembered as that client, every
+   other unclaimed payment from that sender takes it, and every later import
+   does too. Only ever a client HE picked: a payer is still never made into a
+   client (the name book above). */
+const payerClients = () => S.get('payerClient', {}) || {};
+function clientOfPayer(note) {
+  const p = payerOf(note);
+  if (!p) return '';
+  const id = payerClients()[p.key];
+  const c = id ? Rec.get('client', null, id) : null;
+  return c ? id : '';
+}
+function linkPayer(note, clientId) {
+  const p = payerOf(note);
+  if (!p || !clientId) return 0;
+  const book = Object.assign({}, payerClients());
+  book[p.key] = clientId;
+  S.set('payerClient', book);
+  let n = 0;
+  paidRows().forEach(r => {
+    if (r.client || isLoanIn(r)) return;
+    const q = payerOf(r.note);
+    if (!q || q.key !== p.key) return;
+    Rec.set('paid', r.date, r.key, merge(Rec.get('paid', r.date, r.key), { client: clientId }));
+    n++;
+  });
+  return n;
+}
 /* What a payment should be called: the client, else the name he gave the
    sender, else what he typed, else the bank's own wording. */
 function paidTitle(p) {
@@ -5215,7 +5247,8 @@ function paidSheet(existing, preset) {
         payer = UI.field('name', { placeholder: 'Arturo', value: payerBook()[pr.key] || '' });
         b.appendChild(fld('Who sent it', payer));
         b.appendChild(el('div', 'note', 'The bank calls this sender <b>' + esc(pr.label) +
-          '</b>. Give it a name and every payment from them, past and future, is called that.'));
+          '</b>. Give it a name and every payment from them, past and future, is called that. ' +
+          'Pick a client above and every payment from them, past and future, counts for that client.'));
       }
       const loan = UI.toggle(existing ? isLoanIn(existing) : false);
       b.appendChild(UI.row('Borrowed, not income',
@@ -5253,6 +5286,11 @@ function paidSheet(existing, preset) {
           loan: loan.on ? 1 : 0,
         }));
         if (payer) namePayer(existing.note, payer.value.trim());
+        /* A client put on a payment the bank named: that sender is that
+           client from now on, and its other unclaimed payments follow. */
+        const also = pr && who.get() && !loan.on && who.get() !== (existing.client || '') ? linkPayer(existing.note, who.get()) : 0;
+        const alsoTxt = also ? '. <b>' + also + '</b> other payment' + (also === 1 ? '' : 's') + ' from this sender now count' +
+          (also === 1 ? 's' : '') + ' for ' + esc((Rec.get('client', null, who.get()) || {}).name || 'that client') : '';
         S.set('lastAcct', acct.get());
         Mobile.feedback('success');
         /* The moment he has the information is the moment to ask. Telling the
@@ -5266,7 +5304,7 @@ function paidSheet(existing, preset) {
             { ms: 7000, action: { label: 'SET IT',
               fn: () => countSheet(Object.assign({ id: target }, acc)) } });
         } else {
-          UI.toast('logged <b>' + esc(money(v)) + '</b> in');
+          UI.toast('logged <b>' + esc(money(v)) + '</b> in' + alsoTxt, alsoTxt ? { ms: 7000 } : undefined);
         }
         return true;
       };

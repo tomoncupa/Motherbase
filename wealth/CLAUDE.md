@@ -225,7 +225,10 @@ the package's, due that day. Packages only. (HISTORY.md: A second kind of sessio
 **Earnings a session and a week**, the week marked "about". (HISTORY.md: What a session earns)
 
 **A payer is not a client.** Names live in `wealth.payers`, keyed on what
-`payerOf` reads; never invent a client for one. (HISTORY.md: Who sent it, when it arrived as a number)
+`payerOf` reads; never invent a client for one. **A sender he puts a client on is that client**
+(`wealth.payerClient`, `linkPayer`, Tom 2026-12-03): its other unclaimed
+payments take the client, and every later import does too. Only a client he
+picked, never one guessed. (HISTORY.md: Who sent it, when it arrived as a number)
 
 **The app never picks the savings figure** (`wealth.saveGoal`). Put away means
 moved into a pot. (HISTORY.md: The month has a finish line)
