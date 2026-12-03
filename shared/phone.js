@@ -39,7 +39,7 @@
 (function (g) {
   'use strict';
   if (g.Phone) return;
-  var VERSION = '0.1.0';
+  var VERSION = '0.2.0';
   var CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
   var KEYLEN = 24;
   var MAXSPAN = 4 * 3600 * 1000;   /* an app "open" for longer is a missed close */
@@ -66,6 +66,19 @@
     while ((m = re.exec(s))) out.push([m[1], num(m[2])]);
     if (!out.length && num(s) != null && /^\s*[\d.,]+\s*$/.test(s)) out.push([t, num(s)]);
     return out.filter(function (x) { return x[1] != null && x[0] <= t; });
+  }
+
+  /* Sleep from Apple Health, one stretch a line: "2026-12-03 06:40 95", when
+     it ended and its minutes (Tom, 2026-12-03). A stretch ending at 6pm or
+     later is the next morning's night. Minutes add up per night, as hours. */
+  function sleepNights(v) {
+    var s = String(v == null ? '' : v), re = /(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})[^\d\n]+([\d.,]+)/g, m, by = {}, t = today();
+    while ((m = re.exec(s))) {
+      var mins = num(m[6]); if (mins == null || mins <= 0 || mins > 24 * 60) continue;
+      var d = dayOf(new Date(+m[1], +m[2] - 1, +m[3] + (+m[4] >= 18 ? 1 : 0), 12).getTime());
+      by[d] = (by[d] || 0) + mins;
+    }
+    return Object.keys(by).filter(function (d) { return d <= t; }).sort().map(function (d) { return [d, by[d] / 60]; });
   }
 
   function reading(field, pairs, dec) {
@@ -124,6 +137,7 @@
     var k = String(p.k || '').toLowerCase(), v = p.v;
     if (k === 'steps') return reading('steps', perDay(v), false);
     if (k === 'sleep') return reading('sleep', perDay(v), true);
+    if (k === 'sleepmin') return reading('sleep', sleepNights(v), true);
     if (k === 'place') return place(v, t);
     if (k === 'app') return app(v, t);
     return 0;
@@ -213,7 +227,7 @@
   function lastLine() {
     var Rec = R(), p = Rec && Rec.get('phone', null, '');
     if (!p || !p.at) return 'Not connected yet. It sends your steps, and more if you want, with no app to install.';
-    var what = { steps: 'steps', sleep: 'sleep', place: 'a place', app: 'an app opening or closing' }[p.k] || 'something';
+    var what = { steps: 'steps', sleep: 'sleep', sleepmin: 'sleep', place: 'a place', app: 'an app opening or closing' }[p.k] || 'something';
     var st = Rec.get('ev', today(), 'steps'), e = st && st.e && st.e.filter(function (x) { return x && x.src === 'phone'; });
     var steps = e && e.length ? ' Today: <b>' + Number(e[e.length - 1].v).toLocaleString('en-US') + '</b> steps.' : '';
     return 'Last heard from your iPhone <b>' + ago(p.at) + '</b>, with ' + what + '.' + steps;
@@ -288,7 +302,7 @@
     code: code,
     /* for the smoke checks: one parcel straight in, no database */
     _take: take,
-    _perDay: perDay,
+    _perDay: perDay, _sleepNights: sleepNights,
     _pushTime: pushTime,
   };
 

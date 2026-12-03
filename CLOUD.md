@@ -191,6 +191,15 @@ on a Mac). In the Shortcuts app, a new Shortcut named Motherbase Phone:
    Latitude, a comma, its Longitude, then a second Get Contents of URL with
    `k` = `place` and `v` = that Text.
 
+7. Optional, sleep (2026-12-03, `k` = `sleepmin`): **Find Health Samples**,
+   Type Sleep Analysis, last 7 days, filters Value is not In Bed and Value is
+   not Awake; **Repeat with Each**; inside, **Get Time Between Dates** from
+   Repeat Item's Start Date to its End Date in Minutes, then a **Text** of
+   Repeat Item's End Date (Custom `yyyy-MM-dd HH:mm`), a space, the minutes;
+   **Combine Text** with New Lines; a third Get Contents of URL with `k` =
+   `sleepmin`. Stretches add up per night; one ending at 6pm or later is the
+   next morning's. Not watched on the iPhone.
+
 Then **Automation**, +, **Charger**, Is Connected, this Shortcut, **Run
 Immediately**, Notify When Run off. Every time the phone goes on charge, the
 week's steps come in.
