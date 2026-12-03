@@ -309,6 +309,11 @@ spreadsheet tries each in turn before asking; one he types that opens a file is
 added. Settings, MONEY, STATEMENT PASSWORDS shows dots only; never print one to the
 console or a log. Readers load from a CDN only when needed; pasting still works. (HISTORY.md: What the parser had to learn)
 
+**A statement that adds up sets the account's balance** (Tom, 2026-12-03):
+apply writes `count` `{bal, src: 'stmt'}` on its last day from its closing
+balance, never over a later count or his own count that day, never from a
+screenshot. Reading it again with nothing new still offers it.
+
 **The running balance decides a line's amount.** A statement that does not
 add up is refused without "import it anyway". Reversals cancel; his own money
 between accounts is one `xfer`; a match is decided for the whole statement;
