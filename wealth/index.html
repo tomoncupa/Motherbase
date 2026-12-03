@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.40, 2026-12-03">
+<meta name="mb-version" content="1.0.41, 2026-12-03">
 <title>WEALTH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -6804,7 +6804,24 @@ function importSheet(dropped, then) {
             'usually a card hold that was released, or your own money moving between accounts.'));
           pane.appendChild(UI.row('Remove them', 'The statement’s numbers win', UI.toggle(dropShots, v => { dropShots = v; })));
         }
-        const nothing = !willAdd.length && !willMerge.length && !moves && !(orphans.length && dropShots);
+        /* Tom, 2026-12-03: "Why dont the actual numbers add up when I think I
+           have everything". A balance was a count he typed, 80 days old, plus
+           everything logged since, so one missed or doubled line anywhere in
+           80 days showed as a wrong balance forever. A statement that adds up
+           to the centavo already says what was in the account on its last
+           day, and the bank is right (law 1): applying it sets that as the
+           account's count. Never over a count dated after it, never over his
+           own count on the same day, and never from a screenshot. */
+        const CK = settled && settled.check;
+        const endDay = stmt.lines.reduce((m, l) => (!l.gone && l.date && l.date > m ? l.date : m), '');
+        const had = acct ? lastCount(acct) : null;
+        const hadRow = had ? Rec.get('count', had.date, acct) : null;
+        const closeTo = stmt.source !== 'shot' && CK && CK.balanced && CK.ok && CK.closing != null && endDay &&
+          (!had || had.date < endDay || (had.date === endDay && hadRow && hadRow.src === 'stmt' && Math.abs(had.bal - CK.closing) > 0.009))
+          ? { date: endDay, bal: round2(CK.closing) } : null;
+        if (closeTo) pane.appendChild(el('div', 'note', 'The statement ends with <b>' + esc(money(closeTo.bal)) + '</b> in ' +
+          esc(acctName(acct)) + ' on ' + esc(Day.short(closeTo.date)) + '. Applying makes that the balance, and only what is logged after that day is added to it.'));
+        const nothing = !willAdd.length && !willMerge.length && !moves && !(orphans.length && dropShots) && !closeTo;
         if (nothing) pane.appendChild(el('div', 'empty',
           'Everything in this statement is already in the app and matches. Nothing to do, which is the answer you want.'));
 
@@ -6815,7 +6832,8 @@ function importSheet(dropped, then) {
         btns.appendChild(back);
         const go = el('button', 'btn go wide mb-press mb-tap',
           'Apply: ' + willMerge.length + ' matched, ' + willAdd.length + ' added, ' + moves + ' transfers' +
-          (orphans.length && dropShots ? ', ' + orphans.length + ' removed' : ''));
+          (orphans.length && dropShots ? ', ' + orphans.length + ' removed' : '') +
+          (closeTo ? ', balance ' + money(closeTo.bal) : ''));
         go.type = 'button';
         go.disabled = nothing;
         go.style.opacity = nothing ? '.5' : '';
@@ -6845,6 +6863,7 @@ function importSheet(dropped, then) {
             if (Rec.get('mark', null, x.date + '|' + x.key)) Rec.del('mark', null, x.date + '|' + x.key);
           });
           willSkip.forEach(x => skipStatement(x, acct));
+          if (closeTo) Rec.set('count', closeTo.date, acct, { bal: closeTo.bal, src: 'stmt' });
           plan.xnew.forEach(x => writeTransfer(x, acct));
           plan.xlink.forEach(x => linkTransfer(x, acct));
           const ids = pendingIds();
@@ -6859,7 +6878,8 @@ function importSheet(dropped, then) {
           S.set('notmine', nm);
           S.set('lastAcct', acct);
           Mobile.feedback('complete');
-          UI.toast('<b>' + willMerge.length + '</b> matched, <b>' + willAdd.length + '</b> added, <b>' + moves + '</b> transfers');
+          UI.toast('<b>' + willMerge.length + '</b> matched, <b>' + willAdd.length + '</b> added, <b>' + moves + '</b> transfers' +
+            (closeTo ? '. ' + esc(acctName(acct)) + ' is <b>' + esc(money(closeTo.bal)) + '</b> as of ' + esc(Day.short(closeTo.date)) : ''));
           h.close(); draw();
         };
         btns.appendChild(go);
