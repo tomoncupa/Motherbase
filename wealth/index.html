@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.37, 2026-11-16">
+<meta name="mb-version" content="1.0.41, 2026-12-03">
 <title>WEALTH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -2883,6 +2883,7 @@ function mergeStatement(hit, acctId, shot) {
     if (row.src === 'shot') { ch.note = hit.line.desc; ch.src = 'stmt'; }
   }
   if (shot && !row.t && hit.line.time) ch.t = stampFor(hit.match.date, hit.line.time);
+  if (type === 'paid' && !row.client && !isLoanIn(row) && clientOfPayer(hit.line.desc)) ch.client = clientOfPayer(hit.line.desc);
   Rec.set(type, hit.match.date, hit.match.key, merge(row, ch));
   /* The bank's date is the date it cleared, and a row's date is its key, so
      moving it means rewriting it. Only done when they actually differ. */
@@ -2909,7 +2910,7 @@ function addStatement(hit, acctId, shot) {
        unless he files it. */
     if (hit.kind === 'out') Rec.set('spend', hit.line.date, key, { amt: amt, acct: acctLabel(acctId),
       note: hit.line.desc, t: hit.line.time ? t : 0, src: 'shot', shot: hit.id });
-    else Rec.set('paid', hit.line.date, key, { amt: amt, acct: acctId, client: '',
+    else Rec.set('paid', hit.line.date, key, { amt: amt, acct: acctId, client: clientOfPayer(hit.line.desc),
       note: hit.line.desc, t: hit.line.time ? t : 0, src: 'shot', shot: hit.id });
   } else if (hit.kind === 'out') {
     Rec.set('spend', hit.line.date, key, { amt: amt, acct: acctLabel(acctId), note: hit.line.desc,
@@ -2920,7 +2921,7 @@ function addStatement(hit, acctId, shot) {
        Unsure, until he remembers. It still counts as money out. */
     else if (payeeOf(hit.line.desc).person) setMark({ date: hit.line.date, key: key }, { cat: ONETIME, tag: UNSURE });
   } else {
-    Rec.set('paid', hit.line.date, key, { amt: amt, acct: acctId, client: '',
+    Rec.set('paid', hit.line.date, key, { amt: amt, acct: acctId, client: clientOfPayer(hit.line.desc),
       note: hit.line.desc, t: t, src: 'stmt', stmt: hit.id, bank: hit.line.desc, ref: hit.line.ref || undefined });
   }
   Rec.set('recon', null, hit.id, { d: hit.line.desc, amt: hit.line.amt, acct: acctId,
@@ -4704,6 +4705,37 @@ function namePayer(note, name) {
   S.set('payers', book);
   return true;
 }
+/* Which client a sender is (Tom, 2026-12-03: "the accounts still dont show
+   up as paid"). A statement's money in arrived with no client, so every
+   imported payment read as a one-off and his clients read as late. Once he
+   puts a client on a payment, its sender is remembered as that client, every
+   other unclaimed payment from that sender takes it, and every later import
+   does too. Only ever a client HE picked: a payer is still never made into a
+   client (the name book above). */
+const payerClients = () => S.get('payerClient', {}) || {};
+function clientOfPayer(note) {
+  const p = payerOf(note);
+  if (!p) return '';
+  const id = payerClients()[p.key];
+  const c = id ? Rec.get('client', null, id) : null;
+  return c ? id : '';
+}
+function linkPayer(note, clientId) {
+  const p = payerOf(note);
+  if (!p || !clientId) return 0;
+  const book = Object.assign({}, payerClients());
+  book[p.key] = clientId;
+  S.set('payerClient', book);
+  let n = 0;
+  paidRows().forEach(r => {
+    if (r.client || isLoanIn(r)) return;
+    const q = payerOf(r.note);
+    if (!q || q.key !== p.key) return;
+    Rec.set('paid', r.date, r.key, merge(Rec.get('paid', r.date, r.key), { client: clientId }));
+    n++;
+  });
+  return n;
+}
 /* What a payment should be called: the client, else the name he gave the
    sender, else what he typed, else the bank's own wording. */
 function paidTitle(p) {
@@ -5079,6 +5111,12 @@ function drawAccounts(m) {
     imp.type = 'button';
     imp.onclick = () => importSheet();
     ib.appendChild(imp);
+    if (dlHost()) {
+      const dl = el('button', 'btn mb-press mb-tap', 'From Downloads');
+      dl.type = 'button';
+      dl.onclick = () => fromDownloads(dl);
+      ib.appendChild(dl);
+    }
     const withLines = as.filter(a => stmtLines(a.id).length);
     if (withLines.length) {
       const see = el('button', 'btn mb-press mb-tap', 'See statement lines');
@@ -5088,6 +5126,8 @@ function drawAccounts(m) {
       ib.appendChild(see);
     }
     c1.appendChild(ib);
+    if (dlHost()) c1.appendChild(el('div', 'note',
+      'From Downloads reads the newest bank PDF (enc-….pdf) and Transaction History.xlsx there, one after the other. Nothing is saved until you apply each one.'));
     const done = Rec.count('recon');
     /* Per account, so an account nothing was ever read from says 0 out loud
        instead of hiding inside a total. */
@@ -5207,7 +5247,8 @@ function paidSheet(existing, preset) {
         payer = UI.field('name', { placeholder: 'Arturo', value: payerBook()[pr.key] || '' });
         b.appendChild(fld('Who sent it', payer));
         b.appendChild(el('div', 'note', 'The bank calls this sender <b>' + esc(pr.label) +
-          '</b>. Give it a name and every payment from them, past and future, is called that.'));
+          '</b>. Give it a name and every payment from them, past and future, is called that. ' +
+          'Pick a client above and every payment from them, past and future, counts for that client.'));
       }
       const loan = UI.toggle(existing ? isLoanIn(existing) : false);
       b.appendChild(UI.row('Borrowed, not income',
@@ -5245,6 +5286,11 @@ function paidSheet(existing, preset) {
           loan: loan.on ? 1 : 0,
         }));
         if (payer) namePayer(existing.note, payer.value.trim());
+        /* A client put on a payment the bank named: that sender is that
+           client from now on, and its other unclaimed payments follow. */
+        const also = pr && who.get() && !loan.on && who.get() !== (existing.client || '') ? linkPayer(existing.note, who.get()) : 0;
+        const alsoTxt = also ? '. <b>' + also + '</b> other payment' + (also === 1 ? '' : 's') + ' from this sender now count' +
+          (also === 1 ? 's' : '') + ' for ' + esc((Rec.get('client', null, who.get()) || {}).name || 'that client') : '';
         S.set('lastAcct', acct.get());
         Mobile.feedback('success');
         /* The moment he has the information is the moment to ask. Telling the
@@ -5258,7 +5304,7 @@ function paidSheet(existing, preset) {
             { ms: 7000, action: { label: 'SET IT',
               fn: () => countSheet(Object.assign({ id: target }, acc)) } });
         } else {
-          UI.toast('logged <b>' + esc(money(v)) + '</b> in');
+          UI.toast('logged <b>' + esc(money(v)) + '</b> in' + alsoTxt, alsoTxt ? { ms: 7000 } : undefined);
         }
         return true;
       };
@@ -6297,7 +6343,7 @@ function ruleSheet(existing) {
         and which of the numbers in it are his own accounts
      3  the questions, one at a time
      4  apply                                                         */
-function importSheet(dropped) {
+function importSheet(dropped, then) {
   let acct = '', stmt = null, settled = null, plan = null, answers = {};
   let dayFirst = null, lastText = '', lastGrid = null, lastShot = null, source = 'text';
   let dropShots = true;
@@ -6758,7 +6804,24 @@ function importSheet(dropped) {
             'usually a card hold that was released, or your own money moving between accounts.'));
           pane.appendChild(UI.row('Remove them', 'The statement’s numbers win', UI.toggle(dropShots, v => { dropShots = v; })));
         }
-        const nothing = !willAdd.length && !willMerge.length && !moves && !(orphans.length && dropShots);
+        /* Tom, 2026-12-03: "Why dont the actual numbers add up when I think I
+           have everything". A balance was a count he typed, 80 days old, plus
+           everything logged since, so one missed or doubled line anywhere in
+           80 days showed as a wrong balance forever. A statement that adds up
+           to the centavo already says what was in the account on its last
+           day, and the bank is right (law 1): applying it sets that as the
+           account's count. Never over a count dated after it, never over his
+           own count on the same day, and never from a screenshot. */
+        const CK = settled && settled.check;
+        const endDay = stmt.lines.reduce((m, l) => (!l.gone && l.date && l.date > m ? l.date : m), '');
+        const had = acct ? lastCount(acct) : null;
+        const hadRow = had ? Rec.get('count', had.date, acct) : null;
+        const closeTo = stmt.source !== 'shot' && CK && CK.balanced && CK.ok && CK.closing != null && endDay &&
+          (!had || had.date < endDay || (had.date === endDay && hadRow && hadRow.src === 'stmt' && Math.abs(had.bal - CK.closing) > 0.009))
+          ? { date: endDay, bal: round2(CK.closing) } : null;
+        if (closeTo) pane.appendChild(el('div', 'note', 'The statement ends with <b>' + esc(money(closeTo.bal)) + '</b> in ' +
+          esc(acctName(acct)) + ' on ' + esc(Day.short(closeTo.date)) + '. Applying makes that the balance, and only what is logged after that day is added to it.'));
+        const nothing = !willAdd.length && !willMerge.length && !moves && !(orphans.length && dropShots) && !closeTo;
         if (nothing) pane.appendChild(el('div', 'empty',
           'Everything in this statement is already in the app and matches. Nothing to do, which is the answer you want.'));
 
@@ -6769,7 +6832,8 @@ function importSheet(dropped) {
         btns.appendChild(back);
         const go = el('button', 'btn go wide mb-press mb-tap',
           'Apply: ' + willMerge.length + ' matched, ' + willAdd.length + ' added, ' + moves + ' transfers' +
-          (orphans.length && dropShots ? ', ' + orphans.length + ' removed' : ''));
+          (orphans.length && dropShots ? ', ' + orphans.length + ' removed' : '') +
+          (closeTo ? ', balance ' + money(closeTo.bal) : ''));
         go.type = 'button';
         go.disabled = nothing;
         go.style.opacity = nothing ? '.5' : '';
@@ -6799,6 +6863,7 @@ function importSheet(dropped) {
             if (Rec.get('mark', null, x.date + '|' + x.key)) Rec.del('mark', null, x.date + '|' + x.key);
           });
           willSkip.forEach(x => skipStatement(x, acct));
+          if (closeTo) Rec.set('count', closeTo.date, acct, { bal: closeTo.bal, src: 'stmt' });
           plan.xnew.forEach(x => writeTransfer(x, acct));
           plan.xlink.forEach(x => linkTransfer(x, acct));
           const ids = pendingIds();
@@ -6813,7 +6878,8 @@ function importSheet(dropped) {
           S.set('notmine', nm);
           S.set('lastAcct', acct);
           Mobile.feedback('complete');
-          UI.toast('<b>' + willMerge.length + '</b> matched, <b>' + willAdd.length + '</b> added, <b>' + moves + '</b> transfers');
+          UI.toast('<b>' + willMerge.length + '</b> matched, <b>' + willAdd.length + '</b> added, <b>' + moves + '</b> transfers' +
+            (closeTo ? '. ' + esc(acctName(acct)) + ' is <b>' + esc(money(closeTo.bal)) + '</b> as of ' + esc(Day.short(closeTo.date)) : ''));
           h.close(); draw();
         };
         btns.appendChild(go);
@@ -6871,7 +6937,69 @@ function importSheet(dropped) {
       } else if (dropped && dropped.length) takeFiles(dropped);
     },
     actions: [{ label: 'CLOSE' }],
+    onClose: then ? () => setTimeout(then, 350) : undefined,
   });
+}
+
+/* ── FROM DOWNLOADS ──
+   Tom, 2026-12-02: "a button that checks my downloads folder for files with
+   names very similar to these, opens them, then processes them." Only in
+   the Motherbase program on the PC, which reads the folder and hands the
+   bytes back (desktop/Downloads.cs); a page anywhere else never draws the
+   button. The newest file of each pattern is read in turn, each in its own
+   READ A STATEMENT, the next opening when the last one closes. Reading a
+   file twice is harmless: its lines are already known by their recon rows.
+   A new bank's file name is one more line here, never a rebuild. */
+const DL_WANT = [
+  { id: 'bank', re: '^enc-\\d+_\\d+\\.pdf$' },                         /* enc-0956533_1796251278176.pdf */
+  { id: 'gcash', re: '^Transaction History( ?\\(\\d+\\))?\\.xlsx?$' },   /* Transaction History (1).xlsx */
+];
+/* Always the TOP page's bridge: a message posted from inside a frame goes
+   to WebView2's frame event, which the program does not listen to, and the
+   answer only ever comes back to the top page. WEALTH opened from the home
+   screen is a frame, and the first build asked from there and heard nothing. */
+const dlHost = () => {
+  try { if (window.top.mbDownloads && window.top.chrome && window.top.chrome.webview) return window.top.chrome.webview; } catch (e) {}
+  return null;
+};
+function fromDownloads(btn) {
+  const wv = dlHost();
+  if (!wv) { UI.toast('Only the Motherbase program on the PC can read Downloads', { bad: true }); return; }
+  const was = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Looking…'; }
+  const give = () => { if (btn) { btn.disabled = false; btn.innerHTML = was; } };
+  const id = 'dl' + Date.now();
+  let done = false;
+  const hear = e => {
+    const m = e.data;
+    if (!m || m.mb !== 'downloads' || m.id !== id) return;
+    done = true;
+    try { wv.removeEventListener('message', hear); } catch (x) {}
+    give();
+    if (m.err) { UI.toast('Could not read Downloads: ' + esc(m.err), { bad: true, ms: 8000 }); return; }
+    const fs = (m.files || []).map(f => {
+      const bin = atob(f.b64), u = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      return new File([u], f.name, { lastModified: f.t,
+        type: /\.pdf$/i.test(f.name) ? 'application/pdf' : 'application/octet-stream' });
+    });
+    if (!fs.length) { UI.toast('No bank statement or Transaction History in Downloads', { bad: true, ms: 6000 }); return; }
+    const ago = t => {
+      const d = Math.round((Date.now() - t) / 86400000);
+      return d < 1 ? 'today' : d === 1 ? 'yesterday' : d + ' days old';
+    };
+    UI.toast('Reading ' + fs.map(f => '<b>' + esc(f.name) + '</b> (' + ago(f.lastModified) + ')').join(', then '), { ms: 6000 });
+    const next = i => { if (i < fs.length) importSheet([fs[i]], i + 1 < fs.length ? () => next(i + 1) : null); };
+    next(0);
+  };
+  wv.addEventListener('message', hear);
+  wv.postMessage(JSON.stringify({ mb: 'downloads', op: 'find', id: id, want: DL_WANT.map(w => ({ id: w.id, re: w.re, n: 1 })) }));
+  setTimeout(() => {
+    if (done) return;
+    try { wv.removeEventListener('message', hear); } catch (x) {}
+    give();
+    UI.toast('Downloads did not answer. Close and reopen the Motherbase program', { bad: true, ms: 8000 });
+  }, 15000);
 }
 
 /* Tom, 2026-09-23: "Can it be a simple drag and drop?" A statement or
@@ -7749,6 +7877,7 @@ document.getElementById('fab').onclick = () => {
     { label: 'Spending', note: 'something you bought', fn: () => newSpendSheet() },
     { label: 'A statement', note: 'the PDF or spreadsheet from GCash or the bank', fn: () => importSheet('statement') },
     { label: 'Screenshots', note: 'what the statement does not have yet', fn: () => importSheet('shots') },
+    dlHost() ? { label: 'From Downloads', note: 'the newest bank PDF and Transaction History', fn: () => fromDownloads() } : null,
     { label: 'Count an account', note: 'say what is actually in it', fn: () => {
       const a = accts()[0];
       if (!a) return acctSheet();
@@ -7773,6 +7902,7 @@ document.getElementById('fab').onclick = () => {
   if (TAB === 'accounts') return menu(at, [
     { label: 'A statement', note: 'the PDF or spreadsheet from GCash or the bank', fn: () => importSheet('statement') },
     { label: 'Screenshots', note: 'what the statement does not have yet', fn: () => importSheet('shots') },
+    dlHost() ? { label: 'From Downloads', note: 'the newest bank PDF and Transaction History', fn: () => fromDownloads() } : null,
     { label: 'An account', fn: () => acctSheet() },
     { label: 'A category', fn: () => catSheet() },
     { label: 'A sorting rule', fn: () => ruleSheet() },

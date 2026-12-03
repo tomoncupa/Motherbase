@@ -4549,6 +4549,9 @@ async function run() {
     const pd = P._perDay('1999-01-01 7,512\n' + D + ' 8514\n2999-01-01 5');
     ok('phone: a day per line is read, commas and all, and a future day is left out',
       pd.length === 2 && pd[0][0] === '1999-01-01' && pd[0][1] === 7512 && pd[1][1] === 8514);
+    const sn = P._sleepNights('1999-01-01 23:30 30\n1999-01-02 03:00 210\n1999-01-02 06:30 120\n1999-01-02 14:00 30\n2999-01-01 06:00 400');
+    ok('phone: sleep stretches add up per night, one ending after 6pm counts for the next morning, a future night left out',
+      sn.length === 1 && sn[0][0] === '1999-01-02' && Math.abs(sn[0][1] - 6.5) < 1e-9);
     const lone = P._perDay('4321');
     ok('phone: a lone number is today', lone.length === 1 && lone[0][0] === Day.today() && lone[0][1] === 4321);
     /* a push id made the way Firebase makes one, for a known moment */
@@ -4561,9 +4564,8 @@ async function run() {
     const n2 = P._take({ k: 'steps', v: D + ' 8514' }, Date.now());
     P._take({ k: 'steps', v: D + ' 9001' }, Date.now());
     const e = (Rec.get('ev', D, 'steps') || {}).e || [];
-    ok('phone: steps land as one phone reading that a newer figure replaces, the typed one kept',
-      n1 === 1 && n2 === 0 && e.length === 2 && e.some(x => x.v === 6000 && !x.src) &&
-      e.filter(x => x.src === 'phone').length === 1 && e.find(x => x.src === 'phone').v === 9001);
+    ok('phone: steps land as the day\'s only reading, a newer figure replacing it and the typed one gone',
+      n1 === 1 && n2 === 0 && e.length === 1 && e[0].src === 'phone' && e[0].v === 9001);
     if (had) Rec.set('ev', D, 'steps', had); else Rec.del('ev', D, 'steps');
     const t0 = new Date(1999, 0, 2, 9, 0).getTime();
     const a1 = P._take({ k: 'app', v: 'Smoke App open' }, t0);

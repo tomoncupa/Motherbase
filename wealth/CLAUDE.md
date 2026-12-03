@@ -225,7 +225,10 @@ the package's, due that day. Packages only. (HISTORY.md: A second kind of sessio
 **Earnings a session and a week**, the week marked "about". (HISTORY.md: What a session earns)
 
 **A payer is not a client.** Names live in `wealth.payers`, keyed on what
-`payerOf` reads; never invent a client for one. (HISTORY.md: Who sent it, when it arrived as a number)
+`payerOf` reads; never invent a client for one. **A sender he puts a client on is that client**
+(`wealth.payerClient`, `linkPayer`, Tom 2026-12-03): its other unclaimed
+payments take the client, and every later import does too. Only a client he
+picked, never one guessed. (HISTORY.md: Who sent it, when it arrived as a number)
 
 **The app never picks the savings figure** (`wealth.saveGoal`). Put away means
 moved into a pot. (HISTORY.md: The month has a finish line)
@@ -306,6 +309,11 @@ spreadsheet tries each in turn before asking; one he types that opens a file is
 added. Settings, MONEY, STATEMENT PASSWORDS shows dots only; never print one to the
 console or a log. Readers load from a CDN only when needed; pasting still works. (HISTORY.md: What the parser had to learn)
 
+**A statement that adds up sets the account's balance** (Tom, 2026-12-03):
+apply writes `count` `{bal, src: 'stmt'}` on its last day from its closing
+balance, never over a later count or his own count that day, never from a
+screenshot. Reading it again with nothing new still offers it.
+
 **The running balance decides a line's amount.** A statement that does not
 add up is refused without "import it anyway". Reversals cancel; his own money
 between accounts is one `xfer`; a match is decided for the whole statement;
@@ -330,6 +338,12 @@ line is filed by a `mark`, never a rule. (HISTORY.md: While importing)
 
 **A locked spreadsheet opens with its password** (`unlockXlsx`, Excel's
 agile AES lock, WebCrypto only). The password is treated like a PDF's.
+
+**From Downloads** (Tom, 2026-12-02) reads the newest file of each `DL_WANT`
+pattern in his Downloads (a bank's `enc-<n>_<n>.pdf`, GCash's `Transaction
+History.xlsx`) through the Motherbase program (`desktop/Downloads.cs`) and
+puts each through READ A STATEMENT in turn. Drawn only where `mbDownloads`
+answers; a new file name is a line in `DL_WANT`, never a rebuild.
 
 **A statement comment lives in its `recon` row**, merged. (HISTORY.md: Seeing a statement, and commenting on it)
 
