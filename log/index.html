@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.33, 2026-12-03">
+<meta name="mb-version" content="1.0.34, 2026-12-04">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -454,11 +454,11 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
    grows to its busiest day; every bullet wraps, never "...". */
 .cal.grid{display:block}
 .mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:100%;
-  grid-template-rows:auto;grid-auto-rows:minmax(calc((var(--sh) - var(--s-7)) / var(--wks, 5)), auto)}
+  height:var(--sh);grid-template-rows:auto repeat(var(--wks, 5), minmax(0, 1fr))}
 .mgrid .wd{position:sticky;top:0;z-index:2;background:var(--surface-1);grid-row:1;align-self:start;
   padding:var(--s-2) var(--s-3);font-size:var(--f-2);color:var(--text-muted);letter-spacing:var(--track-cap);
   text-transform:uppercase;box-shadow:inset 0 calc(var(--border-width) * -1) 0 var(--border)}
-.cd{min-width:0;display:flex;flex-direction:column;gap:var(--s-1);padding:var(--s-2) var(--s-3) var(--s-3);
+.cd{min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:var(--s-1);padding:var(--s-2) var(--s-3) var(--s-3);
   box-shadow:inset calc(var(--border-width) * -1) calc(var(--border-width) * -1) 0 var(--border)}
 .cd.live{cursor:pointer}
 .cd.live:hover{background:var(--surface-2)}
@@ -469,11 +469,20 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
 .cd.off .cn{color:var(--text-muted);opacity:.6;cursor:default}
 .cd.today{background:var(--surface-2);box-shadow:inset 0 var(--s-1) 0 var(--accent),inset calc(var(--border-width) * -1) calc(var(--border-width) * -1) 0 var(--border)}
 .cd.today .cn{color:var(--accent)}
-.cd .cs{font-size:var(--f-3);line-height:var(--lh-tight);color:var(--text-2);overflow-wrap:anywhere}
+.cd .cs{flex:0 0 auto;font-size:var(--f-3);line-height:var(--lh-tight);color:var(--text-2);overflow-wrap:anywhere;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .cd .bls{display:flex;flex-direction:column;gap:var(--s-1);padding:0;margin:0;max-width:none}
 .cd .bl{font-size:var(--f-3);gap:var(--s-2);padding:0;margin:0}
 .cd .bl .k{align-self:auto}
-.cd .bl .tx{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.cd .bl .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* QUESTS's priority colours, on the mark and a small tag before the words */
+.bl.p1 .nm-box{border-color:var(--danger)} .bl.p2 .nm-box{border-color:var(--warn)} .bl.p3 .nm-box{border-color:var(--info)}
+.bl.p1 .nm-ch{color:var(--danger)} .bl.p2 .nm-ch{color:var(--warn)} .bl.p3 .nm-ch{color:var(--info)}
+.bl .pr{display:inline-block;margin-right:var(--s-2);padding:0 var(--s-1);font-size:var(--f-1);line-height:var(--lh-tight);
+  color:var(--text-2);border:var(--border-width) solid var(--border);border-radius:var(--radius-sm);vertical-align:middle;text-decoration:none}
+.bl.p1 .pr{border-color:var(--danger)} .bl.p2 .pr{border-color:var(--warn)} .bl.p3 .pr{border-color:var(--info)}
+.nopts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-3) var(--s-5);margin-top:var(--s-3)}
+.calon{display:inline-flex;align-items:center;gap:var(--s-2);font-size:var(--f-3);color:var(--text-2);cursor:pointer}
 
 /* ── LISTS: quick lists beside the journal, tied to no day (2026-12-03) ── */
 .work{flex:1;min-height:0;display:flex}
@@ -527,7 +536,7 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
   <button class="mb-btn mb-press mb-tap" onclick="toToday()">TODAY</button>
   <div id="levels" class="nopane"></div>
   <button id="filterBtn" class="mb-btn mb-press mb-tap" aria-label="Filters" aria-expanded="false" data-icon="filter"></button>
-  <button class="mb-btn go mb-press mb-tap" onclick="noteDialog({}, addTarget())">ADD</button>
+  <button class="mb-btn go mb-press mb-tap" onclick="noteDialog({}, addTarget(), { cal: !!LEVELS[level].grid })">ADD</button>
   <button id="listsBtn" class="mb-btn mb-press mb-tap nopane" onclick="qlToggle(!qlOpen())" aria-expanded="false" title="Quick lists, tied to no day">LISTS</button>
   <span class="quiet" id="state"></span>
   <div class="spacer"></div>
@@ -1265,12 +1274,13 @@ const M = { near: 40, small: 18, lab: 24, full: 44, wsLine: 18 };
    todo on a day that has gone shows > as it does in STATUS, and still ticks. */
 function bulletHTML(x) {
   const p = x.p, line = Object.assign({}, p, { kind: x.kind });
-  const cls = 'bl mb-bullet' + (x.open ? ' open' : '') + (p.done && !x.movedAway ? ' done' : '') + (p.cancelled ? ' cancelled' : '');
+  const pr = +p.pri >= 1 && +p.pri <= 3 ? +p.pri : 0;
+  const cls = 'bl mb-bullet' + (x.open ? ' open' : '') + (p.done && !x.movedAway ? ' done' : '') + (p.cancelled ? ' cancelled' : '') + (pr ? ' p' + pr : '');
   return '<div class="' + cls + '" data-k="' + attr(x.key) + '" data-d="' + x.date + '" title="' + attr(p.text || '') + '">' +
     (x.kind === 'todo'
       ? '<button class="k mb-tap" type="button" aria-label="' + (p.done ? 'Untick' : 'Tick') + '">' + Journal.markHTML('todo', x.day !== TODAY || !!x.movedAway) + '</button>'
       : '<span class="k" aria-hidden="true">' + Journal.markHTML(x.kind) + '</span>') +
-    '<span class="tx">' + Journal.textHTML(line) + '</span></div>';
+    '<span class="tx">' + (pr ? '<span class="pr">P' + pr + '</span>' : '') + Journal.textHTML(line) + '</span></div>';
 }
 
 const recapOf = (kind, from) => (Rec.get('recap', from, kind) || {}).text || '';
@@ -1430,7 +1440,9 @@ function gridHTML() {
     if (!inM) { out += '<div class="cd out" aria-hidden="true"></div>'; continue; }
     const live = d >= FIRST && d <= TODAY;
     if (!live) { out += '<div class="cd off"><span class="cn">' + +d.slice(8) + '</span></div>'; continue; }
-    const list = byDay.get(d) || [];
+    /* Tom, 2026-12-04: the calendar shows the lines written from it, and
+       every P1, not the whole journal. */
+    const list = (byDay.get(d) || []).filter(x => x.p && (x.p.cal || +x.p.pri === 1));
     const note = (Rec.get('day', d, '') || {}).note || '';
     out += '<div class="cd live' + (d === TODAY ? ' today' : '') + '" data-from="' + d + '">' +
       '<button type="button" class="cn mb-tap" aria-label="Open ' + attr(Day.label(d, { weekday: 'long', day: 'numeric', month: 'long' })) + '">' + +d.slice(8) + '</button>' +
@@ -1859,6 +1871,10 @@ function span(a, b) {
 }
 function showFocus() {
   if (!T) return;
+  /* Tom, 2026-12-04: "Why is twin view showing me the same day". Split with
+     this half on Day, the other half is Day too, so it shows the day before
+     this one rather than the same day twice. */
+  if (splitOn() && LEVELS[level].id === 'd1') { const b = focus > FIRST ? Day.shift(focus, -1) : focus; if (b !== paneDay) showInPane(b); }
   $('focusLabel').textContent = focusLabel();
   $('prevBtn').disabled = arrowTarget(-1) === focus;
   $('nextBtn').disabled = arrowTarget(1) === focus;
@@ -2407,18 +2423,33 @@ function summaryDialog(box) {
   });
 }
 
-function noteDialog(x, d) {
+/* A priority typed into the words, QUESTS's way: "p1" to "p3" as a word of
+   its own, "p4" for none. Taken out of the words. */
+function readPri(raw) {
+  let pri = null;
+  const text = raw.replace(/(^|\s)p([1-4])(?=\s|$)/gi, (m, sp, n) => { pri = +n === 4 ? 0 : +n; return sp; }).replace(/\s{2,}/g, ' ').trim();
+  return { text, pri };
+}
+function noteDialog(x, d, opts) {
+  opts = opts || {};
   const isNew = !x.key;
   if (isNew && !Day.editable(d)) { UI.toast('Tomorrow isn’t here yet'); return; }
   /* A new bullet starts as an Entry, every time. Tom, 2026-09-13: "Default
      type when making a bullet should be Entry." */
   let kind = x.kind || 'entry';
   let ta = null;
+  /* Tom, 2026-12-04: "I want to be able to set bullets as prioritized like
+     in quests". `pri` is QUESTS's field, 1 to 3, missing for none. `cal`
+     puts a line on the Calendar view; a line written from it starts on. */
+  let pri = +((x.p || {}).pri) || 0;
+  let cal = isNew ? !!opts.cal : !!(x.p || {}).cal;
   const title = (isNew ? 'ADD · ' : 'EDIT · ') +
     Day.label(isNew ? d : x.date, { weekday: 'short', day: 'numeric', month: 'long' }).toUpperCase();
 
   const commit = (h, again) => {
-    const raw = ta.value.trim();
+    const rp = readPri(ta.value.trim());
+    const raw = rp.text;
+    if (rp.pri != null) pri = rp.pri;
     /* Tom, 2026-09-14: "Im unable to delete a bullet?" Emptying a line and
        saving it deletes it, with an undo, as well as the DELETE button. */
     if (!raw && !isNew) { h.close(); removeLine(x); return; }
@@ -2431,7 +2462,10 @@ function noteDialog(x, d) {
     if (isNew) {
       /* the suite's one creator, shared/journal.js, so a line written here is
          the same row STATUS would write (Tom, 2026-09-18) */
-      Journal.add(d, kind, raw, null, APP.id);
+      const ex = {};
+      if (pri) ex.pri = pri;
+      if (cal) ex.cal = 1;
+      Journal.add(d, kind, raw, ex, APP.id);
       reveal = d;
     } else {
       own = x.date;
@@ -2442,6 +2476,7 @@ function noteDialog(x, d) {
         /* off, the times the line already has are kept, since they are not in the box */
         at: timed ? pz.at : (cur.at || null), dur: timed ? pz.dur : (cur.dur || null),
         by: kind === 'todo' ? (cur.by || null) : null,
+        pri: pri || 0, cal: cal ? 1 : 0,
       }));
       reveal = x.day;
     }
@@ -2455,6 +2490,15 @@ function noteDialog(x, d) {
     title: title, width: 520,
     body: (b, h) => {
       b.appendChild(UI.segmented(NOTE_KINDS.map(k => ({ id: k.id, name: k.label })), kind, v => { kind = v; }));
+      const opt = UI.el('div', 'nopts');
+      const pr = UI.segmented([{ id: 0, name: 'No priority' }, { id: 1, name: 'P1' }, { id: 2, name: 'P2' }, { id: 3, name: 'P3' }], pri, v => { pri = +v; });
+      pr.classList.add('prisel');
+      opt.appendChild(pr);
+      const ct = UI.el('label', 'calon');
+      ct.appendChild(UI.toggle(cal, on => { cal = !!on; }));
+      ct.appendChild(UI.el('span', null, 'On the calendar'));
+      opt.appendChild(ct);
+      b.appendChild(opt);
       const p = x.p || {};
       ta = UI.field('note', { rows: 2, value: isNew ? '' :
         String(p.text || '') + (Journal.timesOn() ? (p.at ? ' ' + clockLabel(p.at) : '') + (p.dur ? ' ' + durLabel(p.dur) : '') : '') });
@@ -2487,6 +2531,14 @@ function tick(x) {
   if (res.round) UI.undo('next round ' + (res.next || ''), res.undo);
 }
 
+/* A field or two on a line, merged into what is there. */
+function patchLine(x, ch) {
+  if (!Rec.get('note', x.date, x.key)) return;
+  Rec.patch('note', x.date, x.key, ch);
+  publishNotes(x.date);
+  Mobile.feedback('select');
+}
+
 function removeLine(x) {
   const keep = Rec.get('note', x.date, x.key);
   if (!keep) return;
@@ -2516,7 +2568,7 @@ $('cal').addEventListener('click', e => {
     if (e.target.closest('.cn')) { openBox(cd); return; }
     const b = e.target.closest('.bl');
     if (b) { const x = bulletOf(b); if (x) noteDialog(x, x.day); return; }
-    noteDialog({}, cd.dataset.from);
+    noteDialog({}, cd.dataset.from, { cal: true });
     return;
   }
   const box = e.target.closest('.day, .agg .blk');
@@ -2560,6 +2612,9 @@ Mobile.hold($('cal'), e => {
       x.kind === 'todo' ? { label: x.p.done ? 'Untick' : 'Tick', fn: () => tick(x) } : null,
       /* Move to tomorrow and Cancel it, the same as STATUS and QUESTS */
       ...Journal.menuItems(Object.assign({}, x.p, { kind: x.kind, date: x.date, key: x.key }), null, APP.id),
+      { label: 'Priority…', fn: () => setTimeout(() => UI.menu(e.clientX, e.clientY, [1, 2, 3, 0].map(n => ({
+        label: (n ? 'P' + n : 'No priority') + ((+x.p.pri || 0) === n ? ', now' : ''), fn: () => patchLine(x, { pri: n }) })), { title: 'Priority' }), 0) },
+      { label: x.p.cal ? 'Take off the calendar' : 'Put on the calendar', fn: () => patchLine(x, { cal: x.p.cal ? 0 : 1 }) },
       '-',
       { label: 'Delete', kind: 'bad', fn: () => removeLine(x) },
     ].filter(Boolean), { title: x.p.text || '' });
@@ -2570,7 +2625,7 @@ Mobile.hold($('cal'), e => {
     const d = cd.dataset.from;
     UI.menu(e.clientX, e.clientY, [
       { label: 'Open', fn: () => openBox(cd) },
-      Day.editable(d) ? { label: 'Add a bullet', fn: () => noteDialog({}, d) } : null,
+      Day.editable(d) ? { label: 'Add a bullet', fn: () => noteDialog({}, d, { cal: true }) } : null,
     ].filter(Boolean), { title: Day.label(d, { weekday: 'short', day: 'numeric', month: 'long' }) });
     return;
   }
@@ -2716,6 +2771,8 @@ function placeSplit() {
     f.id = 'pane';
     f.title = 'Day';
     f.src = 'index.html?pane=1&d=' + (paneDay || TODAY);
+    /* a day chosen before the pane had loaded reaches it once it has */
+    f.addEventListener('load', () => { if (paneDay) showInPane(paneDay); });
     b.appendChild(f);
   }
 }
