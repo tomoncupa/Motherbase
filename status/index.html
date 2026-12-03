@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.130, 2026-12-03">
+<meta name="mb-version" content="1.0.131, 2026-12-03">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1705,6 +1705,29 @@ function foodServes(fd) {
   (fd.serves || []).forEach(s => out.push(s));
   return out;
 }
+/* ── the starred amount ──
+   Tom, 2026-12-03, picked "star wins, else last": a food may carry `def`, the
+   amount Log food opens on, set in its editor under Opens on. `{g}` is a
+   weight (only where grams are known), `{sv: ''}` the label serving, `{sv:
+   'Bottle'}` one of his own servings by name. None, or a serving since
+   removed, and the sheet opens on what was logged last (`lastMult`). A bullet
+   or a typed name that logs the food uses the star too. */
+function foodStar(fd) {
+  const d = fd && fd.def;
+  if (!d) return null;
+  const serves = foodServes(fd), gp = gramsPer(fd);
+  if (num(d.g) > 0) return gp ? { mode: 'grams', si: 0, mult: d.g / gp, sv: { label: gramText({ v: d.g, u: gramWord(fd) }), mult: d.g / gp } } : null;
+  if (d.sv === '') return { mode: 'serve', si: 0, mult: serves[0].mult, sv: serves[0] };
+  const i = serves.findIndex((s, j) => j > 0 && s.label === d.sv && fd.serves && fd.serves.indexOf(s) >= 0);
+  return i > 0 ? { mode: 'serve', si: i, mult: serves[i].mult, sv: serves[i] } : null;
+}
+/* the serving a food is logged at with no one asking: the star, else the old default */
+function foodDefault(fd) {
+  const st = foodStar(fd);
+  if (st) return st.sv;
+  const serves = foodServes(fd);
+  return serves[Math.min(fd.dflt || 0, serves.length - 1)];
+}
 /* ── packaged or weighed ──
    Tom, 2026-12-02: "Let food either be in a packaged unit or grams", and "I
    want to see how many grams of rice and ground beef I ate". A food's label is
@@ -1918,7 +1941,7 @@ function jfScan() {
       if (Rec.get('meal', d, key) || Rec.tombstone('meal', d, key)) return;
       const t = jfWhen(d, p);
       if (meals(d).some(m => m.fid === f.fd.id && m.src !== 'journal' && Math.abs((m.t || 0) - t) < 3 * 3600e3)) return;
-      const sv = foodServes(f.fd)[Math.min(f.fd.dflt || 0, foodServes(f.fd).length - 1)];
+      const sv = foodDefault(f.fd);
       const mult = sv.mult * f.n, s = scale(f.fd, mult);
       const row = { fid: f.fd.id, name: f.fd.name, serve: serveLabel(sv, mult), unit: f.fd.base.unit, t: t, src: 'journal', line: r.key };
       NUTS.forEach(k => { row[k] = s[k]; });
@@ -4264,8 +4287,11 @@ function amountSheet(fd) {
     /* Opens the way this food was last logged: Tom, 2026-09-18, "remember
        last unit per food". A food never logged opens on Servings, the count.
        The old unit tab's memory opens Grams where there are grams. */
-    let mode = fd.lastMode === 'hit' ? 'hit' : (/^(grams|unit)$/.test(fd.lastMode || '') && gp) ? 'grams' : 'serve';
-    let si = Math.min(fd.lastServe != null ? fd.lastServe : (fd.dflt || 0), serves.length - 1), mult = serves[si].mult;
+    const star = foodStar(fd);
+    let mode = star ? star.mode : fd.lastMode === 'hit' ? 'hit' : (/^(grams|unit)$/.test(fd.lastMode || '') && gp) ? 'grams' : 'serve';
+    let si = star ? star.si : Math.min(fd.lastServe != null ? fd.lastServe : (fd.dflt || 0), serves.length - 1), mult = serves[si].mult;
+    if (star) mult = star.mult;
+    else if (num(fd.lastMult) > 0) mult = num(fd.lastMult);
     let key = HITS.some(h => h[0] === fd.lastHit) ? fd.lastHit : 'p';
 
     const seg = el('div', 'seg');
@@ -4380,7 +4406,7 @@ function amountSheet(fd) {
         : 'to hit ' + r1(mult * (num(fd.base[key], 0) || 0)) + (key === 'kcal' ? ' kcal' : ' g ' + HITS.find(x => x[0] === key)[1].split(' ')[0].toLowerCase()),
         { err: mode === 'hit' ? 0 : err, acct: acct });
       /* after logMeal, which rewrites the row with its use count */
-      Rec.patch('food', null, fd.id, { lastMode: mode, lastServe: si, lastHit: key });
+      Rec.patch('food', null, fd.id, { lastMode: mode, lastServe: si, lastHit: key, lastMult: mult });
       Mobile.feedback('tick');
       closeSheet(); draw();
     }));
@@ -4572,6 +4598,35 @@ function foodEditor(fd, prefillName) {
         paintServes();
       };
       sw.appendChild(ab);
+
+      /* Opens on: the starred amount (foodStar) */
+      sw.appendChild(el('label', 'fl', 'Opens on'));
+      sw.appendChild(el('div', 'note', 'What Log food starts at. Last logged opens on the amount you logged last time.'));
+      const d = f.def || null;
+      const picks = [{ label: 'Last logged', v: null }, { label: 'Label serving', v: { sv: '' } }]
+        .concat((f.serves || []).map(s => ({ label: s.label, v: { sv: s.label } })));
+      const cw = el('div', 'chips');
+      picks.forEach(p => {
+        const same = p.v == null ? !d || (d.sv == null && !(num(d.g) > 0)) || (d.sv != null && d.sv !== '' && !(f.serves || []).some(s => s.label === d.sv))
+          : d && d.sv === p.v.sv && !(num(d.g) > 0);
+        const b = el('button', 'chip' + (same ? ' on' : ''), esc(p.label));
+        b.type = 'button';
+        b.onclick = () => { if (p.v) f.def = p.v; else delete f.def; paintServes(); };
+        cw.appendChild(b);
+      });
+      sw.appendChild(cw);
+      /* a weight only where grams are known: by weight, or a unit that says what one weighs */
+      if (kind !== 'w' && !(num(inputs.wt && inputs.wt.value) > 0)) return;
+      sw.appendChild(el('label', 'fl', 'Or a set weight, ' + (unitOf() === 'ml' ? 'ml' : 'g')));
+      const gb = document.createElement('input');
+      gb.type = 'text'; gb.inputMode = 'decimal'; gb.placeholder = 'e.g. 200';
+      gb.value = d && num(d.g) > 0 ? String(d.g) : '';
+      gb.onchange = () => {
+        const g = UI.amount(gb.value, unitOf() === 'ml' ? 'ml' : 'g');
+        if (g != null && g > 0) f.def = { g: g }; else if (f.def && f.def.g != null) delete f.def;
+        paintServes();
+      };
+      sw.appendChild(gb);
     }
     paintKind();
     paintServes();
@@ -4602,6 +4657,7 @@ function foodEditor(fd, prefillName) {
       if (wt != null && wt > 0) base.wt = wt; else delete base.wt;
       const row = Object.assign({}, f, { id: f.id, name: name, brand: inputs.brand.value.trim(), cat: inputs.cat.value.trim(),
         base: base, serves: f.serves || [], dflt: f.dflt || 0, uses: f.uses || 0, shot: shotId });
+      if (row.def && !foodStar(row)) delete row.def;
       Rec.set('food', null, f.id, row);
       Mobile.feedback('select');
       /* Straight on to how much, swapping this sheet's contents. Closing
@@ -6056,7 +6112,7 @@ function foodRowTyped(d, x, draft) {
       if (!key) return;
       const f = Object.values(foods()).find(f => String(f.name).trim().toLowerCase() === key);
       if (f) {
-        const sv = foodServes(f)[Math.min(f.dflt || 0, foodServes(f).length - 1)];
+        const sv = foodDefault(f);
         return fill(scale(f, sv ? sv.mult : 1));
       }
       const o = pastOneOffs().find(o => o.key === key);
@@ -6186,7 +6242,7 @@ function guessRun() {
   const hits = n => String(n || '').toLowerCase().split(/[^a-z0-9ñ]+/).some(w => words.has(w));
   const known = [];
   Object.values(foods()).filter(f => hits(f.name + ' ' + (f.brand || ''))).slice(0, 15).forEach(f => {
-    const sv = foodServes(f)[Math.min(f.dflt || 0, foodServes(f).length - 1)];
+    const sv = foodDefault(f);
     const o = scale(f, sv ? sv.mult : 1);
     if (num(o.kcal) != null) known.push('- ' + f.name + (f.brand ? ' (' + f.brand + ')' : '') + ', ' + (sv ? sv.label || 'one serving' : 'one serving') + ': ' + Math.round(num(o.kcal)) + ' kcal');
   });
