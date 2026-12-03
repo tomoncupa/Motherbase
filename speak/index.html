@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.57, 2026-11-30">
+<meta name="mb-version" content="1.0.58, 2026-12-03">
 <title>SPEAK</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -171,6 +171,20 @@ main{flex:1;min-height:0;padding:var(--s-4) var(--s-4) calc(var(--s-9) + var(--s
 .cmp summary{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold);letter-spacing:var(--track-cap);color:var(--text-muted);cursor:pointer;min-height:var(--tap);display:flex;align-items:center}
 .cmp .tx{margin-top:var(--s-2)}
 .cnt{padding:var(--s-3);border-radius:var(--radius-md);margin-top:var(--s-3)}
+/* the score: one number, then each part as a bar with its number beside it,
+   never on the fill */
+.score{display:flex;align-items:baseline;gap:var(--s-3);flex-wrap:wrap}
+.score .n{font-family:var(--font-display);font-size:var(--f-9);font-weight:var(--w-bold);color:var(--text-1)}
+.score .of{font-size:var(--f-2);color:var(--text-muted)}
+.dims{display:grid;gap:var(--s-3);margin-top:var(--s-3)}
+.dim{display:grid;grid-template-columns:var(--s-9) 1fr var(--s-6);gap:var(--s-1) var(--s-3);align-items:center;font-size:var(--f-2)}
+.dim .k{color:var(--text-2)}
+.dim.flaw .k{color:var(--text-1);font-weight:var(--w-bold)}
+.dim .bar{height:var(--s-2);border-radius:var(--radius-sm);background:var(--surface-2);overflow:hidden}
+.dim .bar i{display:block;height:100%;background:var(--c)}
+.dim .v{font-family:var(--font-mono);text-align:right}
+.dim .d{grid-column:2 / -1;font-size:var(--f-1);color:var(--text-muted);line-height:var(--lh-body)}
+@media (min-width:900px){.dim{grid-template-columns:calc(var(--s-9) + var(--s-6)) 1fr var(--s-6)}}
 .cnt p{margin:0 0 var(--s-2)}
 .list .why{margin:calc(var(--s-1) * -1) 0 var(--s-2) var(--s-3)}
 .ref-ver{display:flex;align-items:center;gap:var(--s-2);margin:var(--s-3) 0 var(--s-2)}
@@ -802,7 +816,7 @@ const STYLES = [
   { id: 'teach', name: 'Teaching',      note: 'a tutorial, step by step',           band: [120, 140] },
   { id: 'story', name: 'Story',         note: 'slower at the line that matters',    band: [120, 150] },
   { id: 'live',  name: 'Live',          note: 'a stream, thinking out loud',        band: [175, 205] },
-  { id: 'read',  name: 'Read aloud',    note: 'a passage, no thinking',             band: [140, 160] },
+  { id: 'read',  name: 'Read aloud',    note: 'a passage, no thinking',             band: [160, 190] },
 ];
 const DEFAULT_TGT = { fpm: 4, fpmLow: 2, eye: 80, eyeStart: 60, mouthEven: 85, crispPct: 85, pitch: 6, ttMin: 120, ttMax: 180 };
 function targets() { return Object.assign({}, DEFAULT_TGT, opt('tgt', {}) || {}); }
@@ -1629,6 +1643,179 @@ function focus() {
   const best = Object.keys(n).sort((a, b) => n[b] - n[a] || ((last[b].t || {}).at || 0) - ((last[a].t || {}).at || 0))[0];
   if (!best || n[best] < 2) return null;
   return { f: last[best].f, t: last[best].t, n: n[best], of: recent.length, posts: pn[best] >= 2 ? pn[best] : 0 };
+}
+/* ══════════════ the score ══════════════
+   Tom, 2026-12-02: "I want 1 ultimate score for my takes + my biggest flaw
+   visible + Drills for it". One number, 0 to 100, for how he talks when
+   nothing is set up for him: Speak practice, the topic questions, a question
+   for him, free speak and today's question (`isTalk`). Drills are practice on
+   one thing, with a passage, a pen or a beat, so they never count.
+   Eight parts, each 100 at its target and losing points the further off it
+   is; the take's score is their average over the parts measured. The
+   headline is the average of the last five scored takes. A part's COST is
+   the points it takes off that average, so the costs add up to 100 minus the
+   score, and the biggest flaw is the part with the largest cost. */
+const DIMS = [
+  { id: 'pace', name: 'Pace' }, { id: 'fillers', name: 'Fillers' }, { id: 'flow', name: 'Flow' }, { id: 'clarity', name: 'Clarity' },
+  { id: 'eyes', name: 'Eye contact' }, { id: 'mouth', name: 'Mouth' }, { id: 'coherence', name: 'Coherence' }, { id: 'concision', name: 'Concision' },
+];
+const TALK_IDS = ['topics', 'fitness', 'other', 'ask', 'free', 'daily', 'tight'];
+const isTalk = t => !!t && TALK_IDS.indexOf(t.drill) >= 0;
+const pts = x => Math.round(clamp(x, 0, 100));
+/* each part of one take: {v 0 to 100, line, key (which fault inside it)} */
+function dimsOf(t) {
+  const m = (t && t.m) || {}, tg = targets(), out = {};
+  if (!m.spoken || m.spoken < 20) return out;
+  const mins = m.spoken / 60, d = drillById(t.drill), b = band((d && d.style) || 'long');
+  if (m.wpm != null) {
+    const w = Math.round(m.wpm), off = w < b[0] ? b[0] - w : w > b[1] ? w - b[1] : 0;
+    out.pace = { v: pts(100 - off * 1.5), line: w + ' wpm, target ' + b[0] + ' to ' + b[1], key: w < b[0] ? 'slow' : w > b[1] ? 'fast' : '' };
+  }
+  if (m.fpm != null) {
+    const cr = m.crutch ? m.crutch / mins : 0;
+    out.fillers = { v: pts(100 - 10 * Math.max(0, m.fpm - tg.fpmLow)), line: r1(m.fpm) + ' a minute, target ' + tg.fpmLow + ' or under', key: cr > m.fpm - cr ? 'crutch' : 'ums' };
+  }
+  if (m.longP != null || m.restarts != null) {
+    const lp = (m.longP || 0) / mins, rs = (m.restarts || 0) / mins;
+    out.flow = { v: pts(100 - 15 * lp - 15 * rs), line: r1(rs) + ' stammered starts and ' + r1(lp) + ' silences over 1.5 s a minute, target none', key: rs >= lp ? 'restarts' : 'silence' };
+  }
+  const cl = [];
+  if (m.crisp != null) cl.push([pts(100 - 3 * Math.max(0, tg.crispPct - m.crisp)), 'crisp', 'crispness ' + Math.round(m.crisp) + '%, target ' + tg.crispPct]);
+  if (m.fadeShare != null) cl.push([pts(100 - 2 * Math.max(0, m.fadeShare - 15)), 'fade', m.fadeShare + '% of lines fade, target 15 or under']);
+  if (m.cwpm != null && m.wpm) { const r = m.cwpm / m.wpm * 100; cl.push([pts(100 - 5 * Math.max(0, 97 - r)), 'unclear', Math.round(r) + '% of words clear, target 97']); }
+  if (cl.length) out.clarity = { v: pts(cl.reduce((s, x) => s + x[0], 0) / cl.length), line: cl.map(x => x[2]).join('; '), key: cl.slice().sort((x, y) => x[0] - y[0])[0][1] };
+  if (m.eye != null) out.eyes = { v: pts(m.eye / tg.eye * 100), line: Math.round(m.eye) + '% on the lens, target ' + tg.eye, key: 'eyes' };
+  if (m.mouthEven != null) out.mouth = { v: pts(100 - 3 * Math.max(0, tg.mouthEven - m.mouthEven)), line: 'evenness ' + Math.round(m.mouthEven) + '%, target ' + tg.mouthEven, key: 'mouth' };
+  const jg = t.judge;
+  if (jg && jg.coh != null) out.coherence = { v: pts((jg.coh - 1) * 25), line: jg.coh + ' of 5, read by Claude', why: jg.cohWhy || '', key: 'coherence' };
+  if (jg && jg.con != null) out.concision = { v: pts((jg.con - 1) * 25), line: jg.con + ' of 5, read by Claude', why: jg.conWhy || '', key: 'concision' };
+  return out;
+}
+/* one take's score, or null with under three parts measured */
+function scoreOf(t) {
+  const ds = dimsOf(t), ks = Object.keys(ds);
+  return ks.length < 3 ? null : { score: pts(ks.reduce((s, k) => s + ds[k].v, 0) / ks.length), dims: ds };
+}
+/* the headline: the last five scored takes, each part's average and cost */
+function scoreNow() {
+  const sc = takes().filter(isTalk).map(t => ({ t: t, s: scoreOf(t) })).filter(x => x.s);
+  if (!sc.length) return null;
+  const last = sc.slice(-5), prev = sc.slice(-10, -5);
+  const avg = l => l.reduce((s, x) => s + x.s.score, 0) / l.length;
+  const dims = DIMS.map(D => {
+    const xs = last.filter(x => x.s.dims[D.id]);
+    if (!xs.length) return null;
+    const cost = last.reduce((s, x) => s + (x.s.dims[D.id] ? (100 - x.s.dims[D.id].v) / Object.keys(x.s.dims).length : 0), 0) / last.length;
+    const keys = {}; xs.forEach(x => { const k = x.s.dims[D.id].key; if (k) keys[k] = (keys[k] || 0) + 100 - x.s.dims[D.id].v; });
+    const lt = xs[xs.length - 1].s.dims[D.id];
+    return { id: D.id, name: D.name, v: Math.round(xs.reduce((s, x) => s + x.s.dims[D.id].v, 0) / xs.length), n: xs.length, cost: cost,
+      key: Object.keys(keys).sort((a, b) => keys[b] - keys[a])[0] || '', line: lt.line, why: lt.why || '', t: xs[xs.length - 1].t };
+  }).filter(Boolean);
+  const flaw = dims.slice().sort((a, b) => b.cost - a.cost)[0];
+  return { score: Math.round(avg(last)), prev: prev.length >= 3 ? Math.round(avg(prev)) : null, n: last.length, dims: dims, flaw: flaw && flaw.cost >= 1 ? flaw : null };
+}
+/* the drills for each flaw, easiest first: one step from where he is */
+const FLAW_DRILLS = {
+  'pace:slow': ['lib-ladder-1', 'lib-nostop', 'lib-ladder-2'], 'pace:fast': ['fix-slow', 'fix-breath', 'pace-teach'],
+  'fillers:ums': ['fix-fillers', 'fix-pause-word', 'clean-four'], 'fillers:crutch': ['fix-crutch', 'lib-notag', 'clean-crutch'],
+  'flow:restarts': ['fix-easy-start', 'flow-bullets', 'flow-stream'], 'flow:silence': ['fix-moving', 'lib-jam', 'lib-nostop'],
+  'clarity:fade': ['fix-land', 'lib-endlines', 'lib-stress'], 'clarity:crisp': ['clear-over', 'fix-crisp', 'clear-read'], 'clarity:unclear': ['clear-over', 'lib-ends', 'fix-crisp'],
+  'eyes:eyes': ['fix-lens', 'eyes-hold', 'eyes-80'], 'mouth:mouth': ['fix-mouth', 'clear-over', 'fix-crisp'],
+  'coherence:coherence': ['shape-prep', 'shape-three', 'shape-psr'], 'concision:concision': ['shape-one', 'shape-prep', 'lib-jam'],
+};
+const FLAW_NAME = { 'pace:slow': 'Too slow', 'pace:fast': 'Too fast', 'fillers:ums': 'Ums and uhs', 'fillers:crutch': 'Crutch phrases',
+  'flow:restarts': 'Stammered starts', 'flow:silence': 'Long silences', 'clarity:fade': 'Lines fading at the end', 'clarity:crisp': 'Soft consonants',
+  'clarity:unclear': 'Words the transcriber could not make out', 'eyes:eyes': 'Eyes off the lens', 'mouth:mouth': 'Talking from one side',
+  'coherence:coherence': 'Hard to follow', 'concision:concision': 'Too many words for the point' };
+/* the drills for a flaw. The pace ladder starts on the rung above his pace */
+function flawDrills(f) {
+  let ids = (FLAW_DRILLS[f.id + ':' + f.key] || []).slice();
+  if (f.id === 'pace' && f.key === 'slow') {
+    const w = ((f.t && f.t.m) || {}).wpm || 0;
+    ids = w < 160 ? ['lib-ladder-1', 'lib-nostop', 'lib-ladder-2'] : w < 180 ? ['lib-ladder-2', 'lib-nostop', 'lib-ladder-3'] : ['lib-ladder-3', 'lib-nostop'];
+  }
+  return ids.map(drillById).filter(d => d && blocked(d) !== 'the transcript' && blocked(d) !== 'the camera');
+}
+/* what a drill trains, as a part of the score */
+const SKILL_DIM = { pace: 'pace', clean: 'fillers', flow: 'flow', clear: 'clarity', eyes: 'eyes', shape: 'concision' };
+function trainsOf(d) {
+  for (const k in FLAW_DRILLS) if (FLAW_DRILLS[k].indexOf(d.id) >= 0) return k;
+  return SKILL_DIM[d.skill] ? SKILL_DIM[d.skill] + ':' : '';
+}
+/* a part as a row: name, a bar, the number, and what was measured under it */
+function dimRow(D, flaw) {
+  const r = el('div', 'dim' + (flaw ? ' flaw' : ''));
+  r.style.setProperty('--c', D.v >= 80 ? 'var(--success)' : D.v >= 50 ? 'var(--warn)' : 'var(--danger)');
+  r.innerHTML = '<span class="k">' + esc(D.name) + '</span><span class="bar"><i style="width:' + D.v + '%"></i></span><span class="v">' + D.v + '</span>' +
+    '<span class="d">' + esc(D.line) + '</span>';
+  return r;
+}
+const SCORE_HOW = 'Each part is 100 at its target and loses points the further off it is: pace 1.5 a word a minute outside the band, fillers 10 for each one a minute over the low line, flow 15 for each stammered start or long silence a minute, clarity from crispness, fading lines and clear words, eyes and mouth against their targets, and Claude’s 1 to 5 for coherence and concision as 0 to 100. A take’s score is the average of the parts measured; eyes and mouth need the camera, coherence and concision need SPEAK on the PC. Your score is the average of your last five.';
+/* YOUR SCORE on TODAY: the number, every part, the biggest flaw and its drills */
+function scoreCard() {
+  const s = scoreNow(), c = card('YOUR SCORE', s ? 'last ' + s.n + ' take' + (s.n === 1 ? '' : 's') : '');
+  if (!s) {
+    c.appendChild(el('p', null, 'No scored takes yet.'));
+    c.appendChild(el('p', 'muted', 'Scored from what you say unprepared: Speak practice, the topic questions, free speak and today’s question.'));
+    const l = el('div', 'list'); l.appendChild(drillRow(TT)); c.appendChild(l);
+    return c;
+  }
+  const top = el('div', 'score');
+  top.innerHTML = '<span class="n">' + s.score + '</span><span class="of">of 100' +
+    (s.prev != null ? ', ' + (s.score > s.prev ? 'up ' + (s.score - s.prev) : s.score < s.prev ? 'down ' + (s.prev - s.score) : 'level') + ' on the five before' : '') + '</span>';
+  c.appendChild(top);
+  const f = s.flaw;
+  if (f) {
+    const fb = el('div', 'cnt mb-plate flawbox');
+    fb.appendChild(el('h3', null, 'BIGGEST FLAW'));
+    fb.appendChild(el('p', 'what', '<b>' + esc(FLAW_NAME[f.id + ':' + f.key] || f.name) + '</b>, costing ' + Math.round(f.cost) + ' of the ' + (100 - s.score) + ' points you are missing.'));
+    fb.appendChild(el('p', 'muted', esc(f.name + ' ' + f.v + ' of 100. Last take: ' + f.line + (f.why ? '. ' + f.why : '.'))));
+    const l = el('div', 'list');
+    flawDrills(f).forEach(d => l.appendChild(drillRow(d, f.t)));
+    if (l.children.length) { fb.appendChild(el('p', 'muted', 'Drills for it, in order. Each says its goal, its reps and when it is met.')); fb.appendChild(l); }
+    c.appendChild(fb);
+  }
+  const g = el('div', 'dims');
+  s.dims.slice().sort((a, b) => b.cost - a.cost).forEach(D => g.appendChild(dimRow(D, f && D.id === f.id)));
+  const missing = DIMS.filter(D => !s.dims.some(x => x.id === D.id)).map(D => D.name.toLowerCase());
+  c.appendChild(g);
+  if (missing.length) c.appendChild(el('p', 'muted', 'Not measured, so not in the score: ' + missing.join(', ') + '.'));
+  const mb = moreBox(SCORE_HOW); if (mb) { mb.querySelector('summary') && (mb.querySelector('summary').textContent = 'How it is worked out'); c.appendChild(mb); }
+  return c;
+}
+/* one take's score, at the top of its sheet */
+function takeScoreBox(t) {
+  const box = el('div', 'cnt mb-plate');
+  const fill = () => {
+    const x = takes().filter(y => y.key === t.key)[0] || t, s = scoreOf(x);
+    box.innerHTML = '';
+    box.appendChild(el('h3', null, 'THIS TAKE’S SCORE'));
+    if (!s) { box.appendChild(el('p', 'muted', 'Under three parts measured, so no score.')); return; }
+    const top = el('div', 'score'); top.innerHTML = '<span class="n">' + s.score + '</span><span class="of">of 100</span>'; box.appendChild(top);
+    const g = el('div', 'dims');
+    DIMS.filter(D => s.dims[D.id]).map(D => Object.assign({ id: D.id, name: D.name }, s.dims[D.id])).sort((a, b) => a.v - b.v).forEach((D, i) => g.appendChild(dimRow(D, i === 0 && D.v < 100)));
+    box.appendChild(g);
+  };
+  fill();
+  let sig = !!t.judge, n = 0;
+  const iv = setInterval(() => { n++; const x = takes().filter(y => y.key === t.key)[0]; if (!box.isConnected || n > 200) return clearInterval(iv); if (x && !!x.judge !== sig) { sig = !!x.judge; fill(); clearInterval(iv); } }, 2000);
+  return box;
+}
+/* ══════════════ reps ══════════════
+   A drill is a set of short reps, not one take (deliberate practice: short
+   attempts, feedback after each, a clear line for met). Up to 75 seconds is
+   three reps and met on two; up to 150 is two and met on both; longer is one. */
+const repsOf = d => d.reps || (d.noStop || d.open || d.check ? 1 : durOf(d) <= 75 ? 3 : durOf(d) <= 150 ? 2 : 1);
+const needOf = d => Math.min(2, repsOf(d));
+function setOf(d) {
+  const ts = takesOn(Day.today()).filter(t => t.drill === d.id), r = repsOf(d);
+  const done = ts.length ? (ts.length % r || r) : 0, cur = ts.slice(ts.length - done);
+  return { r: r, done: done, met: cur.filter(t => t.pass).length, need: needOf(d) };
+}
+function metWhen(d) {
+  const r = repsOf(d), n = needOf(d), gs = d.goals(targets());
+  if (!gs.length) return r > 1 ? r + ' reps. Nothing to hit: the numbers are your starting line.' : 'One take. Nothing to hit: the numbers are your starting line.';
+  return r > 1 ? 'The goal on ' + n + ' of ' + r + ' reps in one set today.' : 'The goal on one take.';
 }
 const postRows = () => Rec.all('postspeech').map(r => Object.assign({ key: r.key, date: r.date }, r.payload)).sort((a, b) => (b.at || 0) - (a.at || 0));
 const postsRecent = () => { const since = Day.shift(Day.today(), -13); return postRows().filter(r => (r.day || r.date || '') >= since); };
@@ -2728,6 +2915,9 @@ function saveTake(t) {
 function blocked(d) {
   if (d.script && !curScript()) return 'a script';
   if (d.shadow && !shModel()) return 'a clip';
+  /* crispness is a share of today's warm-up reading: without one every rep
+     reads "not measured" (eight such takes on 2026-11-24) */
+  if (d.crisp && crispRef() == null) return 'the warm-up';
   if (d.needsAsr && !asrOn()) return 'the transcript';
   if (d.cam && !camOn()) return 'the camera';
   return '';
@@ -3423,52 +3613,84 @@ const CONTENT_SIGNS = [
 function doNext(t, d, h) {
   const box = el('div', 'cnt mb-plate donext');
   box.appendChild(el('h3', null, 'DO THIS NEXT'));
-  const say = el('p'), acts = el('div', 'acts');
-  box.appendChild(say); box.appendChild(acts);
+  const say = el('p'), acts = el('div', 'acts'), extra = el('div');
+  box.appendChild(say); box.appendChild(acts); box.appendChild(extra);
   /* every button says what pressing it does (Tom, 2026-11-18: "I don't know
      what land the ending or send to write as a raw seed will actually do") */
   const btn = (label, go, fn, note) => { const b = el('button', 'mb-btn mb-press mb-tap' + (go ? ' go' : ''), '<span>' + label + '</span>'); b.onclick = fn;
     if (!note) { acts.appendChild(b); return b; }
     const w = el('div'); w.style.flexBasis = '100%'; w.appendChild(b);
     const n = el('p', 'muted', esc(note)); n.style.margin = 'var(--s-1) 0 var(--s-2)'; w.appendChild(n); acts.appendChild(w); return b; };
-  const drillNote = fx => 'A ' + mmss(durOf(fx)) + ' drill on new words, to build the habit. It does not change this take. ' + (fx.how || '');
+  const drillNote = fx => 'A ' + mmss(durOf(fx)) + ' drill on new words, ' + repsOf(fx) + (repsOf(fx) === 1 ? ' rep' : ' reps') + '. It does not change this take. ' + (fx.how || '');
+  /* Tom, 2026-12-02: "Why are drills being prompted to write??" Every next
+     step here is something to SAY. The transcript starts by itself, and the
+     content buttons (refine, send to WRITE) sit below, apart, only on an
+     unprepared take: never on a drill. */
   const fill = () => {
     const x = takes().filter(y => y.key === t.key)[0] || t, jg = x.judge, wk = coach(x)[0];
-    const rb = rubricOf(d, x), words = !rb || d.asr || rb.has('coherence') || rb.has('story') || rb.has('crutch') || rb.has('cover');
-    say.innerHTML = ''; acts.innerHTML = '';
-    if (!x.tx && words && window.MB_HEAR && (HEAR.busy[x.key] || hasClip(x))) {
-      say.innerHTML = '<b>Get the transcript first.</b> Without your words, crutch phrases, coherence and concision cannot be judged, and nothing reaches your bank.';
-      if (HEAR.busy[x.key]) btn('WRITING IT ON THIS PC...', false, () => {}).disabled = true;
-      else btn('WRITE THE TRANSCRIPT', true, () => { const row = Rec.get('tclip', x.date, x.key); if (row) fetch(clipUrl(row)).then(r => r.blob()).then(bl => { hearTake(x, bl); fill(); }); }, 'Turns this recording into words on this PC. Nothing leaves the machine.');
-      return false;
+    const rb = rubricOf(d, x), drill = !!rb || !!d.fix;
+    say.innerHTML = ''; acts.innerHTML = ''; extra.innerHTML = '';
+    const heard = !x.tx && window.MB_HEAR && hasClip(x);
+    if (heard && !HEAR.busy[x.key] && !HEAR.auto[x.key]) {
+      HEAR.auto[x.key] = 1;
+      const row = Rec.get('tclip', x.date, x.key);
+      if (row) fetch(clipUrl(row)).then(r => r.blob()).then(bl => hearTake(x, bl)).catch(() => {});
     }
-    const strong = jg && jg.coh >= 4 && jg.con >= 4, why = contentCheck(x);
-    const next = rb && !d.fix ? DRILLS.filter(y => y.skill === d.skill && y.step === d.step + 1)[0] : null;
-    if (rb && x.pass && next) {
-      say.innerHTML = '<b>Met. Next step: ' + esc(next.name) + '.</b> ' + esc(next.why || '');
-      btn(next.name.toUpperCase(), true, () => { if (h) h.close(); openDrill(next); }, 'Opens the next step of this skill. ' + (next.how || ''));
-    } else if (rb && !wk) {
-      say.innerHTML = x.pass ? '<b>Met.</b> Go again to make it hold, or pick the next drill on TODAY.' : '<b>Not met yet.</b> Go again with the same goal.';
-      btn('GO AGAIN', true, () => { if (h) h.close(); startTake(d); }, 'Starts this drill again with the same goal.');
-    } else if (x.tx && (!rb || rb.has('coherence') || rb.has('story')) && (strong || why)) {
-      say.innerHTML = '<b>This is content. Refine it while it is fresh.</b> ' + esc(strong ? 'It held together and stayed tight (coherence ' + jg.coh + ', concision ' + jg.con + ' of 5).' : 'It has ' + why.join(' and ') + '.');
-      btn('REFINE INTO CONTENT', true, () => { if (h) h.close(); openRefine(x); }, 'Opens this take\u2019s words as a draft post. Claude tightens it on the PC, you edit it, and every version is kept.');
+    const note = heard ? el('p', 'muted', 'Transcribing on this PC. Crutch phrases' + (drill ? '' : ', coherence and concision') + ' are read once the words are in.') : null;
+    if (drill) {
+      const st = setOf(d), next = rb && !d.fix ? DRILLS.filter(y => y.skill === d.skill && y.step === d.step + 1)[0] : null;
+      const gs = x.goals || [], res = !gs.length ? 'done' : x.pass ? 'met' : unmeasured(x) ? 'not measured' : 'not met';
+      const fixIt = wk && drillById(wk.fix) && wk.fix !== d.id ? drillById(wk.fix) : null;
+      if (st.r > 1 && st.done < st.r) {
+        say.innerHTML = '<b>Rep ' + st.done + ' of ' + st.r + ': ' + res + '.</b> ' + st.met + ' met so far; ' + st.need + ' of ' + st.r + ' meets the set.' + (wk && !x.pass ? ' On the next rep: ' + esc(wk.cue) : '');
+        btn('REP ' + (st.done + 1), true, () => { if (h) h.close(); startTake(d); }, 'Starts the next rep, same goal, new words.');
+      } else if (!gs.length || st.met >= st.need) {
+        say.innerHTML = '<b>' + (gs.length ? 'Set met: ' + st.met + ' of ' + st.r + '.' : 'Set done.') + '</b> ' + (next ? 'Next step: ' + esc(next.name) + '. ' + esc(next.why || '') : 'Run it again tomorrow to make it hold.');
+        if (next) btn(next.name.toUpperCase(), true, () => { if (h) h.close(); openDrill(next); }, 'Opens the next step of this skill. ' + (next.how || ''));
+        else btn('ANOTHER SET', false, () => { if (h) h.close(); startTake(d); }, 'Starts rep 1 of a new set.');
+      } else {
+        say.innerHTML = '<b>Set not met: ' + st.met + ' of ' + st.r + '.</b> ' + (wk ? esc(wk.what) + ' ' : '') + (fixIt ? 'Do ' + esc(fixIt.name) + ' first, then this again.' : 'Go again with the same goal.');
+        if (fixIt) btn(fixIt.name.toUpperCase(), true, () => { if (h) h.close(); fixFrom = x; openDrill(fixIt); }, drillNote(fixIt));
+        btn('ANOTHER SET', !fixIt, () => { if (h) h.close(); startTake(d); }, 'Starts rep 1 of a new set, same goal.');
+      }
+      if (note) extra.appendChild(note);
+      return !heard || !!x.tx;
+    }
+    /* an unprepared take: its weakest part, and the first drill for it */
+    const sc = scoreOf(x);
+    const low = sc ? DIMS.filter(D => sc.dims[D.id]).map(D => Object.assign({ id: D.id, name: D.name }, sc.dims[D.id])).sort((p, q) => p.v - q.v)[0] : null;
+    const lowD = low && low.v < 90 ? flawDrills(Object.assign({ t: x }, low))[0] : null;
+    if (lowD) {
+      say.innerHTML = '<b>Weakest here: ' + esc(FLAW_NAME[low.id + ':' + low.key] || low.name) + ', ' + low.v + ' of 100.</b> ' + esc(low.line) + '.';
+      btn(lowD.name.toUpperCase(), true, () => { if (h) h.close(); fixFrom = x; openDrill(lowD); }, drillNote(lowD));
     } else if (wk && drillById(wk.fix)) {
       const fx = drillById(wk.fix);
-      say.innerHTML = '<b>Fix the weakest thing now: ' + esc(FAULT[wk.id] || wk.id) + '.</b> ' + esc(wk.what) + ' Do ' + esc(fx.name) + ', ' + mmss(durOf(fx)) + ', then go again.';
+      say.innerHTML = '<b>Fix the weakest thing now: ' + esc(FAULT[wk.id] || wk.id) + '.</b> ' + esc(wk.what);
       btn(fx.name.toUpperCase(), true, () => { if (h) h.close(); fixFrom = x; openDrill(fx); }, drillNote(fx));
     } else {
       say.innerHTML = '<b>Nothing stood out. Go longer.</b> Two minutes on a harder topic, no stopping.';
-      btn('DON\u2019T STOP', true, () => { if (h) h.close(); openDrill(drillById('lib-nostop')); }, drillNote(drillById('lib-nostop')));
+      btn('DON’T STOP', true, () => { if (h) h.close(); openDrill(drillById('lib-nostop')); }, drillNote(drillById('lib-nostop')));
     }
+    if (note) extra.appendChild(note);
     if (x.tx) {
+      const ct = el('div', 'acts'); ct.style.marginTop = 'var(--s-3)';
+      const strong = jg && jg.coh >= 4 && jg.con >= 4, why = contentCheck(x);
+      const cb2 = (label, fn, n) => { const w = el('div'); w.style.flexBasis = '100%'; const b2 = el('button', 'mb-btn mb-press mb-tap', '<span>' + label + '</span>'); b2.onclick = fn; w.appendChild(b2); const p2 = el('p', 'muted', esc(n)); p2.style.margin = 'var(--s-1) 0 var(--s-2)'; w.appendChild(p2); ct.appendChild(w); return b2; };
+      if (strong || why) cb2('REFINE INTO CONTENT', () => { if (h) h.close(); openRefine(x); }, 'For content, not practice: opens these words as a draft post. ' + (strong ? 'It held together (coherence ' + jg.coh + ', concision ' + jg.con + ' of 5).' : 'It has ' + why.join(' and ') + '.'));
       const sent = !!x.seed;
-      const sb = btn(sent ? 'SENT TO WRITE' : 'SEND TO WRITE', false, () => { Rec.patch('take', x.date, x.key, { seed: 1, seedAt: Date.now() }); sb.disabled = true; sb.innerHTML = '<span>SENT TO WRITE</span>'; UI.toast('In WRITE\u2019s Inbox after the next nightly backup.'); }, 'Puts this take\u2019s words in the Inbox of WRITE, in OUTER HEAVEN, as a starting point for a post. Nothing is posted.');
+      const sb = cb2(sent ? 'SENT TO WRITE' : 'SEND TO WRITE', () => { Rec.patch('take', x.date, x.key, { seed: 1, seedAt: Date.now() }); sb.disabled = true; sb.innerHTML = '<span>SENT TO WRITE</span>'; UI.toast('In WRITE’s Inbox after the next nightly backup.'); }, 'For content, not practice: puts these words in OUTER HEAVEN’s WRITE Inbox as a starting point for a post. Nothing is posted.');
       sb.disabled = sent;
+      extra.appendChild(ct);
     }
-    return !!x.tx || !window.MB_HEAR;
+    return (!heard || !!x.tx) && (!x.tx || !!jg || !REF.on || wordsOf(x.tx).length < 40);
   };
-  if (!fill()) { let n = 0; const iv = setInterval(() => { n++; if (!box.isConnected || fill() || n > 400) clearInterval(iv); }, 1500); }
+  /* refill only when the transcript or Claude's reading lands, never on a
+     plain timer, so a press is never eaten by a redraw */
+  if (!fill()) {
+    const sig = () => { const x = takes().filter(y => y.key === t.key)[0] || t; return (x.tx ? 1 : 0) + ':' + (x.judge ? 1 : 0) + ':' + (HEAR.busy[t.key] ? 1 : 0); };
+    let last = sig(), n = 0;
+    const iv = setInterval(() => { n++; if (!box.isConnected || n > 400) return clearInterval(iv); const now = sig(); if (now === last) return; last = now; if (fill()) clearInterval(iv); }, 1500);
+  }
   return box;
 }
 function contentCheck(t) {
@@ -3523,7 +3745,7 @@ function askRefine(prompt, model) {
    back into the take: transcript, crutch phrases, word count and pace from
    words, and the bank's answer. Then coherence, concision and filing run on
    it like any take with a transcript. */
-const HEAR = { wait: {}, busy: {} };
+const HEAR = { wait: {}, busy: {}, auto: {} };
 try {
   window.chrome.webview.addEventListener('message', e => {
     const d = e.data;
@@ -4119,6 +4341,7 @@ function drawToday(m) {
   tc.appendChild(ta);
   tc.appendChild(camRow());
   m.appendChild(tc);
+  m.appendChild(scoreCard());
   const plan = planToday();
   const rc = plan && !dayTakes(today).length ? null : remindCard(); if (rc) m.appendChild(rc);
   const w = warmToday();
@@ -4157,16 +4380,6 @@ function drawToday(m) {
   wc.appendChild(wrow);
   m.appendChild(wc);
 
-  const fo = focus();
-  if (fo) {
-    const fc = card('FOCUS', fo.n + ' of the last ' + fo.of);
-    fc.appendChild(el('p', 'what', esc(FAULT[fo.f.id] || fo.f.what) + (fo.t ? ', the top fault in ' + fo.n + ' of your last ' + fo.of + ' takes' + (fo.posts ? ', and also in ' + fo.posts + ' of your posts.' : '.') : ', the top fault in ' + fo.posts + ' of your posts from the last 14 days.')));
-    fc.appendChild(el('p', 'muted', 'Fix: ' + esc(fo.f.cue)));
-    const fl = el('div', 'list'), fx = drillById(fo.f.fix);
-    if (fx) fl.appendChild(drillRow(fx, fo.t));
-    fc.appendChild(fl);
-    m.appendChild(fc);
-  }
   const pr = postsRecent();
   if (pr.length) m.appendChild(postsCard(pr));
   const dc = card('TODAY\'S DRILLS', done.filter(t => t.drill !== 'warm' && t.drill !== TT.id && t.drill !== FT.id && t.drill !== OT.id && t.drill !== AQ.id && !isFix(t.drill)).length + ' done');
@@ -4221,7 +4434,7 @@ function drillRow(d, src) {
   const goals = d.goals(targets());
   r.innerHTML = '<span class="ic">' + ICN(today ? (last && last.pass ? 'done' : 'target') : 'play') + '</span>' +
     '<span class="tx"><span class="nm">' + esc(skill.name + ' · ' + d.name) + '</span>' +
-    '<span class="sub">' + esc(goals.length ? 'Goal: ' + goals.map(goalText).join(', ') : 'Goal: a count to start from') + '</span></span>' +
+    '<span class="sub">' + esc((goals.length ? 'Goal: ' + goals.map(goalText).join(', ') : 'Goal: a count to start from') + (TALK_IDS.indexOf(d.id) < 0 && repsOf(d) > 1 ? ', ' + repsOf(d) + ' reps' : '')) + '</span></span>' +
     '<span class="num">' + (last ? '<b>' + esc(mainNumber(d, last)) + '</b>' +
       (today ? (last.pass ? 'met' : unmeasured(last) ? 'no reading' : 'not met') : 'last') : '<b>' + mmss(winOf(d) ? winOf(d)[1] : durOf(d)) + '</b>new') + '</span>';
   r.onclick = () => { if (d.fix && src) fixFrom = src; openDrill(d); };
@@ -4731,12 +4944,19 @@ function openDrill(d) {
     body: (b, h) => {
       const need = blocked(d);
       const g = el('div', 'goal');
-      g.innerHTML = '<b>Goal</b><span class="g">' + esc(goals.length ? goals.map(goalText).join(', and ') : 'finish, and see the count') + '</span>' +
-        '<b>Why</b><span>' + esc(d.why) + '</span>' +
+      /* every drill says, in this order: the flaw it fixes and his number on
+         it, the goal, how many reps and when it is met, how, and why */
+      const tr = trainsOf(d), sn = scoreNow(), dimId = tr.split(':')[0], dn = sn && sn.dims.filter(x => x.id === dimId)[0];
+      const fixName = FLAW_NAME[tr] || (dimId ? DIMS.filter(x => x.id === dimId)[0].name : '');
+      const set = setOf(d);
+      g.innerHTML = (fixName ? '<b>Fixes</b><span>' + esc(fixName + (dn ? '. Your ' + dn.name.toLowerCase() + ': ' + dn.v + ' of 100 over your last ' + dn.n + ' scored takes.' : '.')) + '</span>' : '') +
+        '<b>Goal</b><span class="g">' + esc(goals.length ? goals.map(goalText).join(', and ') : 'none, the count is the point') + '</span>' +
+        '<b>Met when</b><span>' + esc(metWhen(d)) + (set.done && set.done < set.r ? ' Today: ' + set.done + ' of ' + set.r + ' done, ' + set.met + ' met.' : '') + '</span>' +
         '<b>How</b><span>' + esc(d.how) + '</span>' +
+        '<b>Why</b><span>' + esc(d.why) + '</span>' +
         (d.script && curScript() ? '<b>Script</b><span>' + esc(scriptLine(d)) + '</span>' : '') +
         (d.shadow && shModel() ? '<b>Clip</b><span>' + esc(shModel().name + ', ' + mmss(shModel().dur)) + '</span>' : '') +
-        '<b>Time</b><span>' + (winOf(d) ? mmss(winOf(d)[0]) + ' to ' + mmss(winOf(d)[1]) + ', lights on' : mmss(durOf(d))) + (d.cam && camOn() ? ', camera on' : '') +
+        '<b>Time</b><span>' + (winOf(d) ? mmss(winOf(d)[0]) + ' to ' + mmss(winOf(d)[1]) + ', lights on' : mmss(durOf(d))) + (repsOf(d) > 1 ? ' a rep, ' + repsOf(d) + ' reps' : '') + (d.cam && camOn() ? ', camera on' : '') +
           (d.asr && asrOn() ? ', transcript on' : '') + (d.beat && optOn('beat', 1) ? ', beat on' : '') + '</span>' +
         (last ? '<b>Last</b><span>' + esc(lastLine(d, last)) + '</span>' : '') +
         (st === 'locked' ? '<b>Locked</b><span>Opens when step ' + (d.step - 1) + ' is met. Hold it on PATH to open it anyway.</span>' : '');
@@ -4750,6 +4970,13 @@ function openDrill(d) {
         const pk = el('button', 'mb-btn' + (need ? ' go' : '') + ' mb-press mb-tap', need ? 'Pick a clip' : 'Change the clip');
         pk.onclick = () => pickShadow(() => { h.close(); openDrill(d); });
         acts.appendChild(pk);
+        b.appendChild(acts);
+      } else if (need === 'the warm-up') {
+        b.appendChild(el('p', 'muted', 'Crispness is measured against today\u2019s warm-up, and there is none yet.'));
+        const acts = el('div', 'acts');
+        const w = el('button', 'mb-btn go mb-press mb-tap', 'Do the warm-up');
+        w.onclick = () => { h.close(); openWarm(); };
+        acts.appendChild(w);
         b.appendChild(acts);
       } else if (need === 'a script') {
         b.appendChild(el('p', 'muted', 'This one rehearses your script, and there is none yet.'));
@@ -4768,7 +4995,6 @@ function openDrill(d) {
       }
       if (!need && d.cam && !camOn()) b.appendChild(el('p', 'muted', 'The camera is off, so the eyes will not be measured.'));
       if (!need && d.asr && !asrOn()) b.appendChild(el('p', 'muted', ASR ? 'The transcript is off, so ums are counted by sound and your crutch phrases are not counted at all.' : 'This browser cannot make a transcript, so ums are counted by sound and your crutch phrases are not counted at all.'));
-      if (d.crisp && crispRef() == null) b.appendChild(el('p', 'muted', 'No warm-up today, so crispness has nothing to be measured against. The warm-up sets it.'));
     },
     actions: blocked(d) ? [{ label: 'CLOSE' }]
       : [{ label: 'CLOSE' }, { label: 'START', kind: 'go', fn: () => { startTake(d); } }],
@@ -5432,7 +5658,8 @@ function showTake(t, html, fresh) {
     onClose: () => { if (cb) cb._stop(); },
     body: (b, h) => {
       if (d && d.check) { b.appendChild(checkBox(t)); return; }
-      if (d && !d.fix && t.drill !== 'warm') b.appendChild(doNext(t, d, h));
+      if (d && isTalk(t)) b.appendChild(takeScoreBox(t));
+      if (d && t.drill !== 'warm') b.appendChild(doNext(t, d, h));
       if (d && d.endings) b.appendChild(endsBox(t));
       if (t.mk) b.appendChild(marksBox(t));
       if (t.sh) b.appendChild(shadowBox(t));
@@ -5556,7 +5783,7 @@ function showTake(t, html, fresh) {
           if (window.MB_HEAR && HEAR.busy[t.key]) { hb.appendChild(el('p', 'muted', 'No transcript from the browser. Writing one on this PC from your recording; it appears here when done.')); return 0; }
           hb.appendChild(el('p', 'muted', 'No transcript' + (t.asrErr ? ' (the browser said: ' + esc(t.asrErr) + ')' : '') + '. Fillers are the held sounds only.'));
           if (window.MB_HEAR && hasClip(t)) {
-            const wb = el('button', 'mb-btn go mb-press mb-tap', '<span>WRITE THE TRANSCRIPT ON THIS PC</span>');
+            const wb = el('button', 'mb-btn go mb-press mb-tap', '<span>TRANSCRIBE ON THIS PC</span>');
             wb.onclick = () => {
               const row = Rec.get('tclip', t.date, t.key); if (!row) return;
               fetch(clipUrl(row)).then(r => r.blob()).then(bl => { hearTake(t, bl); hfill(); });

@@ -42,8 +42,9 @@ the wrong model.
 give me feedback and drills for what's happening. I don't need it to just
 rate what I'm doing."* This replaces the old "never a verdict" rule, under
 his suite-wide rule of 2026-09-24 that verdicts on him are fine when they are
-correct and he can mark them right or wrong. Still no praise, no score, no
-XP, no levels (root brief, behaviour rules).
+correct and he can mark them right or wrong. Still no praise, no XP, no
+levels (root brief, behaviour rules). One score since 2026-12-02, at his
+ask (The score, below).
 
 **Device:** the PC first, the phone second. Tom, 2026-11-16: *"most of the
 time I'm going to be using Speak will be on PC, though Speak on phone is
@@ -363,3 +364,14 @@ Moved to HISTORY.md (HISTORY.md: History, moved from the root brief on 2026-09-2
 ## Line endings chart and why it matters, 2026-11-19 (SPEAK 1.0.56)
 
 Tom: "better data visualization so that I can see what you mean when I finish my endings off", and "make the explanations more verbose without taking up unnecessary screen space". The ear keeps each line's start and end loudness (`lineAt`, stored as `ev.ln` `[start s, end s, head dB, tail dB]`, 60 lines at most, takes from 1.0.56 on). LINE ENDINGS (`endsChart`) sits in WHAT TO FIX whenever the fade fault shows, and on every Land the ending and Ending sounds: in lines take: one tile per line, left dot the line, right dot its last quarter second, one scale for the take, a fall of 6 dB or more in warn, the fall printed under each tile; a tap plays the line and names its reading. Every reading and fault with an entry in `METRIC_MORE` or `FAULT_MORE` has its short line visible and a folded Why it matters (`moreBox`). Tested in headless Chromium at 1280 and 390 with a made-up take: chart, tile taps, tiles 46 px or wider, folded text, no sideways scroll, no page errors. Not tested on a real take or his voice.
+
+## The score, the biggest flaw, and drills built as sets, 2026-12-02 (SPEAK 1.0.58)
+
+Tom: "I want 1 ultimate score for my takes + my biggest flaw visible + Drills for it. Why are drills being prompted to write?? Speak drills aren't properly constructed & I don't know what's missing in my drills."
+
+- **The score** (`scoreOf`, `scoreNow`, `dimsOf`): 0 to 100, only from unprepared takes (`isTalk`: Speak practice, fitness, other, ask, free speak, today's question, say it tighter), never drills. Eight parts, each 100 at target: pace (minus 1.5 a wpm outside the style's band), fillers (minus 10 per filler a minute over `fpmLow`), flow (minus 15 per stammered start or 1.5 s silence a minute), clarity (crispness, lines fading past 15%, clear-word share under 97%), eyes, mouth, and Claude's coherence and concision ((x-1)*25). A take needs 3 parts and 20 s spoken. The headline is the mean of the last five; a part's cost is the points it takes off it, so costs sum to 100 minus the score. On his eight takes of 2026-11-24 it read 69, up 7, flaw concision (costing 8.3), then flow 7.9 and pace 7.0. The weights are a first cut, not tuned against his marks.
+- **YOUR SCORE** (`scoreCard`) is the second card on TODAY and replaces FOCUS: the number, BIGGEST FLAW (`FLAW_NAME`, the costliest part and the fault inside it) with its drills (`FLAW_DRILLS`, `flawDrills`; the pace ladder starts on the rung above his pace), then every part as a bar, worst first. Every unprepared take's sheet opens on THIS TAKE'S SCORE (`takeScoreBox`).
+- **Why drills asked him to write:** DO THIS NEXT led every take, drills too, with WRITE THE TRANSCRIPT, then REFINE INTO CONTENT or SEND TO WRITE. Now a drill take's next step is always spoken (the next rep, the next step, or the fix), the transcript starts by itself (`HEAR.auto`), and REFINE and SEND TO WRITE sit apart, labelled "for content, not practice", on unprepared takes only. The button that remains says TRANSCRIBE.
+- **What a drill is now** (`openDrill`): FIXES (the flaw it trains, `trainsOf`, and his number on it), GOAL, MET WHEN (`metWhen`), HOW, WHY, TIME. A drill is a set of reps (`repsOf`: 3 up to 75 s, 2 up to 150 s, else 1; met on 2, `needOf`); DO THIS NEXT counts the reps of today's set (`setOf`) and fix drills get it too. Step unlocking still goes by a single met take, so no earlier pass is lost.
+- **Fixed in the drills:** a crispness drill is blocked until today's warm-up (`blocked` returns `the warm-up`, the sheet offers it); 8 of his 2026-11-24 takes read "not measured" for that. The Read aloud band is 160 to 190 (was 140 to 160, under his own talking pace: all 9 of his reads failed, 7 for being over 160).
+- **Not done:** the story fix drills still grade a proxy (ums in the first 5 s, long pauses) rather than the story part Claude reads; tie their pass to `judge.st` next. Tested in headless Chromium at 1280 and 390 on his last eight real takes' numbers (no words): the card, a take sheet, a drill sheet, three reps of a set, the warm-up block, the empty state, no sideways scroll, no page errors; `_review.html` 237 of 237 at both widths. Not tested inside SPEAK.exe, where the auto transcript runs.
