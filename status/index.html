@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.129, 2026-12-02">
+<meta name="mb-version" content="1.0.130, 2026-12-03">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -4317,37 +4317,54 @@ function amountSheet(fd) {
           a.input.value = String(v); setMult(v / gp);
         }));
       } else {
-        const kw = el('div', 'chips');
+        /* one row of four (Tom, 2026-12-03: "make the macro buttons and
+           calories 1 line"), and what is left of today's target for the one
+           picked, which the box starts on ("I should see how much protein I
+           need to hit left here") */
+        const kw = el('div', 'seg');
         HITS.forEach(k => {
-          const b = el('button', 'chip' + (key === k[0] ? ' on' : ''), k[1]);
+          const b = el('button', key === k[0] ? 'on' : '', k[1].replace(/ g$/, ''));
+          b.type = 'button';
           b.onclick = () => { key = k[0]; paintMode(); };
           kw.appendChild(b);
         });
         out.appendChild(el('label', 'fl', 'Hit this much'));
         out.appendChild(kw);
         const h = HITS.find(x => x[0] === key);
+        const word = h[1].replace(/ g$/, '').toLowerCase();
+        const on = S.get('macroOn', { p: 1, c: 1, f: 1 });
+        const tgt = key === 'kcal' ? num(calTarget().v) : (on[key] ? num(TARGETS()[key]) : null);
+        const left = tgt != null && tgt > 0 ? tgt - (num(dayTotals(vd())[key], 0) || 0) : null;
         const per = num(fd.base[key], 0) || 0;
         if (per <= 0) {
-          out.appendChild(el('div', 'warnbox', 'This food has no ' + h[1].replace(/ g$/, '').toLowerCase() + ' figure on its label.'));
+          out.appendChild(el('div', 'warnbox', 'This food has no ' + word + ' figure on its label.'));
           setMult(0);
         } else {
-          const t = numberInput(h[2], h[3], 1);
+          const start = left != null && left > 0 ? (key === 'kcal' ? Math.round(left) : r1(left)) : h[2];
+          const t = numberInput(start, h[3], 1);
           t.input.oninput = () => setMult((num(t.input.value, 0) || 0) / per);
           out.appendChild(t);
+          out.appendChild(el('div', 'note', left == null ? 'No ' + word + ' target set.'
+            : left > 0 ? (key === 'kcal' ? Math.round(left) + ' kcal' : r1(left) + ' g ' + word) + ' left today.'
+            : word.charAt(0).toUpperCase() + word.slice(1) + ' target reached today.'));
           setMult((num(t.input.value, 0) || 0) / per);
         }
       }
       paintPreview();
+      /* a target is exact by its nature: no How sure (Tom, 2026-12-03) */
+      sure.style.display = mode === 'hit' ? 'none' : '';
     }
+
+    let err = 0, acct = '';
+    const sure = el('div');
+    sure.appendChild(el('label', 'fl', 'How sure'));
+    sure.appendChild(errChips(err, v => { err = v; }));
 
     body.appendChild(seg);
     body.appendChild(out);
     body.appendChild(preview);
     paintMode();
-
-    let err = 0, acct = '';
-    body.appendChild(el('label', 'fl', 'How sure'));
-    body.appendChild(errChips(err, v => { err = v; }));
+    body.appendChild(sure);
 
     /* Only where there is a price to pay. Blank means the food was already
        bought, which is the normal case for anything in your own kitchen. */
@@ -4361,7 +4378,7 @@ function amountSheet(fd) {
       logMeal(fd, mult, mode === 'serve' ? serveLabel(serves[si], mult)
         : mode === 'grams' ? gramText({ v: mult * gp, u: gw })
         : 'to hit ' + r1(mult * (num(fd.base[key], 0) || 0)) + (key === 'kcal' ? ' kcal' : ' g ' + HITS.find(x => x[0] === key)[1].split(' ')[0].toLowerCase()),
-        { err: err, acct: acct });
+        { err: mode === 'hit' ? 0 : err, acct: acct });
       /* after logMeal, which rewrites the row with its use count */
       Rec.patch('food', null, fd.id, { lastMode: mode, lastServe: si, lastHit: key });
       Mobile.feedback('tick');
