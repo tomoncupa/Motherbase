@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.148, 2026-12-02">
+<meta name="mb-version" content="1.0.149, 2026-12-03">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -814,6 +814,16 @@ body.dragging #cardframes{z-index:0}
 .row.mixr .mb-input{flex:0 0 auto;width:6.5em;min-height:var(--tap,44px);text-align:right;font-variant-numeric:tabular-nums}
 .row.mixr .u{color:var(--dim2)}
 .row.mixr.done .n{color:var(--dim)}
+.mixw .mixline{display:flex;align-items:center;gap:var(--s-2)}
+.mixw .mixlab{flex:0 0 5.6em;font-family:var(--f1);font-size:var(--f-1);letter-spacing:.06em;color:var(--dim2);line-height:1.25}
+.mixw .mixlab small{display:block;letter-spacing:0;color:var(--acc);font-size:var(--f-1)}
+.mixw .mixdoses{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:var(--s-1)}
+.mixw .mixt{display:flex;align-items:center;gap:var(--s-1);flex:1 1 0;min-width:0;min-height:var(--tap,44px);padding:0 var(--s-1) 0 var(--s-2)}
+.mixw .mixt .n{flex:1;min-width:0;font-size:var(--f-1);line-height:1.2;white-space:nowrap}
+.mixw .mixt .n small{display:block;color:var(--dim2);font-size:var(--f-1);font-variant-numeric:tabular-nums}
+.mixw .mixt.done .n{color:var(--dim)}
+.mixw .mixt .mb-input{flex:0 0 auto;width:4.4em;padding-left:var(--s-1);padding-right:var(--s-1);text-align:right;font-variant-numeric:tabular-nums}
+.mixw .mixt .u{color:var(--dim2);font-size:var(--f-1)}
 .mixw .mixmore{font-size:var(--f-1);color:var(--dim2);padding-top:var(--s-1)}
 .row.mixr .n small{display:block;font-size:var(--f-1);color:var(--dim2);font-variant-numeric:tabular-nums}
 .mixfeed{position:fixed;width:0;height:0;border:0;visibility:hidden;pointer-events:none}
@@ -3555,7 +3565,8 @@ const WIDGETS = {
       const row = (s, x) => {
         const t = took[x.id], key = d + '|' + x.id;
         const g = t ? (+t.g || 0) : (W.ed[key] != null ? W.ed[key] : x.g);
-        const r = el('div', 'row mixr' + (t ? ' done' : ''));
+        const r = el('div', 'mixt mb-plate' + (t ? ' done' : ''));
+        r.title = x.name;
         const ck = el('button', 'chk' + (t ? ' on' : ''), (typeof Icons !== 'undefined' && Icons.svg('done', { size: 14 })) || '');
         ck.setAttribute('aria-label', (t ? 'Untick ' : 'Taken: ') + x.name);
         const box = el('input', 'mb-input');
@@ -3583,10 +3594,14 @@ const WIDGETS = {
            The mg of the mineral itself under the powder's name, at the plan's
            own strength, and it follows the box as he types. */
         const per = x.g > 0 && x.mg > 0 ? x.mg / x.g : W.per[x.nut] || 0;
-        const EL = { na: 'sodium', k: 'potassium', zn: 'zinc', mg: 'magnesium' }[x.nut];
-        const nm = el('div', 'n', esc(x.name));
+        /* Tom, 2026-12-03: "make them fit on that size". Each dose is a tile
+           named by its mineral (the powder's name is the tooltip), so a
+           drink's doses sit side by side on one line. */
+        const EL = { na: 'Na', k: 'K', zn: 'Zn', mg: 'Mg' }[x.nut];
+        r.title = x.name + ': ' + ({ na: 'sodium', k: 'potassium', zn: 'zinc', mg: 'magnesium' }[x.nut] || '');
+        const nm = el('div', 'n', esc(EL || x.name));
         const got = el('small');
-        const showGot = v => { got.textContent = EL && per ? Math.round(v * per).toLocaleString() + ' mg ' + EL : ''; };
+        const showGot = v => { got.textContent = EL && per ? Math.round(v * per).toLocaleString() + ' mg' : ''; };
         showGot(g);
         nm.appendChild(got);
         box.addEventListener('input', () => { const v = grams(box.value); if (v != null) showGot(v); });
@@ -3596,20 +3611,29 @@ const WIDGETS = {
         r.appendChild(el('span', 'u', 'g'));
         return r;
       };
-      const group = (label, drinks) => {
-        const out = [];
-        drinks.forEach(s => {
-          const rows = s.doses.filter(x => !took[x.id] || partOn(cfg, 'done'));
-          if (!rows.length) return;
-          out.push(el('div', 'mixd', esc(s.nm) + (partOn(cfg, 'sub') && s.sub ? '<small>' + esc(s.sub) + '</small>' : '')));
-          rows.forEach(x => { const r = row(s, x); r.dataset.grp = s.nm; out.push(r); });
-        });
-        if (!out.length) return;
-        list.appendChild(el('div', 'mixh', label));
-        out.forEach(n => list.appendChild(n));
+      /* one line per drink: a short name and its time on the left, the
+         doses beside it. AM and NIGHT headings went: the names say it. */
+      const short = s => {
+        const m = /^pitcher(\d+)$/.exec(s.id);
+        const nm = m ? 'PITCHER ' + m[1] : ({ pre: 'PRE-WORKOUT', bottle: 'BOTTLE', meal: 'WITH FOOD', night: 'NIGHT' })[s.id] || s.nm;
+        const at = /(\d{1,2}:\d{2} [AP]M)/.exec(s.sub || '');
+        const when = !partOn(cfg, 'sub') ? '' : / PRE-WORKOUT/.test(s.nm) ? 'PRE ' + (at ? at[1] : '')
+          : s.id === 'pre' || s.id === 'night' || s.id === 'bottle' ? (at ? at[1] : '') : '';
+        return esc(nm) + (when ? '<small>' + esc(when) + '</small>' : '');
       };
-      group('AM', p.filter(s => s.id !== 'night'));
-      group('NIGHT', p.filter(s => s.id === 'night'));
+      p.forEach(s => {
+        const rows = s.doses.filter(x => !took[x.id] || partOn(cfg, 'done'));
+        if (!rows.length) return;
+        const line = el('div', 'mixline');
+        line.dataset.grp = s.nm;
+        const lab = el('div', 'mixlab', short(s));
+        if (s.sub) lab.title = s.sub;
+        line.appendChild(lab);
+        const ds = el('div', 'mixdoses');
+        rows.forEach(x => ds.appendChild(row(s, x)));
+        line.appendChild(ds);
+        list.appendChild(line);
+      });
       if (!list.children.length) { body.appendChild(el('div', 'empty', 'All taken today.')); return; }
       /* a short card is cut in order and says what it left off (cutInOrder) */
       list.dataset.cutOrder = '1';
@@ -8546,7 +8570,7 @@ function cutInOrder(body, bottom) {
     const say = () => {
       const gone = kids.filter(e => e.classList.contains('sz-cut') && e.dataset.grp);
       const grps = gone.map(e => e.dataset.grp).filter((g, i, a) => a.indexOf(g) === i);
-      more.textContent = '+' + gone.length + ' more, in ' + grps.join(', ') + '. Make the card taller to see them.';
+      more.textContent = 'Not shown: ' + grps.join(', ') + '. Make the card taller to see them.';
     };
     more.classList.remove('sz-cut');
     say();

@@ -871,3 +871,4 @@ Tom: "I expect this to actually resize the actual window". Picking Small, 1920 o
 
 1.0.147, 2026-12-02: ELEMENT DOSES shows the mg of the mineral itself under each powder ("453 mg potassium"), following the box as he types; ELEMENT 1.0.13 always lists the pre-workout salt on a training day, so there is a sodium box.
 1.0.148, 2026-12-02: ELEMENT DOSES is cut in order (`cutInOrder`, `data-cut-order`): from the first dose that does not fit to the end, with a line naming what was left off. Cut one by one, the salt went and the next heading slid into its place.
+1.0.149, 2026-12-03: ELEMENT DOSES fits its 4x4 size: one line per drink (short name and time left, `.mixline`), each dose a tile with the mineral symbol and its mg over the grams box (`.mixt`), the powder name in the tooltip. Tom: "make them fit on that size".
