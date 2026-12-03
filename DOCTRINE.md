@@ -550,7 +550,9 @@ drill saying its goal as a number and why in one sentence, the take stopping
 and the numbers appearing at once, and the same numbers a month later showing
 which way they moved.
 
-**Never:** a score, a level, or praise. Since 2026-11-16 it coaches: after a
+**Never:** a level, or praise. One score since 2026-12-02 (Tom: "I want 1
+ultimate score for my takes + my biggest flaw visible + Drills for it"),
+from unprepared takes only. Since 2026-11-16 it coaches: after a
 take it names the one fault that cost the most, the fix, and a short drill for
 it, and he marks the call right or wrong (Tom: "actually actively help me
 improve").
