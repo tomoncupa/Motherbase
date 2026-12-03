@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.150, 2026-12-04">
+<meta name="mb-version" content="1.0.151, 2026-12-04">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -5884,61 +5884,85 @@ const WIDGETS = {
   /* ══════════════ MERALCO ══════════════
      Tom, 2026-12-04: "When am I next due to pay for meralco. Can we create a
      rough timer widget that calcs this for me", then "Just home screen, have
-     it read from wealth." Meralco is prepaid (KLoad), so there is no due
-     date, only the day the load runs out. Top-ups are the money rows naming
-     Meralco (the GCash statement line "Bills Payment to Meralco KLoad 1000";
-     `bill-` rows are old bill-todo ticks that copied them, left out), plus
-     ones typed here (`lifeos.meralco`, [{d, amt}]), because a statement lands
-     weeks late. A typed one within two days of a statement line for the same
-     load is the same top-up. The rate is the last three loads divided by
-     the days they covered, so a change in habit (the PC off at night,
-     2026-12) shows within a few top-ups; the last load runs out at that
-     rate. He tops up when the power goes out (from 2026-12-04), so a gap
+     it read from wealth", then "there should be a time for the entries".
+     Meralco is prepaid (KLoad), so there is no due date, only the moment
+     the load runs out. Top-ups are the money rows naming Meralco (the GCash
+     statement line "Bills Payment to Meralco KLoad 1000"). A `bill-` row
+     counts only when WEALTH matched a statement line to it (a `recon` row
+     names it); the rest are old bill-todo ticks that copied a payment. A
+     Meralco line that came back as money in (`paid`, a failed load) takes
+     away the nearest top-up of that load in the ten days before it. Typed
+     ones live in `lifeos.meralco`, [{d, tm, amt}], because a statement lands
+     weeks late; one within two days of a statement line for the same load is
+     the same top-up. A statement line has no time, so it is read as noon.
+     The rate is the last three loads over the hours they covered, so a
+     change in habit (the PC off at night, 2026-12) shows within a few
+     top-ups. He tops up when the power goes out (from 2026-12-04), so a gap
      between two typed top-ups is a true reading of how long a load lasts. */
   meralco: {
     nm: 'MERALCO', w: 3, h: 4, app: 'wealth', to: ['wealth'],
-    parts: [['left', 'Days left'], ['rate', 'Pesos a day'], ['lasts', 'How long loads lasted']],
-    about: 'Your prepaid Meralco load: about how many days are left and when it runs out, from your top-ups in WEALTH.',
+    parts: [['left', 'Time left'], ['rate', 'Pesos a day'], ['lasts', 'How long loads lasted']],
+    about: 'Your prepaid Meralco load: about how long is left and when it runs out, from your top-ups in WEALTH.',
+    at: (d, tm) => { const [y, m, dd] = d.split('-').map(Number), h = /^(\d{1,2}):(\d{2})$/.exec(tm || '');
+      return new Date(y, m - 1, dd, h ? +h[1] : 12, h ? +h[2] : 0).getTime(); },
+    when(x) { return Day.short(x.d) + (x.tm ? ' ' + WIDGETS.meralco.clock(x.at) : ''); },
+    clock(ms) { const t = new Date(ms), h = t.getHours(), m = t.getMinutes();
+      return (h % 12 || 12) + (m ? ':' + zpad(m) : '') + (h < 12 ? 'am' : 'pm'); },
     tops() {
+      const W = WIDGETS.meralco;
       const val = p => { const m = /kload\s*([\d,]+)/i.exec(p.note || ''); return m ? +m[1].replace(/,/g, '') : WM.num(p.amt, 0); };
-      const hand = (Rec.setting('lifeos', 'meralco') || []).filter(x => x && x.d).map(x => ({ d: x.d, amt: +x.amt || 1000, hand: 1 }));
-      const st = Rec.all('spend').filter(r => r.payload && !String(r.key).startsWith('bill-') && /meralco/i.test(r.payload.note || ''))
-        .map(r => ({ d: r.date, amt: val(r.payload) }))
-        .filter(s => !hand.some(h => h.amt === s.amt && Math.abs(Day.diff(h.d, s.d)) <= 2));
-      return hand.concat(st).filter(x => x.amt > 0).sort((a, b) => a.d.localeCompare(b.d));
+      const matched = {};
+      Rec.all('recon').forEach(r => { if (r.payload && r.payload.spend) matched[r.payload.spend] = 1; });
+      const hand = (Rec.setting('lifeos', 'meralco') || []).filter(x => x && x.d)
+        .map(x => ({ d: x.d, tm: x.tm || '', amt: +x.amt || 1000, hand: 1, at: W.at(x.d, x.tm) }));
+      let st = Rec.all('spend').filter(r => r.payload && /meralco/i.test(r.payload.note || '') && (!String(r.key).startsWith('bill-') || matched[r.key]))
+        .map(r => ({ d: r.date, amt: val(r.payload), at: W.at(r.date) }))
+        .sort((a, b) => a.at - b.at);
+      Rec.all('paid').filter(r => r.payload && /meralco/i.test(r.payload.note || '')).forEach(r => {
+        const back = val(r.payload), k = st.map((x, n) => [x, n]).reverse()
+          .find(([x]) => x.amt === back && x.d <= r.date && Day.diff(r.date, x.d) <= 10);
+        if (k) st.splice(k[1], 1);
+      });
+      st = st.filter(s => !hand.some(h => h.amt === s.amt && Math.abs(Day.diff(h.d, s.d)) <= 2));
+      return hand.concat(st).filter(x => x.amt > 0).sort((a, b) => a.at - b.at);
     },
     calc() {
-      const T = WIDGETS.meralco.tops(), today = LifeOS.day();
+      const T = WIDGETS.meralco.tops();
       if (!T.length) return null;
-      const last = T[T.length - 1];
-      const win = T.slice(-4);
-      let rate = 0;
+      const last = T[T.length - 1], win = T.slice(-4), H = 3600000;
+      let rate = 0; /* pesos an hour */
       if (win.length >= 2) {
-        const span = Day.diff(last.d, win[0].d);
+        const span = (last.at - win[0].at) / H;
         if (span > 0) rate = win.slice(0, -1).reduce((n, x) => n + x.amt, 0) / span;
       }
-      const lastsDays = rate ? last.amt / rate : 0;
-      const out = rate ? LifeOS.shift(last.d, Math.round(lastsDays)) : null;
-      return { T, last, rate, out, left: out ? Day.diff(out, today) : null };
+      const out = rate ? last.at + last.amt / rate * H : null;
+      return { T, last, rate: rate * 24, out, left: out ? (out - Date.now()) / H : null };
     },
-    sub: () => { const c = WIDGETS.meralco.calc(); return !c || c.left == null ? '' : c.left > 0 ? 'runs out ' + Day.short(c.out) : 'due now'; },
+    /* hours left as words: "3d 5h", "7h", "2d over" */
+    span(h) { const a = Math.abs(h), d = Math.floor(a / 24), r = Math.round(a % 24);
+      return (d ? d + 'd' + (r ? ' ' + r + 'h' : '') : Math.max(1, r) + 'h'); },
+    sub: () => { const W = WIDGETS.meralco, c = W.calc(); return !c || c.left == null ? '' : c.left > 0 ? 'runs out ' + Day.short(Day.calendar(c.out)) : 'due now'; },
     add() {
+      const now = new Date();
       UI.dialog({
         title: 'METER TOPPED UP', width: 320, focus: true,
         body: b => {
-          b.appendChild(el('label', 'fl', 'The day you topped up'));
+          b.appendChild(el('label', 'fl', 'When you topped up'));
           const d = UI.field('text', { value: LifeOS.day() }); d.type = 'date'; d.max = LifeOS.day(); d.className += ' mdate';
           b.appendChild(d);
+          const t = UI.field('text', { value: zpad(now.getHours()) + ':' + zpad(now.getMinutes()) }); t.type = 'time'; t.className += ' mtime';
+          b.appendChild(t);
           b.appendChild(el('label', 'fl', 'Load, in pesos'));
           const a = UI.field('number', { value: '1000' }); a.className += ' mamt';
           b.appendChild(a);
         },
         actions: [{ label: 'CANCEL' }, { label: 'SAVE', kind: 'go', fn: h => {
-          const d = (h.body.querySelector('.mdate') || {}).value, amt = parseFloat((h.body.querySelector('.mamt') || {}).value);
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '') || !(amt > 0)) return toast('Pick a day and an amount', { bad: true });
+          const q = c => (h.body.querySelector(c) || {}).value || '';
+          const d = q('.mdate'), tm = q('.mtime'), amt = parseFloat(q('.mamt'));
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !(amt > 0)) return toast('Pick a day and an amount', { bad: true });
           const L = (Rec.setting('lifeos', 'meralco') || []).filter(x => x && x.d !== d);
-          L.push({ d, amt: Math.round(amt) });
-          Rec.setting('lifeos', 'meralco', L.sort((x, y) => x.d.localeCompare(y.d)));
+          L.push({ d, tm: /^\d{1,2}:\d{2}$/.test(tm) ? tm : '', amt: Math.round(amt) });
+          Rec.setting('lifeos', 'meralco', L.sort((x, y) => (x.d + (x.tm || '')).localeCompare(y.d + (y.tm || ''))));
           drawHome();
         } }],
       });
@@ -5950,8 +5974,9 @@ const WIDGETS = {
       if (!c) { body.appendChild(el('div', 'empty', 'No Meralco top-ups found.')); body.appendChild(bar); return; }
       const st = el('div', 'stats');
       if (partOn(cfg, 'left')) {
-        const big = c.left == null ? '?' : c.left > 0 ? '~' + c.left + (c.left === 1 ? ' day' : ' days') : c.left === 0 ? 'Today' : Math.abs(c.left) + 'd over';
-        const line = c.out ? (c.left >= 0 ? 'RUNS OUT ' : 'RAN OUT ') + Day.short(c.out).toUpperCase() : 'NEEDS TWO TOP-UPS';
+        const o = c.out ? new Date(c.out) : null;
+        const big = c.left == null ? '?' : c.left > 0 ? '~' + W.span(c.left) : W.span(c.left) + ' over';
+        const line = o ? (c.left >= 0 ? 'RUNS OUT ' : 'RAN OUT ') + (Day.short(Day.calendar(+o)) + ', ~' + W.clock(+o)).toUpperCase() : 'NEEDS TWO TOP-UPS';
         st.appendChild(el('div', 'stat acc', '<b>' + esc(big) + '</b><span>' + esc(line) + '</span>'));
       }
       if (partOn(cfg, 'rate') && c.rate) st.appendChild(el('div', 'stat', '<b>' + peso(c.rate) + '</b><span>A DAY</span>'));
@@ -5960,13 +5985,13 @@ const WIDGETS = {
       body.appendChild(bar);
       const list = el('div', 'rowlist');
       const row = (n, d, rt) => { const r = el('div', 'row'); r.innerHTML = '<span class="n">' + n + '</span><span class="d">' + d + '</span><span class="rt">' + rt + '</span>'; list.appendChild(r); };
-      row('Last top-up', esc(Day.short(c.last.d)), peso(c.last.amt));
+      row('Last top-up', esc(W.when(c.last)), peso(c.last.amt));
       if (partOn(cfg, 'lasts')) {
         /* the newest gaps, a typed pair marked: those were topped up at power-out */
         const g = [];
         for (let i = c.T.length - 1; i > 0 && g.length < 3; i--) g.push([c.T[i - 1], c.T[i]]);
-        g.forEach(([a, b]) => row(peso(a.amt) + ' lasted', esc(Day.short(a.d) + ' to ' + Day.short(b.d)) + (a.hand && b.hand ? ' · measured' : ''),
-          Day.diff(b.d, a.d) + 'd'));
+        g.forEach(([a, b]) => row(peso(a.amt) + ' lasted', esc(W.when(a) + ' to ' + W.when(b)) + (a.hand && b.hand ? ' · measured' : ''),
+          a.tm && b.tm ? W.span((b.at - a.at) / 3600000) : Math.round((b.at - a.at) / 86400000) + 'd'));
       }
       body.appendChild(list);
     },
