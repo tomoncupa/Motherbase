@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.149, 2026-12-03">
+<meta name="mb-version" content="1.0.150, 2026-12-04">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -5877,6 +5877,97 @@ const WIDGETS = {
           '</span><span class="rt">' + peso(WM.num(y.bill.amt, 0)) + '</span>';
         list.appendChild(row);
       });
+      body.appendChild(list);
+    },
+  },
+
+  /* ══════════════ MERALCO ══════════════
+     Tom, 2026-12-04: "When am I next due to pay for meralco. Can we create a
+     rough timer widget that calcs this for me", then "Just home screen, have
+     it read from wealth." Meralco is prepaid (KLoad), so there is no due
+     date, only the day the load runs out. Top-ups are the money rows naming
+     Meralco (the GCash statement line "Bills Payment to Meralco KLoad 1000";
+     `bill-` rows are old bill-todo ticks that copied them, left out), plus
+     ones typed here (`lifeos.meralco`, [{d, amt}]), because a statement lands
+     weeks late. A typed one within two days of a statement line for the same
+     load is the same top-up. The rate is the last three loads divided by
+     the days they covered, so a change in habit (the PC off at night,
+     2026-12) shows within a few top-ups; the last load runs out at that
+     rate. He tops up when the power goes out (from 2026-12-04), so a gap
+     between two typed top-ups is a true reading of how long a load lasts. */
+  meralco: {
+    nm: 'MERALCO', w: 3, h: 4, app: 'wealth', to: ['wealth'],
+    parts: [['left', 'Days left'], ['rate', 'Pesos a day'], ['lasts', 'How long loads lasted']],
+    about: 'Your prepaid Meralco load: about how many days are left and when it runs out, from your top-ups in WEALTH.',
+    tops() {
+      const val = p => { const m = /kload\s*([\d,]+)/i.exec(p.note || ''); return m ? +m[1].replace(/,/g, '') : WM.num(p.amt, 0); };
+      const hand = (Rec.setting('lifeos', 'meralco') || []).filter(x => x && x.d).map(x => ({ d: x.d, amt: +x.amt || 1000, hand: 1 }));
+      const st = Rec.all('spend').filter(r => r.payload && !String(r.key).startsWith('bill-') && /meralco/i.test(r.payload.note || ''))
+        .map(r => ({ d: r.date, amt: val(r.payload) }))
+        .filter(s => !hand.some(h => h.amt === s.amt && Math.abs(Day.diff(h.d, s.d)) <= 2));
+      return hand.concat(st).filter(x => x.amt > 0).sort((a, b) => a.d.localeCompare(b.d));
+    },
+    calc() {
+      const T = WIDGETS.meralco.tops(), today = LifeOS.day();
+      if (!T.length) return null;
+      const last = T[T.length - 1];
+      const win = T.slice(-4);
+      let rate = 0;
+      if (win.length >= 2) {
+        const span = Day.diff(last.d, win[0].d);
+        if (span > 0) rate = win.slice(0, -1).reduce((n, x) => n + x.amt, 0) / span;
+      }
+      const lastsDays = rate ? last.amt / rate : 0;
+      const out = rate ? LifeOS.shift(last.d, Math.round(lastsDays)) : null;
+      return { T, last, rate, out, left: out ? Day.diff(out, today) : null };
+    },
+    sub: () => { const c = WIDGETS.meralco.calc(); return !c || c.left == null ? '' : c.left > 0 ? 'runs out ' + Day.short(c.out) : 'due now'; },
+    add() {
+      UI.dialog({
+        title: 'METER TOPPED UP', width: 320, focus: true,
+        body: b => {
+          b.appendChild(el('label', 'fl', 'The day you topped up'));
+          const d = UI.field('text', { value: LifeOS.day() }); d.type = 'date'; d.max = LifeOS.day(); d.className += ' mdate';
+          b.appendChild(d);
+          b.appendChild(el('label', 'fl', 'Load, in pesos'));
+          const a = UI.field('number', { value: '1000' }); a.className += ' mamt';
+          b.appendChild(a);
+        },
+        actions: [{ label: 'CANCEL' }, { label: 'SAVE', kind: 'go', fn: h => {
+          const d = (h.body.querySelector('.mdate') || {}).value, amt = parseFloat((h.body.querySelector('.mamt') || {}).value);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '') || !(amt > 0)) return toast('Pick a day and an amount', { bad: true });
+          const L = (Rec.setting('lifeos', 'meralco') || []).filter(x => x && x.d !== d);
+          L.push({ d, amt: Math.round(amt) });
+          Rec.setting('lifeos', 'meralco', L.sort((x, y) => x.d.localeCompare(y.d)));
+          drawHome();
+        } }],
+      });
+    },
+    draw(body, cfg) {
+      const W = WIDGETS.meralco, c = W.calc();
+      const bar = el('div', 'tbar');
+      bar.appendChild(tbtn('TOPPED UP', () => W.add(), 'go'));
+      if (!c) { body.appendChild(el('div', 'empty', 'No Meralco top-ups found.')); body.appendChild(bar); return; }
+      const st = el('div', 'stats');
+      if (partOn(cfg, 'left')) {
+        const big = c.left == null ? '?' : c.left > 0 ? '~' + c.left + (c.left === 1 ? ' day' : ' days') : c.left === 0 ? 'Today' : Math.abs(c.left) + 'd over';
+        const line = c.out ? (c.left >= 0 ? 'RUNS OUT ' : 'RAN OUT ') + Day.short(c.out).toUpperCase() : 'NEEDS TWO TOP-UPS';
+        st.appendChild(el('div', 'stat acc', '<b>' + esc(big) + '</b><span>' + esc(line) + '</span>'));
+      }
+      if (partOn(cfg, 'rate') && c.rate) st.appendChild(el('div', 'stat', '<b>' + peso(c.rate) + '</b><span>A DAY</span>'));
+      if (st.childNodes.length) body.appendChild(st);
+      /* the button before the list: a full card is trimmed from the bottom, so old readings go first */
+      body.appendChild(bar);
+      const list = el('div', 'rowlist');
+      const row = (n, d, rt) => { const r = el('div', 'row'); r.innerHTML = '<span class="n">' + n + '</span><span class="d">' + d + '</span><span class="rt">' + rt + '</span>'; list.appendChild(r); };
+      row('Last top-up', esc(Day.short(c.last.d)), peso(c.last.amt));
+      if (partOn(cfg, 'lasts')) {
+        /* the newest gaps, a typed pair marked: those were topped up at power-out */
+        const g = [];
+        for (let i = c.T.length - 1; i > 0 && g.length < 3; i--) g.push([c.T[i - 1], c.T[i]]);
+        g.forEach(([a, b]) => row(peso(a.amt) + ' lasted', esc(Day.short(a.d) + ' to ' + Day.short(b.d)) + (a.hand && b.hand ? ' · measured' : ''),
+          Day.diff(b.d, a.d) + 'd'));
+      }
       body.appendChild(list);
     },
   },
