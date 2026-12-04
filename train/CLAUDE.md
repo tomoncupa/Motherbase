@@ -539,7 +539,13 @@ Each is short here; its story is under the heading named.
   resend; a new exercise from a program reuses a muscle group by name. (HISTORY.md: Open slots, and a muscle group left alone (FORGE branch 1.0.23, on main as TRAIN 1.0.32, 2026-09-25))
 - **A lift with sets is never left deleted** (1.0.92, `TRAIN.reviveLifts`):
   a starter comes back by its starter name, anything else as Unnamed lift;
-  an empty set is no reason. A set changed on another device recomputes
+  an empty set is no reason. **The stand-in is stamped `TRAIN.REVIVED`
+  (2000-01-01), never now** (1.0.103, Tom 2026-12-04 on the iPad: "Some
+  movements are unnamed entry"): live sync brings rows oldest first, so on a
+  device still filling a set lands before its lift, and a stand-in stamped
+  now beat the real lift when it came and spread over it everywhere. Any
+  real copy wins over REVIVED, and it never passes a sync boundary.
+  Dumbbell Pullover joined the Back starters the same day. A set changed on another device recomputes
   that lift's records. His data was cleaned 2026-11-16 (pound sets stored
   as kilos, orphan sets, doubles, the group sort) through the backup inbox.
 - **Merge Into** moves every row onto the kept exercise with one UNDO;
