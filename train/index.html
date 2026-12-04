@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.102, 2026-12-02">
+<meta name="mb-version" content="1.0.103, 2026-12-04">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -1292,7 +1292,7 @@ TRAIN.DEFAULT_EX = {
     ['T-Bar Row', 0], ['Dumbbell Row', 0], ['Chest Supported Row', 0],
     ['Seated Cable Row', 0], ['Lat Pulldown', 0], ['Close Grip Lat Pulldown', 0],
     ['Straight Arm Pulldown', 0], ['Pull Up', 2], ['Chin Up', 2],
-    ['Inverted Row', 2], ['Shrug', 0], ['Dumbbell Shrug', 0],
+    ['Inverted Row', 2], ['Shrug', 0], ['Dumbbell Shrug', 0], ['Dumbbell Pullover', 0],
   ],
   Shoulders: [
     ['Overhead Press', 0], ['Seated Barbell Press', 0], ['Dumbbell Shoulder Press', 0],
@@ -1605,6 +1605,7 @@ TRAIN.seedId = function (name) {
    hammer curl" showing by its id). The lift comes back: a starter with its
    starter name and group, anything else as "Unnamed lift" in no group, which
    Tidy Movements puts first. */
+TRAIN.REVIVED = '2000-01-01T00:00:00.000Z';
 TRAIN.reviveLifts = function () {
   var ex = TRAIN.exercises(), seen = {}, made = 0, starter = {};
   Object.keys(TRAIN.DEFAULT_EX).forEach(function (g) {
@@ -1617,10 +1618,19 @@ TRAIN.reviveLifts = function () {
     if (!q.r && !q.kg && !q.dur && !q.dist && !String(q.note || '').trim()) return;   /* an empty set is no reason */
     seen[id] = 1;
     var s = starter[id];
-    Rec.set('exercise', null, id, s
+    var pay = s
       ? { name: s.name, cat: TRAIN.catByWord(s.g) || null, kind: s.kind, inc: s.kind === 0 ? 2.5 : 1,
           rest: 0, unit: 0, fav: 0, note: '', graph: 0, ord: s.ord }
-      : { name: 'Unnamed lift', cat: null, kind: 'wr', inc: 2.5, rest: 0, fav: 0, note: '', graph: 0 });
+      : { name: 'Unnamed lift', cat: null, kind: 'wr', inc: 2.5, rest: 0, fav: 0, note: '', graph: 0 };
+    /* Stamped long ago, never now (1.0.103, Tom 2026-12-04 on the iPad:
+       "Some movements are unnamed entry"). On a device still filling from
+       live sync the sets can land before the lift they belong to, since
+       rows arrive oldest first. A stand-in stamped now was newer than the
+       real lift, so the real one lost when it came, and live sync carried
+       "Unnamed lift" over it everywhere. Stamped at REVIVED, any real copy
+       wins, and the stand-in never passes a sync boundary to travel. */
+    (Rec.mergeClient || Rec.merge)([{ id: Rec.idOf('exercise', null, id), user_id: Rec.USER, type: 'exercise',
+      date: null, key: id, payload: pay, updated_at: TRAIN.REVIVED, deleted: 0 }]);
     made++;
   });
   if (made) { TRAIN._exC = null; TRAIN._musC = null; TRAIN.reindex(); }
