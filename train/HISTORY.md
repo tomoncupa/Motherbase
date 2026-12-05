@@ -1722,3 +1722,24 @@ focused and took it (105), then redrew on leaving with 105. SAVE with the
 keyboard up still drew the set at once; records search filtered while
 typing. `_review.html` 222/222 at 390 touch, 206/206 at 1280. No WebKit in
 that cloud session; not seen on the iPhone.
+
+## Two sessions a day, history copy, autofill, hold steps (1.0.103, 2026-12-05)
+
+Tom, in one message: "a provision to be able to have 2 distinct training
+sessions within 1 day, each with their own label and context notes";
+"hold and copy set from history screen, with that sets comment as well";
+"When I manually put a movement, it should auto populate the last time I
+did that movement"; "hold buttons for auto bigger increments". He also asked
+why there is both a category and a main muscle; answered in the session,
+nothing changed yet.
+
+Watched in headless Chromium at 390: a picked lift filled with last time's
+100x8, 100x7 as ghosts; a second session took a new bench set as `sn: 2`;
+squat picked into session 2 filled again there; both strips drew their own
+name, label and notes; hold-copied a set from HISTORY with "felt heavy";
+holding + went 100 to 232.5 in 2.6 s and a tap after added one step; Join
+moved every set to session 1 and kept "PM Arms: evening pump". On a
+`?client=` profile the rows landed as `cset`/`csession` `<pid>|2` and none
+as Tom's. `_review.html` 254/254 at 390 touch, 238/238 at 1280.
+Not watched: a real thumb's hold on the iPhone (Playwright's mouse hold
+closes the menu on release; right click opened it).
