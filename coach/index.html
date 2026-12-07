@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.33, 2026-12-04">
+<meta name="mb-version" content="1.0.34, 2026-12-07">
 <title>COACH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -152,6 +152,7 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
   padding:var(--s-2) var(--s-3);min-height:var(--tap);color:var(--text-1);font:inherit;cursor:pointer}
 .blk .now .k{display:block;font-size:var(--f-1);color:var(--text-muted);letter-spacing:var(--track-cap)}
 .blk .now .v{display:block;font-weight:var(--w-bold);font-size:var(--f-3)}
+.lostn{margin-top:var(--s-2);font-size:var(--f-2);color:var(--text-muted)}
 .blk .now .m{display:block;font-size:var(--f-2);color:var(--text-muted)}
 .blk .mb-btn{flex:none}
 .range{overflow:hidden;padding:0}
@@ -751,18 +752,56 @@ function takeFile(bag, to) {
   const n = Rec.merge(rows);
   return { pid: pid, name: bag.name || 'Client', rows: rows.length, fresh: n };
 }
+/* ── names back from a backup (1.0.34, Tom 2026-12-07: "we need a better
+   fix" than asking every client to send again) ──
+   TRAIN before 1.0.104 stood in "Unnamed lift" for a client lift whose row
+   had not arrived yet, stamped then, so it won over the real lift and live
+   sync spread it. The nightly backups on the PC still hold the real `cex`
+   rows from before. A backup opened with Open Client File gives each lost
+   lift the newest real name any backup holds for its key, stamped now, so
+   it wins everywhere. Only a lift still named Unnamed lift is touched. */
+function lostLifts(pid) {
+  return Rec.all('cex').filter(r => r.payload && r.payload.name === 'Unnamed lift' &&
+    (!pid || String(r.key).indexOf(pid + '|') === 0));
+}
+function mendNames(bags) {
+  const lost = {}; lostLifts().forEach(r => { lost[r.key] = r; });
+  const best = {};
+  bags.forEach(bag => (bag.rows || []).forEach(r => {
+    if (!r || r.type !== 'cex' || r.deleted || !lost[r.key] || !r.payload) return;
+    const nm = String(r.payload.name || '').trim();
+    if (!nm || nm === 'Unnamed lift') return;
+    if (!best[r.key] || String(r.updated_at) > String(best[r.key].updated_at)) best[r.key] = r;
+  }));
+  const keys = Object.keys(best);
+  keys.forEach(k => Rec.set('cex', null, k, Object.assign({}, lost[k].payload, best[k].payload)));
+  return { mended: keys.length, left: Object.keys(lost).length - keys.length };
+}
 document.getElementById('open').onclick = () => {
   const inp = document.createElement('input');
   inp.type = 'file'; inp.accept = '.json,application/json'; inp.multiple = true;
   inp.onchange = () => {
-    [].forEach.call(inp.files || [], f => {
-      f.text().then(t => {
-        const res = takeFile(JSON.parse(t));
-        sel = res.pid; Rec.setting(APP.id, 'sel', sel);
-        const p = people()[sel]; if (p) { box = p.box || 'one'; Rec.setting(APP.id, 'box', box); }
-        UI.toast('<b>' + esc(res.name) + '</b>: ' + (res.fresh ? res.fresh + ' new rows' : 'nothing new since last time'));
-        draw();
-      }).catch(e => UI.toast(esc((e && e.message) || 'That file could not be read'), { bad: true }));
+    const files = [].slice.call(inp.files || []);
+    /* every file read once; backups together, so the newest real name of any of them wins */
+    Promise.all(files.map(f => f.text().then(t => { try { return JSON.parse(t); } catch (e) { return null; } }, () => null))).then(all => {
+      const bags = all.filter(b => b && b.kind === 'motherbase-backup');
+      if (bags.length) {
+        const res = mendNames(bags);
+        UI.toast(res.mended ? res.mended + (res.mended === 1 ? ' lift has its name' : ' lifts have their names') + ' back' +
+            (res.left ? '. ' + res.left + ' still unnamed: try an older backup.' : '.')
+          : (res.left ? (res.left === 1 ? 'The unnamed lift is' : 'None of the ' + res.left + ' unnamed lifts are') + ' not named in that backup. Try an older one.' : 'No lift is missing its name.'));
+      }
+      all.forEach(bag => {
+        if (bag && bag.kind === 'motherbase-backup') return;
+        try {
+          if (!bag) throw new Error('That file could not be read');
+          const res = takeFile(bag);
+          sel = res.pid; Rec.setting(APP.id, 'sel', sel);
+          const p = people()[sel]; if (p) { box = p.box || 'one'; Rec.setting(APP.id, 'box', box); }
+          UI.toast('<b>' + esc(res.name) + '</b>: ' + (res.fresh ? res.fresh + ' new rows' : 'nothing new since last time'));
+        } catch (e) { UI.toast(esc((e && e.message) || 'That file could not be read'), { bad: true }); }
+      });
+      draw();
     });
   };
   inp.click();
@@ -1887,6 +1926,13 @@ function drawClientIn(put) {
     two.appendChild(btn('Program', '', () => { view = 'prog'; tab = 'first'; editing = ''; Mobile.feedback('open'); draw(); }));
     card.appendChild(two);
     card.appendChild(blockLine(sel));
+    const lost = lostLifts(sel).length;
+    if (lost) {
+      const p = document.createElement('p'); p.className = 'lostn';
+      p.innerHTML = lost + (lost === 1 ? ' lift' : ' lifts') + ' lost ' + (lost === 1 ? 'its name' : 'their names') +
+        '. Open a nightly backup from before 4 Dec with <b>Open Client File</b> to put the names back.';
+      card.appendChild(p);
+    }
   }
 
   const month = Day.shift(Day.today(), -28);
