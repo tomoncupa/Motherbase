@@ -1553,6 +1553,45 @@ TRAIN.sortProposals = function () {
   });
   return out.sort(function (a, b) { return a.gi - b.gi || String(a.name).localeCompare(b.name); });
 };
+/* The group a lift is filed under, from what it trains (1.0.104): the same
+   rule Sort Into Groups and `Muscles.forLift` use, so Edit Exercise, the
+   sort and FORGE agree. Adductors files in Glutes, a prehab name stays in
+   P/Rehab, Cardio is Cardio. Null when it has no main muscle on the master
+   list: then he picks the group by hand (`TRAIN.freeCats`). */
+TRAIN.fileGroup = function (name, mus, group) {
+  if (!window.Muscles || !mus) return null;
+  var main = Muscles.mainOf(mus);
+  if (!main || Muscles.LIST.indexOf(main) < 0) return null;
+  return Muscles.forLift(name || '', mus, null, group || null).group || null;
+};
+/* The group's key, made in its standard colour if it is missing, the way
+   `applySort` makes one. Prehab is found as Prehab or P/Rehab, made as P/Rehab. */
+TRAIN.catForGroup = function (g) {
+  var pre = /rehab/i.test(g);
+  var k = pre ? TRAIN.catByWord('Prehab') || TRAIN.catByWord('P/Rehab') : TRAIN.catByWord(g);
+  if (k) return k;
+  var nm = pre ? 'P/Rehab' : g, cats = TRAIN.cats(), ord = 0;
+  Object.keys(cats).forEach(function (c) { if ((cats[c].ord | 0) > ord) ord = cats[c].ord | 0; });
+  k = TRAIN.catId(nm);
+  Rec.set('excat', null, k, { name: nm, slot: TRAIN.catSlot(pre ? 'Prehab' : g), ord: ord + 1 });
+  TRAIN._catC = null;
+  return k;
+};
+/* The groups a lift with no main muscle may be filed in: every group that
+   is not a muscle (P/Rehab, Cardio, any he made), in his order. P/Rehab and
+   Cardio are offered even before they exist (`+name`, made on SAVE). */
+TRAIN.freeCats = function () {
+  var cats = TRAIN.cats(), out = [], has = {};
+  TRAIN.catsSorted().forEach(function (id) {
+    var m = TRAIN.isMasterCat(cats[id].name);
+    if (m && m !== 'Prehab' && m !== 'Cardio') return;
+    if (m) has[m] = 1;
+    out.push({ id: id, name: cats[id].name });
+  });
+  if (!has.Prehab) out.push({ id: '+P/Rehab', name: 'P/Rehab' });
+  if (!has.Cardio) out.push({ id: '+Cardio', name: 'Cardio' });
+  return out;
+};
 TRAIN.sortSkip = function () {
   var s = Rec.setting(APP.id, 'sortSkip');
   return s && typeof s === 'object' ? s : {};
@@ -4429,7 +4468,7 @@ TRAIN.exerciseDialog = function (exId, prefill) {
   if (!Object.keys(cats).length) { TRAIN.seedCats(); cats = TRAIN.cats(); }
   var kind = cur ? TRAIN.kindOf(exId) : 'wr';
   var nameEl = null, sel = null, inc = null, rest = null, also = {}, barSw = null, barOn = null, asOn = null;
-  var mus = {}, musTouched = false, musReset = false, catTouched = false;
+  var mus = {}, musTouched = false, musReset = false, filedNow = function () { return null; };
   var wu = cur && (cur.wu === 'kg' || cur.wu === 'lb') ? cur.wu : '';
   if (cur && cur.also) Object.keys(cur.also).forEach(function (k) { also[k] = cur.also[k]; });
 
@@ -4439,26 +4478,26 @@ TRAIN.exerciseDialog = function (exId, prefill) {
       nameEl = UI.field('name', { value: cur ? cur.name : (prefill || ''), placeholder: 'Exercise name' });
       b.appendChild(UI.row('Name', '', nameEl));
 
+      /* No Category picker since 1.0.104 (Tom, 2026-12-05: "Why is there
+         category and main muscle"). The group follows the main muscle, the
+         way Sort Into Groups files it (`TRAIN.fileGroup`), and shows as one
+         read-only line under Main muscle. Only a lift with no main muscle
+         picks a group by hand, from the groups that are not a muscle:
+         P/Rehab, Cardio and any he made. */
       sel = document.createElement('select');
       sel.className = SEL;
+      var startCat = cur && cur.cat && cats[cur.cat] ? cur.cat : (TRAIN.picking && cats[TRAIN.picking] ? TRAIN.picking : null);
       var fillCats = function (pick) {
+        var keep = pick || sel.value || startCat;
         sel.innerHTML = '';
-        TRAIN.catsSorted().forEach(function (id) {
+        TRAIN.freeCats().forEach(function (c) {
           var o = document.createElement('option');
-          o.value = id; o.textContent = TRAIN.cats()[id].name;
+          o.value = c.id; o.textContent = c.name;
           sel.appendChild(o);
         });
-        if (pick) sel.value = pick;
+        if (keep && [].some.call(sel.options, function (o) { return o.value === keep; })) sel.value = keep;
       };
-      fillCats(cur && cur.cat && cats[cur.cat] ? cur.cat : (TRAIN.picking && cats[TRAIN.picking] ? TRAIN.picking : null));
-      b.appendChild(UI.row('Category', '', sel));
-      var newCat = UI.el('button', 'mb-btn mb-press mb-tap');
-      newCat.textContent = 'NEW CATEGORY';
-      newCat.onclick = function (ev) {
-        ev.preventDefault();
-        TRAIN.categoryDialog(null, function (key) { fillCats(key); catTouched = true; });
-      };
-      b.appendChild(newCat);
+      fillCats();
 
       /* FitNotes' six exercise types, and Time (1.0.81). */
       var ks = document.createElement('select');
@@ -4507,7 +4546,7 @@ TRAIN.exerciseDialog = function (exId, prefill) {
          0.5, 0.75, 1, 0.25, then off. */
       var LIST = window.Muscles ? Muscles.LIST : [];
       var fromName = function () {
-        var r = window.Muscles ? Muscles.forLift(String(nameEl.value || ''), null, null, sel.value && TRAIN.cats()[sel.value] ? TRAIN.cats()[sel.value].name : null) : { share: {} };
+        var r = window.Muscles ? Muscles.forLift(String(nameEl.value || ''), null, null, startCat && TRAIN.cats()[startCat] ? TRAIN.cats()[startCat].name : null) : { share: {} };
         return JSON.parse(JSON.stringify(r.share || {}));
       };
       /* a lift saved with an old muscle name (Forearm Flexors) shows it as the new one */
@@ -4537,20 +4576,39 @@ TRAIN.exerciseDialog = function (exId, prefill) {
           mwrap.appendChild(c);
         });
         mnote.textContent = musTouched || (cur && cur.mus) ? 'Set by you. This wins over the name everywhere.' : 'Read from the name. Change anything to set it yourself.';
+        paintFiled();
+      };
+      var filedEl = UI.el('span', 'filed'), filedRow = null, freeRow = null, newCat = null;
+      filedNow = function () { return TRAIN.fileGroup(String(nameEl.value || ''), mus, startCat && TRAIN.cats()[startCat] ? TRAIN.cats()[startCat].name : null); };
+      var paintFiled = function () {
+        if (!filedRow) return;
+        var g = filedNow();
+        filedEl.textContent = g ? (g === 'Prehab' ? 'P/Rehab' : g) : '';
+        filedRow.style.display = g ? '' : 'none';
+        freeRow.style.display = newCat.style.display = g ? 'none' : '';
       };
       mainSel.onchange = function () {
         var old = window.Muscles ? Muscles.mainOf(mus) : null;
         if (old && old !== mainSel.value) delete mus[old];
         if (mainSel.value) mus[mainSel.value] = 1;
         musTouched = true;
-        /* the group it files under: Adductors sits in Glutes (Muscles.fileOf) */
-        if (!catTouched && mainSel.value) { var k = TRAIN.catByWord(window.Muscles && Muscles.fileOf ? Muscles.fileOf(mainSel.value) : mainSel.value); if (k) sel.value = k; }
         paintMus();
       };
-      sel.addEventListener('change', function () { catTouched = true; });
-      nameEl.addEventListener('input', function () { if (!musTouched && !(cur && cur.mus)) { mus = fromName(); paintMus(); } });
-      paintMus();
+      nameEl.addEventListener('input', function () { if (!musTouched && !(cur && cur.mus)) { mus = fromName(); paintMus(); } else paintFiled(); });
       b.appendChild(UI.row('Main muscle', 'Counts one set for every set', mainSel));
+      /* where it is filed: follows the main muscle (Adductors in Glutes) */
+      filedRow = UI.row('Filed under', 'Follows the main muscle', filedEl);
+      b.appendChild(filedRow);
+      freeRow = UI.row('Group', 'No main muscle, so pick where it is filed', sel);
+      b.appendChild(freeRow);
+      newCat = UI.el('button', 'mb-btn mb-press mb-tap');
+      newCat.textContent = 'NEW GROUP';
+      newCat.onclick = function (ev) {
+        ev.preventDefault();
+        TRAIN.categoryDialog(null, function (key) { fillCats(key); });
+      };
+      b.appendChild(newCat);
+      paintMus();
       b.appendChild(UI.row('Side muscles', 'Tap for a half, again for three quarters, a full set, a quarter, then off', mwrap));
       b.appendChild(mnote);
       if (cur && cur.mus) {
@@ -4583,8 +4641,9 @@ TRAIN.exerciseDialog = function (exId, prefill) {
           return k !== exId && String(all[k].name).toLowerCase() === nm.toLowerCase();
         });
         if (dupe) { UI.toast('An exercise called ' + UI.esc(nm) + ' exists', { bad: true }); return false; }
+        var g = filedNow();
         var changes = {
-          name: nm, cat: sel.value, kind: kind,
+          name: nm, cat: g ? TRAIN.catForGroup(g) : sel.value ? (sel.value.charAt(0) === '+' ? TRAIN.catForGroup(sel.value.slice(1)) : sel.value) : ((cur && cur.cat) || null), kind: kind,
           inc: inc.value ? Number(inc.value) : null,
           incOwn: inc.value ? 1 : null,
           rest: rest.value ? parseInt(rest.value, 10) : null,

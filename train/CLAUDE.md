@@ -294,7 +294,7 @@ which asks `shared/muscles.js` `Muscles.forLift`**: the lift's own `mus`, then
 FORGE's `ftag`, then the master list, then its group. FORGE asks the same, so
 they cannot disagree. Edit Exercise's Main muscle and Side muscles fill from
 the name until changed; a change writes `exercise.mus` ({Muscle: share}) and
-wins everywhere; GO BACK TO THE NAME clears it. `also` is read only for a
+wins everywhere; GO BACK TO THE NAME clears it. **Edit Exercise has no Category picker** (1.0.104, Tom 2026-12-05: "Why is there category and main muscle"): the group follows the main muscle by the sort's rule (`TRAIN.fileGroup`), shown read-only as "Filed under", written on SAVE (`TRAIN.catForGroup`). Only a lift with no main muscle on the master list picks a group, from the non-muscle groups (`TRAIN.freeCats`: P/Rehab, Cardio, his own). Do not put the picker back. (HISTORY.md: Group follows the main muscle (1.0.104, 2026-12-07)) `also` is read only for a
 lift no rule knows. Muscles are coloured by region (`Muscles.slotOf`).
 **Groups follow the master list** (1.0.91): Sort Into Groups moves each lift
 to the group the list files it under (a muscle, or Prehab as P/Rehab), never
@@ -555,8 +555,8 @@ Each is short here; its story is under the heading named.
   box only, rings once at zero and goes. A set row is 44px. **Search is
   `TRAIN.nameMatch`, not typo tolerant on purpose.** No Legs and no Arms
   groups; a group's colour is `TRAIN.CAT_SLOT`; `fillCats` finds a group by
-  name and moves no exercise; movements change group only through the SORT
-  sheet. Plates ride the WEIGHT label on barbell lifts. Add Warmups writes
+  name and moves no exercise; movements change group through the SORT
+  sheet, Tidy, and Edit Exercise's main muscle (1.0.104). Plates ride the WEIGHT label on barbell lifts. Add Warmups writes
   `warm: 1, plan: 1`. Swipe a set left to delete. **The comment box has a
   Warmup switch** (1.0.82, Tom 2026-11-09): it starts as TRAIN reads the
   set and writes `warm` 1 or 0. Weight and reps on a TRACK row stand
