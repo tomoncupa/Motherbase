@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.32, 2026-11-18">
+<meta name="mb-version" content="1.0.33, 2026-12-04">
 <title>COACH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -736,8 +736,17 @@ function takeFile(bag, to) {
     const type = MAP[r.type];
     if (!type || !r.updated_at) return;
     const key = pid + '|' + (r.key == null ? '' : r.key);
+    let at = r.updated_at;
+    /* A lift TRAIN stood in for as "Unnamed lift" before its real row had
+       arrived (TRAIN before 1.0.103) was stamped then, so the client's real
+       lift, older, lost to it everywhere. Their send carries the real name:
+       it goes in now, newer than the stand-in (1.0.33, 2026-12-04). */
+    if (type === 'cex' && !r.deleted && r.payload && r.payload.name && r.payload.name !== 'Unnamed lift') {
+      const have = Rec.row('cex', null, key);
+      if (have && !have.deleted && have.payload && have.payload.name === 'Unnamed lift' && have.updated_at >= at) at = new Date().toISOString();
+    }
     rows.push({ id: Rec.idOf(type, r.date || null, key), user_id: Rec.USER, type: type, date: r.date || null, key: key,
-      payload: r.payload, updated_at: r.updated_at, deleted: r.deleted ? 1 : 0 });
+      payload: r.payload, updated_at: at, deleted: r.deleted ? 1 : 0 });
   });
   const n = Rec.merge(rows);
   return { pid: pid, name: bag.name || 'Client', rows: rows.length, fresh: n };

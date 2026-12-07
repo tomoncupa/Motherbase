@@ -455,3 +455,7 @@ client, and Tom's own `set`, `exercise` and `tick` counts did not move.
   and the range. A set below zero shows as `-9×8`. Typing a negative weight
   in COACH's set boxes is allowed (`toKg`). Records are still TRAIN's own
   `pr` flag. [TESTED only through TRAIN's click test and the review.]
+
+## Unnamed lifts mended by a send (1.0.33, 2026-12-04)
+
+- Tom on the iPad: "Db pull overs are missing... Some movements are unnamed entry". TRAIN before 1.0.104 stamped its "Unnamed lift" stand-in (a client set whose `cex` had not arrived yet) at the time it wrote it, so the client's real lift, older, lost to it and live sync spread the stand-in. `takeFile` now lets a client's live `cex` with a real name replace a stored `Unnamed lift` that is as new or newer, stamped now; a real name is never replaced. A lift mended this way beside a temporary one Tom made is joined with TRAIN's Merge Into. Watched in headless Chromium: old TRAIN kept Unnamed lift over the real row, new took the real name, and takeFile mended the stand-in and left a newer real name alone. Not watched on the iPad.
