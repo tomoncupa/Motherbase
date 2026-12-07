@@ -410,6 +410,12 @@ sessions within 1 day, each with their own label and context notes".
   in the lit session). Settings, Fill From Last Time (`autoFill`, on).
 - **Hold + or −** to repeat: three single steps, then double, then five at a
   time (`HOLD_MS`, `HOLD_STEPS`); the click ending a hold is not a step.
+  **A hold ends on any release, anywhere** (1.0.105, Tom 2026-12-07: reps
+  "auto populating with ever increasing numbers", 5992): a redraw mid-hold
+  swapped the stepper, the release landed on the new one, and the old
+  timer ran on into the draft. It stops on a window-level pointerup or
+  cancel, blur, hide, a button no longer on the page, and after `HOLD_MAX`
+  (60) repeats. A new repeat-on-hold control needs the same.
 
 ### Asked about, and turned down
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.104, 2026-12-07">
+<meta name="mb-version" content="1.0.105, 2026-12-07">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -4848,7 +4848,7 @@ function lastBit(s, f) {
 
 /* how long before a hold repeats, then the gap between repeats, slow then
    fast; and after how many repeats the step doubles, then goes to five */
-var HOLD_MS = [450, 200, 120], HOLD_STEPS = [3, 8];
+var HOLD_MS = [450, 200, 120], HOLD_STEPS = [3, 8], HOLD_MAX = 60;
 /* Weight is typed as often as it is stepped, so the number is a real field
    and the buttons nudge it. inputmode decimal keeps the phone keypad. */
 function stepper(kind, value, step, onChange, ghost) {
@@ -4891,8 +4891,22 @@ function stepper(kind, value, step, onChange, ghost) {
      number on the step's grid every jump stays on it. */
   var hold = function (btn, dir) {
     var t = null, n = 0, held = false;
-    var stop = function () { if (t) clearTimeout(t); t = null; };
+    /* A hold must end on any way the finger can leave (1.0.105, Tom
+       2026-12-07: reps "auto populating with ever increasing numbers", 5992).
+       A redraw mid-hold (the rest timer, a sync) put a new stepper in, the
+       release landed on that one, and the old one's timer ran on into the
+       draft for minutes. So: stop on a release anywhere, on blur or hide,
+       once the button has left the page, and after HOLD_MAX repeats. */
+    var stop = function () {
+      if (t) clearTimeout(t);
+      t = null;
+      window.removeEventListener('pointerup', stop, true);
+      window.removeEventListener('pointercancel', stop, true);
+      window.removeEventListener('blur', stop);
+      document.removeEventListener('visibilitychange', stop);
+    };
     var tick = function () {
+      if (!btn.isConnected || document.hidden || n >= HOLD_MAX) { stop(); return; }
       n++;
       var mult = n <= HOLD_STEPS[0] ? 1 : n <= HOLD_STEPS[1] ? 2 : 5;
       write(read() + dir * step * mult);
@@ -4902,6 +4916,10 @@ function stepper(kind, value, step, onChange, ghost) {
     btn.addEventListener('pointerdown', function (e) {
       if (e.button) return;
       held = false; n = 0; stop();
+      window.addEventListener('pointerup', stop, true);
+      window.addEventListener('pointercancel', stop, true);
+      window.addEventListener('blur', stop);
+      document.addEventListener('visibilitychange', stop);
       t = setTimeout(function () { held = true; tick(); }, HOLD_MS[0]);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { btn.addEventListener(ev, stop); });
