@@ -1743,3 +1743,36 @@ moved every set to session 1 and kept "PM Arms: evening pump". On a
 as Tom's. `_review.html` 254/254 at 390 touch, 238/238 at 1280.
 Not watched: a real thumb's hold on the iPhone (Playwright's mouse hold
 closes the menu on release; right click opened it).
+
+## Group follows the main muscle (1.0.104, 2026-12-07)
+
+Tom, 2026-12-05: "Why is there category and main muscle". Since 1.0.91 the
+group a lift is filed under follows the main muscle (Sort Into Groups), so
+Edit Exercise asked for one fact twice, and a hand-set Category could
+disagree with the main muscle. Asked first; Tom's answers: show the group
+as a read-only line; a hand-made group is for lifts with no main muscle
+only (the same as Sort Into Groups).
+
+Built: the Category picker is gone. `TRAIN.fileGroup(name, mus, group)`
+asks `Muscles.forLift` with the dialog's muscles, so Adductors files in
+Glutes, a prehab name already in P/Rehab stays there, Cardio is Cardio.
+"Filed under <group>" sits under Main muscle and changes as the main
+muscle or the name does. SAVE writes `cat` through `TRAIN.catForGroup`,
+making the group in its standard colour if missing. A lift whose main
+muscle is not on the master list (no rule knows the name, filed in a
+non-muscle group) gets a Group picker instead: `TRAIN.freeCats`, every
+group that is not a muscle (P/Rehab, Cardio, his own), P/Rehab and Cardio
+offered before they exist, and NEW GROUP. A lift he had moved by hand to a
+different muscle group (Lats to Upper Back) moves to its main muscle's
+group the next time he saves it in Edit Exercise: the line shows where.
+
+Watched at 390 in Chromium: Hip Adduction Machine files Glutes; changing
+its main muscle to Biceps saves Biceps; an unknown name with no context
+shows Group with Cardio, P/Rehab and the seeded Shoulders and saves the
+pick; a no-muscle lift in a hand-made Mobility stays in Mobility; a curl
+in Mobility moves to Biceps; a new lift made from inside the Biceps list
+with an unknown name files Biceps; typing a band external rotation name
+switches the line to P/Rehab live. On `?client=` the row landed as `cex`.
+The first try threw on SAVE (`filedNow` lived in the body's scope; the
+actions could not see it). `_review.html` 254/254 at 390 touch, 238/238 at
+1280. Not watched: on the iPhone.
