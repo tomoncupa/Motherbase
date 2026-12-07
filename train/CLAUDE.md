@@ -38,8 +38,8 @@ see the root brief on many writers. Every edit merges into the row as it is
 |---|---|---|
 | `excat` | category id, the slug of its name | `{name, slot, ord}` — a muscle group. `slot` is a theme colour slot, never a hex, and there are only twelve |
 | `exercise` | exercise id | `{name, cat, kind, inc, rest, unit, fav, note, graph, also, gdef, setup, bar, wu, assist}` |
-| `set` | timestamp id, or `fn<id>` from FitNotes | `{ex, kg, r, u, done, plan, pr, prf, dist, dur, note, ord, warm, su}` — **one row per set** |
-| `session` | `''` | `{start, end, note, from, order, name, vs, tags, energy, pump, quality, pday}` — the day's timer, comment, the day it was copied from, the exercise order he set, the session's name, a day he picked to compare it with, how it went (context tags, three 1 to 5 ratings), and the routine day it was started from |
+| `set` | timestamp id, or `fn<id>` from FitNotes | `{ex, kg, r, u, done, plan, pr, prf, dist, dur, note, ord, warm, su, sn}` — **one row per set**; `sn: 2` puts it in the day's second session, none is session 1 |
+| `session` | `''`, or `'2'` for the day's second session (same fields; `start`/`end` and the block read session 1 only) | `{start, end, note, from, order, name, vs, tags, energy, pump, quality, pday}` — the day's timer, comment, the day it was copied from, the exercise order he set, the session's name, a day he picked to compare it with, how it went (context tags, three 1 to 5 ratings), and the routine day it was started from |
 | `phase` | phase id | `{name, start, end, program}` — a training block. `end` is optional; `program` is the routine or FORGE program its days come from (1.0.71) |
 | `sgroup` | group id, dated | `{name, slot, ex:[ids], jump, resthold}` — a superset |
 | `program` | program id | `{name, ord}` — a routine |
@@ -371,6 +371,46 @@ straps go on after a couple of working sets. (HISTORY.md: Setup on one line, and
   box"), as the bubble does; the rest of the row still loads the set, and a
   hold anywhere still lifts it.
 
+### Two sessions in one day (1.0.103)
+
+Tom, 2026-12-05: "a provision to be able to have 2 distinct training
+sessions within 1 day, each with their own label and context notes".
+
+- **Session 2 is a second `session` row, key `'2'`; its sets carry `sn: 2`.**
+  No `sn` is session 1, so nothing logged before moved. `TRAIN.snOf`,
+  `TRAIN.snKey`, `TRAIN.twoSess`. **A new field on a set goes in
+  `reindex`'s named list** (`sn` was missed on the first try and every set
+  read as session 1).
+- **The lit session takes new sets** (`TRAIN.activeSn`, `TRAIN.stampSn`):
+  the one he last pressed, else session 2 on opening a day that has one.
+  Its strip wears an accent outline; the picker's title names it. Every
+  writer of a new set on the day stamps it (`addSet`, `writeFilled`,
+  `addWarmups`, `copySetsTo`); `TRAIN.mineOn` is a lift's sets in the lit
+  session, and TRACK, Next, autofill, routines and Remove Exercise read it.
+- **Add Second Session** (the strip's menu and the day's More); **Join Into
+  Session 1** moves its lifts back and appends its name and notes to session
+  1's comment, with UNDO. A lift's menu has **Move To Session N**. Each strip
+  opens its own SESSION sheet (name, notes, tags, ratings) and keeps its own
+  exercise order.
+- **Per DAY, unchanged:** records, set-vs-last-time, the session card and
+  share picture (titled with session 1's name), the week, the tick, timing
+  and the block. Copy Session keeps two sessions as two; a one-session day
+  copies into the lit session. Move Session and Delete Sessions carry row
+  `'2'`.
+- COACH needed nothing: the adapter maps `'2'` to `<pid>|2` like any key.
+
+### Hold, copy, fill, step (1.0.103, Tom 2026-12-05)
+
+- **HISTORY: hold or right click a set** for Copy Set To Today and Copy N
+  Sets To Today; each day's ⋮ copies all of them. Numbers, **the comment**,
+  the stored warmup mark and setup, as suggestions (`TRAIN.copySetsTo`).
+  The day's own Copy Set keeps the comment now too.
+- **A movement picked by hand opens with last time's working sets** as
+  suggestions (`TRAIN.autoFill`, only from the picker, only when it has none
+  in the lit session). Settings, Fill From Last Time (`autoFill`, on).
+- **Hold + or −** to repeat: three single steps, then double, then five at a
+  time (`HOLD_MS`, `HOLD_STEPS`); the click ending a hold is not a step.
+
 ### Asked about, and turned down
 
 Plateau notices, weekly set targets, and goals tied to sessions. Tom said no to
@@ -540,7 +580,7 @@ Each is short here; its story is under the heading named.
 - **A lift with sets is never left deleted** (1.0.92, `TRAIN.reviveLifts`):
   a starter comes back by its starter name, anything else as Unnamed lift;
   an empty set is no reason. **The stand-in is stamped `TRAIN.REVIVED`
-  (2000-01-01), never now** (1.0.103, Tom 2026-12-04 on the iPad: "Some
+  (2000-01-01), never now** (1.0.104, Tom 2026-12-04 on the iPad: "Some
   movements are unnamed entry"): live sync brings rows oldest first, so on a
   device still filling a set lands before its lift, and a stand-in stamped
   now beat the real lift when it came and spread over it everywhere. Any
