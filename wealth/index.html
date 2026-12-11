@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.42, 2026-12-11">
+<meta name="mb-version" content="1.0.43, 2026-12-11">
 <title>WEALTH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -4709,7 +4709,9 @@ function payerOf(note) {
   if ((m = d.match(/transfer from (\d{10,13}) to \d{10,13}/i))) return { key: m[1], label: m[1] };
   if ((m = d.match(/received (?:gcash )?from (.+?) with account ending in (\d{4})/i)))
     return { key: norm(m[1]) + ':' + m[2], label: m[1].trim() + ' ' + m[2] };
-  if ((m = d.match(/received from ([A-Za-z][A-Za-z .'-]{2,60}?) ([A-Za-z]{2,6}) \d{4,}/i)))
+  /* A comma can be part of a name ("SURNAME Jr., GIVEN NAMES", 2026-12-11):
+     without it such a sender read as none and could not be remembered. */
+  if ((m = d.match(/received from ([A-Za-z][A-Za-z .,'-]{2,60}?) ([A-Za-z]{2,6}) \d{4,}/i)))
     return { key: norm(m[1]) + ':' + norm(m[2]), label: m[1].trim() + ' ' + m[2] };
   return null;
 }
