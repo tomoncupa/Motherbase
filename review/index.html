@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="mb-version" content="1.0.0, 2026-12-11">
+<title>REVIEW</title>
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#080B10">
+<link href="../shared/fonts/fonts.css" rel="stylesheet">
+<script src="../shared/skins.js"></script>
+<script src="../shared/day.js"></script>
+<script src="../shared/records.js"></script>
+<script src="../shared/mobile.js"></script>
+<script src="../shared/sound.js"></script>
+<script src="../shared/ui.js"></script>
+<script src="../shared/io.js"></script>
+<script src="../shared/health.js"></script>
+<script src="../shared/icons.js"></script>
+<script src="bank.js"></script>
+<style>
+/* REVIEW, made 2026-12-11. Tom: "some manner of belief database ... bring up
+   all the studies that support my claims as well as what might contradict",
+   "show the shortcomings of each study", "I'll use this for presentations".
+   Desktop first, Tom only; on a phone it is the same beliefs and studies,
+   read only, without searching or Claude. Brief: review/CLAUDE.md. */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text-1); font-family: var(--font-body); font-size: var(--f-3);
+  line-height: var(--lh-body); font-weight: var(--w-body); -webkit-font-smoothing: antialiased;
+  display: flex; flex-direction: column; }
+button { font: inherit; }
+.rv-top { flex: 0 0 auto; display: flex; align-items: center; gap: var(--s-3);
+  padding: calc(var(--s-2) + var(--safe-t)) var(--s-4) var(--s-2); background: var(--surface-1);
+  box-shadow: var(--e-1), var(--rim); position: relative; z-index: 2; }
+.logo { font-family: var(--font-display); font-weight: var(--w-bold); font-size: var(--f-5); letter-spacing: .18em; margin: 0; }
+.logo b { color: var(--accent); }
+.rv-top .spacer { flex: 1; }
+
+#app { flex: 1; min-height: 0; display: flex; }
+#beliefs { flex: 0 0 calc(var(--s-10) * 4); min-width: 0; border-right: var(--border-width) solid var(--border);
+  padding: var(--s-4) var(--s-3) calc(var(--s-6) + var(--safe-b)); display: flex; flex-direction: column; gap: var(--s-2); }
+#main { flex: 1; min-width: 0; padding: var(--s-5) var(--s-5) calc(var(--s-8) + var(--safe-b)); }
+.wrap { max-width: calc(var(--s-10) * 12); margin: 0 auto; display: flex; flex-direction: column; gap: var(--s-4); }
+
+.cap { font-family: var(--font-display); font-size: var(--f-2); font-weight: var(--w-bold);
+  letter-spacing: var(--track-cap); color: var(--text-muted); text-transform: uppercase; }
+.muted { color: var(--text-muted); }
+.empty { color: var(--text-muted); }
+
+/* a belief in the list */
+.bl { display: flex; flex-direction: column; gap: var(--s-2); text-align: left; width: 100%; cursor: pointer;
+  padding: var(--s-3); min-height: var(--tap); border-radius: var(--radius-md); border: var(--border-width) solid transparent;
+  background: var(--surface-1); color: var(--text-1); }
+.bl.on { border-color: var(--accent); background: var(--surface-2); }
+.bl .cl { font-size: var(--f-2); line-height: var(--lh-tight); display: -webkit-box; -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical; overflow: hidden; }
+.bl .meta { font-size: var(--f-2); color: var(--text-muted); }
+
+/* the for / mixed / against bar: colour only, the words sit above it */
+.bar { display: flex; height: var(--s-2); border-radius: var(--radius-full); overflow: hidden; background: var(--surface-3); }
+.bar.big { height: var(--s-3); }
+.bar span { display: block; height: 100%; }
+.bar .f, .dot.f { background: var(--success); }
+.bar .m, .dot.m { background: var(--warn); }
+.bar .a, .dot.a { background: var(--danger); }
+.dot.t { background: var(--surface-3); }
+.dot { display: inline-block; width: var(--s-2); height: var(--s-2); border-radius: var(--radius-full); margin-right: var(--s-1); vertical-align: middle; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--s-4); font-size: var(--f-2); margin-bottom: var(--s-2); }
+
+.card { background: var(--surface-1); border-radius: var(--radius-lg); padding: var(--s-4); box-shadow: var(--e-1), var(--rim); }
+.claim { font-family: var(--font-display); font-size: var(--f-6); line-height: var(--lh-tight); margin: var(--s-2) 0 0; font-weight: var(--w-bold); }
+.headrow { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.headrow .spacer { flex: 1; }
+.chip { display: inline-flex; align-items: center; gap: var(--s-1); padding: var(--s-1) var(--s-3); border-radius: var(--radius-full);
+  background: var(--surface-2); font-size: var(--f-2); }
+.two { display: grid; grid-template-columns: 2fr 1fr; gap: var(--s-5); align-items: start; }
+.conf { display: flex; flex-direction: column; gap: var(--s-2); }
+.conf input { width: 100%; min-height: var(--tap); accent-color: var(--accent); }
+.conf.unset input { opacity: .45; }
+.read { line-height: var(--lh-loose); }
+.read p { margin: var(--s-2) 0 0; }
+
+.tools { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.tools .spacer { flex: 1; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: var(--s-1); }
+.seg button.on { box-shadow: inset 0 calc(var(--s-1) * -1) 0 var(--accent); color: var(--text-1); }
+
+/* a study */
+.st { background: var(--surface-1); border-radius: var(--radius-lg); padding: var(--s-4);
+  box-shadow: var(--e-1), var(--rim); border-left: var(--s-1) solid var(--border-strong); display: flex; flex-direction: column; gap: var(--s-2); }
+.st.f { border-left-color: var(--success); }
+.st.m { border-left-color: var(--warn); }
+.st.a { border-left-color: var(--danger); }
+.st .src { font-size: var(--f-2); color: var(--text-muted); }
+.st .src b { color: var(--text-1); font-weight: var(--w-bold); letter-spacing: var(--track-cap); }
+.st .ti { font-family: var(--font-display); font-size: var(--f-4); line-height: var(--lh-tight); color: var(--text-1); text-decoration: none; }
+.st .ti:hover { text-decoration: underline; }
+.st .find { line-height: var(--lh-body); }
+.st .why { font-size: var(--f-2); color: var(--text-2); }
+.lim summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; }
+.lim ul { margin: 0; padding-left: var(--s-5); display: flex; flex-direction: column; gap: var(--s-1); }
+.st .acts { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.st .acts .spacer { flex: 1; }
+.dirb.on { box-shadow: inset 0 calc(var(--s-1) * -1) 0 var(--text-1); color: var(--text-1); }
+
+/* search */
+.res { display: flex; flex-direction: column; gap: var(--s-3); max-height: 60vh; }
+.res .r { padding: var(--s-3); border-radius: var(--radius-md); background: var(--surface-2); display: flex; flex-direction: column; gap: var(--s-2); }
+.res .r .ab { font-size: var(--f-2); color: var(--text-2); }
+.res .r .acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.paste { width: 100%; min-height: calc(var(--s-10) * 3); font-family: var(--font-mono); font-size: var(--f-2); }
+
+/* PRESENT: one slide a belief, then one a study */
+#present { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: flex; flex-direction: column;
+  padding: calc(var(--s-6) + var(--safe-t)) calc(var(--s-8) + var(--safe-r)) calc(var(--s-5) + var(--safe-b)) calc(var(--s-8) + var(--safe-l)); }
+#present[hidden] { display: none; }
+#present .slide { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: var(--s-5); max-width: calc(var(--s-10) * 16); margin: 0 auto; width: 100%; overflow: auto; }
+#present .p-claim { font-family: var(--font-display); font-size: var(--f-8); line-height: var(--lh-tight); font-weight: var(--w-bold); margin: 0; }
+#present .p-title { font-family: var(--font-display); font-size: var(--f-6); line-height: var(--lh-tight); margin: 0; }
+#present .p-text { font-size: var(--f-5); line-height: var(--lh-body); margin: 0; }
+#present .p-small { font-size: var(--f-4); color: var(--text-2); margin: 0; }
+#present .legend { font-size: var(--f-4); }
+#present ul { margin: 0; padding-left: var(--s-6); font-size: var(--f-4); display: flex; flex-direction: column; gap: var(--s-2); }
+#present .p-foot { display: flex; align-items: center; gap: var(--s-3); color: var(--text-muted); font-size: var(--f-2); }
+#present .p-foot .spacer { flex: 1; }
+#present .p-verdict { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--f-4); font-family: var(--font-display); letter-spacing: var(--track-cap); }
+#present .p-verdict .dot { width: var(--s-3); height: var(--s-3); }
+
+/* the phone: the same beliefs and studies, read only (Tom: "a mobile
+   version that's not as in depth"). Searching, Claude and PRESENT are the
+   desk's. */
+@media (max-width: 899px) {
+  #app { flex-direction: column; overflow: auto; }
+  #beliefs { flex: 0 0 auto; border-right: 0; border-bottom: var(--border-width) solid var(--border); padding-bottom: var(--s-3); }
+  #main { padding: var(--s-4) var(--s-3) calc(var(--s-6) + var(--safe-b)); overflow: visible; }
+  .desk { display: none !important; }
+  .two { grid-template-columns: 1fr; gap: var(--s-3); }
+  .claim { font-size: var(--f-5); }
+}
+</style>
+</head>
+<body>
+<header class="rv-top">
+  <h1 class="logo">RE<b>VIEW</b></h1>
+  <div class="spacer"></div>
+  <button class="mb-btn mb-press mb-tap desk" id="presentBtn">PRESENT</button>
+  <button class="mb-btn mb-press mb-tap" onclick="UI.settings(APP.id)">SETTINGS</button>
+  <button class="mb-btn mb-press mb-tap" onclick="location.href='../index.html'" aria-label="Home" data-icon="app.home"></button>
+</header>
+<div id="app">
+  <aside id="beliefs" class="mb-scroll"></aside>
+  <main id="main" class="mb-scroll"><div class="wrap" id="view"></div></main>
+</div>
+<div id="present" hidden></div>
+
+<script>
+const APP = {
+  id: 'review',
+  name: 'REVIEW',
+  icon: '◎',
+  blurb: 'what you believe about training, and the studies for and against it',
+  types: ['belief', 'paper', 'evid'],
+};
+Skins.load('../shared/skins.json').then(() => { Skins.restore(APP.id);
+  if (window.Icons) Icons.paint(null, { force: true }); });
+if (window.Icons) Icons.paint();
+Sfx.init(APP.id);
+Rec.declare(APP.id, APP.types);
+IO.register({ app: APP.id, name: APP.name, types: APP.types });
+
+const esc = UI.esc;
+const narrow = () => window.matchMedia('(max-width: 899px)').matches;
+
+/* ══════════ the store, over the starting bank ══════════
+   bank.js is Claude's first pass, read only. A row with the same key wins
+   over it; a tombstone hides it. So an edit is always a whole row written
+   from what is on screen (root rule 1), and the file is never rewritten. */
+const BANK = window.MB_REVIEW || { beliefs: {}, papers: {}, evid: {} };
+const SEED = { belief: BANK.beliefs || {}, paper: BANK.papers || {}, evid: BANK.evid || {} };
+function layer(type) {
+  const out = {};
+  const seed = SEED[type];
+  Object.keys(seed).forEach(k => { if (!Rec.tombstone(type, null, k)) out[k] = Object.assign({}, seed[k]); });
+  const rows = Rec.map(type);
+  Object.keys(rows).forEach(k => { out[k] = Object.assign({}, rows[k]); });
+  return out;
+}
+let D = { belief: {}, paper: {}, evid: {} };
+function load() { D = { belief: layer('belief'), paper: layer('paper'), evid: layer('evid') }; }
+/* change some fields, keep the rest: the row as shown, plus the changes */
+function put(type, key, changes) {
+  const cur = D[type][key] || {};
+  const next = Object.assign({}, cur, changes);
+  Object.keys(next).forEach(k => { if (next[k] === undefined) delete next[k]; });
+  Rec.set(type, null, key, next);
+  D[type][key] = next;
+}
+/* a row that only lives in the bank has nothing to delete, so it is written
+   first and then deleted, and the tombstone travels */
+function drop(type, key) {
+  const cur = D[type][key];
+  if (!cur) return null;
+  if (!Rec.has(type, null, key)) Rec.set(type, null, key, cur);
+  Rec.del(type, null, key);
+  delete D[type][key];
+  return cur;
+}
+function restore(type, key, payload) { Rec.set(type, null, key, payload); }
+
+/* ══════════ weighing ══════════ */
+const KIND = { meta: 'META-ANALYSIS', rct: 'RCT', trial: 'TRIAL', cohort: 'COHORT', review: 'REVIEW', study: 'STUDY' };
+const WEIGHT = { meta: 4, rct: 3, trial: 2, cohort: 2, review: 1, study: 1 };
+const DIRN = { '1': 'For', '0': 'Mixed', '-1': 'Against' };
+const DIRC = { '1': 'f', '0': 'm', '-1': 'a' };
+const GRADE = { strong: 'Strong support', moderate: 'Moderate support', mixed: 'Mixed evidence', weak: 'Weak evidence', against: 'Contradicted' };
+const judged = e => e && (e.dir === 1 || e.dir === 0 || e.dir === -1);
+const weight = (e, p) => (WEIGHT[(p && p.kind) || 'study'] || 1) * (e.ind ? 0.5 : 1);
+
+function studiesOf(bk) {
+  const out = [];
+  Object.keys(D.evid).forEach(k => {
+    const i = k.indexOf('|');
+    if (k.slice(0, i) !== bk) return;
+    const pk = k.slice(i + 1), p = D.paper[pk];
+    if (!p) return;
+    out.push({ key: k, pk: pk, e: D.evid[k], p: p });
+  });
+  out.sort((x, y) => (judged(y.e) ? weight(y.e, y.p) : -1) - (judged(x.e) ? weight(x.e, x.p) : -1) ||
+    (y.p.cites || 0) - (x.p.cites || 0) || (y.p.year || 0) - (x.p.year || 0));
+  return out;
+}
+function score(bk) {
+  const s = { f: 0, m: 0, a: 0, n: 0, todo: 0, nf: 0, nm: 0, na: 0 };
+  studiesOf(bk).forEach(x => {
+    s.n++;
+    if (!judged(x.e)) { s.todo++; return; }
+    const w = weight(x.e, x.p), c = DIRC[String(x.e.dir)];
+    s[c] += w; s['n' + c]++;
+  });
+  const t = s.f + s.m + s.a;
+  s.pf = t ? Math.round(s.f / t * 100) : 0;
+  s.pa = t ? Math.round(s.a / t * 100) : 0;
+  s.pm = t ? 100 - s.pf - s.pa : 0;
+  s.total = t;
+  return s;
+}
+function barHTML(s, big) {
+  if (!s.total) return '<div class="bar' + (big ? ' big' : '') + '"></div>';
+  return '<div class="bar' + (big ? ' big' : '') + '" role="img" aria-label="' + s.pf + '% for, ' + s.pm + '% mixed, ' + s.pa + '% against">' +
+    '<span class="f" style="width:' + s.pf + '%"></span><span class="m" style="width:' + s.pm + '%"></span><span class="a" style="width:' + s.pa + '%"></span></div>';
+}
+function legendHTML(s) {
+  return '<div class="legend"><span><i class="dot f"></i>For ' + s.pf + '% · ' + s.nf + '</span>' +
+    '<span><i class="dot m"></i>Mixed ' + s.pm + '% · ' + s.nm + '</span>' +
+    '<span><i class="dot a"></i>Against ' + s.pa + '% · ' + s.na + '</span>' +
+    (s.todo ? '<span><i class="dot t"></i>To judge · ' + s.todo + '</span>' : '') + '</div>';
+}
+const ordered = () => Object.keys(D.belief).sort((a, b) => (D.belief[a].ord || 99) - (D.belief[b].ord || 99) || (D.belief[a].made || '').localeCompare(D.belief[b].made || ''));
+const dateText = d => { try { return Day.label ? Day.label(d) : d; } catch (e) { return d; } };
+
+/* ══════════ drawing ══════════ */
+let sel = null, filter = 'all';
+function draw() {
+  load();
+  const keys = ordered();
+  if (!sel || !D.belief[sel]) sel = keys[0] || null;
+  drawList(keys);
+  drawView();
+}
+function drawList(keys) {
+  const el = document.getElementById('beliefs');
+  let h = '<div class="cap">Beliefs</div>';
+  keys.forEach(k => {
+    const b = D.belief[k], s = score(k);
+    h += '<button class="bl mb-press' + (k === sel ? ' on' : '') + '" data-b="' + esc(k) + '">' +
+      '<span class="cl">' + esc(b.claim || 'Untitled') + '</span>' + barHTML(s) +
+      '<span class="meta">' + s.n + (s.n === 1 ? ' study' : ' studies') + (b.conf != null ? ' · you ' + b.conf + '%' : '') + '</span></button>';
+  });
+  h += '<button class="mb-btn mb-press mb-tap desk" id="newB">NEW BELIEF</button>';
+  el.innerHTML = h;
+  el.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { sel = b.dataset.b; filter = 'all'; draw(); const mn = document.getElementById('main'); mn.scrollTop = 0; if (narrow()) mn.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  const nb = document.getElementById('newB');
+  if (nb) nb.onclick = () => editBelief(null);
+}
+function drawView() {
+  const v = document.getElementById('view');
+  if (!sel) {
+    v.innerHTML = '<p class="empty">No beliefs yet: press NEW BELIEF and write one claim you hold.</p>';
+    return;
+  }
+  const b = D.belief[sel], s = score(sel), list = studiesOf(sel);
+  const conf = b.conf != null;
+  let h = '<div class="card"><div class="headrow"><span class="chip">' + esc((b.area || 'belief').toUpperCase()) + '</span>' +
+    (b.grade ? '<span class="chip">' + esc(GRADE[b.grade] || b.grade) + '</span>' : '') +
+    '<span class="spacer"></span>' +
+    '<button class="mb-btn mb-press mb-tap desk" id="editB">EDIT</button>' +
+    '<button class="mb-btn mb-press mb-tap desk" id="moreB" aria-label="More" data-icon="more"></button></div>' +
+    '<p class="claim">' + esc(b.claim || '') + '</p></div>';
+
+  h += '<div class="two"><div class="card"><div class="cap">The evidence</div>' +
+    (s.total ? legendHTML(s) + barHTML(s, true) : '<p class="muted">No study judged yet.</p>') +
+    '<p class="muted">Weighted by design: meta-analysis 4, RCT 3, other trial or cohort 2, review 1; half for indirect evidence.</p></div>' +
+    '<div class="card conf' + (conf ? '' : ' unset') + '"><div class="cap">How sure you are</div>' +
+    '<div><b id="confV">' + (conf ? b.conf + '%' : 'Not set') + '</b></div>' +
+    '<input type="range" min="0" max="100" step="5" id="confR" value="' + (conf ? b.conf : 50) + '" aria-label="How sure you are">' +
+    (conf && s.total && Math.abs(b.conf - s.pf) >= 25 ? '<p class="muted">' + (b.conf > s.pf ? 'You are surer than the studies.' : 'The studies are surer than you.') + '</p>' : '') +
+    '</div></div>';
+
+  if (b.sum) h += '<div class="card read"><div class="cap">What the evidence says</div><p>' + esc(b.sum) + '</p>' +
+    '<p class="muted">Claude' + (b.sumAt ? ', ' + esc(dateText(b.sumAt)) : (b.made ? ', ' + esc(dateText(b.made)) : '')) + '. Read from the abstracts; check a figure in the paper before you quote it.</p></div>';
+
+  const cnt = { all: list.length, f: 0, m: 0, a: 0, t: 0 };
+  list.forEach(x => { cnt[judged(x.e) ? DIRC[String(x.e.dir)] : 't']++; });
+  const segs = [['all', 'ALL'], ['f', 'FOR'], ['m', 'MIXED'], ['a', 'AGAINST']].concat(cnt.t ? [['t', 'TO JUDGE']] : []);
+  if (!cnt[filter] && filter !== 'all') filter = 'all';
+  h += '<div class="tools"><div class="seg">' + segs.map(g => '<button class="mb-btn mb-press mb-tap' + (filter === g[0] ? ' on' : '') + '" data-f="' + g[0] + '">' + g[1] + ' ' + cnt[g[0]] + '</button>').join('') + '</div>' +
+    '<span class="spacer"></span>' +
+    '<button class="mb-btn mb-press mb-tap desk" id="findB">FIND STUDIES</button>' +
+    '<button class="mb-btn mb-press mb-tap desk" id="askB">CHECK WITH CLAUDE</button>' +
+    '<button class="mb-btn mb-press mb-tap desk" id="pasteB">PASTE VERDICTS</button></div>';
+
+  const shown = list.filter(x => filter === 'all' || (filter === 't' ? !judged(x.e) : judged(x.e) && DIRC[String(x.e.dir)] === filter));
+  if (!list.length) h += '<p class="empty">' + (narrow() ? 'No studies yet: add them on the PC.' : 'No studies yet: press FIND STUDIES, then CHECK WITH CLAUDE.') + '</p>';
+  shown.forEach(x => { h += studyHTML(x); });
+  v.innerHTML = h;
+  if (window.Icons) Icons.paint(v);
+  wireView(b, list);
+}
+function srcLine(p) {
+  const bits = [];
+  if (p.year) bits.push(p.year);
+  if (p.n) bits.push(typeof p.n === 'number' ? 'n = ' + p.n : p.n);
+  if (p.weeks) bits.push(p.weeks + ' weeks');
+  if (p.pop) bits.push(p.pop);
+  if (p.journal) bits.push(p.journal);
+  return '<b>' + (KIND[p.kind] || 'STUDY') + '</b> · ' + bits.map(esc).join(' · ');
+}
+function studyHTML(x) {
+  const p = x.p, e = x.e, c = judged(e) ? DIRC[String(e.dir)] : '';
+  const lim = p.limits || [];
+  const who = e.by === 'tom' ? 'You' : 'Claude';
+  return '<div class="st ' + c + '" data-k="' + esc(x.key) + '">' +
+    '<div class="src">' + srcLine(p) + (e.ind ? ' · <b>INDIRECT</b>' : '') + '</div>' +
+    (p.url ? '<a class="ti" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.title) + '</a>' : '<span class="ti">' + esc(p.title) + '</span>') +
+    (p.authors ? '<div class="src">' + esc(p.authors) + (p.cites != null ? ' · cited ' + p.cites + ' times' : '') + '</div>' : '') +
+    (p.find ? '<div class="find">' + esc(p.find) + '</div>' : (p.abstract ? '<div class="find">' + esc(p.abstract.slice(0, 420)) + (p.abstract.length > 420 ? '…' : '') + '</div>' : '')) +
+    (lim.length ? '<details class="lim"' + (narrow() ? '' : ' open') + '><summary class="cap">Shortcomings · ' + lim.length + '</summary><ul>' + lim.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul></details>'
+      : '<div class="cap muted">No shortcomings listed yet</div>') +
+    (judged(e) ? '<div class="why"><b>' + who + ', ' + DIRN[String(e.dir)].toLowerCase() + ':</b> ' + esc(e.why || '') + '</div>' : '<div class="why">Not judged yet.</div>') +
+    '<div class="acts desk">' +
+      [[1, 'FOR'], [0, 'MIXED'], [-1, 'AGAINST']].map(d => '<button class="mb-btn mb-press mb-tap dirb' + (judged(e) && e.dir === d[0] ? ' on' : '') + '" data-dir="' + d[0] + '">' + d[1] + '</button>').join('') +
+      '<span class="spacer"></span><button class="mb-btn mb-press mb-tap" data-more="1" aria-label="More" data-icon="more"></button></div></div>';
+}
+function wireView(b, list) {
+  const v = document.getElementById('view');
+  const on = (id, f) => { const el = document.getElementById(id); if (el) el.onclick = f; };
+  on('editB', () => editBelief(sel));
+  on('moreB', ev => { const r = ev.currentTarget.getBoundingClientRect();
+    UI.menu(r.left, r.bottom, [
+      { label: 'Present this belief', fn: () => present(sel) },
+      { label: 'Delete this belief', kind: 'bad', fn: () => deleteBelief(sel) },
+    ]); });
+  on('findB', () => findStudies(sel));
+  on('askB', () => askClaude(sel));
+  on('pasteB', () => pasteVerdicts(sel));
+  v.querySelectorAll('[data-f]').forEach(x => x.onclick = () => { filter = x.dataset.f; drawView(); });
+  const r = document.getElementById('confR'), lab = document.getElementById('confV');
+  if (r) {
+    r.oninput = () => { lab.textContent = r.value + '%'; r.parentNode.classList.remove('unset'); };
+    r.onchange = () => { put('belief', sel, { conf: +r.value }); Mobile.feedback('success'); };
+  }
+  v.querySelectorAll('.st').forEach(card => {
+    const k = card.dataset.k;
+    card.querySelectorAll('[data-dir]').forEach(btn => btn.onclick = () => {
+      const was = D.evid[k];
+      put('evid', k, { dir: +btn.dataset.dir, by: 'tom', t: Date.now() });
+      Mobile.feedback('success');
+      UI.undo('marked <b>' + DIRN[btn.dataset.dir] + '</b>', () => restore('evid', k, was));
+    });
+    const m = card.querySelector('[data-more]');
+    if (m) m.onclick = ev => { const rr = ev.currentTarget.getBoundingClientRect(); studyMenu(k, rr.left, rr.bottom); };
+  });
+}
+
+/* ══════════ a study's menu ══════════ */
+function studyMenu(k, x, y) {
+  const pk = k.slice(k.indexOf('|') + 1), p = D.paper[pk], e = D.evid[k];
+  UI.menu(x, y, [
+    { label: 'Edit shortcomings', fn: () => editList(pk, 'limits', 'SHORTCOMINGS', 'One per line: what stops this study settling the question.') },
+    { label: 'Edit the finding', fn: () => editText(pk, 'find', 'THE FINDING', 'What it found, with its numbers.') },
+    { label: 'Edit the reason', fn: () => editReason(k) },
+    { label: e.ind ? 'Count it as direct' : 'Count it as indirect (half weight)', fn: () => put('evid', k, { ind: e.ind ? undefined : 1 }) },
+    { label: 'Find it on PubMed', fn: () => window.open('https://pubmed.ncbi.nlm.nih.gov/?term=' + encodeURIComponent(p.title), '_blank', 'noopener') },
+    { label: 'Remove from this belief', kind: 'bad', fn: () => {
+      const was = drop('evid', k); draw();
+      UI.undo('removed <b>' + esc(p.title.slice(0, 48)) + '</b>', () => restore('evid', k, was));
+    } },
+  ]);
+}
+function editList(pk, field, title, hint) {
+  const p = D.paper[pk];
+  UI.dialog({ title: title, width: 640, focus: true,
+    body: (bd) => { bd.innerHTML = '<p class="muted">' + esc(hint) + '</p>';
+      const t = UI.field('note', { rows: 8, value: (p[field] || []).join('\n') }); t.className += ' paste'; bd.appendChild(t); },
+    actions: [{ label: 'CANCEL' }, { label: 'SAVE', kind: 'go', fn: h => {
+      const was = D.paper[pk];
+      const list = h.body.querySelector('textarea').value.split('\n').map(s => s.trim()).filter(Boolean);
+      put('paper', pk, { [field]: list }); draw();
+      UI.undo('saved', () => restore('paper', pk, was));
+    } }] });
+}
+function editText(pk, field, title, hint) {
+  const p = D.paper[pk];
+  UI.dialog({ title: title, width: 640, focus: true,
+    body: (bd) => { bd.innerHTML = '<p class="muted">' + esc(hint) + '</p>'; bd.appendChild(UI.field('note', { rows: 5, value: p[field] || '' })); },
+    actions: [{ label: 'CANCEL' }, { label: 'SAVE', kind: 'go', fn: h => {
+      const was = D.paper[pk]; put('paper', pk, { [field]: h.body.querySelector('textarea').value.trim() }); draw();
+      UI.undo('saved', () => restore('paper', pk, was));
+    } }] });
+}
+function editReason(k) {
+  const e = D.evid[k];
+  UI.dialog({ title: 'THE REASON', width: 640, focus: true,
+    body: (bd) => { bd.appendChild(UI.field('note', { rows: 4, value: e.why || '' })); },
+    actions: [{ label: 'CANCEL' }, { label: 'SAVE', kind: 'go', fn: h => {
+      const was = D.evid[k]; put('evid', k, { why: h.body.querySelector('textarea').value.trim(), by: 'tom', t: Date.now() }); draw();
+      UI.undo('saved', () => restore('evid', k, was));
+    } }] });
+}
+
+/* ══════════ beliefs ══════════ */
+const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').split('-').slice(0, 5).join('-');
+function editBelief(bk) {
+  const b = bk ? D.belief[bk] : {};
+  UI.dialog({ title: bk ? 'EDIT BELIEF' : 'NEW BELIEF', width: 640, focus: true,
+    body: (bd) => {
+      const c = UI.field('note', { rows: 3, value: b.claim || '', placeholder: 'Creatine monohydrate is safe at normal doses.' });
+      const a = UI.field('text', { value: b.area || '', placeholder: 'training, nutrition, recovery, supplements' });
+      const q = UI.field('text', { value: b.q || '', placeholder: 'creatine safety kidney' });
+      [['The claim', c], ['Area', a], ['Search terms', q]].forEach(x => {
+        const l = document.createElement('div'); l.className = 'cap'; l.textContent = x[0]; l.style.marginTop = 'var(--s-3)';
+        bd.appendChild(l); bd.appendChild(x[1]); });
+    },
+    actions: [{ label: 'CANCEL' }, { label: bk ? 'SAVE' : 'ADD', kind: 'go', fn: h => {
+      const [c, a, q] = h.body.querySelectorAll('textarea, input');
+      const claim = c.value.trim();
+      if (!claim) { c.focus(); return false; }
+      const key = bk || (slug(claim) + '-' + Date.now().toString(36));
+      const was = bk ? D.belief[bk] : null;
+      put('belief', key, { claim: claim, area: a.value.trim().toLowerCase(), q: q.value.trim() || slug(claim).replace(/-/g, ' '),
+        made: b.made || Day.today(), ord: b.ord || (ordered().length + 1) });
+      sel = key; draw();
+      if (was) UI.undo('saved', () => restore('belief', key, was));
+      else UI.toast('added. Press <b>FIND STUDIES</b> next.');
+    } }] });
+}
+function deleteBelief(bk) {
+  const b = D.belief[bk], gone = [['belief', bk, drop('belief', bk)]];
+  studiesOf(bk).forEach(x => gone.push(['evid', x.key, drop('evid', x.key)]));
+  sel = null; draw();
+  Mobile.haptic('warn');
+  UI.undo('deleted <b>' + esc((b.claim || '').slice(0, 48)) + '</b>', () => gone.forEach(g => restore(g[0], g[1], g[2])));
+}
+
+/* ══════════ finding studies: Europe PMC ══════════
+   Free, no key, and covers PubMed. Searching needs a connection; everything
+   already in REVIEW does not. */
+const EPMC = 'https://www.ebi.ac.uk/europepmc/webservices/rest/search';
+const MODES = {
+  best: { label: 'REVIEWS', add: ' AND (PUB_TYPE:"Meta-Analysis" OR PUB_TYPE:"Systematic Review")' },
+  rct: { label: 'TRIALS', add: ' AND PUB_TYPE:"Randomized Controlled Trial"' },
+  nul: { label: 'NULL RESULTS', add: ' AND ("no significant" OR "did not" OR "no difference")' },
+  any: { label: 'ANYTHING', add: '' },
+};
+function kindOf(types, title) {
+  const t = (types || []).join(' ') + ' ' + (title || '');
+  if (/meta-analysis|systematic review|meta-regression|umbrella review/i.test(t)) return 'meta';
+  if (/randomi[sz]ed controlled trial/i.test(t)) return 'rct';
+  if (/clinical trial|controlled trial|crossover/i.test(t)) return 'trial';
+  if (/observational|cohort/i.test(t)) return 'cohort';
+  if (/review/i.test(t)) return 'review';
+  return 'study';
+}
+const plain = s => String(s || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+function fromEPMC(r) {
+  const pmid = r.pmid, doi = r.doi ? String(r.doi).toLowerCase() : '';
+  const key = pmid ? 'pmid:' + pmid : doi ? 'doi:' + doi : 'epmc:' + r.source + '-' + r.id;
+  const types = r.pubTypeList && r.pubTypeList.pubType ? [].concat(r.pubTypeList.pubType) : [];
+  return { key: key, p: {
+    title: plain(r.title).replace(/\.$/, ''),
+    authors: r.authorString ? r.authorString.split(',')[0] + (r.authorString.indexOf(',') > 0 ? ' et al.' : '') : '',
+    year: +r.pubYear || null,
+    journal: (r.journalInfo && r.journalInfo.journal && r.journalInfo.journal.title) || r.journalTitle || '',
+    kind: kindOf(types, r.title), cites: r.citedByCount != null ? +r.citedByCount : null,
+    url: pmid ? 'https://pubmed.ncbi.nlm.nih.gov/' + pmid + '/' : doi ? 'https://doi.org/' + doi : '',
+    abstract: plain(r.abstractText).slice(0, 6000), src: 'europepmc', limits: [],
+  } };
+}
+async function search(q, mode) {
+  const query = '(' + q + ')' + MODES[mode].add;
+  const u = EPMC + '?format=json&resultType=core&pageSize=25&synonym=true&query=' + encodeURIComponent(query);
+  const r = await fetch(u);
+  if (!r.ok) throw new Error('Europe PMC answered ' + r.status);
+  const j = await r.json();
+  return ((j.resultList && j.resultList.result) || []).map(fromEPMC);
+}
+function findStudies(bk) {
+  const b = D.belief[bk];
+  let mode = 'best', found = [];
+  UI.dialog({ title: 'FIND STUDIES', width: 820, focus: true,
+    body: (bd, h) => {
+      bd.innerHTML = '<p class="muted">Europe PMC, which covers PubMed. Add what bears on the claim; CHECK WITH CLAUDE then judges it and lists its shortcomings.</p>';
+      const q = UI.field('text', { value: b.q || '' });
+      const seg = document.createElement('div'); seg.className = 'seg'; seg.style.margin = 'var(--s-3) 0';
+      Object.keys(MODES).forEach(m => { const x = document.createElement('button');
+        x.className = 'mb-btn mb-press mb-tap' + (m === mode ? ' on' : ''); x.textContent = MODES[m].label; x.dataset.m = m;
+        x.onclick = () => { mode = m; seg.querySelectorAll('button').forEach(y => y.classList.toggle('on', y.dataset.m === m)); go(); };
+        seg.appendChild(x); });
+      const res = document.createElement('div'); res.className = 'res mb-scroll';
+      bd.appendChild(q); bd.appendChild(seg); bd.appendChild(res);
+      Mobile.form(bd, () => go());
+      async function go() {
+        const text = q.value.trim(); if (!text) { q.focus(); return; }
+        if (text !== b.q) put('belief', bk, { q: text });
+        res.innerHTML = '<p class="muted">Searching…</p>';
+        try { found = await search(text, mode); }
+        catch (e) { res.innerHTML = '<p class="muted">' + (navigator.onLine === false ? 'Searching needs a connection. Everything already in REVIEW works offline.' : 'The search failed: ' + esc(e.message) + '.') + '</p>'; return; }
+        drawRes();
+      }
+      function drawRes() {
+        if (!found.length) { res.innerHTML = '<p class="muted">Nothing found: try fewer words, or ANYTHING.</p>'; return; }
+        res.innerHTML = found.map((f, i) => {
+          const have = D.evid[bk + '|' + f.key];
+          return '<div class="r"><div class="src">' + srcLine(f.p) + (f.p.cites != null ? ' · cited ' + f.p.cites : '') + '</div>' +
+            '<b>' + esc(f.p.title) + '</b>' +
+            (f.p.abstract ? '<div class="ab">' + esc(f.p.abstract.slice(0, 360)) + (f.p.abstract.length > 360 ? '…' : '') + '</div>' : '') +
+            '<div class="acts">' + (have ? '<span class="muted">Added</span>' :
+              '<button class="mb-btn mb-press mb-tap go" data-i="' + i + '" data-d="">ADD FOR CLAUDE</button>' +
+              '<button class="mb-btn mb-press mb-tap" data-i="' + i + '" data-d="1">FOR</button>' +
+              '<button class="mb-btn mb-press mb-tap" data-i="' + i + '" data-d="0">MIXED</button>' +
+              '<button class="mb-btn mb-press mb-tap" data-i="' + i + '" data-d="-1">AGAINST</button>') +
+            (f.p.url ? '<a class="mb-btn mb-press mb-tap" href="' + esc(f.p.url) + '" target="_blank" rel="noopener">OPEN</a>' : '') + '</div></div>';
+        }).join('');
+        res.querySelectorAll('[data-i]').forEach(x => x.onclick = () => {
+          const f = found[+x.dataset.i];
+          if (!D.paper[f.key]) put('paper', f.key, f.p);
+          put('evid', bk + '|' + f.key, x.dataset.d === '' ? { t: Date.now() } : { dir: +x.dataset.d, by: 'tom', t: Date.now() });
+          Mobile.feedback('success'); drawRes(); draw();
+        });
+      }
+      if (b.q) go();
+    },
+    actions: [{ label: 'DONE', kind: 'go' }] });
+}
+
+/* ══════════ Claude: a prompt out, verdicts back ══════════
+   The clipboard, as ARC's CHECK WITH CLAUDE does: no key in a page. */
+function prompt(bk) {
+  const b = D.belief[bk], list = studiesOf(bk);
+  let t = 'You are checking the evidence for one belief in REVIEW, Tom\'s belief database. Tom is a strength coach; be precise and give numbers.\n\n' +
+    'BELIEF: ' + b.claim + '\n\n' +
+    'For each study below decide whether it supports the belief (+1), contradicts it (-1), or is mixed or neutral (0). ' +
+    'List its shortcomings: whatever stops it settling the question (sample size, length, who was studied, how the outcome was measured, design, indirectness, funding). ' +
+    'State its finding with its numbers. Use only what the paper says; if you only have the abstract, judge from it and say so in a shortcoming.\n\n' +
+    'Reply with one line per study and nothing else, in exactly this shape:\n' +
+    'KEY :: +1 or 0 or -1 :: one sentence why :: shortcoming; shortcoming; shortcoming :: the finding, one or two sentences\n\n' +
+    'Then one last line:\nSUMMARY :: what the evidence as a whole says about the belief, three or four sentences, naming the strongest study each way :: strong or moderate or mixed or weak or against\n\n' +
+    'If you know an important study for or against that is missing below, name it after the SUMMARY line as MISSING :: title, first author, year.\n\nSTUDIES\n';
+  list.forEach(x => {
+    t += '\nKEY ' + x.pk + '\n' + x.p.title + '\n' + [KIND[x.p.kind] || 'STUDY', x.p.year, x.p.n ? 'n ' + x.p.n : '', x.p.journal].filter(Boolean).join(', ') + '\n' +
+      (judged(x.e) ? 'Now marked: ' + DIRN[String(x.e.dir)] + ' by ' + (x.e.by === 'tom' ? 'Tom' : 'Claude') + (x.e.why ? ' (' + x.e.why + ')' : '') + '\n' : 'Not judged yet.\n') +
+      (x.p.abstract ? 'Abstract: ' + x.p.abstract.slice(0, 2500) + '\n' : x.p.find ? 'Finding so far: ' + x.p.find + '\n' : '');
+  });
+  return t;
+}
+async function askClaude(bk) {
+  const t = prompt(bk);
+  try { await navigator.clipboard.writeText(t); UI.toast('copied for Claude: ' + studiesOf(bk).length + ' studies. Paste the reply into <b>PASTE VERDICTS</b>.'); }
+  catch (e) {
+    UI.dialog({ title: 'COPY THIS FOR CLAUDE', width: 820, body: bd => { const a = UI.field('note', { rows: 14, value: t }); a.className += ' paste'; bd.appendChild(a); setTimeout(() => a.select(), 50); }, actions: [{ label: 'DONE', kind: 'go' }] });
+  }
+}
+function parseVerdicts(text, bk) {
+  const out = { rows: [], sum: null, missing: [], bad: 0 };
+  String(text || '').split(/\r?\n/).forEach(line => {
+    const bits = line.split('::').map(s => s.trim());
+    if (bits.length < 2) return;
+    const head = bits[0].replace(/^KEY\s+/i, '').replace(/^[-*•\s]+/, '');
+    if (/^SUMMARY$/i.test(head)) { out.sum = { text: bits[1], grade: (bits[2] || '').toLowerCase().replace(/[^a-z]/g, '') }; return; }
+    if (/^MISSING$/i.test(head)) { out.missing.push(bits.slice(1).join(' · ')); return; }
+    const k = bk + '|' + head;
+    const d = (bits[1] || '').replace(/\s/g, '');
+    const dir = d === '+1' || d === '1' ? 1 : d === '-1' || d === '−1' ? -1 : d === '0' ? 0 : null;
+    if (!D.evid[k] || dir === null) { out.bad++; return; }
+    out.rows.push({ k: k, pk: head, dir: dir, why: bits[2] || '', limits: (bits[3] || '').split(';').map(s => s.trim()).filter(Boolean), find: bits[4] || '' });
+  });
+  return out;
+}
+function pasteVerdicts(bk) {
+  UI.dialog({ title: 'PASTE VERDICTS', width: 820, focus: true,
+    body: bd => { bd.innerHTML = '<p class="muted">Paste Claude\'s whole reply. Each line names a study, a direction, why, its shortcomings and its finding.</p>';
+      const a = UI.field('note', { rows: 12, placeholder: 'c:refalo2024 :: +1 :: … :: … ; … :: …' }); a.className += ' paste'; bd.appendChild(a); },
+    actions: [{ label: 'CANCEL' }, { label: 'APPLY', kind: 'go', fn: h => {
+      const r = parseVerdicts(h.body.querySelector('textarea').value, bk);
+      if (!r.rows.length && !r.sum) { UI.toast('nothing in that matched a study here'); return false; }
+      const was = [];
+      r.rows.forEach(x => {
+        was.push(['evid', x.k, D.evid[x.k]], ['paper', x.pk, D.paper[x.pk]]);
+        put('evid', x.k, { dir: x.dir, why: x.why, by: 'claude', t: Date.now() });
+        const pc = {};
+        if (x.limits.length) pc.limits = x.limits;
+        if (x.find) pc.find = x.find;
+        if (Object.keys(pc).length) put('paper', x.pk, pc);
+      });
+      if (r.sum && r.sum.text) {
+        was.push(['belief', bk, D.belief[bk]]);
+        put('belief', bk, { sum: r.sum.text, grade: GRADE[r.sum.grade] ? r.sum.grade : D.belief[bk].grade, sumAt: Day.today() });
+      }
+      draw();
+      UI.undo(r.rows.length + ' verdicts' + (r.sum ? ' and the summary' : '') + ' applied' + (r.bad ? ', ' + r.bad + ' lines skipped' : ''),
+        () => was.forEach(w => restore(w[0], w[1], w[2])));
+      if (r.missing.length) setTimeout(() => UI.dialog({ title: 'CLAUDE NAMED MISSING STUDIES', width: 640,
+        body: bd => { bd.innerHTML = '<p class="muted">Search for these in FIND STUDIES.</p><ul>' + r.missing.map(m => '<li>' + esc(m) + '</li>').join('') + '</ul>'; },
+        actions: [{ label: 'DONE', kind: 'go' }] }), 400);
+    } }] });
+}
+
+/* ══════════ PRESENT ══════════
+   One slide a belief, then one a study, strongest first. Arrows, space or a
+   tap on either half move; Esc leaves. */
+let slides = [], at = 0, release = null;
+function buildSlides(only) {
+  const out = [];
+  (only ? [only] : ordered()).forEach(bk => {
+    out.push({ bk: bk });
+    studiesOf(bk).filter(x => judged(x.e)).forEach(x => out.push({ bk: bk, x: x }));
+  });
+  return out;
+}
+function present(only) {
+  load();
+  slides = buildSlides(only); at = 0;
+  if (!slides.length) { UI.toast('nothing to present yet'); return; }
+  const el = document.getElementById('present');
+  el.hidden = false;
+  try { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {}
+  release = Mobile.trap(() => { release = null; closePresent(); });
+  drawSlide();
+}
+function closePresent() {
+  document.getElementById('present').hidden = true;
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+  if (release) { const r = release; release = null; r(); }
+}
+function drawSlide() {
+  const el = document.getElementById('present'), s = slides[at], b = D.belief[s.bk];
+  let h = '<div class="slide">';
+  if (!s.x) {
+    const sc = score(s.bk), list = studiesOf(s.bk).filter(x => judged(x.e));
+    const top = d => list.filter(x => x.e.dir === d)[0];
+    const tf = top(1), ta = top(-1);
+    h += '<div class="cap">' + esc((b.area || 'belief').toUpperCase()) + (b.grade ? ' · ' + esc(GRADE[b.grade] || b.grade) : '') + '</div>' +
+      '<p class="p-claim">' + esc(b.claim) + '</p>' +
+      (sc.total ? legendHTML(sc) + barHTML(sc, true) : '') +
+      (b.sum ? '<p class="p-text">' + esc(b.sum) + '</p>' : '') +
+      '<p class="p-small">' + sc.n + ' studies' + (tf ? ' · strongest for: ' + esc(tf.p.authors || '') + ' ' + (tf.p.year || '') : '') +
+      (ta ? ' · strongest against: ' + esc(ta.p.authors || '') + ' ' + (ta.p.year || '') : '') + '</p>';
+  } else {
+    const x = s.x, p = x.p, c = DIRC[String(x.e.dir)];
+    h += '<p class="p-small">' + esc(b.claim) + '</p>' +
+      '<div class="p-verdict"><i class="dot ' + c + '"></i>' + DIRN[String(x.e.dir)].toUpperCase() + ' · ' + (KIND[p.kind] || 'STUDY') +
+      (p.year ? ' · ' + p.year : '') + (p.n ? ' · ' + esc(typeof p.n === 'number' ? 'n = ' + p.n : p.n) : '') + (p.weeks ? ' · ' + p.weeks + ' weeks' : '') + '</div>' +
+      '<p class="p-title">' + esc(p.title) + '</p>' +
+      '<p class="p-small">' + esc([p.authors, p.journal].filter(Boolean).join(' · ')) + '</p>' +
+      (p.find ? '<p class="p-text">' + esc(p.find) + '</p>' : '') +
+      ((p.limits || []).length ? '<div class="cap">Shortcomings</div><ul>' + p.limits.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>' : '');
+  }
+  h += '</div><div class="p-foot"><button class="mb-btn mb-press mb-tap" id="pPrev">BACK</button><span>' + (at + 1) + ' / ' + slides.length + '</span>' +
+    '<span class="spacer"></span><span>Esc to leave</span><button class="mb-btn mb-press mb-tap" id="pNext">NEXT</button>' +
+    '<button class="mb-btn mb-press mb-tap" id="pEnd">DONE</button></div>';
+  el.innerHTML = h;
+  document.getElementById('pPrev').onclick = ev => { ev.stopPropagation(); move(-1); };
+  document.getElementById('pNext').onclick = ev => { ev.stopPropagation(); move(1); };
+  document.getElementById('pEnd').onclick = ev => { ev.stopPropagation(); closePresent(); };
+}
+function move(d) { at = Math.max(0, Math.min(slides.length - 1, at + d)); drawSlide(); }
+document.getElementById('present').addEventListener('click', ev => {
+  if (ev.target.closest('button, a')) return;
+  move(ev.clientX > window.innerWidth / 2 ? 1 : -1);
+});
+document.addEventListener('keydown', ev => {
+  if (document.getElementById('present').hidden) return;
+  if (ev.key === 'ArrowRight' || ev.key === ' ' || ev.key === 'PageDown') { ev.preventDefault(); move(1); }
+  else if (ev.key === 'ArrowLeft' || ev.key === 'PageUp') { ev.preventDefault(); move(-1); }
+  else if (ev.key === 'Escape') { ev.preventDefault(); closePresent(); }
+});
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !document.getElementById('present').hidden) closePresent(); });
+document.getElementById('presentBtn').onclick = () => present(null);
+
+/* for _review.html and a console */
+window.REVIEW = { score: score, studiesOf: studiesOf, parseVerdicts: parseVerdicts, fromEPMC: fromEPMC, prompt: prompt, data: () => D };
+
+/* Paint what is here now, and again when the big half of the store lands. */
+let pend = 0;
+Rec.on(() => { if (pend) return; pend = requestAnimationFrame(() => { pend = 0; draw(); }); });
+Rec.ready(draw);
+window.matchMedia('(max-width: 899px)').addEventListener('change', draw);
+draw();
+</script>
+</body>
+</html>

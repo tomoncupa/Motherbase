@@ -105,7 +105,7 @@ Do not break these. Ask first if you think one needs to change.
 
    **ARC, BLOCK and STYLE are desktop only.** Tom, 2026-09-14: they are not
    meant to work on a phone. FORGE, built 2026-09-24 to work like BLOCK, is
-   desktop only too, and so is TOOLS, `loadout/` (Tom, 2026-11-24). Do not spend work making them stack or fit a
+   desktop only too, and so is TOOLS, `loadout/` (Tom, 2026-11-24), and REVIEW, `review/`, is desktop with a lighter phone view (Tom, 2026-12-11). Do not spend work making them stack or fit a
    thumb, and a phone-width failure in one of them is not a bug. They are used sitting down, with a mouse, to plan,
    build, review and compare. Hover is allowed, density can be tighter, dialogs
    may sit in the middle of the screen rather than rising from the bottom, and
@@ -341,6 +341,9 @@ An app may read any type. It writes only the types it owns.
 | `kdish` | **kitchen** | timestamp id, undated | `{name, items:[{food, mult}], ord}` — a saved meal. `items` is never empty: removing the last item removes the meal |
 | `kskip` | **kitchen** | the meal's key, dated the meal's date | `{skip: 1}` — this logged meal did not come out of the kitchen, so it takes no stock off. Kept off `meal`, the way WEALTH's `mark` is kept off `spend` |
 | `lpick` `lentry` `lcard` `ltap` | **loadout** | tool id; entry, card and tap ids; all undated | a tool in the kit `{s, at, start, aim}`, a saved worksheet `{tool, at, v}`, a card on My board, one "It happened" press `{at}`. See `loadout/CLAUDE.md` |
+| `belief` | **review** | slug of the claim, undated | `{claim, area, q, conf, sum, grade, sumAt, made, ord}` — one claim Tom holds: `q` its search terms, `conf` how sure he is (0 to 100, absent until he sets it), `sum` and `grade` Claude's read of the evidence. See `review/CLAUDE.md` |
+| `paper` | **review** | `pmid:<n>`, `doi:<doi>`, or `c:<author><year>` for Claude's starting bank, undated | `{title, authors, year, journal, kind, n, weeks, pop, cites, url, find, limits, abstract, src}` — one study: `kind` `meta` `rct` `trial` `cohort` `review` `study`, `find` what it found with its numbers, `limits` its shortcomings |
+| `evid` | **review** | `<belief>\|<paper>`, undated | `{dir, why, by, ind, t}` — what one study says about one belief: `dir` 1 for, 0 mixed, -1 against, absent not judged; `by` `claude` or `tom`; `ind` 1 counts half. Kept off both, like `mark` off `spend` |
 | `device` | **the shared layer** (`shared/report.js`); every device writes its own | a random id this browser made once, kept in localStorage `mb.device`, undated | `{name, seen, sync, syncedAt, revived, v: {app: version}, errs: [{t, app, m, at}], errN, open: {app: {s, p, r, at}}}` — how this device is doing. `revived` is the last time live sync remade a connection that died asleep, and why. `open` is each app's last open in seconds (`s` drawn and ready, `p` first paint, `r` Rec.ready), shown in DATA as "Opened in X s". An iPhone home-screen app has storage of its own, so it is a device of its own |
 | `kpiece` | **OUTER HEAVEN** (`jobs/knowledge.py`), through Backup.exe's inbox; **arc** reads it | `skool|<course>|<page>` or `ramble|<thread id>`, undated | `{src, title, text, subj, ref, born}` — one piece of what Tom made for ARC's knowledge banks: a Skool lesson page (`src: 'skool'`, `subj` from its course, `ref` the course) or a RAMBLES thread (`src: 'ramble'`, no subj). See `arc/CLAUDE.md`, Knowledge banks |
 | `postspeech` | **OUTER HEAVEN**, through Backup.exe's inbox; **speak** reads it | the post's id, dated the post day | how Tom spoke in one posted Story or reel, shaped like a `take`: `{m, hits, ev, tx, kind, link, raw, how}`; `raw` false for a reel CLIP cut (ums and gaps removed). Ums are a floor, pauses from Whisper word times. Spec in the SPEAK side-session notes |
@@ -1170,6 +1173,7 @@ own brief since 2026-09-22.
 | `receipts/` | RECEIPTS, a receipt photo turned into rows. Tom only. Brief: `receipts/CLAUDE.md`. |
 | `flow/` | FLOW, BLOCK's flow on the phone: the travel card (`Flow.card`), today's notes and bullets. Phone, client build. Brief: `flow/CLAUDE.md`. |
 | `bullet/` | BULLET, one screen that writes a bullet. An address on no roster or dock, found from STATUS, Settings, BULLETS. Client build. Brief: `bullet/CLAUDE.md`. |
+| `review/` | REVIEW, the belief database: claims about training and nutrition, the studies for and against each, every study's shortcomings, a PRESENT mode. Tom only, desktop; read-only on a phone. Brief: `review/CLAUDE.md`. |
 | `sheet/` | CHARACTER SHEET. Feats from TRAIN and STATUS as NOTICE windows, with a history; the pixel character is paused. Held out of the client build for now. Brief: `sheet/CLAUDE.md`. |
 | `kitchen/` | KITCHEN, the shelf, the week of meals and targets and gaps. Client build. Brief: `kitchen/CLAUDE.md`. |
 | `_template/` | The starter app, and the reference for how a phone-native app in this suite is built. |

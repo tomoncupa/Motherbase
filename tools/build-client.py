@@ -65,7 +65,7 @@ COPY_FILES = ['index.html', '.nojekyll', 'manifest.json',
 #            .exe is not something to hand a client on a phone. All but
 #            Motherbase Setup.exe, which a given copy updates itself from
 #   _template/ tools/ and every *.md brief - these are build notes
-DROP_APPS = ['form', 'portion', 'wealth', 'arc', 'speak', 'system', 'mix', 'receipts', 'coach', 'forge', 'sheet']   # removed from the home screen roster
+DROP_APPS = ['form', 'portion', 'wealth', 'arc', 'speak', 'system', 'mix', 'receipts', 'coach', 'forge', 'sheet', 'review']   # removed from the home screen roster
 # The dead widgets are no longer here to remove: HABITS, the habit-backed
 # STREAKS and NUMBERS were deleted from the main repo on 2026-08-28, and
 # the STREAKS that replaced one of them counts ticks, so it works for a
