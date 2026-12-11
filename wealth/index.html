@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.41, 2026-12-03">
+<meta name="mb-version" content="1.0.42, 2026-12-11">
 <title>WEALTH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -714,6 +714,9 @@ function cycleOf(c) {
    after. Both count sessions, and they are opposite ways round, which is why
    they are two kinds rather than a flag. */
 const isPack = c => cycleOf(c).kind === 'pack';
+/* A session client with no price yet: COACH makes every client this way. */
+const unpriced = c => cycleOf(c).kind === 'sesh' && !(num(c.rate, 0) > 0);
+const seshWord = n => n + ' session' + (n === 1 ? '' : 's');
 const cycleWord = c => {
   const y = cycleOf(c);
   if (y.kind === 'pack') return 'by the package, up front';
@@ -3875,7 +3878,9 @@ function drawClients(m) {
       /* A package client has no fixed rate, so a rate would print as zero.
          Their packages are priced one at a time. */
       const r = itemRow(c.name + (c.status === 'done' ? ' (finished)' : ''),
-        (isPack(c) ? 'Paid ' + cycleWord(c) : money(num(c.rate, 0)) + ' ' + cycleWord(c)) +
+        (isPack(c) ? 'Paid ' + cycleWord(c)
+          : unpriced(c) ? 'No price set · ' + seshWord(seshOf(c.id).length) + ' logged'
+          : money(num(c.rate, 0)) + ' ' + cycleWord(c)) +
         (perSession(c) ? ' · ' + earnWords(perSession(c), num(c.perWeek, 0)) : '') +
         ' · ' + x.n + (x.n === 1 ? ' payment logged · ' : ' payments logged · ') +
         (x.worth == null ? 'put in sessions a week to see a month’s worth'
@@ -3918,13 +3923,29 @@ function drawClients(m) {
         pct = st.bought ? (st.delivered / st.bought * 100) : 0;
         bad = !!st.owed;
       } else {
+        /* Marc, 2026-12-11: COACH makes a client at no price, paid every
+           session, so this row read "0 of 1 towards the next ₱0 · 14 blocks
+           owed" over 14 real sessions, and Tom read it as none tracked. The
+           sessions are the fact: say how many, and owe nothing without a
+           price. A block of one has no "towards", only the count. */
         const st = seshDues(c);
         const got = paidRows({}).filter(x => x.client === c.id).length;
-        const owed = Math.max(0, st.dues.length - got);
-        sub = st.into + ' of ' + st.every + ' towards the next ' + money(num(c.rate, 0)) +
-          (owed ? ' · <b>' + owed + ' block' + (owed > 1 ? 's' : '') + ' owed</b>' : '');
-        fig = st.into + '/' + st.every;
-        pct = st.into / st.every * 100;
+        const owed = unpriced(c) ? 0 : Math.max(0, st.dues.length - got);
+        const owedWords = owed ? ' · <b>' + owed + (st.every === 1 ? ' session' : ' block') + (owed > 1 ? 's' : '') + ' owed</b>' : '';
+        if (unpriced(c)) {
+          sub = seshWord(st.total) + ' logged · no price set';
+          fig = String(st.total);
+          pct = 0;
+        } else if (st.every === 1) {
+          sub = seshWord(st.total) + ' logged · ' + money(num(c.rate, 0)) + ' each' + owedWords;
+          fig = String(st.total);
+          pct = 0;
+        } else {
+          sub = seshWord(st.total) + ' logged · ' + st.into + ' of ' + st.every + ' towards the next ' +
+            money(num(c.rate, 0)) + owedWords;
+          fig = st.into + '/' + st.every;
+          pct = st.into / st.every * 100;
+        }
         bad = !!owed;
       }
       const r = itemRow(c.name, sub, fig, bad ? 'late' : '');
@@ -3938,6 +3959,7 @@ function drawClients(m) {
     const add = el('button', 'btn go wide mb-press mb-tap', 'Log a session');
     add.type = 'button';
     const note = c => isPack(c) ? packState(c).left + ' left'
+      : seshDues(c).every === 1 || unpriced(c) ? seshWord(seshDues(c).total)
       : seshDues(c).into + ' of ' + seshDues(c).every;
     add.onclick = () => {
       if (bySesh.length === 1) { addSesh(bySesh[0].id, Day.today()); Mobile.feedback('success');
@@ -5498,7 +5520,8 @@ function clientSheet(c) {
         g2.appendChild(tile('DELIVERED', String(st.total), 'all time'));
         g2.appendChild(tile('TOWARDS NEXT', st.into + ' of ' + st.every,
           st.into ? String(st.every - st.into) + ' to go' : 'none since the last'));
-        g2.appendChild(tile('BLOCKS OWED', String(st.dues.length), 'completed blocks'));
+        if (num(rate.value, 0) > 0) g2.appendChild(tile('BLOCKS OWED', String(st.dues.length), 'completed blocks'));
+        else g2.appendChild(tile('PRICE', 'None', 'set one above'));
         seshBox.appendChild(g2);
         /* Worked out from what is typed right now, so changing the rate or
            the block size shows its effect before saving. */
