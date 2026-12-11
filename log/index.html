@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.34, 2026-12-04">
+<meta name="mb-version" content="1.0.35, 2026-12-11">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -481,6 +481,73 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
 .bl .pr{display:inline-block;margin-right:var(--s-2);padding:0 var(--s-1);font-size:var(--f-1);line-height:var(--lh-tight);
   color:var(--text-2);border:var(--border-width) solid var(--border);border-radius:var(--radius-sm);vertical-align:middle;text-decoration:none}
 .bl.p1 .pr{border-color:var(--danger)} .bl.p2 .pr{border-color:var(--warn)} .bl.p3 .pr{border-color:var(--info)}
+/* ── TIMELINE: the days left to right, spans above the line (2026-12-11) ──
+   One scroller that moves both ways; the spans and the line stay at the top
+   while a tall day is scrolled down. A day is `--tw` wide, set by the zoom. */
+.cal.tlv{display:block}
+.tl-wrap{width:100%;height:var(--sh);overflow:auto;overscroll-behavior:contain}
+.tl-in{position:relative;display:flex;flex-direction:column;min-height:100%}
+.tl-hd{position:sticky;top:0;z-index:2;background:var(--bg)}
+.tl-lanes{position:relative;height:calc(var(--s-7) * var(--lanes, 1) + var(--s-3));cursor:crosshair}
+.tl-sp{position:absolute;top:calc(var(--s-3) + var(--s-7) * var(--ln, 0));height:var(--s-7);
+  display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer}
+.tl-sl{position:sticky;left:0;align-self:flex-start;display:inline-flex;align-items:baseline;gap:var(--s-2);
+  padding:0 var(--s-2) var(--s-1);white-space:nowrap;font-size:var(--f-3);line-height:var(--lh-tight);color:var(--text-1)}
+.tl-sl b{font-family:var(--font-display);font-weight:var(--w-bold)}
+.tl-sl .n{font-size:var(--f-2);color:var(--text-2)}
+.tl-sb{height:var(--s-3);border:calc(var(--border-width) * 3) solid var(--c);border-bottom:0;
+  border-radius:var(--radius-sm) var(--radius-sm) 0 0;background:color-mix(in srgb, var(--c) 14%, transparent)}
+.tl-sp.open .tl-sb{border-right-style:dashed;border-top-right-radius:0}
+.tl-sp:hover .tl-sl b{text-decoration:underline}
+.tl-sp.ghost{pointer-events:none;opacity:.6}
+.tl-empty{position:sticky;left:0;display:inline-flex;align-items:center;gap:var(--s-4);
+  padding:var(--s-2) var(--s-4);font-size:var(--f-3);color:var(--text-muted);cursor:default}
+.tl-ax,.tl-days{display:flex;width:max-content}
+.tl-ax{height:var(--s-7);box-shadow:inset 0 calc(var(--border-width) * 2) 0 var(--border-strong)}
+.tl-tk{position:relative;flex:0 0 var(--tw)}
+.tl-tk i{position:absolute;left:var(--s-3);top:0;width:calc(var(--border-width) * 2);height:var(--s-2);background:var(--border-strong)}
+.tl-tk.has i{height:calc(var(--s-2) + var(--s-4) * var(--n, 1) / 6);background:var(--text-2)}
+.tl-tk.today i{background:var(--accent)}
+.tl-tk.m1{box-shadow:inset var(--border-width) 0 0 var(--border-strong)}
+.tl-am{position:absolute;left:var(--s-2);bottom:var(--s-1);white-space:nowrap;font-size:var(--f-2);color:var(--text-muted);
+  letter-spacing:var(--track-cap);text-transform:uppercase}
+.tl-days{flex:1 1 auto;align-items:stretch}
+.tl-day{flex:0 0 var(--tw);min-width:0;display:flex;flex-direction:column;gap:var(--s-2);padding:var(--s-2) var(--s-3) var(--s-5);
+  cursor:pointer;box-shadow:inset var(--border-width) 0 0 var(--border)}
+.tl-day.alt{background:var(--surface-1)}
+.tl-day.m1{box-shadow:inset var(--border-width) 0 0 var(--border-strong)}
+.tl-day:hover{background:var(--surface-2)}
+.tl-day.today{box-shadow:inset 0 var(--s-1) 0 var(--accent),inset var(--border-width) 0 0 var(--border)}
+.tl-dn{align-self:flex-start;background:none;border:0;padding:0;cursor:pointer;color:var(--text-2);
+  font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--td, var(--f-4));line-height:var(--lh-tight);white-space:nowrap}
+.tl-day.today .tl-dn{color:var(--accent)}
+.tl-dn:hover{text-decoration:underline}
+.tl-sum{font-size:var(--tb, var(--f-4));line-height:var(--lh-tight);color:var(--text-1);overflow-wrap:anywhere}
+.tl-bls{display:flex;flex-direction:column;gap:var(--s-1)}
+.tl-bls .bl{font-size:var(--ts, var(--f-3));gap:var(--s-2);padding:0;margin:0}
+.tl-bls .bl .tx{white-space:normal;overflow:visible;overflow-wrap:anywhere;color:var(--text-2)}
+.tl-wrap.scan .tl-dn{font-size:var(--f-2);font-weight:var(--w-regular, 400)}
+.tl-wrap.scan .tl-day{padding:var(--s-2) var(--s-2)}
+.tl-wrap.far .tl-tk i{left:0}
+.tl-wrap.far .tl-day{padding:0;box-shadow:none}
+.tl-wrap.far .tl-day.m1{box-shadow:inset var(--border-width) 0 0 var(--border)}
+.tl-wrap.far .tl-tk:not(.m1){box-shadow:none}
+.sw.tlsw{background:var(--c);height:var(--s-2)}
+.spsw{display:flex;gap:var(--s-2)}
+.spsw button{width:var(--s-6);height:var(--s-6);border-radius:var(--radius-full);border:calc(var(--border-width) * 2) solid transparent;
+  background:var(--c);cursor:pointer;padding:0}
+.spsw button.on{border-color:var(--text-1);box-shadow:inset 0 0 0 calc(var(--border-width) * 2) var(--bg)}
+.spdates{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-3) var(--s-4);margin-top:var(--s-3)}
+.spdates label{display:inline-flex;align-items:center;gap:var(--s-2);font-size:var(--f-3);color:var(--text-2)}
+.spdates input[type=date]{width:auto}
+.spk{margin-top:var(--s-5);font-size:var(--f-2);color:var(--text-muted);letter-spacing:var(--track-cap);text-transform:uppercase}
+.spruns{display:flex;flex-direction:column;gap:var(--s-1);margin-top:var(--s-2);max-height:calc(var(--s-10) * 2);overflow-y:auto}
+.sprun{display:flex;justify-content:space-between;gap:var(--s-4);min-height:var(--tap);align-items:center;padding:var(--s-1) var(--s-3);
+  border:var(--border-width) solid var(--border);border-radius:var(--radius-md);background:var(--surface-2);color:var(--text-1);
+  font:inherit;font-size:var(--f-3);text-align:left;cursor:pointer}
+.sprun:hover{border-color:var(--accent)}
+.sprun .n{color:var(--text-2);font-size:var(--f-2);white-space:nowrap}
+.spnone{margin-top:var(--s-2);font-size:var(--f-3);color:var(--text-muted)}
 .nopts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-3) var(--s-5);margin-top:var(--s-3)}
 .calon{display:inline-flex;align-items:center;gap:var(--s-2);font-size:var(--f-3);color:var(--text-2);cursor:pointer}
 
@@ -537,6 +604,7 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
   <div id="levels" class="nopane"></div>
   <button id="filterBtn" class="mb-btn mb-press mb-tap" aria-label="Filters" aria-expanded="false" data-icon="filter"></button>
   <button class="mb-btn go mb-press mb-tap" onclick="noteDialog({}, addTarget(), { cal: !!LEVELS[level].grid })">ADD</button>
+  <button id="spanBtn" class="mb-btn mb-press mb-tap nopane" onclick="spanDialog(null, { from: tlFocus() })" title="Something that ran over several days" hidden>NEW SPAN</button>
   <button id="listsBtn" class="mb-btn mb-press mb-tap nopane" onclick="qlToggle(!qlOpen())" aria-expanded="false" title="Quick lists, tied to no day">LISTS</button>
   <span class="quiet" id="state"></span>
   <div class="spacer"></div>
@@ -570,7 +638,7 @@ const APP = {
   /* `recap` and `cell` are LOG's own. `note` and `day` are STATUS's shapes;
      LOG writes them by merging into what is there, under the root brief's
      many-writers rule. */
-  types: ['recap', 'cell', 'qlist', 'qitem'],
+  types: ['recap', 'cell', 'qlist', 'qitem', 'period'],
 };
 
 Skins.load('../shared/skins.json').then(() => { Skins.restore(APP.id);
@@ -585,7 +653,7 @@ Rec.declare(APP.id, APP.types);
 /* `reads`: the rows LOG shows that other apps write, and whose sheet tab
    holds them. Tom, 2026-09-15: the GitHub copy of LOG never showed STATUS's
    bullets from the phone, because a sync read only LOG's own tab. */
-IO.register({ app: APP.id, name: APP.name, types: ['note', 'day', 'recap', 'cell', 'qlist', 'qitem'],
+IO.register({ app: APP.id, name: APP.name, types: ['note', 'day', 'recap', 'cell', 'qlist', 'qitem', 'period'],
   reads: { status: ['note', 'day', 'ev', 'field', 'spend'], quest: ['note'], wealth: ['spend'] } });
 
 const esc = UI.esc;
@@ -641,6 +709,13 @@ const LEVELS = [
      busiest day. Drawn like List (`list`), one month at a time; the arrows
      move a month. */
   { id: 'mc', name: 'Calendar', n: 31, cols: [],              list: true, grid: true },
+  /* Tom, 2026-12-11, with a sketch: "a chronological left to right timeline
+     view that also lets me see over how many days i've been sick and such".
+     The days left to right along a line, each with its line and bullets
+     under it; spans (`period` rows) above it, a bar over the days they
+     cover, named with how many days that is. Drawn like List (`list`), its
+     own scroller moving sideways. */
+  { id: 'tl', name: 'Timeline', n: 7,  cols: [],              list: true, tl: true },
   /* Off the strip since 2026-09-22. Tom: "the week and weeks view dont do
      much different from each other, I think just remove the weeks view."
      Kept whole; deleting `off` puts it back. */
@@ -668,6 +743,13 @@ const listMode = () => ONE_PAGE || !!LEVELS[level].list;
   if (!Array.isArray(v) || S.get('listAdded', false)) return;
   if (v.indexOf('ls') < 0) S.set('views', v.concat('ls'));
   S.set('listAdded', true);
+})();
+/* The same for Timeline, 2026-12-11. */
+(function addTlView() {
+  const v = S.get('views', null);
+  if (!Array.isArray(v) || S.get('tlAdded', false)) return;
+  if (v.indexOf('tl') < 0) S.set('views', v.concat('tl'));
+  S.set('tlAdded', true);
 })();
 /* The same for Calendar, 2026-12-03. */
 (function addCalView() {
@@ -1452,11 +1534,323 @@ function gridHTML() {
   return out + '</div>';
 }
 
+/* ══════════════════════ TIMELINE ══════════════════════
+   Tom, 2026-12-11, with a sketch: the days left to right along one line,
+   each with its line and bullets under it, and above the line a bar for
+   anything that ran over several days ("Sick", "Shoulder injury"), so he
+   can see how many days it lasted. Oldest on the left, today on the right,
+   whatever Newest day at the top says: a timeline reads left to right.
+
+   A span is a `period` row, LOG's own: key its id, undated,
+   `{name, from, to, slot, t}`. `to` empty is still going, drawn to today.
+   `slot` is a chart colour slot, 1 to 5, never a hex. Spans can be made
+   for any past stretch: dragged across the band above the line, typed with
+   two dates, or found from the words already in the journal ("sick" on
+   3, 4 and 6 Nov is one run, 3 to 6 Nov). */
+const TL_ZOOMS = [{ id: 'read', name: 'Read' }, { id: 'scan', name: 'Scan' }, { id: 'far', name: 'Far' }];
+const tlZoom = () => { const v = S.get('tlZoom', 'read'); return TL_ZOOMS.some(z => z.id === v) ? v : 'read'; };
+const TL_PARTS = [{ id: 'sum', name: 'Day line' }, { id: 'bul', name: 'Bullets' }, { id: 'spn', name: 'Spans' }];
+const tlParts = () => { const v = S.get('tlParts', null); return Array.isArray(v) ? v : TL_PARTS.map(p => p.id); };
+const tlHidden = () => { const v = S.get('tlHide', null); return Array.isArray(v) ? v : []; };
+const tlFocus = () => focus;
+const isTl = () => !ONE_PAGE && !!LEVELS[level].tl;
+const tok = name => parseFloat(getComputedStyle(document.body).getPropertyValue(name)) || 0;
+/* A day's width: Read is wide enough for his words, Scan a narrow column
+   with its date, Far a sliver, for seeing months of spans at once. */
+const tlW = () => { const z = tlZoom(), s10 = tok('--s-10') || 128; return z === 'far' ? (tok('--s-3') || 12) : z === 'scan' ? (tok('--s-7') || 48) : 2 * s10; };
+const tlN = () => Day.diff(TODAY, FIRST) + 1;
+const tlI = d => clamp(Day.diff(d, FIRST), 0, tlN() - 1);
+const SLOTS = [1, 2, 3, 4, 5];
+
+const periods = () => Rec.all('period').filter(r => r && r.payload && DATE_OK.test(r.payload.from || ''))
+  .map(r => Object.assign({ key: r.key }, r.payload));
+const pOpen = p => !DATE_OK.test(p.to || '');
+const pEnd = p => { const z = pOpen(p) ? TODAY : p.to; return z < p.from ? p.from : z; };
+const pDays = p => Day.diff(pEnd(p), p.from) + 1;
+const daysWord = n => n + (n === 1 ? ' day' : ' days');
+const pSays = p => daysWord(pDays(p)) + (pOpen(p) ? ', still going' : '');
+
+/* Spans in rows, so two that overlap stack. A row is free once the span
+   before it has ended, its name included: a short span's name runs past
+   its bar. */
+function tlLanes(list, W) {
+  const ends = [], f = tok('--f-3') || 14, gap = tok('--s-3') || 12;
+  list.forEach(p => {
+    const x0 = tlI(p.from) * W, bar = (tlI(pEnd(p)) + 1) * W;
+    const name = (String(p.name || '').length + pSays(p).length + 2) * f * 0.62 + 2 * gap;
+    let l = ends.findIndex(e => e <= x0);
+    if (l < 0) { l = ends.length; ends.push(0); }
+    ends[l] = Math.max(bar, x0 + name) + gap;
+    p.lane = l;
+  });
+  return ends.length;
+}
+function tlSpansHTML() {
+  if (tlParts().indexOf('spn') < 0) return { html: '', lanes: 0 };
+  const all = periods(), hide = tlHidden(), W = tlW();
+  if (!all.length) return { lanes: 1, html: '<div class="tl-empty">No spans' +
+    '<button type="button" class="mb-btn mb-press mb-tap" data-act="newspan">NEW SPAN</button></div>' };
+  const list = all.filter(p => hide.indexOf(p.key) < 0 && pEnd(p) >= FIRST)
+    .sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : pDays(b) - pDays(a));
+  const lanes = tlLanes(list, W);
+  const html = list.map(p => {
+    const x = tlI(p.from) * W, w = (tlI(pEnd(p)) + 1) * W - x;
+    const slot = SLOTS.indexOf(+p.slot) > -1 ? +p.slot : 1;
+    return '<div class="tl-sp' + (pOpen(p) ? ' open' : '') + '" data-p="' + attr(p.key) + '" style="--c:var(--data-' + slot +
+      ');--ln:' + p.lane + ';left:' + x + 'px;width:' + w + 'px" title="' + attr((p.name || '') + ', ' + span(p.from, pEnd(p)) + ', ' + pSays(p)) + '">' +
+      '<span class="tl-sl"><b>' + esc(p.name || '') + '</b><span class="n">' + esc(pSays(p)) + '</span></span><span class="tl-sb"></span></div>';
+  }).join('');
+  return { html, lanes: Math.max(1, lanes) };
+}
+
+/* Only the days near the screen are drawn: two screens either side. */
+let tlA = -1, tlB = -1;
+function tlFill(force) {
+  const el = $('tl');
+  if (!el) return;
+  const W = tlW(), N = tlN(), vis = Math.ceil(el.clientWidth / W) + 1;
+  const i0 = Math.floor(el.scrollLeft / W), i1 = Math.min(N, i0 + vis);
+  const room = Math.max(4, vis >> 1);
+  if (!force && tlA >= 0 && i0 - tlA >= (tlA === 0 ? 0 : room) && tlB - i1 >= (tlB === N ? 0 : room)) return;
+  tlA = Math.max(0, i0 - 2 * vis);
+  tlB = Math.min(N, i1 + 2 * vis);
+  const z = tlZoom(), parts = tlParts(), bul = parts.indexOf('bul') > -1, sum = parts.indexOf('sum') > -1;
+  let ax = '', dy = '';
+  for (let i = tlA; i < tlB; i++) {
+    const d = Day.shift(FIRST, i), m = +d.slice(5, 7);
+    const list = bul ? (byDay.get(d) || []) : [];
+    const note = sum ? ((Rec.get('day', d, '') || {}).note || '') : '';
+    const n = list.length + (note ? 1 : 0);
+    const m1 = d.slice(8) === '01' || i === 0;
+    const cls = (m1 ? ' m1' : '') + (d === TODAY ? ' today' : '') + (m % 2 ? ' alt' : '');
+    ax += '<div class="tl-tk' + cls + (n ? ' has' : '') + '" style="--n:' + Math.min(n, 6) + '">' +
+      (m1 ? '<span class="tl-am">' + MONTHS[m - 1] + (m === 1 || i === 0 ? ' ' + d.slice(0, 4) : '') + '</span>' : '') + '<i></i></div>';
+    let inner = '';
+    if (z === 'read') inner = '<button type="button" class="tl-dn" aria-label="Open ' + attr(Day.label(d, { weekday: 'long', day: 'numeric', month: 'long' })) + '">' + esc(dayLabel(d)) + '</button>' +
+      (note ? '<div class="tl-sum">' + esc(note) + '</div>' : '') +
+      (list.length ? '<div class="tl-bls">' + list.map(bulletHTML).join('') + '</div>' : '');
+    else if (z === 'scan') inner = '<button type="button" class="tl-dn" aria-label="Open ' + attr(Day.label(d, { weekday: 'long', day: 'numeric', month: 'long' })) + '">' + +d.slice(8) + '</button>';
+    dy += '<div class="tl-day' + cls + '" data-from="' + d + '"' + (z === 'read' ? '' : ' title="' + attr(Day.label(d, { weekday: 'short', day: 'numeric', month: 'long' }) + (n ? ', ' + n + (n === 1 ? ' line' : ' lines') : '')) + '"') + '>' + inner + '</div>';
+  }
+  const pad = tlA * W + 'px';
+  $('tlax').style.paddingLeft = pad; $('tlax').innerHTML = ax;
+  $('tldays').style.paddingLeft = pad; $('tldays').innerHTML = dy;
+  dayEls = [...$('tldays').children];
+}
+/* The whole timeline. A redraw keeps where it was scrolled to. */
+function tlRender(cal) {
+  const old = $('tl'), keep = old ? { l: old.scrollLeft, t: old.scrollTop } : null;
+  const W = tlW(), N = tlN(), sp = tlSpansHTML();
+  cal.innerHTML = '<div id="tl" class="tl-wrap mb-scroll ' + tlZoom() + '"><div class="tl-in" style="width:' + N * W + 'px;--tw:' + W + 'px">' +
+    '<div class="tl-hd"><div class="tl-lanes" id="tllanes" style="--lanes:' + sp.lanes + (sp.lanes ? '' : ';height:0') + '">' + sp.html + '</div>' +
+    '<div class="tl-ax" id="tlax"></div></div><div class="tl-days" id="tldays"></div></div></div>';
+  blocks = []; aggCols = []; flows = []; dayCol = null; dayEls = [];
+  const el = $('tl');
+  tlA = tlB = -1;
+  if (keep) { el.scrollLeft = keep.l; el.scrollTop = keep.t; }
+  tlFill(true);
+  el.addEventListener('scroll', () => {
+    tlFill();
+    if (Date.now() - tlProg > 300) { touched = true; tlReadFocus(); showFocus(); }
+  }, { passive: true });
+  /* The wheel moves along the days; with Shift it moves down a tall day.
+     Ctrl and the wheel zoom. */
+  el.addEventListener('wheel', e => {
+    if (e.ctrlKey) { e.preventDefault(); tlSetZoom(e.deltaY > 0 ? 1 : -1, e); return; }
+    if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    el.scrollLeft += e.deltaY;
+  }, { passive: false });
+}
+/* The focus is the last whole day on screen, so TODAY puts today at the
+   right edge and the days before it fill the screen. */
+let tlProg = 0;
+function tlReadFocus() {
+  const el = $('tl');
+  if (!el) return;
+  const W = tlW(), N = tlN();
+  focus = Day.shift(FIRST, clamp(Math.floor((el.scrollLeft + el.clientWidth) / W) - 1, 0, N - 1));
+}
+function tlPlace(d) {
+  const el = $('tl');
+  if (!el) return;
+  const W = tlW();
+  tlProg = Date.now();
+  el.scrollLeft = Math.max(0, (tlI(d || focus) + 1) * W - el.clientWidth);
+  tlFill();
+}
+function tlVisible() {
+  const el = $('tl'), W = tlW(), N = tlN();
+  if (!el) return [focus, focus];
+  const a = clamp(Math.ceil(el.scrollLeft / W), 0, N - 1), b = clamp(Math.floor((el.scrollLeft + el.clientWidth) / W) - 1, a, N - 1);
+  return [Day.shift(FIRST, a), Day.shift(FIRST, b)];
+}
+/* Zoom keeps the day at the right edge where it was. */
+function tlSetZoom(dir, e) {
+  const i = TL_ZOOMS.findIndex(z => z.id === tlZoom()), j = clamp(i + dir, 0, TL_ZOOMS.length - 1);
+  if (i === j) return;
+  tlZoomTo(TL_ZOOMS[j].id);
+}
+function tlZoomTo(id) {
+  tlReadFocus();
+  const keep = focus;
+  S.set('tlZoom', id);
+  renderedKey = '';
+  const old = $('tl'); if (old) old.remove();
+  render(true); applySizes();
+  focus = keep;
+  tlPlace(keep);
+  showFocus();
+  drawBar();
+}
+
+/* ── making a span ── */
+const pLabel = d => Day.label(d, { day: 'numeric', month: 'short' }) + ' ' + d.slice(0, 4);
+/* Runs of days whose bullets or day line hold a word, a quiet day or two
+   between still one run. Newest first. */
+function findRuns(word) {
+  const w = String(word || '').trim().toLowerCase();
+  if (w.length < 2) return [];
+  const re = new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+  const hits = new Map();
+  const hit = d => { if (DATE_OK.test(d || '') && d <= TODAY) hits.set(d, (hits.get(d) || 0) + 1); };
+  Rec.all('note', {}).forEach(r => {
+    const p = r.payload;
+    if (!p || p.cancelled || !re.test(String(p.text || ''))) return;
+    hit(p.kind === 'todo' && p.done ? (p.doneOn || r.date) : r.date);
+  });
+  Rec.all('day', {}).forEach(r => { if (r.payload && re.test(String(r.payload.note || ''))) hit(r.date); });
+  const days = [...hits.keys()].sort(), runs = [];
+  days.forEach(d => {
+    const last = runs[runs.length - 1];
+    if (last && Day.diff(d, last.to) <= 3) { last.to = d; last.n += hits.get(d); last.days++; }
+    else runs.push({ from: d, to: d, n: hits.get(d), days: 1 });
+  });
+  return runs.reverse();
+}
+function spanDialog(p, opts) {
+  opts = opts || {};
+  const isNew = !p || !p.key;
+  p = p || {};
+  const used = periods().map(x => +x.slot);
+  let slot = SLOTS.indexOf(+p.slot) > -1 ? +p.slot : (SLOTS.find(s => used.indexOf(s) < 0) || SLOTS[periods().length % SLOTS.length]);
+  let name, from, to, still, finder, finderTouched = false;
+  const save = h => {
+    const nm = name.value.trim(), a = from.value, z = still.on ? '' : to.value;
+    if (!nm) { UI.toast('Give it a name', { bad: true }); UI.focusSoon(name); return; }
+    if (!DATE_OK.test(a)) { UI.toast('Pick the day it started', { bad: true }); return; }
+    if (a > TODAY) { UI.toast('Tomorrow isn’t here yet', { bad: true }); return; }
+    if (z && z < a) { UI.toast('It ends before it starts', { bad: true }); return; }
+    const key = isNew ? 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) : p.key;
+    const cur = isNew ? null : Rec.get('period', null, key);
+    Rec.set('period', null, key, Object.assign({}, cur || {}, { name: nm, from: a, to: z > TODAY ? TODAY : z, slot, t: (cur && cur.t) || Date.now() }));
+    if (tlHidden().indexOf(key) > -1) S.set('tlHide', tlHidden().filter(k => k !== key));
+    Mobile.feedback('success');
+    h.close();
+  };
+  UI.dialog({
+    title: isNew ? 'NEW SPAN' : 'SPAN', width: 520,
+    body: (b, h) => {
+      name = UI.field('text', { value: p.name || '', placeholder: 'Sick, shoulder injury, a trip' });
+      name.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); save(h); } };
+      name.oninput = () => { if (!finderTouched) { finder.value = name.value.trim().split(/\s+/)[0] || ''; runs(); } };
+      b.appendChild(name);
+      const sw = UI.el('div', 'spsw');
+      SLOTS.forEach(s => {
+        const bt = UI.el('button', 'mb-tap' + (s === slot ? ' on' : ''));
+        bt.type = 'button'; bt.style.setProperty('--c', 'var(--data-' + s + ')');
+        bt.setAttribute('aria-label', 'Colour ' + s);
+        bt.onclick = () => { slot = s; sw.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt)); };
+        sw.appendChild(bt);
+      });
+      const dates = UI.el('div', 'spdates');
+      const dateBox = v => { const i = document.createElement('input'); i.type = 'date'; i.className = 'mb-input'; i.max = TODAY; i.min = '2000-01-01'; i.value = v || ''; return i; };
+      from = dateBox(p.from || opts.from || TODAY);
+      to = dateBox(p.to || opts.to || (isNew ? '' : TODAY));
+      const lf = UI.el('label', null, 'From'); lf.appendChild(from);
+      const lt = UI.el('label', null, 'To'); lt.appendChild(to);
+      const ls = UI.el('label', 'calon');
+      still = UI.toggle(isNew ? !opts.to : pOpen(p), on => { to.disabled = on; if (!on && !to.value) to.value = TODAY; });
+      to.disabled = still.on;
+      ls.appendChild(still); ls.appendChild(UI.el('span', null, 'Still going'));
+      dates.appendChild(lf); dates.appendChild(lt); dates.appendChild(ls);
+      b.appendChild(dates);
+      b.appendChild(sw);
+      sw.style.marginTop = 'var(--s-3)';
+      /* Backwards: the days the journal already mentions it. */
+      b.appendChild(UI.el('div', 'spk', 'Find it in the journal'));
+      finder = UI.field('text', { value: '', placeholder: 'A word in your bullets, such as sick' });
+      finder.setAttribute('data-keep-caret', '');
+      finder.oninput = () => { finderTouched = true; runs(); };
+      b.appendChild(finder);
+      const out = UI.el('div', 'spruns');
+      b.appendChild(out);
+      const runs = () => {
+        const w = finder.value.trim();
+        out.innerHTML = '';
+        if (w.length < 2) return;
+        const rs = findRuns(w);
+        if (!rs.length) { out.appendChild(UI.el('div', 'spnone', 'No lines with “' + esc(w) + '”')); return; }
+        rs.slice(0, 40).forEach(r => {
+          const bt = UI.el('button', 'sprun mb-press', '<span>' + esc(span(r.from, r.to)) + '</span><span class="n">' +
+            esc(daysWord(Day.diff(r.to, r.from) + 1) + ', ' + r.n + (r.n === 1 ? ' line' : ' lines')) + '</span>');
+          bt.type = 'button';
+          bt.title = 'Use these dates';
+          bt.onclick = () => { from.value = r.from; to.value = r.to; still.on && still.click(); to.disabled = false; Mobile.feedback('select'); };
+          out.appendChild(bt);
+        });
+      };
+      if (p.name) { finder.value = String(p.name).trim().split(/\s+/)[0]; runs(); }
+      UI.focusSoon(name);
+    },
+    actions: [
+      isNew ? null : { label: 'DELETE', kind: 'bad', fn: h => { h.close(); removeSpan(p.key); return false; } },
+      { label: 'CANCEL' },
+      { label: isNew ? 'ADD' : 'SAVE', kind: 'go', fn: h => { save(h); return false; } },
+    ].filter(Boolean),
+  });
+}
+function removeSpan(key) {
+  const keep = Rec.get('period', null, key);
+  if (!keep) return;
+  Rec.del('period', null, key);
+  Mobile.haptic('warn');
+  UI.undo('Removed <b>' + esc(keep.name || '') + '</b>', () => Rec.set('period', null, key, keep));
+}
+const spanOf = el => periods().find(p => p.key === el.dataset.p);
+
+/* A drag across the band above the line marks out a span: press on one
+   day, let go on another. A press without a drag starts one on that day. */
+let mk = null;
+const tlDayAt = x => { const el = $('tl'), r = el.getBoundingClientRect(); return Day.shift(FIRST, clamp(Math.floor((x - r.left + el.scrollLeft) / tlW()), 0, tlN() - 1)); };
+function mkStart(e) {
+  const d = tlDayAt(e.clientX);
+  mk = { a: d, b: d, moved: false, x: e.clientX, ghost: null };
+}
+function mkMove(e) {
+  if (!mk) return;
+  if (!mk.moved && Math.abs(e.clientX - mk.x) < 4) return;
+  mk.moved = true;
+  mk.b = tlDayAt(e.clientX);
+  const a = mk.a < mk.b ? mk.a : mk.b, z = mk.a < mk.b ? mk.b : mk.a, W = tlW();
+  if (!mk.ghost) { mk.ghost = UI.el('div', 'tl-sp ghost', '<span class="tl-sl"><span class="n"></span></span><span class="tl-sb"></span>'); mk.ghost.style.setProperty('--c', 'var(--accent)'); $('tllanes').appendChild(mk.ghost); }
+  mk.ghost.style.left = tlI(a) * W + 'px';
+  mk.ghost.style.width = (tlI(z) + 1) * W - tlI(a) * W + 'px';
+  mk.ghost.querySelector('.n').textContent = daysWord(Day.diff(z, a) + 1);
+}
+function mkEnd() {
+  if (!mk) return;
+  const m = mk; mk = null;
+  if (m.ghost) m.ghost.remove();
+  const a = m.a < m.b ? m.a : m.b, z = m.a < m.b ? m.b : m.a;
+  spanDialog(null, m.moved ? { from: a, to: z } : { from: a });
+}
+
 let renderedKey = '';
 function render(force) {
   const list = listMode();
   if (list) focus = focus < T.first ? T.first : focus > T.last ? T.last : focus;
-  const key = level + '|' + isBook() + '|' + desc() + '|' + T.first + '|' + T.last + (list ? '|' + focus : '');
+  const key = level + '|' + isBook() + '|' + desc() + '|' + T.first + '|' + T.last + (list && !isTl() ? '|' + focus : '');
   if (!force && key === renderedKey) return;
   renderedKey = key;
   const cal = $('cal'), book = isBook();
@@ -1464,7 +1858,7 @@ function render(force) {
   const pageDay = ONE_PAGE || !!LEVELS[level].pair || !!LEVELS[level].wk;
   cal.classList.toggle('book', book || pageDay);
   cal.classList.toggle('list', list);
-  if (!list) cal.classList.remove('wk', 'pair', 'grid');
+  if (!list) cal.classList.remove('wk', 'pair', 'grid', 'tlv');
   cal.style.height = '';
   if (list) {
     /* The list is newest first whatever the timeline's order, and the right
@@ -1474,7 +1868,10 @@ function render(force) {
     cal.classList.toggle('wk', !!L.wk);
     cal.classList.toggle('pair', !!L.pair);
     cal.classList.toggle('grid', !!L.grid && !ONE_PAGE);
-    if (L.grid && !ONE_PAGE) {
+    cal.classList.toggle('tlv', isTl());
+    if (isTl()) {
+      tlRender(cal);
+    } else if (L.grid && !ONE_PAGE) {
       cal.innerHTML = gridHTML();
       blocks = []; aggCols = []; flows = []; dayCol = null;
       dayEls = [...cal.querySelectorAll('.cd.live')];
@@ -1708,6 +2105,7 @@ function placeFocus() {
   /* a day outside what is drawn: draw the stretch around it first */
   if (!listMode() && setWindow(focus)) { render(true); applySizes(); }
   /* In List the focus is the day on the right: draw it if it changed. */
+  if (isTl()) { render(); applySizes(); tlPlace(focus); return; }
   if (listMode()) { render(); applySizes(); setTop(0); return; }
   setTop(dayY(domIdx(focus)) - headH());
 }
@@ -1751,7 +2149,7 @@ function openBox(box) {
   touched = true;
   const from = box.dataset.from, to = box.dataset.to || from;
   /* split: a day opens on the other half, and this half stays as it is */
-  const isDay = box.classList.contains('day') || box.classList.contains('cd');
+  const isDay = box.classList.contains('day') || box.classList.contains('cd') || box.classList.contains('tl-day');
   if (splitOn() && isDay) { showInPane(from); Mobile.feedback('open'); return; }
   let id = 'd1';
   if (!isDay) {
@@ -1811,6 +2209,12 @@ function nextStart(u) {
 /* Where an arrow would put the focus. The same date back means it cannot go. */
 function arrowTarget(dir) {
   if (!T) return focus;
+  /* Timeline: a screen of days at a time */
+  if (isTl()) {
+    const el = $('tl'), n = el ? Math.max(1, Math.floor(el.clientWidth / tlW())) : 7;
+    const t = Day.shift(focus, dir * n);
+    return t > TODAY ? TODAY : t < FIRST ? (focus === FIRST ? focus : FIRST) : t;
+  }
   const n = LEVELS[level].n;
   if (n <= 3) {
     if (!desc()) {
@@ -1849,6 +2253,7 @@ function focusLabel() {
   const yr = d => d.slice(0, 4), mon = d => MONTHS[+d.slice(5, 7) - 1];
   const one = d => Day.label(d, { weekday: 'short' }) + ' ' + +d.slice(8) + ' ' + mon(d).slice(0, 3) + ' ' + yr(d);
   if (LEVELS[level].grid) return MONTHS[+focus.slice(5, 7) - 1] + ' ' + focus.slice(0, 4);
+  if (isTl()) { const v = tlVisible(); return span(v[0], v[1]); }
   if (LEVELS[level].wk || LEVELS[level].pair) {
     const s = LEVELS[level].pair ? pairDays() : weekDays().sort();
     return span(s[0], s[s.length - 1]);
@@ -2134,7 +2539,7 @@ function drawBar() {
     g2.appendChild(UI.segmented(SORTS, sortMode(), v => { setPerView('sort', v); }));
     bar.appendChild(g2);
   }
-  if (lines && !L.grid) {
+  if (lines && !L.grid && !L.tl) {
     const g4 = UI.el('div', 'grp');
     g4.appendChild(UI.el('span', 'k', 'Group'));
     g4.appendChild(UI.segmented(GROUPS, groupMode(), v => { setPerView('group', v); }));
@@ -2160,11 +2565,37 @@ function drawBar() {
     render(); applySizes(); placeFocus(); showFocus();
   }));
   if (g3.children.length > 1) bar.appendChild(g3);
+  /* Timeline: which parts of it show, how wide a day is, and each span. */
+  if (L.tl && !PANE) {
+    const g5 = UI.el('div', 'grp');
+    g5.appendChild(UI.el('span', 'k', 'Parts'));
+    const ids = TL_PARTS.map(x => x.id);
+    TL_PARTS.forEach(x => g5.appendChild(toggleEl(x.name, tlParts().indexOf(x.id) > -1, on => {
+      S.set('tlParts', ids.filter(v => v === x.id ? on : tlParts().indexOf(v) > -1));
+    })));
+    bar.appendChild(g5);
+    const g6 = UI.el('div', 'grp');
+    g6.appendChild(UI.el('span', 'k', 'Day width'));
+    g6.appendChild(UI.segmented(TL_ZOOMS, tlZoom(), v => tlZoomTo(v)));
+    bar.appendChild(g6);
+    const ps = periods().sort((a, b) => a.from < b.from ? 1 : a.from > b.from ? -1 : 0);
+    if (ps.length) {
+      const g7 = UI.el('div', 'grp');
+      g7.appendChild(UI.el('span', 'k', 'Spans'));
+      ps.forEach(p => g7.appendChild(toggleEl(p.name || 'Span', tlHidden().indexOf(p.key) < 0, on => {
+        S.set('tlHide', on ? tlHidden().filter(k => k !== p.key) : tlHidden().concat(p.key));
+      }, 'tlsw" style="--c:var(--data-' + (SLOTS.indexOf(+p.slot) > -1 ? +p.slot : 1) + ')')));
+      bar.appendChild(g7);
+    }
+  }
+  $('spanBtn').hidden = !(L.tl && !PANE);
   markFilters();
 }
-const markFilters = () => $('filterBtn').classList.toggle('on', shown().length < NOTE_KINDS.length);
+const markFilters = () => $('filterBtn').classList.toggle('on', shown().length < NOTE_KINDS.length ||
+  (!!LEVELS[level].tl && (tlParts().length < TL_PARTS.length || tlHidden().some(k => periods().some(p => p.key === k)))));
 function openFilters(on) {
   const bar = $('bar'), btn = $('filterBtn');
+  if (on && LEVELS[level].tl) drawBar();
   bar.hidden = !on;
   btn.setAttribute('aria-expanded', on ? 'true' : 'false');
   /* measured at the left edge first, so its width is its own and not what
@@ -2562,6 +2993,20 @@ $('cal').addEventListener('click', e => {
   if (e.target.closest('.sum, .cell, .rz, .heads')) return;
   const tickBox = e.target.closest('button.k');
   if (tickBox) { const x = bulletOf(tickBox.closest('.bl')); if (x) tick(x); return; }
+  /* The timeline: a span edits, a date opens its day, a bullet edits,
+     blank space adds to that day; zoomed out, a day zooms in on it. */
+  if (e.target.closest('[data-act="newspan"]')) { spanDialog(null, { from: focus }); return; }
+  const sp = e.target.closest('.tl-sp:not(.ghost)');
+  if (sp) { const p = spanOf(sp); if (p) spanDialog(p); return; }
+  const td = e.target.closest('.tl-day');
+  if (td) {
+    if (e.target.closest('.tl-dn') && tlZoom() === 'read') { openBox(td); return; }
+    if (tlZoom() !== 'read') { tlZoomTo('read'); tlPlace(Day.shift(td.dataset.from, Math.floor($('tl').clientWidth / tlW() / 2))); showFocus(); return; }
+    const b = e.target.closest('.bl');
+    if (b) { const x = bulletOf(b); if (x) noteDialog(x, x.day); return; }
+    noteDialog({}, td.dataset.from);
+    return;
+  }
   /* A calendar day: its number opens it, a bullet edits, blank space adds. */
   const cd = e.target.closest('.cd.live');
   if (cd) {
@@ -2620,6 +3065,29 @@ Mobile.hold($('cal'), e => {
     ].filter(Boolean), { title: x.p.text || '' });
     return;
   }
+  const sp = e.target.closest('.tl-sp:not(.ghost)');
+  if (sp) {
+    const p = spanOf(sp);
+    if (!p) return;
+    UI.menu(e.clientX, e.clientY, [
+      { label: 'Edit', fn: () => spanDialog(p) },
+      pOpen(p) ? { label: 'Ended today', fn: () => Rec.patch('period', null, p.key, { to: TODAY }) } : null,
+      { label: 'Hide on the timeline', fn: () => S.set('tlHide', tlHidden().concat(p.key)) },
+      '-',
+      { label: 'Delete', kind: 'bad', fn: () => removeSpan(p.key) },
+    ].filter(Boolean), { title: (p.name || '') + ', ' + pSays(p) });
+    return;
+  }
+  const td = e.target.closest('.tl-day');
+  if (td) {
+    const d = td.dataset.from;
+    UI.menu(e.clientX, e.clientY, [
+      { label: 'Open', fn: () => openBox(td) },
+      Day.editable(d) ? { label: 'Add a bullet', fn: () => noteDialog({}, d) } : null,
+      { label: 'Start a span here', fn: () => spanDialog(null, { from: d }) },
+    ].filter(Boolean), { title: Day.label(d, { weekday: 'short', day: 'numeric', month: 'long' }) });
+    return;
+  }
   const cd = e.target.closest('.cd.live');
   if (cd) {
     const d = cd.dataset.from;
@@ -2655,7 +3123,7 @@ window.addEventListener('mouseup', e => {
 /* In List, Up and Down move through the days: Up is the newer day, as the
    list reads, Down the older. Not while typing, or with a menu or box open. */
 window.addEventListener('keydown', e => {
-  if (!T || !listMode() || LEVELS[level].grid || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  if (!T || !listMode() || LEVELS[level].grid || isTl() || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
   if (e.altKey || e.ctrlKey || e.metaKey || (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]'))) return;
   if (document.querySelector('[aria-modal="true"], .mb-menu')) return;
   e.preventDefault();
@@ -2672,9 +3140,12 @@ sc.addEventListener('pointerdown', e => {
   userAt = Date.now();
   if (e.pointerType !== 'mouse' || (e.button !== 0 && e.button !== 2)) return;
   if (e.target.closest('button,input,select,textarea,a,.rz')) return;
-  drag = { x: e.clientX, y: e.clientY, top: sc.scrollTop, left: sc.scrollLeft, moved: false, button: e.button };
+  if (e.button === 0 && isTl() && e.target.closest('.tl-lanes') && !e.target.closest('.tl-sp,.tl-empty')) { mkStart(e); return; }
+  const box = isTl() && $('tl') ? $('tl') : sc;
+  drag = { x: e.clientX, y: e.clientY, top: box.scrollTop, left: box.scrollLeft, moved: false, button: e.button, box };
 });
 window.addEventListener('pointermove', e => {
+  if (mk) { mkMove(e); return; }
   if (!drag || rz || mv) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (!drag.moved) {
@@ -2683,10 +3154,12 @@ window.addEventListener('pointermove', e => {
     sc.classList.add('dragging');
   }
   userAt = Date.now();
-  sc.scrollTop = drag.top - dy;
-  sc.scrollLeft = drag.left - dx;
+  drag.box.scrollTop = drag.top - dy;
+  drag.box.scrollLeft = drag.left - dx;
 });
-const endDrag = () => {
+const endDrag = e => {
+  if (mk && e && e.type === 'pointercancel') { if (mk.ghost) mk.ghost.remove(); mk = null; return; }
+  if (mk) { mkEnd(); swallowClick = true; setTimeout(() => { swallowClick = false; }, 0); return; }
   if (drag && drag.moved) {
     if (drag.button === 2) swallowMenuAt = Date.now();
     else { swallowClick = true; setTimeout(() => { swallowClick = false; }, 0); }
@@ -3053,7 +3526,7 @@ Rec.ready(() => { soon(); qlDraw(); });
 /* Only a write LOG draws from redraws it: a tick in BLOCK or a device row
    from live sync used to redraw every day. An empty list is a re-read of
    the whole store, so it still redraws. */
-const DRAWS = /^(note|day|ev|meal|spend|cell|recap|field|session|set)$/;
+const DRAWS = /^(note|day|ev|meal|spend|cell|recap|field|session|set|period)$/;
 Rec.on(list => {
   if (!Array.isArray(list) || !list.length || list.some(r => r && (r.type === 'qlist' || r.type === 'qitem' || (r.type === 'setting' && /^log\.list/.test(r.key || ''))))) qlDraw();
   if (Array.isArray(list) && list.length &&
