@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.104, 2026-12-07">
+<meta name="mb-version" content="1.0.105, 2026-12-11">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -1376,7 +1376,10 @@ TRAIN.seedCats = function () {
 };
 TRAIN.seedCatsOld = function () {
   if (Object.keys(TRAIN.cats()).length) return 0;
-  var made = 0;
+  var made = 0, named = {};
+  Rec.all('exercise').forEach(function (r) {
+    if (r.payload && r.payload.name) named[String(r.payload.name).trim().toLowerCase()] = 1;
+  });
   TRAIN.DEFAULT_CATS.forEach(function (nm, i) {
     var catId = TRAIN.catId(nm);
     Rec.set('excat', null, catId, { name: nm, slot: TRAIN.catSlot(nm), ord: i });
@@ -1388,8 +1391,10 @@ TRAIN.seedCatsOld = function () {
          ids each copy made its own hundred, the sheet merged them, and a
          client saw every move three times. With a fixed id, seeding twice is
          the same rows twice, which the store already treats as one. */
-      /* A client's file can carry its own copy of a starter; theirs stands */
-      if (Rec.has('exercise', null, TRAIN.seedId(name))) return;
+      /* A client's file can carry its own copy of a starter; theirs stands,
+         and so does a lift of theirs with the same NAME under another id
+         (Known traps: match a standard row by its name) */
+      if (Rec.has('exercise', null, TRAIN.seedId(name)) || named[name.trim().toLowerCase()]) return;
       Rec.set('exercise', null, TRAIN.seedId(name), {
         name: name, cat: catId, kind: kind,
         /* 2.5 on a bar, 1 on anything you hold or hang from */
@@ -4847,8 +4852,11 @@ function lastBit(s, f) {
 }
 
 /* how long before a hold repeats, then the gap between repeats, slow then
-   fast; and after how many repeats the step doubles, then goes to five */
-var HOLD_MS = [450, 200, 120], HOLD_STEPS = [3, 8];
+   fast; and after how many repeats the step doubles. Never more than double
+   (1.0.105, Tom 2026-12-11: "the numbers ramp weirdly high"): five at a time
+   every 120ms was 100 kg a second on a 2.5 step; now at most 33. HOLD_MAX repeats at most in
+   one hold, so a hold whose release is never heard stops by itself. */
+var HOLD_MS = [450, 200, 150], HOLD_STEPS = [5], HOLD_MAX = 60;
 /* Weight is typed as often as it is stepped, so the number is a real field
    and the buttons nudge it. inputmode decimal keeps the phone keypad. */
 function stepper(kind, value, step, onChange, ghost) {
@@ -4887,14 +4895,27 @@ function stepper(kind, value, step, onChange, ghost) {
   };
   /* A tap is one step. A hold repeats, and the steps grow the longer it is
      held (Tom, 2026-12-05: "hold buttons for auto bigger increments"):
-     three single steps, then double steps, then five at a time. From a
-     number on the step's grid every jump stays on it. */
+     five single steps, then double steps. From a number on the step's grid
+     every jump stays on it.
+     The hold ends on ANY sign the finger is gone, heard on the window and
+     not only the button (1.0.105, Tom on the iPad, 2026-12-11): a redraw
+     mid-hold (a sync landing, the frame in COACH) takes the button off the
+     page, its pointerup is never heard, and the old timer kept stepping a
+     box no longer on screen and saving each step as the draft, so the
+     number came back far past where he let go. It also ends when the button
+     leaves the page, the page hides, or after HOLD_MAX repeats. */
   var hold = function (btn, dir) {
-    var t = null, n = 0, held = false;
-    var stop = function () { if (t) clearTimeout(t); t = null; };
+    var t = null, n = 0, held = false, off = null;
+    var stop = function () {
+      if (t) clearTimeout(t);
+      t = null;
+      if (off) { off(); off = null; }
+    };
     var tick = function () {
+      t = null;
+      if (!btn.isConnected || document.hidden || n >= HOLD_MAX) { stop(); return; }
       n++;
-      var mult = n <= HOLD_STEPS[0] ? 1 : n <= HOLD_STEPS[1] ? 2 : 5;
+      var mult = n <= HOLD_STEPS[0] ? 1 : 2;
       write(read() + dir * step * mult);
       Mobile.feedback('tick');
       t = setTimeout(tick, n <= HOLD_STEPS[0] ? HOLD_MS[1] : HOLD_MS[2]);
@@ -4902,6 +4923,10 @@ function stepper(kind, value, step, onChange, ghost) {
     btn.addEventListener('pointerdown', function (e) {
       if (e.button) return;
       held = false; n = 0; stop();
+      var end = function () { stop(); };
+      var evs = ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup', 'blur', 'pagehide', 'visibilitychange'];
+      evs.forEach(function (ev) { window.addEventListener(ev, end, true); });
+      off = function () { evs.forEach(function (ev) { window.removeEventListener(ev, end, true); }); };
       t = setTimeout(function () { held = true; tick(); }, HOLD_MS[0]);
     });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { btn.addEventListener(ev, stop); });
@@ -13575,6 +13600,116 @@ TRAIN.firstRun = function () {
   });
 };
 
+/* ── the whole store, then live sync's first answer ──
+   Rec.ready fires on localStorage alone when IndexedDB is slow, and on an
+   iPad's Safari the quick half is full, so rows written since then (a
+   client's lifts and groups among them) are in IndexedDB only. Anything that
+   decides "this client has none" and writes waits for Rec.whole, and, when
+   signed in, for the first answer of live sync (the top document's: a frame
+   in COACH has no connection of its own). IndexedDB failing outright means
+   this page may never see every row, so nothing is written on its say. */
+TRAIN.whole = false;
+TRAIN.whenWhole = function (fn) {
+  var t0 = Date.now();
+  var cloud = function () {
+    try { if (window.Cloud && Cloud.state) return Cloud; } catch (e) {}
+    try { if (window.top !== window && window.top.Cloud && window.top.Cloud.state) return window.top.Cloud; } catch (e) {}
+    return null;
+  };
+  var go = function () {
+    if (location.protocol !== 'file:' && !window.MB_DEMO) {
+      var C = cloud(), st = null;
+      try { st = C && C.state(); } catch (e) {}
+      var early = Date.now() - t0 < 15000;
+      var wait = st ? !!(st.on && !st.file && !st.out && !st.loaded && (st.live || early)) : early && !!(window.top !== window);
+      /* signed in and not answered yet: wait, at most a minute */
+      if (wait && Date.now() - t0 < 60000) { setTimeout(go, 500); return; }
+    }
+    TRAIN.whole = true;
+    try { fn(); } catch (e) { console.warn('[train] after the whole store', e); }
+  };
+  var start = function (res) {
+    if (res && res.ok === false) { console.warn('[train] the store never came in whole (' + res.why + '); nothing seeded or folded'); return; }
+    go();
+  };
+  if (Rec.whole) Rec.whole().then(start, function () {}); else Rec.ready(function () { start(); });
+};
+
+/* ── one name, one lift, on a client (1.0.105) ──
+   Tom, 2026-12-11: "redundant names that dirty up my records with Jay and
+   Marc". Two live lifts on one client with the same name (case and spaces
+   aside) are one movement: the copy with the most sets keeps its id, name,
+   group and step, and every set, routine entry, goal, superset and day order
+   of the other moves onto it through Merge Into (TRAIN.mergeExercise), which
+   carries a favourite, a note and setup fields across. Nothing is deleted
+   but the emptied name. Ties keep the lift that is not a starter copy.
+   "Unnamed lift" is left alone: it is not a name. Only on a client's
+   profile, and only once the whole store is in. */
+TRAIN.foldNames = function () {
+  var ex = TRAIN.exercises(), by = {}, n = 0;
+  var sets = {};
+  Rec.all('set').forEach(function (r) {
+    var e = r.payload && r.payload.ex;
+    if (e && !r.deleted) sets[e] = (sets[e] || 0) + 1;
+  });
+  Object.keys(ex).forEach(function (id) {
+    var nm = String(ex[id].name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!nm || nm === 'unnamed lift') return;
+    (by[nm] || (by[nm] = [])).push(id);
+  });
+  Object.keys(by).forEach(function (nm) {
+    var g = by[nm];
+    if (g.length < 2) return;
+    g.sort(function (a, b) {
+      return (sets[b] || 0) - (sets[a] || 0) ||
+        ((a.indexOf('seed-') === 0) - (b.indexOf('seed-') === 0)) ||
+        (a < b ? -1 : 1);
+    });
+    g.slice(1).forEach(function (id) {
+      if (TRAIN.mergeExercise(id, g[0])) n++;
+    });
+  });
+  if (n) console.warn('[train] joined ' + n + ' lift(s) that had the same name as another');
+  return n;
+};
+
+/* ── starters nobody uses, off a client's list (1.0.105) ──
+   The seeding above ran on half a store on the iPad and wrote the hundred
+   starters onto Marc's list in one second (2026-12-09, 120 rows, 87 never
+   used), beside his own lifts under his own names. On a client with a list
+   of their own (10 lifts or more not from the starters), a starter copy with
+   no set, no routine entry, no goal, no superset and no place in a day's
+   order, untouched for a day, is taken off. It is a tombstone, and the
+   starter comes back by name from + whenever it is wanted. A client still
+   on the starter list keeps it all. */
+TRAIN.pruneSeeds = function () {
+  if (!CLIENT) return 0;
+  var ex = TRAIN.exercises(), ids = Object.keys(ex);
+  var own = ids.filter(function (id) { return id.indexOf('seed-') !== 0; }).length;
+  if (own < 10) return 0;
+  var used = {};
+  Rec.all('set').forEach(function (r) { if (r.payload && r.payload.ex) used[r.payload.ex] = 1; });
+  ['progex', 'goal'].forEach(function (t) {
+    Rec.all(t).forEach(function (r) { if (r.payload && r.payload.ex) used[r.payload.ex] = 1; });
+  });
+  Rec.all('sgroup').forEach(function (r) {
+    if (r.payload && Array.isArray(r.payload.ex)) r.payload.ex.forEach(function (e) { used[e] = 1; });
+  });
+  Rec.all('session').forEach(function (r) {
+    if (r.payload && Array.isArray(r.payload.order)) r.payload.order.forEach(function (e) { used[e] = 1; });
+  });
+  var day = new Date(Date.now() - 864e5).toISOString(), n = 0;
+  ids.forEach(function (id) {
+    if (id.indexOf('seed-') !== 0 || used[id]) return;
+    var row = Rec.row('exercise', null, id);
+    if (!row || String(row.updated_at) > day) return;
+    Rec.del('exercise', null, id);
+    n++;
+  });
+  if (n) { TRAIN._exC = null; TRAIN._musC = null; TRAIN.reindex(); console.warn('[train] took ' + n + ' unused starter lift(s) off this client'); }
+  return n;
+};
+
 /* ═══════════════════ BOOT ═══════════════════ */
 function boot() {
   TRAIN.reindex();
@@ -13585,19 +13720,36 @@ function boot() {
      Only on a genuinely untouched store: no categories, no exercises, no sets.
      Anyone who has ever logged anything, or imported a FitNotes backup, has a
      list already and must not find a hundred strangers mixed into it. */
-  if (!Rec.count('excat') && !Rec.count('exercise') && !Rec.count('set')) TRAIN.seedCats();
-  /* A client COACH made by hand, or whose file came before COACH kept
-     categories, has exercises and no muscle groups, and TRAIN cannot add an
-     exercise without one. The starter list fills in round what they have. */
-  else if (CLIENT && !Rec.count('excat')) TRAIN.seedCats();
-  if (TRAIN.foldSeeds()) TRAIN.recomputePRs();
-  /* Only once every device's rows and tombstones are in, or a group deleted
-     on another device comes back. */
-  Rec.ready(function () { if ((TRAIN.splitCoarse() + TRAIN.fillCats() + TRAIN.reviveLifts()) && TRAIN.redraw) TRAIN.redraw(); });
+  /* On a client's profile nothing is seeded, folded or stood in until the
+     WHOLE store is in and live sync has answered (TRAIN.whenWhole, 1.0.105).
+     Tom on the iPad, 2026-12-11: lost and duplicate lift names on Jay and
+     Marc, never on the PC. Safari's quick half fills, so a client's groups
+     and lifts can sit in IndexedDB alone; this ran before they landed, saw
+     no groups, and seeded the hundred starters over and beside theirs. */
+  if (!CLIENT) {
+    if (!Rec.count('excat') && !Rec.count('exercise') && !Rec.count('set')) TRAIN.seedCats();
+    if (TRAIN.foldSeeds()) TRAIN.recomputePRs();
+    /* Only once every device's rows and tombstones are in, or a group deleted
+       on another device comes back. */
+    Rec.ready(function () { if ((TRAIN.splitCoarse() + TRAIN.fillCats() + TRAIN.reviveLifts()) && TRAIN.redraw) TRAIN.redraw(); });
+  } else TRAIN.whenWhole(function () {
+    /* the rows that just landed are announced a frame later; read them now */
+    TRAIN._catC = null; TRAIN._exC = null; TRAIN._musC = null;
+    TRAIN.reindex();
+    /* A client COACH made by hand, or whose file came before COACH kept
+       categories, has exercises and no muscle groups, and TRAIN cannot add an
+       exercise without one. The starter list fills in round what they have. */
+    if (!Rec.count('excat')) TRAIN.seedCats();
+    var f = TRAIN.foldSeeds(), j = TRAIN.foldNames() + TRAIN.pruneSeeds();
+    if (f || j) TRAIN.recomputePRs();
+    var n = TRAIN.splitCoarse() + TRAIN.fillCats() + TRAIN.reviveLifts();
+    if ((f || j || n) && TRAIN.redraw) TRAIN.redraw();
+  });
   /* and again whenever exercises or sets arrive from another copy */
   var foldT = null, foldEx = {};
   Rec.on(function (rows) {
     if (!rows || !rows.some(function (r) { return r.type === 'exercise' || r.type === 'set'; })) return;
+    if (CLIENT && !TRAIN.whole) return;
     clearTimeout(foldT);
     /* a set changed on another device (a weight corrected) changes that
        lift's records here too, not only on the device that wrote it */

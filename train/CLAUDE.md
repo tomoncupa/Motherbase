@@ -682,6 +682,15 @@ steppers as a GHOST: the placeholder, `--text-muted`, never the value.
   update, today's setup kept. Each set in the faded line is a button, a
   dotted line under it, 44px caught by `mb-tap`.
 
+## A client's profile waits for the whole store (1.0.105, 2026-12-11)
+
+- Tom on the iPad: lost lift names, redundant names on Jay and Marc, never on the PC. The nightly backup showed 66 of their lifts blanked to "Unnamed lift" (Dec 4 and 5, sets intact) and 120 starters written onto Marc in one second (Dec 9, 87 never used). Cause: on `?client=`, boot seeded (`seedCats`), folded and stood in lifts on `Rec.ready`, which fires on localStorage alone after 2.5 s. Safari's quick half is full, so a client's groups and lifts sit in IndexedDB only, and TRAIN saw a client with none. Reproduced in Chromium with IndexedDB held back 6 s: 121 starters written; none after.
+- **On a client, nothing that decides "they have none" runs before `TRAIN.whenWhole`**: `Rec.whole()` ok, then live sync's first answer (the top document's `Cloud`), at most a minute. IndexedDB failing outright means nothing is seeded or folded. The caches are cleared first, since landed rows are announced a frame later. The `Rec.on` fold waits too.
+- **`foldNames`**: two live lifts on a client with one name (case and spaces aside) are joined through `mergeExercise`, the one with most sets kept, a non-starter on a tie. "Unnamed lift" is left for COACH's `mendNames`.
+- **`pruneSeeds`**: on a client with 10 or more lifts of their own, a `seed-` lift with no set, routine entry, goal, superset or day order, untouched a day, is deleted (a tombstone; + brings it back by name).
+- **`seedCatsOld` skips a starter whose NAME the list already has.**
+- **Hold to step**: single steps for five repeats, then double, never five (5x every 120 ms was 100 kg a second). The hold ends on any release heard on the window, the button leaving the page, the page hiding, or 60 repeats: a redraw mid-hold took the button away, its release was never heard, and the timer kept stepping and saving the draft (reproduced: 120 to 332.5 after the button was gone).
+
 ## Parked
 
 **The wrapper app.** An Android wrapper would let the rest timer ring with the

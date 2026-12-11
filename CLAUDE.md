@@ -1128,6 +1128,10 @@ answer, or take it out.
   on 2026-11-16 saved 4,700 rows of 26,000. Anything that must see every row
   waits on `Rec.need()` and then `Rec.whole()` (`shared/CLAUDE.md`, Ready is
   not whole).
+  So does anything that writes because it found NOTHING (seeding starters,
+  standing in a missing row): on an iPad's full Safari store TRAIN seeded
+  120 starters onto a COACH client and blanked 66 lift names that way
+  (2026-12-11, TRAIN 1.0.105, `TRAIN.whenWhole`).
 - **A big single-file app can already hold the name you pick.** HOME's `const BKEY` clashed with the backup key 2000 lines further down and the whole page died on a SyntaxError (2026-11-16). Grep `\bNAME\b` before adding a top-level const.
 - **A test copy of a desktop program runs on his real screen.** A scratch STATUS.exe's status check took the whole screen mid-test, and two copies each drew an overlay so he saw double (2026-11-16). Switch the check off in a test copy first (`S.set('desk.on', 0)`), close it with `CloseMainWindow` when done, and reopen his real one without `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`.
 - **WebView2, the engine inside every desktop program, has no speech-to-text.** The browser's SpeechRecognition exists there but never hears anything, so every SPEAK take made in SPEAK.exe had no transcript, and every test passed because the tests plugged in a fake transcript in headless Chromium (2026-11-16). SPEAK.exe now transcribes on the PC with CLIP's faster-whisper (`desktop/SpeakRefine.cs`, `Hear`). Anything that needs a feature of the engine itself (speech, a permission, a codec) is tested once inside the real program, not only in a test browser with the feature faked.
