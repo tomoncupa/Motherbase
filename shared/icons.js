@@ -241,6 +241,7 @@ const ROLES = {
   'app.kitchen': 'bowl',
   'app.flow': 'nodes',
   'app.loadout': 'target',
+  'app.review': 'search',
   quest: 'flag', flag: 'flag',
   pose: 'pose', physique: 'pose', checkin: 'pose',
   compare: 'frames', frames: 'frames',
@@ -335,6 +336,9 @@ const APP_ART = {
      right-angle lines, as his 2020 chart and the travel card draw them.
      Picked by the build session, not by Tom yet. */
   flow:    { c: GOLD, g: '<rect class="f" x="8" y="2.5" width="8" height="5.5" rx="1"/><path d="M12 8v3.5M5.75 11.5h12.5M5.75 11.5V15M18.25 11.5V15"/><rect class="h" x="2" y="15" width="7.5" height="5.5" rx="1"/><rect x="14.5" y="15" width="7.5" height="5.5" rx="1"/>' },
+  /* REVIEW (review/), 2026-12-11: a page with a magnifier over it. Picked by
+     the build session, not by Tom yet. */
+  review:  { c: WHT, g: '<rect class="f" x="3" y="2.5" width="13" height="17" rx="1.5"/><path d="M6.5 7h6M6.5 10.5h4"/><circle class="o" cx="15.5" cy="15.5" r="4"/><circle cx="15.5" cy="15.5" r="4"/><path d="M18.5 18.5l3 3"/>' },
   /* TOOLS (loadout/), 2026-11-24: a pegboard with two tools hanging on it, the ones
      taken down to try. Picked by the build session, not by Tom yet. */
   loadout: { c: GOLD, g: '<rect class="f" x="2.5" y="2.5" width="19" height="19" rx="2"/><circle class="s n" cx="7" cy="6" r=".9"/><circle class="s n" cx="12" cy="6" r=".9"/><circle class="s n" cx="17" cy="6" r=".9"/><path d="M7 6.9v2.6M5 9.5h4v9H5zM17 6.9v2.1"/><circle cx="17" cy="11.5" r="2.5"/><path d="M17 14v4.5"/>' },
