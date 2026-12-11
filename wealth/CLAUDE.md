@@ -218,6 +218,8 @@ apply oldest package first, never tagged to one. (HISTORY.md: Packages bought up
 `packState`): a ticked session uses one of its package and owes its price less
 the package's, due that day. Packages only. (HISTORY.md: A second kind of session owes the difference)
 
+**A session client with no price says so and owes nothing** (`unpriced`, 1.0.42, 2026-12-11): COACH makes every client at ₱0 every 1 session, and Marc's row read "0 of 1 towards the next ₱0 · 14 blocks owed" over 14 real sessions. The SESSIONS card leads with sessions logged; a block of one shows the count, never "0 of 1".
+
 **Session boxes are `sesh` rows in date order**; a future date is refused. (HISTORY.md: Sessions as boxes)
 
 **A session's date saves when its box is left or on Enter, never on `change`** (1.0.36, 2026-10-29). Chrome's date box reads a typed "2" as the 2nd and fires `change`; the redraw re-sorted the boxes, so typing 23, 26 and 27 sent three of Jay's sessions to 2 Oct on 2026-10-28. **A COACH session (`k-<pid>` key, `src: 'coach'`) shows its date and cannot be moved**: its key is one per client per day, so two moved onto one day became one row and a session was lost. Repaired by hand the next day.
