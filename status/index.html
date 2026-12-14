@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.131, 2026-12-03">
+<meta name="mb-version" content="1.0.132, 2026-12-14">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -9925,7 +9925,9 @@ function deskAway() {
 function deskHost(m) {
   deskHostInfo = m || {}; deskHostAt = Date.now();
   screenTick(deskHostInfo);
-  if (deskWaiting && !deskAway()) deskTick();
+  /* The launcher speaks every 5 seconds, also when Windows has slowed the
+     20-second timer to once a minute, so sitting down is heard here first. */
+  if (!deskAway() && (deskWaiting || deskFirstDue())) deskTick();
 }
 
 /* ── where the desk time goes ──
@@ -10010,24 +10012,14 @@ let deskFirst = false; /* the check on the screen is the day's first */
 function deskFirstDue() {
   if (!HOSTED || !scrSpan) return null;
   const d = Day.today(), now = new Date();
-  if (S.get('desk.newday', '') === d || deskSmallHours(now) || scrSpan.d !== d || !deskBack()) { deskSyncFrom = 0; return null; }
+  if (S.get('desk.newday', '') === d || deskSmallHours(now) || scrSpan.d !== d || !deskBack()) return null;
   if (now.getHours() * 60 + now.getMinutes() - scrSpan.a < DESK_SAT) return false;
-  /* Tom, 2026-11-16: "if I log weight on my phone before I go to my PC, then
-     it should not show up anymore as part of the morning check". A PC that
-     slept has not heard the phone yet the moment he sits down, so the first
-     check waits until live sync has caught up (connected, loaded, quiet 3 s),
-     a minute at most. */
-  if (!deskSyncFrom) deskSyncFrom = Date.now();
-  return deskSynced() || Date.now() - deskSyncFrom > 60000;
-}
-let deskSyncFrom = 0, deskSyncSeen = null, deskSyncAt = 0;
-function deskSynced() {
-  let C = null;
-  try { C = window.Cloud || null; } catch (e) { C = null; }
-  const s = C && C.state ? C.state() : null;
-  if (!s || !s.on) return true;
-  if (s.gotAt !== deskSyncSeen) { deskSyncSeen = s.gotAt; deskSyncAt = Date.now(); }
-  return !!(s.conn && s.loaded && Date.now() - deskSyncAt >= 3000);
+  /* Tom, 2026-12-14: "Why isnt status day check ASAP". It waited for live
+     sync to go quiet, up to a minute, so a weight typed on the phone would
+     not be asked again. The check already drops a question the moment it is
+     answered elsewhere (the Rec.on beside checkShown), so the wait bought
+     nothing: it goes up at once and the phone's weight leaves it on arrival. */
+  return true;
 }
 
 function deskTick() {
@@ -10572,10 +10564,13 @@ let checkDoing = '';     /* "what are you doing now", as typed */
    the phone, arriving by live sync) leaves it, unless he has typed into it
    here. Typed boxes keep what is in them (`checkVals`). */
 let checkShown = [];
+let checkBrief = false;   /* the morning check was drawn with a brief */
 Rec.on(() => {
   if (!checkOn) return;
   const now = checkFields().map(f => f.id);
   if (checkShown.some(id => now.indexOf(id) < 0 && checkVals[id] == null)) checkDraw();
+  /* the day's brief landing after the morning check went up */
+  else if (checkMorn.length && !checkBrief && Rec.get('brief', Day.today(), '') && !document.querySelector('#statuscheck .nwdoing:focus')) checkDraw();
 });
 
 /* ── the only way out is through ──
@@ -10597,6 +10592,7 @@ function checkDraw() {
      for the day." The daemon's `brief` row for today, read only: headings,
      points and its action items. Nothing shows on a day with no brief. */
   const br = checkMorn.length ? Rec.get('brief', Day.today(), '') : null;
+  checkBrief = !!br;
   if (br && (br.text || (br.todo && br.todo.length))) {
     win.appendChild(el('div', 'nwlabel', "TODAY'S BRIEF"));
     const bx = el('div', 'nwbrief');
