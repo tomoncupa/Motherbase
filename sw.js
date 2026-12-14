@@ -411,3 +411,38 @@ self.addEventListener('fetch', e => {
   e.waitUntil(track(Promise.all([bg, kept]).then(a => store(req, a[0].copy, a[1].old))).catch(() => {}));
   e.respondWith(kept.then(k => own(k.hit) || bg.then(n => own(n.r))).catch(() => offline()));
 });
+
+/* ── STATUS CHECK, pushed (2026-12-14) ──
+   Tom: "I want push notifs, I want status to ask me what I'm up to just like
+   the PC version". tools/push-send.js, run by GitHub Actions, sends one when
+   the check is due; this shows it, always (iOS takes the permission away
+   from a page that receives a push and shows nothing). One tag, so the phone
+   holds one at a time. A tap opens STATUS on the check: an open STATUS is
+   told, else STATUS is opened at status/?check=1. */
+self.addEventListener('push', e => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {}; } catch (err) { m = {}; }
+  const scope = self.registration.scope;
+  e.waitUntil(self.registration.showNotification(m.title || 'STATUS CHECK', {
+    body: m.body || 'How are you?',
+    tag: m.tag || 'statuscheck',
+    renotify: true,
+    icon: scope + 'status/icon-192.png',
+    badge: scope + 'status/icon-192.png',
+    data: { url: scope + (m.url || 'status/?check=1') },
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || self.registration.scope + 'status/?check=1';
+  const path = new URL(url).pathname;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const open = list.find(c => c.frameType !== 'nested' && new URL(c.url).pathname === path);
+    if (open) {
+      open.postMessage({ mb: 'check' });
+      return open.focus ? open.focus().catch(() => null) : null;
+    }
+    return self.clients.openWindow ? self.clients.openWindow(url) : null;
+  }));
+});

@@ -1,0 +1,33 @@
+# STATUS's check, pushed to a phone. tools/push-send.js says what it does.
+# Needs one secret, FIREBASE_SA: the service account file from Firebase,
+# Project settings, Service accounts, Generate new private key (CLOUD.md).
+name: STATUS push
+on:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Send one to every phone now'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: status-push
+  cancel-in-progress: false
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/push-send.js
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/push-send.js ${{ inputs.test && '--test' || '' }}
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}

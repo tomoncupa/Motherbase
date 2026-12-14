@@ -282,3 +282,40 @@ worth knowing:
 
 Nothing here can lose data. A failed sync moves no boundary, so the same rows
 simply go again next time.
+
+---
+
+## The status check on the iPhone, pushed
+
+Tom, 2026-12-14: "I want push notifs, I want status to ask me what I'm up to
+just like the PC version". An iPhone app added to the Home Screen (iOS 16.4
+or later) can take Web Push with no Apple developer account. The phone half
+is STATUS, Settings, TRACK, Send me a notification; the sender is
+`tools/push-send.js`, run by GitHub Actions every ten minutes
+(`.github/workflows/status-push.yml`). Nothing is a row: both halves live
+beside the rows in the account's own space, so the rules above already cover
+them.
+
+| Where | What |
+|---|---|
+| `u/<uid>/vapid` | the account's push key pair, made by the first phone switched on |
+| `u/<uid>/push/<k>` | one phone: `{sub, tz, at, sent}`, `k` from its push address |
+
+When it sends: the PC check's own settings (`status.desk.min` to `desk.max`
+minutes, between `desk.from` and `desk.to`), counted from the later of the
+last check answered anywhere (`status.check.at`) and the last push; never
+while he is at the PC with its timer on (today's `deskon` touched in the last
+10 minutes). An unanswered push is followed by another a gap later. GitHub's
+schedule can run late, so a push lands up to about 10 to 20 minutes after it
+is due.
+
+**The one thing to set up, once:** Firebase, the gear, Project settings,
+Service accounts, Generate new private key. Then on GitHub, the Motherbase
+repo, Settings, Secrets and variables, Actions, New repository secret, name
+`FIREBASE_SA`, and paste the whole file. Never commit that file: it opens
+every account in the database. Without it the workflow says so and sends
+nothing. Actions, STATUS push, Run workflow with "Send one to every phone
+now" ticked sends a test.
+
+It serves every account with a phone switched on, so a client gets it the
+same way. The logs are public and print counts only.
