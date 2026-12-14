@@ -137,6 +137,7 @@ sw.js              the offline cache. `?nosw=1` turns it off
 shared/            the foundation. Its own brief holds the debt and findings
 desktop/           STATUS.exe, Main Menu.exe and the Setup clients install. README.md
 tools/             build-client.py and helpers. Not build steps
+.github/workflows/ status-push.yml: GitHub runs tools/push-send.js, STATUS's push check (CLOUD.md)
 _template/         the starter app to copy
 <app>/index.html   one app per folder; <app>/CLAUDE.md is that app's brief
 ```

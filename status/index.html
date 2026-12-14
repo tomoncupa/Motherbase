@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.132, 2026-12-14">
+<meta name="mb-version" content="1.0.133, 2026-12-14">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -8451,6 +8451,38 @@ function drawTrackTab(pane) {
   pane.appendChild(el('div', 'note', 'Between 8am and 9pm, when STATUS opens on a phone three hours or ' +
     'more after the last check, the same status check comes up once. It stays until it is answered, ' +
     'as on the desk, and what you answer is an ordinary reading.'));
+  drawPushRow(pane);
+}
+
+/* the push half of the phone check: shown only where it can work */
+function drawPushRow(pane) {
+  if (DESK || (!PUSH_OK && !PUSH_IOS)) return;
+  const NAME = 'Send me a notification';
+  if (!PUSH_OK || (PUSH_IOS && !pushHome())) {
+    pane.appendChild(toggleRow(NAME, 'Add STATUS to your Home Screen first.', false,
+      () => UI.toast('Add STATUS to your Home Screen first.', { bad: true })));
+    return;
+  }
+  let busy = false;
+  const row = toggleRow(NAME, '', !!pushIs, v => {
+    if (busy) return;
+    busy = true;
+    tg.classList.toggle('on', v);
+    say.textContent = v ? 'Turning on…' : 'Turning off…';
+    pushSet(v).then(now => {
+      pushIs = now;
+      if (now) UI.toast('Notifications on for this phone');
+    }, e => {
+      UI.toast(esc(e && e.message || 'That did not work.'), { bad: true });
+    }).then(() => { busy = false; if (row.isConnected) drawSettingsPane('track'); });
+  });
+  const tg = row.querySelector('.tg');
+  const say = document.createElement('small');
+  row.querySelector('.nm').appendChild(say);
+  pane.appendChild(row);
+  pane.appendChild(el('div', 'note', 'The check comes on the same timer and hours as on the PC, never while ' +
+    'you are at the PC. A tap opens it here.'));
+  if (pushIs == null) pushLook().then(v => { pushIs = v; if (v && row.isConnected) drawSettingsPane('track'); });
 }
 
 /* anything not in the library */
@@ -9656,7 +9688,7 @@ Rec.ready(() => {
      Never blocks, never speaks unless it actually brought something back. */
   Mirror.onOpen(APP.id);
   draw();
-  setTimeout(phoneCheck, 600);
+  setTimeout(() => (PUSH_TAP ? pushOpen : phoneCheck)(), 600);
   freshWhenSettled();
   jfStart();
   /* The "no backup in a while" toast went 2026-11-09 (Tom: "remove no backup
@@ -10783,6 +10815,98 @@ function phoneCheck() {
   checkOpen();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(phoneCheck, 400); });
+
+/* ── the status check, pushed to the phone (2026-12-14) ──
+   Tom: "I want push notifs, I want status to ask me what I'm up to just like
+   the PC version". The phone check above waits for him to open STATUS; this
+   one comes to him. tools/push-send.js, run by GitHub Actions every ten
+   minutes, sends a notification when the check is due by the PC's own
+   settings (DESKTOP: every desk.min to desk.max minutes between desk.from and
+   desk.to, from the last check answered anywhere) and not while he is at the
+   PC with its timer on. A tap opens this page on the check (sw.js), and SAVE
+   writes the same rows as ever, so the answers sync like any other.
+
+   Switched on per phone, here, from a tap (iOS asks for the permission only
+   inside one, and only in an app added to the Home Screen). What the sender
+   reads lives beside the rows, never in them, in the account's own space:
+     u/<uid>/vapid      the account's key pair, made once by the first phone
+     u/<uid>/push/<k>   this phone's subscription, k from its address */
+const PUSH_OK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const PUSH_IOS = /iPhone|iPad/.test(navigator.userAgent);
+const pushHome = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+let pushIs = null;   /* null not looked yet, else whether this phone gets them */
+const b64u = b => btoa(String.fromCharCode.apply(null, new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function pushId(endpoint) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+  return b64u(h).slice(0, 22);
+}
+async function pushKeys(me) {
+  const ref = me.db.ref('u/' + me.uid + '/vapid');
+  const have = (await ref.once('value')).val();
+  if (have && have.pub && have.jwk) return have;
+  const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+  const j = await crypto.subtle.exportKey('jwk', kp.privateKey);
+  const mine = { pub: b64u(await crypto.subtle.exportKey('raw', kp.publicKey)),
+    jwk: { kty: 'EC', crv: 'P-256', x: j.x, y: j.y, d: j.d }, at: Date.now() };
+  /* two phones switching on at once keep one pair: the first one in */
+  const r = await ref.transaction(cur => (cur && cur.pub) ? undefined : mine);
+  return r.snapshot.val();
+}
+async function pushLook() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    return !!(reg && await reg.pushManager.getSubscription()) && Notification.permission === 'granted';
+  } catch (e) { return false; }
+}
+const PUSH_SIGN = 'Sign in to live sync first, in Settings, DATA.';
+function pushSet(v) {
+  if (!v) return pushOff();
+  /* first, before anything waits: iOS asks only inside the tap itself */
+  const ask = Notification.requestPermission();
+  return Promise.resolve(ask).then(async perm => {
+    if (perm !== 'granted') throw new Error('Notifications are off for STATUS in the iPhone Settings app.');
+    if (!window.Cloud || !Cloud.db) throw new Error(PUSH_SIGN);
+    let me;
+    try { me = await Cloud.db(); } catch (e) { throw new Error(PUSH_SIGN); }
+    const keys = await pushKeys(me);
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    let was = '';
+    try { was = sub && sub.options && sub.options.applicationServerKey ? b64u(sub.options.applicationServerKey) : ''; } catch (e) { was = ''; }
+    if (sub && was && was !== keys.pub) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(keys.pub) });
+    const j = sub.toJSON();
+    await me.db.ref('u/' + me.uid + '/push/' + await pushId(j.endpoint)).set({
+      sub: { endpoint: j.endpoint, keys: { p256dh: j.keys.p256dh, auth: j.keys.auth } },
+      tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      at: Date.now(),
+    });
+    return true;
+  });
+}
+async function pushOff() {
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = reg && await reg.pushManager.getSubscription();
+  if (!sub) return false;
+  const k = await pushId(sub.endpoint);
+  await sub.unsubscribe();
+  try { const me = await Cloud.db(); await me.db.ref('u/' + me.uid + '/push/' + k).remove(); } catch (e) {}
+  return false;
+}
+/* a tap on the notification: told here, or a fresh open at ?check=1 */
+function pushOpen() {
+  if (DESK || checkOn) return;
+  if (sheetH) closeSheet();
+  checkOpen();
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+  if (e.data && e.data.mb === 'check') pushOpen();
+});
+const PUSH_TAP = /[?&]check=1/.test(location.search);
+if (PUSH_TAP) {
+  try { const u = new URL(location.href); u.searchParams.delete('check'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) {}
+}
 
 function deskAsk() {
   if (checkOn) return;
