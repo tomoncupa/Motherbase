@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.133, 2026-12-14">
+<meta name="mb-version" content="1.0.134, 2026-12-16">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -9954,12 +9954,23 @@ function deskAway() {
   if (Date.now() - deskHostAt > 30000) return false;   /* a quiet launcher is no evidence */
   return deskHostInfo.idle >= DESK_AWAY;
 }
+/* Tom, 2026-12-16: "Disable Status Check during full screen apps". STATUS.exe
+   says `full` when a game, a video or a presentation fills the screen in
+   front, and a due check waits for it to go, the way it waits for him to come
+   back: it goes up the moment the screen is his again. A check he opens
+   himself is never held. A STATUS.exe from before this sends no `full`, and
+   nothing waits. */
+function deskFull() {
+  if (!HOSTED || !deskHostInfo || Date.now() - deskHostAt > 30000) return false;
+  return deskHostInfo.full === 1;
+}
+function deskHeld() { return deskAway() || deskFull(); }
 function deskHost(m) {
   deskHostInfo = m || {}; deskHostAt = Date.now();
   screenTick(deskHostInfo);
   /* The launcher speaks every 5 seconds, also when Windows has slowed the
      20-second timer to once a minute, so sitting down is heard here first. */
-  if (!deskAway() && (deskWaiting || deskFirstDue())) deskTick();
+  if (!deskHeld() && (deskWaiting || deskFirstDue())) deskTick();
 }
 
 /* ── where the desk time goes ──
@@ -10059,7 +10070,7 @@ function deskTick() {
   if (!deskCfg().on) { deskNext = 0; deskWaiting = false; return; }
   const first = deskFirstDue();
   if (first != null) {
-    if (!first || deskAway() || checkOn || deskAsking || deskPanel || sheetH) return;
+    if (!first || deskHeld() || checkOn || deskAsking || deskPanel || sheetH) return;
     deskWaiting = false;
     if (deskGentle()) { deskNow(true); return; }
     deskFirst = true;
@@ -10069,7 +10080,7 @@ function deskTick() {
     return;
   }
   if (deskWaiting) {
-    if (deskAway()) return;
+    if (deskHeld()) return;
     deskWaiting = false;
     if (!(checkOn || deskAsking || deskPanel || sheetH)) deskNow();
     return;
@@ -10087,7 +10098,7 @@ function deskTick() {
      until answered", so one still on the screen is not a jam to recover from,
      it is the thing working. */
   if (checkOn || deskAsking || deskPanel || sheetH) return;
-  if (deskAway()) { deskWaiting = true; return; }
+  if (deskHeld()) { deskWaiting = true; return; }
   deskNow();
 }
 
