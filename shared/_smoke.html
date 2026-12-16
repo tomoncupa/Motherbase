@@ -4552,6 +4552,11 @@ async function run() {
     const sn = P._sleepNights('1999-01-01 23:30 30\n1999-01-02 03:00 210\n1999-01-02 06:30 120\n1999-01-02 14:00 30\n2999-01-01 06:00 400');
     ok('phone: sleep stretches add up per night, one ending after 6pm counts for the next morning, a future night left out',
       sn.length === 1 && sn[0][0] === '1999-01-02' && Math.abs(sn[0][1] - 6.5) < 1e-9);
+    const ss = P._sleepSpans(['1998-12-31 02:00|1998-12-31 05:00|Core',
+      '1999-01-01 22:50|1999-01-02 07:10|In Bed', '1999-01-01 23:00|1999-01-02 03:00|Asleep', '1999-01-02 01:00|1999-01-02 03:30|Core',
+      '1999-01-02 03:30|1999-01-02 04:00|Awake', '1999-01-02 04:00|1999-01-02 07:00|REM'].join('\n'));
+    ok('phone: sleep stretches that overlap count once, In Bed and Awake never, and the cut-off first night is left out',
+      ss.length === 1 && ss[0][0] === '1999-01-02' && Math.abs(ss[0][1] - 7.5) < 1e-9);
     const lone = P._perDay('4321');
     ok('phone: a lone number is today', lone.length === 1 && lone[0][0] === Day.today() && lone[0][1] === 4321);
     /* a push id made the way Firebase makes one, for a known moment */

@@ -39,7 +39,7 @@
 (function (g) {
   'use strict';
   if (g.Phone) return;
-  var VERSION = '0.2.0';
+  var VERSION = '0.3.0';
   var CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
   var KEYLEN = 24;
   var MAXSPAN = 4 * 3600 * 1000;   /* an app "open" for longer is a missed close */
@@ -79,6 +79,32 @@
       by[d] = (by[d] || 0) + mins;
     }
     return Object.keys(by).filter(function (d) { return d <= t; }).sort().map(function (d) { return [d, by[d] / 60]; });
+  }
+
+  /* What the ready-made Shortcut sends (2026-12-16): every stretch Health has,
+     "2026-12-15 23:10|2026-12-16 01:05|Core", one a line. In Bed and Awake are
+     not sleep. A watch and the phone both write the same night, so stretches
+     that overlap are joined, never added twice. The earliest night sent is cut
+     by the window, so it is left out unless it is the only one. */
+  function sleepSpans(v) {
+    var re = /(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2})\|(\d{4})-(\d{2})-(\d{2}) (\d{1,2}):(\d{2})\|([^\n]*)/g;
+    var s = String(v == null ? '' : v), m, by = {}, t = today();
+    while ((m = re.exec(s))) {
+      if (!m[11].trim() || /in ?bed|awake/i.test(m[11])) continue;
+      var a = +new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]), b = +new Date(+m[6], +m[7] - 1, +m[8], +m[9], +m[10]);
+      if (!(b > a) || b - a > 864e5) continue;
+      var d = dayOf(new Date(+m[6], +m[7] - 1, +m[8] + (+m[9] >= 18 ? 1 : 0), 12).getTime());
+      (by[d] = by[d] || []).push([a, b]);
+    }
+    var days = Object.keys(by).sort();
+    if (days.length > 1) days.shift();
+    return days.filter(function (d) { return d <= t; }).map(function (d) {
+      var sum = 0, end = 0;
+      by[d].sort(function (x, y) { return x[0] - y[0]; }).forEach(function (x) {
+        if (x[1] > end) { sum += x[1] - Math.max(x[0], end); end = x[1]; }
+      });
+      return [d, sum / 36e5];
+    });
   }
 
   function reading(field, pairs, dec) {
@@ -138,6 +164,7 @@
     if (k === 'steps') return reading('steps', perDay(v), false);
     if (k === 'sleep') return reading('sleep', perDay(v), true);
     if (k === 'sleepmin') return reading('sleep', sleepNights(v), true);
+    if (k === 'sleepspan') return reading('sleep', sleepSpans(v), true);
     if (k === 'place') return place(v, t);
     if (k === 'app') return app(v, t);
     return 0;
@@ -227,7 +254,7 @@
   function lastLine() {
     var Rec = R(), p = Rec && Rec.get('phone', null, '');
     if (!p || !p.at) return 'Not connected yet. It sends your steps, and more if you want, with no app to install.';
-    var what = { steps: 'steps', sleep: 'sleep', sleepmin: 'sleep', place: 'a place', app: 'an app opening or closing' }[p.k] || 'something';
+    var what = { steps: 'steps', sleep: 'sleep', sleepmin: 'sleep', sleepspan: 'sleep', place: 'a place', app: 'an app opening or closing' }[p.k] || 'something';
     var st = Rec.get('ev', today(), 'steps'), e = st && st.e && st.e.filter(function (x) { return x && x.src === 'phone'; });
     var steps = e && e.length ? ' Today: <b>' + Number(e[e.length - 1].v).toLocaleString('en-US') + '</b> steps.' : '';
     return 'Last heard from your iPhone <b>' + ago(p.at) + '</b>, with ' + what + '.' + steps;
@@ -302,7 +329,7 @@
     code: code,
     /* for the smoke checks: one parcel straight in, no database */
     _take: take,
-    _perDay: perDay, _sleepNights: sleepNights,
+    _perDay: perDay, _sleepNights: sleepNights, _sleepSpans: sleepSpans,
     _pushTime: pushTime,
   };
 

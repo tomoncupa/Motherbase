@@ -200,6 +200,14 @@ on a Mac). In the Shortcuts app, a new Shortcut named Motherbase Phone:
    `sleepmin`. Stretches add up per night; one ending at 6pm or later is the
    next morning's. Not watched on the iPhone.
 
+**Or the ready-made one** (2026-12-16): `shared/Motherbase Phone.shortcut`,
+opened on the iPhone, asks for the code once and holds steps and sleep (`k` =
+`sleepspan`, lines `start|end|stage`). `tools/make-shortcut.py` builds it; an
+iPhone needs it signed, so it went through HubSign (hubsign.routinehub.services,
+form fields `shortcutName` and `shortcut`, the file as XML) with Tom's yes, and the signed copy was
+unpacked and matched ours action for action. Never put a code in the file.
+Not watched on the iPhone, so YOUR IPHONE does not offer it yet (`SHORTCUT`).
+
 Then **Automation**, +, **Charger**, Is Connected, this Shortcut, **Run
 Immediately**, Notify When Run off. Every time the phone goes on charge, the
 week's steps come in.
