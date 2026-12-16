@@ -249,6 +249,42 @@ page errors. `_review.html` 142 of 142 in headless Chromium at 1280.
   2026-10-22; `train/CLAUDE.md`, The next-weight rule). Change `bands()` and
   `TRAIN.topBand` together.
 
+## Long and short days (1.0.8, 2026-12-16)
+
+Tom: *"I want forge to able to handle "alternate" days like long and
+short"*, with a sketch of four columns, a tall box over a shorter one of the
+same width. Read as: every day can have a second, shorter version for a day
+the client has less time, and the client picks one on the day. Not asked
+first; built on that reading.
+
+- **Off until asked.** `+ SHORT DAYS` under `+ DAY`, a day's menu or the
+  program's menu (Add Short Days) sets `fprog.alt = {a: 'Long', b: 'Short'}`.
+  Name The Two Versions… renames the pair (Gym and Home, say). Remove Short
+  Days deletes every short exercise, with UNDO.
+- **The same day, two lanes.** A short exercise is an `fex` row with
+  `alt: 1` and the same `day`. In the code a lane is the day key, or the day
+  key plus `SH` (`~s`) for the short one (`laneDay`, `laneAlt`), so add,
+  drag, Move To and `place()` move a plate between the versions like any
+  two days. Weeks, slots and fills work unchanged.
+- **The board is two rows**, as he drew it: a CSS grid, long lanes on row 1
+  stretched to the tallest, each short lane under its long one, all short
+  lanes starting on one line. An empty short lane offers COPY LONG DAY
+  (every exercise copied, to take out what the short day drops).
+- **The strip counts the long days**, with SHORT DAYS n SETS beside it:
+  a short day replaces its long one, so adding them counts one session twice.
+- **What goes out:** each day becomes two routines, `Upper A · Long` and
+  `Upper A · Short` (in `name` and `day`, so TRAIN's multi-week routine
+  names carry it), long first. A short version with nothing in it is not
+  sent. WEEKS and PRINT show both.
+
+Watched 2026-12-16, headless Chromium at 1920x1080, real clicks: + SHORT
+DAYS drew six lanes in two rows, COPY LONG DAY copied four, Remove took one
+out, drag long to long and long to short, Move To Day 3 · Short, WEEKS and
+PRINT listed both versions, Duplicate kept the short exercises, Remove Short
+Days and UNDO, renamed to Gym and Home and the `cprog f-` row read
+`W1 · Day 1 · Gym`, `W1 · Day 1 · Home`. No page errors. `_review.html` 238
+of 238 at 1280. **Not watched:** TRAIN opening a file with both versions.
+
 ## Open
 
 - The reverse shelf (`coach/CLAUDE.md`, client files item 2) will carry the
