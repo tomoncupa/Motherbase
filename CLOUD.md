@@ -200,6 +200,14 @@ on a Mac). In the Shortcuts app, a new Shortcut named Motherbase Phone:
    `sleepmin`. Stretches add up per night; one ending at 6pm or later is the
    next morning's. Not watched on the iPhone.
 
+**Or the ready-made one** (2026-12-16): `shared/Motherbase Phone.shortcut`,
+opened on the iPhone, asks for the code once and holds steps and sleep (`k` =
+`sleepspan`, lines `start|end|stage`). `tools/make-shortcut.py` builds it; an
+iPhone needs it signed, so it went through HubSign (hubsign.routinehub.services,
+form fields `shortcutName` and `shortcut`, the file as XML) with Tom's yes, and the signed copy was
+unpacked and matched ours action for action. Never put a code in the file.
+Not watched on the iPhone, so YOUR IPHONE does not offer it yet (`SHORTCUT`).
+
 Then **Automation**, +, **Charger**, Is Connected, this Shortcut, **Run
 Immediately**, Notify When Run off. Every time the phone goes on charge, the
 week's steps come in.
@@ -282,3 +290,40 @@ worth knowing:
 
 Nothing here can lose data. A failed sync moves no boundary, so the same rows
 simply go again next time.
+
+---
+
+## The status check on the iPhone, pushed
+
+Tom, 2026-12-14: "I want push notifs, I want status to ask me what I'm up to
+just like the PC version". An iPhone app added to the Home Screen (iOS 16.4
+or later) can take Web Push with no Apple developer account. The phone half
+is STATUS, Settings, TRACK, Send me a notification; the sender is
+`tools/push-send.js`, run by GitHub Actions every ten minutes
+(`.github/workflows/status-push.yml`). Nothing is a row: both halves live
+beside the rows in the account's own space, so the rules above already cover
+them.
+
+| Where | What |
+|---|---|
+| `u/<uid>/vapid` | the account's push key pair, made by the first phone switched on |
+| `u/<uid>/push/<k>` | one phone: `{sub, tz, at, sent}`, `k` from its push address |
+
+When it sends: the PC check's own settings (`status.desk.min` to `desk.max`
+minutes, between `desk.from` and `desk.to`), counted from the later of the
+last check answered anywhere (`status.check.at`) and the last push; never
+while he is at the PC with its timer on (today's `deskon` touched in the last
+10 minutes). An unanswered push is followed by another a gap later. GitHub's
+schedule can run late, so a push lands up to about 10 to 20 minutes after it
+is due.
+
+**The one thing to set up, once:** Firebase, the gear, Project settings,
+Service accounts, Generate new private key. Then on GitHub, the Motherbase
+repo, Settings, Secrets and variables, Actions, New repository secret, name
+`FIREBASE_SA`, and paste the whole file. Never commit that file: it opens
+every account in the database. Without it the workflow says so and sends
+nothing. Actions, STATUS push, Run workflow with "Send one to every phone
+now" ticked sends a test.
+
+It serves every account with a phone switched on, so a client gets it the
+same way. The logs are public and print counts only.

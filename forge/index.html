@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.7, 2026-11-17">
+<meta name="mb-version" content="1.0.8, 2026-12-16">
 <title>FORGE</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -152,6 +152,15 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
 .addday{flex:0 0 calc(var(--s-10) * 1.5);min-height:calc(var(--tap) * 2);border:1px dashed var(--border-strong);border-radius:var(--radius-lg);
   background:none;color:var(--text-muted);cursor:pointer;font-family:var(--font-display);letter-spacing:var(--track-cap)}
 .addday:hover{color:var(--text-1);border-color:var(--accent)}
+/* short days: a row of long versions over a row of short ones */
+#lanes.alt{display:grid;grid-template-rows:auto auto;grid-auto-columns:calc(var(--s-10) * 2.35);align-items:stretch;align-content:start}
+#lanes.alt .lane{max-height:none}
+#lanes.alt .lane .plates{overflow:visible;flex:1}
+#lanes.alt .addday{align-self:start}
+.lhead .ver{font-family:var(--font-display);font-size:var(--f-1);letter-spacing:var(--track-cap);color:var(--text-2);white-space:nowrap}
+.adds{flex:0 0 calc(var(--s-10) * 1.5);display:flex;flex-direction:column;gap:var(--s-3)}
+.adds .addday{flex:0 0 auto}
+.copylong{width:100%}
 .blank{max-width:calc(var(--s-10) * 4);margin:var(--s-8) auto;padding:var(--s-6);text-align:center;display:flex;flex-direction:column;gap:var(--s-4);align-items:center}
 .blank b{font-family:var(--font-display);font-size:var(--f-5);letter-spacing:var(--track-cap)}
 
@@ -338,13 +347,27 @@ const byOrd = (a, b) => (a.v.ord || 0) - (b.v.ord || 0) || (a.key < b.key ? -1 :
 function daysOf(pid) {
   return Rec.all('fday').filter(r => r.key.indexOf(pid + '|') === 0).map(r => ({ key: r.key, v: r.payload || {} })).sort(byOrd);
 }
-/* every exercise of a program, by the day it is in */
+/* ── long and short days (1.0.8, 2026-12-16) ──
+   Tom: "I want forge to be able to handle alternate days like long and
+   short", with a sketch of each day's column holding a tall box over a
+   short one. So every day can have a second, shorter version, for a day
+   the client has less time. It is the same day (one `fday`, one name),
+   and its exercises are `fex` rows with `alt: 1`. The program says it has
+   them with `fprog.alt = {a, b}`, the two versions' names, Long and Short
+   until renamed. A lane is named by its day key, and the short one by the
+   day key plus SH, so moving a plate between the two is an ordinary place(). */
+const SH = '~s';
+const laneDay = id => String(id || '').replace(/~s$/, '');
+const laneAlt = id => /~s$/.test(String(id || ''));
+const altOf = pid => { const p = progs()[pid], a = p && p.alt; return a ? { a: a.a || 'Long', b: a.b || 'Short' } : null; };
+const laneName = (pid, id, name) => { const a = altOf(pid); return (name || 'Day') + (a ? ' · ' + (laneAlt(id) ? a.b : a.a) : ''); };
+/* every exercise of a program, by the lane it is in */
 function exByDay(pid) {
   const out = {};
   Rec.all('fex').forEach(r => {
     if (r.key.indexOf(pid + '|') !== 0) return;
-    const v = r.payload || {};
-    (out[v.day] || (out[v.day] = [])).push({ key: r.key, v: v });
+    const v = r.payload || {}, k = v.day + (v.alt ? SH : '');
+    (out[k] || (out[k] = [])).push({ key: r.key, v: v });
   });
   Object.keys(out).forEach(d => out[d].sort(byOrd));
   return out;
@@ -709,11 +732,16 @@ function publishAll() {
 function flatten(pid) {
   const p = progs()[pid];
   if (!p) return null;
-  const weeks = Math.max(1, p.weeks | 0), days = daysOf(pid), EX = exByDay(pid), out = [];
+  const weeks = Math.max(1, p.weeks | 0), days = daysOf(pid), EX = exByDay(pid), out = [], alt = altOf(pid);
+  /* with short days, each day goes out as two routines side by side,
+     "Upper A · Long" and "Upper A · Short", and the client picks one on the
+     day. A short version with nothing in it is not sent. */
+  const lanesOf = d => alt ? [d.key, d.key + SH].filter(id => !laneAlt(id) || (EX[id] || []).length) : [d.key];
   for (let w = 1; w <= weeks; w++) {
-    days.forEach(d => {
-      out.push({ name: weeks > 1 ? 'W' + w + ' · ' + (d.v.name || 'Day') : (d.v.name || 'Day'), day: d.v.name || 'Day', wk: w,
-        ex: (EX[d.key] || []).filter(e => e.v.name || e.v.slot).map(e => {
+    days.forEach(d => lanesOf(d).forEach(id => {
+      const dn = laneName(pid, id, d.v.name);
+      out.push({ name: weeks > 1 ? 'W' + w + ' · ' + dn : dn, day: dn, wk: w,
+        ex: (EX[id] || []).filter(e => e.v.name || e.v.slot).map(e => {
           const x = e.v, kg = val(x, 'kg', w), r = val(x, 'r', w), n = val(x, 'n', w), rir = val(x, 'rir', w);
           /* set one's load only: its reps are what the client did last time,
              because the range is a target and never a number to hit */
@@ -730,7 +758,7 @@ function flatten(pid) {
           if (x.note) o.note = x.note;
           return o;
         }) });
-    });
+    }));
   }
   return { name: p.name || 'Program', weeks: weeks, days: out };
 }
@@ -781,7 +809,7 @@ function addEx(dayKey, name, cat, at) {
   const pid = dayKey.split('|')[0];
   const EX = exByDay(pid)[dayKey] || [];
   const key = pid + '|' + newId();
-  Rec.set('fex', null, key, { day: dayKey, name: name, cat: cat || 'Other', ord: EX.length, n: null, r: null, kg: null, rir: null, rest: null });
+  Rec.set('fex', null, key, Object.assign({ day: laneDay(dayKey), name: name, cat: cat || 'Other', ord: EX.length, n: null, r: null, kg: null, rir: null, rest: null }, laneAlt(dayKey) ? { alt: 1 } : {}));
   if (at != null) place(key, dayKey, at);
   act = dayKey;
   touch(pid);
@@ -791,8 +819,8 @@ function addSlot(dayKey, kind, v, at) {
   const pid = dayKey.split('|')[0];
   const EX = exByDay(pid)[dayKey] || [];
   const key = pid + '|' + newId();
-  Rec.set('fex', null, key, { day: dayKey, name: '', slot: kind, pat: kind === 'pat' ? v : null, mus: kind === 'mus' ? v : null,
-    cat: kind === 'mus' ? v : 'Other', ord: EX.length, n: null, r: null, kg: null, rir: null, rest: null });
+  Rec.set('fex', null, key, Object.assign({ day: laneDay(dayKey), name: '', slot: kind, pat: kind === 'pat' ? v : null, mus: kind === 'mus' ? v : null,
+    cat: kind === 'mus' ? v : 'Other', ord: EX.length, n: null, r: null, kg: null, rir: null, rest: null }, laneAlt(dayKey) ? { alt: 1 } : {}));
   if (at != null) place(key, dayKey, at);
   act = dayKey;
   touch(pid);
@@ -809,7 +837,8 @@ function place(key, dayKey, at) {
     if (!x) return;
     const ch = {};
     if ((x.ord | 0) !== i) ch.ord = i;
-    if (k === key && x.day !== dayKey) ch.day = dayKey;
+    if (k === key && x.day !== laneDay(dayKey)) ch.day = laneDay(dayKey);
+    if (k === key && !!x.alt !== laneAlt(dayKey)) ch.alt = laneAlt(dayKey) ? 1 : undefined;
     if (Object.keys(ch).length) Rec.patch('fex', null, k, ch);
   });
   touch(pid);
@@ -857,11 +886,12 @@ function duplicateProgram(pid, to) {
   delete np.cid; if (t) np.cid = t;
   Rec.set('fprog', null, id, np);
   daysOf(pid).forEach(d => { const k = id + '|' + newId(); dmap[d.key] = k; Rec.set('fday', null, k, d.v); });
-  const EX = exByDay(pid);
-  Object.keys(EX).forEach(dk => EX[dk].forEach(e => {
-    if (!dmap[dk]) return;
-    Rec.set('fex', null, id + '|' + newId(), Object.assign({}, e.v, { day: dmap[dk] }));
-  }));
+  /* every exercise, the short versions' too, by the day it is in */
+  Rec.all('fex').forEach(r => {
+    const v = r.payload || {};
+    if (r.key.indexOf(pid + '|') !== 0 || !dmap[v.day]) return;
+    Rec.set('fex', null, id + '|' + newId(), Object.assign({}, v, { day: dmap[v.day] }));
+  });
   showTab(t, id); touch(id); draw();
   UI.toast(same ? 'Copied as <b>' + esc(name) + '</b>' : '<b>' + esc(name) + '</b> copied to ' + esc(tabName(t)));
 }
@@ -891,14 +921,15 @@ function duplicateDay(pid, dayKey) {
   const d = Rec.get('fday', null, dayKey); if (!d) return;
   const days = daysOf(pid).map(x => x.key), k = pid + '|' + newId();
   Rec.set('fday', null, k, Object.assign({}, d, { name: (d.name || 'Day') + ' copy' }));
-  (exByDay(pid)[dayKey] || []).forEach(e => Rec.set('fex', null, pid + '|' + newId(), Object.assign({}, e.v, { day: k })));
+  const EX = exByDay(pid);
+  (EX[dayKey] || []).concat(EX[dayKey + SH] || []).forEach(e => Rec.set('fex', null, pid + '|' + newId(), Object.assign({}, e.v, { day: k })));
   days.splice(days.indexOf(dayKey) + 1, 0, k);
   days.forEach((x, n) => { const v = Rec.get('fday', null, x); if (v && (v.ord | 0) !== n) Rec.patch('fday', null, x, { ord: n }); });
   touch(pid); draw();
 }
 function removeDay(pid, dayKey) {
   const d = Rec.get('fday', null, dayKey); if (!d) return;
-  const exs = (exByDay(pid)[dayKey] || []).map(e => [e.key, e.v]);
+  const EX = exByDay(pid), exs = (EX[dayKey] || []).concat(EX[dayKey + SH] || []).map(e => [e.key, e.v]);
   exs.forEach(([k]) => Rec.del('fex', null, k));
   Rec.del('fday', null, dayKey);
   touch(pid); draw();
@@ -911,6 +942,54 @@ function removeEx(key) {
   const pid = key.split('|')[0];
   Rec.del('fex', null, key); touch(pid); draw();
   UI.undo('<b>' + esc(x.name) + '</b> removed', () => { Rec.set('fex', null, key, x); touch(pid); draw(); });
+}
+/* Short days on: every day gets an empty short version under it. Off: the
+   short versions' exercises go, with UNDO. Renaming the two versions is
+   one dialog, since "Long" and "Short" may be "Gym" and "Home" to him. */
+function shortOn(pid) {
+  if (altOf(pid)) return;
+  Rec.patch('fprog', null, pid, { alt: { a: 'Long', b: 'Short' } });
+  touch(pid); draw();
+}
+function shortOff(pid) {
+  const p = progs()[pid]; if (!p || !p.alt) return;
+  const was = p.alt, gone = [];
+  Rec.all('fex').forEach(r => { if (r.key.indexOf(pid + '|') === 0 && r.payload && r.payload.alt) gone.push([r.key, r.payload]); });
+  gone.forEach(([k]) => Rec.del('fex', null, k));
+  Rec.patch('fprog', null, pid, { alt: undefined });
+  if (laneAlt(act)) act = laneDay(act);
+  touch(pid); draw();
+  UI.undo(was.b + ' days removed', () => { Rec.patch('fprog', null, pid, { alt: was }); gone.forEach(([k, v]) => Rec.set('fex', null, k, v)); touch(pid); draw(); });
+}
+function nameVersions(pid) {
+  const a = altOf(pid); if (!a) return;
+  let ia, ib;
+  UI.dialog({
+    title: 'NAME THE TWO VERSIONS', width: 420,
+    body: b => {
+      const f = document.createElement('div'); f.className = 'form';
+      ia = UI.field('text', { value: a.a, placeholder: 'Long' });
+      ib = UI.field('text', { value: a.b, placeholder: 'Short' });
+      [['TOP ROW', ia], ['BOTTOM ROW', ib]].forEach(([l, i]) => {
+        const lb = document.createElement('label'); lb.textContent = l; f.appendChild(lb); f.appendChild(i);
+      });
+      b.appendChild(f);
+      UI.focusSoon(ia);
+    },
+    enter: h => { h.box.querySelector('.mb-sheet-foot .go').click(); },
+    actions: [{ label: 'CANCEL' }, { label: 'SAVE', kind: 'go', fn: () => {
+      Rec.patch('fprog', null, pid, { alt: { a: ia.value.trim() || 'Long', b: ib.value.trim() || 'Short' } });
+      touch(pid); draw();
+    } }],
+  });
+}
+/* The short version started from the long one: every exercise copied in,
+   for him to take out what a short day drops. */
+function copyLong(pid, dayKey) {
+  const EX = exByDay(pid), long = EX[dayKey] || [], had = (EX[dayKey + SH] || []).length;
+  long.forEach((e, i) => Rec.set('fex', null, pid + '|' + newId(), Object.assign({}, e.v, { alt: 1, ord: had + i })));
+  act = dayKey + SH;
+  touch(pid); draw();
 }
 /* A week's own changes wiped, so it inherits again. */
 function clearWeek(pid, w, onlyKey) {
@@ -1125,10 +1204,11 @@ function printIt(pid) {
   let h = '<h1>' + esc(p.name || 'Program') + '</h1><div class="by">' + esc(Rec.setting('coach', 'me') || '') + (weeks > 1 ? ' · ' + weeks + ' weeks' : '') + '</div>';
   for (let w = 1; w <= weeks; w++) {
     h += '<section class="wk">' + (weeks > 1 ? '<h2>Week ' + w + '</h2>' : '');
-    days.forEach(d => {
-      const list = (EX[d.key] || []).filter(e => e.v.name || e.v.slot);
+    const alt = altOf(pid);
+    [].concat(...days.map(d => alt ? [[d, d.key], [d, d.key + SH]] : [[d, d.key]])).forEach(([d, id]) => {
+      const list = (EX[id] || []).filter(e => e.v.name || e.v.slot);
       if (!list.length) return;
-      h += '<h3>' + esc(d.v.name || 'Day') + '</h3><table><tr><th>EXERCISE</th><th>SETS</th><th>REPS</th><th>LOAD</th><th>RIR</th><th>REST</th></tr>';
+      h += '<h3>' + esc(laneName(pid, id, d.v.name)) + '</h3><table><tr><th>EXERCISE</th><th>SETS</th><th>REPS</th><th>LOAD</th><th>RIR</th><th>REST</th></tr>';
       list.forEach(e => {
         const x = e.v, kg = val(x, 'kg', w);
         h += '<tr><td>' + esc(plateName(x)) + (x.note ? '<div class="cue">' + esc(x.note) + '</div>' : '') + '</td>' +
@@ -1234,12 +1314,14 @@ function drawSide() {
       { label: 'Send…', fn: () => send(key) },
     ]).concat([
       { label: 'Print', fn: () => printIt(key) },
+      p.alt ? { label: 'Name The Two Versions…', fn: () => nameVersions(key) } : { label: 'Add Short Days', fn: () => { cur = key; shortOn(key); } },
       { label: 'Duplicate', fn: () => duplicateProgram(key) },
       { label: 'Copy To…', fn: () => pickTab('COPY TO', 'A copy goes in their tab. This one stays here.', [tab], t => duplicateProgram(key, t)) },
       { label: 'Move To…', fn: () => pickTab('MOVE TO', '', [tab], t => moveProgram(key, t)) },
       '-',
+      p.alt ? { label: 'Remove ' + (altOf(key).b) + ' Days', kind: 'bad', fn: () => shortOff(key) } : null,
       { label: 'Delete Program', kind: 'bad', fn: () => deleteProgram(key) },
-    ])));
+    ].filter(Boolean))));
     pl.appendChild(r);
   });
   /* COACH's own library, made before FORGE existed. Brought in on a press
@@ -1483,8 +1565,11 @@ function blank(board) {
 }
 function drawSum(board, EX) {
   const s = document.createElement('div'); s.id = 'sum';
-  const byP = {}, byM = {}; let tot = 0, nex = 0;
-  Object.keys(EX).forEach(d => EX[d].forEach(e => {
+  const byP = {}, byM = {}; let tot = 0, nex = 0, stot = 0;
+  /* the week is counted on the long days; a short day replaces its long
+     one, so adding them would count one session twice */
+  Object.keys(EX).forEach(d => { if (laneAlt(d)) EX[d].forEach(e => { stot += val(e.v, 'n', wk) || 0; }); });
+  Object.keys(EX).filter(d => !laneAlt(d)).forEach(d => EX[d].forEach(e => {
     nex++;
     const n = val(e.v, 'n', wk);
     if (n == null) return;
@@ -1501,7 +1586,8 @@ function drawSum(board, EX) {
      main muscle, the way TRAIN's DIRECT SETS view does. */
   const chip = (label, n, col) => '<span class="it" style="--c:' + col + '"><span class="dot"></span>' + esc(label.toUpperCase()) + '&nbsp;<b>' + n + '</b></span>';
   const order = patterns().map(p => p.id).concat(['']);
-  s.innerHTML = '<div class="row"><span class="h">WEEK ' + wk + '</span><span class="it"><b>' + tot + '</b>&nbsp;SETS</span><span class="it"><b>' + nex + '</b>&nbsp;SLOTS</span></div>' +
+  s.innerHTML = '<div class="row"><span class="h">WEEK ' + wk + '</span><span class="it"><b>' + tot + '</b>&nbsp;SETS</span><span class="it"><b>' + nex + '</b>&nbsp;SLOTS</span>' +
+    (altOf(cur) ? '<span class="it">' + esc(altOf(cur).b.toUpperCase()) + ' DAYS&nbsp;<b>' + stot + '</b>&nbsp;SETS</span>' : '') + '</div>' +
     '<div class="row"><span class="h">PATTERNS</span>' + (order.filter(p => byP[p]).map(p => chip(p ? patName(p) : 'No pattern', byP[p], catColor(p ? patName(p) : 'x'))).join('') || '<span>—</span>') + '</div>' +
     '<div class="row"><span class="h">MUSCLES</span>' + (Object.keys(byM).sort((a, b) => byM[b] - byM[a]).map(m => chip(m, byM[m], catColor(m))).join('') || '<span>—</span>') + '</div>';
   board.appendChild(s);
@@ -1544,7 +1630,9 @@ function plate(e, dayKey, pid) {
   const more = document.createElement('button'); more.type = 'button'; more.className = 'ico mb-press mb-tap';
   more.innerHTML = ico('more'); more.setAttribute('aria-label', 'Options for ' + x.name);
   const menu = ev => {
-    const days = daysOf(pid).filter(d => d.key !== dayKey);
+    const alt = altOf(pid);
+    const days = [].concat(...daysOf(pid).map(d => (alt ? [d.key, d.key + SH] : [d.key]).map(id => ({ key: id, v: { name: laneName(pid, id, d.v.name) } }))))
+      .filter(d => d.key !== dayKey);
     const list = (exByDay(pid)[dayKey] || []).map(z => z.key), at = list.indexOf(key);
     UI.menu(ev.clientX, ev.clientY, [
       x.slot ? { label: 'Fill With An Exercise…', fn: () => fillOne(key) } : { label: 'Pattern & Muscles…', fn: () => tagDialog(x.name, x.cat) },
@@ -1641,9 +1729,11 @@ function noteDialog(key) {
     actions: [{ label: 'CANCEL' }, { label: 'SAVE', kind: 'go', fn: () => { setField(key, 'note', 1, i.value.trim()); draw(); } }],
   });
 }
-function lane(d, i, pid, EX, days) {
-  const el = document.createElement('section'); el.className = 'lane card mb-card' + (d.key === act ? ' act' : ''); el.dataset.day = d.key;
-  const list = EX[d.key] || [];
+function lane(d, i, pid, EX, days, id) {
+  id = id || d.key;
+  const alt = altOf(pid), short = laneAlt(id);
+  const el = document.createElement('section'); el.className = 'lane card mb-card' + (id === act ? ' act' : '') + (short ? ' short' : ''); el.dataset.day = id;
+  const list = EX[id] || [];
   const hd = document.createElement('div'); hd.className = 'lhead'; hd.draggable = true;
   hd.addEventListener('dragstart', ev => { if (ev.target.tagName === 'INPUT') { ev.preventDefault(); return; } drag = { kind: 'day', key: d.key }; ev.dataTransfer.setData('text/plain', d.v.name || 'Day'); ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setDragImage(el, 30, 20); } catch (er) {} });
   /* The name is text until it is clicked, and a box while it is typed in:
@@ -1668,15 +1758,20 @@ function lane(d, i, pid, EX, days) {
   nm.onkeydown = ev => { if (ev.key === 'Enter') rename(); };
   hd.appendChild(nm);
   const sets = list.reduce((a, e) => a + (val(e.v, 'n', wk) || 0), 0);
+  /* which version this is, beside the count, so the two rows read without a legend */
+  if (alt) { const v = document.createElement('span'); v.className = 'ver'; v.textContent = (short ? alt.b : alt.a).toUpperCase(); hd.appendChild(v); }
   const c = document.createElement('span'); c.className = 'cnt'; c.textContent = sets ? sets + ' sets' : ''; hd.appendChild(c);
   const more = document.createElement('button'); more.type = 'button'; more.className = 'ico mb-press mb-tap';
   more.innerHTML = ico('more'); more.setAttribute('aria-label', 'Options for ' + (d.v.name || 'day'));
   const menu = ev => UI.menu(ev.clientX, ev.clientY, [
     { label: 'Rename', fn: rename },
+    short ? { label: 'Copy From ' + alt.a, fn: () => copyLong(pid, d.key) } : null,
     { label: 'Duplicate Day', fn: () => duplicateDay(pid, d.key) },
     i > 0 ? { label: 'Move Left', fn: () => moveDay(pid, d.key, -1) } : null,
     i < days.length - 1 ? { label: 'Move Right', fn: () => moveDay(pid, d.key, 1) } : null,
+    alt ? { label: 'Name The Two Versions…', fn: () => nameVersions(pid) } : { label: 'Add Short Days', fn: () => shortOn(pid) },
     '-',
+    alt ? { label: 'Remove ' + alt.b + ' Days', kind: 'bad', fn: () => shortOff(pid) } : null,
     { label: 'Remove Day', kind: 'bad', fn: () => removeDay(pid, d.key) },
   ].filter(Boolean));
   more.onclick = menu;
@@ -1684,37 +1779,57 @@ function lane(d, i, pid, EX, days) {
   hd.appendChild(more);
   el.appendChild(hd);
   const box = document.createElement('div'); box.className = 'plates';
-  list.forEach(e => box.appendChild(plate(e, d.key, pid)));
+  list.forEach(e => box.appendChild(plate(e, id, pid)));
   el.appendChild(box);
+  /* an empty short version, one step from the long one */
+  if (short && !list.length && (EX[d.key] || []).length) {
+    const cp = document.createElement('button'); cp.type = 'button'; cp.className = 'mb-btn mb-press mb-tap copylong';
+    cp.textContent = 'COPY ' + alt.a.toUpperCase() + ' DAY';
+    cp.title = 'Copies every exercise from the ' + alt.a.toLowerCase() + ' version, for you to take out what this one drops';
+    cp.onclick = () => copyLong(pid, d.key);
+    box.appendChild(cp);
+  }
   /* typing a name straight into a day, for when the bin is the long way round */
   const ad = document.createElement('div'); ad.className = 'ladd';
-  const inp = UI.field('text', { placeholder: '+ exercise' }); inp.setAttribute('list', 'fxnames'); inp.setAttribute('aria-label', 'Add an exercise to ' + (d.v.name || 'this day'));
+  const inp = UI.field('text', { placeholder: '+ exercise' }); inp.setAttribute('list', 'fxnames'); inp.setAttribute('aria-label', 'Add an exercise to ' + laneName(pid, id, d.v.name));
   inp.onkeydown = ev => {
     if (ev.key !== 'Enter') return;
     const t = inp.value.trim(); if (!t) return;
     const v = vocab()[t.toLowerCase()];
-    addEx(d.key, v ? v.name : t, v ? v.cat : 'Other');
-    inp.value = ''; act = d.key; drawNow(true);
-    const again = document.querySelector('.lane[data-day="' + CSS.escape(d.key) + '"] .ladd input'); if (again) again.focus();
+    addEx(id, v ? v.name : t, v ? v.cat : 'Other');
+    inp.value = ''; act = id; drawNow(true);
+    const again = document.querySelector('.lane[data-day="' + CSS.escape(id) + '"] .ladd input'); if (again) again.focus();
   };
   ad.appendChild(inp);
   el.appendChild(ad);
   el.addEventListener('pointerdown', () => {
-    if (act === d.key) return;
-    act = d.key;
+    if (act === id) return;
+    act = id;
     document.querySelectorAll('.lane.act').forEach(n => n.classList.remove('act'));
     el.classList.add('act');
   });
-  wireLane(el, d.key, pid, i);
+  wireLane(el, id, pid, i);
   return el;
 }
 function drawBoard(board) {
   const p = progs()[cur];
   const days = daysOf(cur), EX = exByDay(cur);
-  if (!act || !days.some(d => d.key === act)) act = days[0] ? days[0].key : '';
+  const alt = altOf(cur);
+  if (!act || !days.some(d => d.key === laneDay(act)) || (laneAlt(act) && !alt)) act = days[0] ? days[0].key : '';
   drawSum(board, EX);
   const L = document.createElement('div'); L.id = 'lanes';
-  days.forEach((d, i) => L.appendChild(lane(d, i, cur, EX, days)));
+  /* with short days the board is two rows, as Tom drew it: the long
+     versions along the top, each short one under its long one, the same
+     width, and every short one starting on the same line */
+  if (alt) L.className = 'alt';
+  days.forEach((d, i) => {
+    if (!alt) { L.appendChild(lane(d, i, cur, EX, days)); return; }
+    [d.key, d.key + SH].forEach((id, r) => {
+      const ln = lane(d, i, cur, EX, days, id);
+      ln.style.gridColumn = String(i + 1); ln.style.gridRow = String(r + 1);
+      L.appendChild(ln);
+    });
+  });
   const add = document.createElement('button'); add.type = 'button'; add.className = 'addday mb-press'; add.textContent = '+ DAY';
   add.onclick = () => {
     const k = cur + '|' + newId();
@@ -1722,7 +1837,17 @@ function drawBoard(board) {
     act = k; touch(cur); draw();
     const n = document.querySelector('.lane[data-day="' + CSS.escape(k) + '"] .dname'); if (n) n.click();
   };
-  L.appendChild(add);
+  if (alt) { add.style.gridColumn = String(days.length + 1); add.style.gridRow = '1'; L.appendChild(add); }
+  else {
+    /* the first way in to short days; the day menu has the same */
+    const col = document.createElement('div'); col.className = 'adds';
+    col.appendChild(add);
+    const sh = document.createElement('button'); sh.type = 'button'; sh.className = 'addday mb-press'; sh.textContent = '+ SHORT DAYS';
+    sh.title = 'Gives every day a short version under it, sent as its own routine for a day with less time';
+    sh.onclick = () => shortOn(cur);
+    col.appendChild(sh);
+    L.appendChild(col);
+  }
   board.appendChild(L);
   const dl = document.createElement('datalist'); dl.id = 'fxnames';
   Object.values(vocab()).sort((a, b) => a.name.localeCompare(b.name)).forEach(v => { const o = document.createElement('option'); o.value = v.name; dl.appendChild(o); });
@@ -1733,10 +1858,11 @@ function drawGrid(board) {
   const p = progs()[cur], weeks = Math.max(1, p.weeks | 0), days = daysOf(cur), EX = exByDay(cur);
   const G = document.createElement('div'); G.id = 'grid';
   if (!days.length) { const e = document.createElement('p'); e.className = 'empty'; e.textContent = 'No days yet.'; G.appendChild(e); }
-  days.forEach(d => {
+  const alt = altOf(cur);
+  [].concat(...days.map(d => alt ? [[d, d.key], [d, d.key + SH]] : [[d, d.key]])).forEach(([d, id]) => {
     const card = document.createElement('div'); card.className = 'card mb-card';
-    const h = document.createElement('h2'); h.textContent = String(d.v.name || 'Day').toUpperCase(); card.appendChild(h);
-    const list = EX[d.key] || [];
+    const h = document.createElement('h2'); h.textContent = laneName(cur, id, d.v.name).toUpperCase(); card.appendChild(h);
+    const list = EX[id] || [];
     if (!list.length) { const e = document.createElement('p'); e.className = 'empty'; e.textContent = 'Nothing in this day yet.'; card.appendChild(e); G.appendChild(card); return; }
     const wrap = document.createElement('div'); wrap.style.overflowX = 'auto';
     const t = document.createElement('table'); t.className = 'wt';

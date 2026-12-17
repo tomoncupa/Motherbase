@@ -591,6 +591,33 @@ class App : Form
         return r.L <= b.Left && r.T <= b.Top && r.R >= b.Right && r.B >= b.Bottom;
     }
 
+    /* Tom, 2026-12-16: "Disable Status Check during full screen apps". A
+       game, a video or a presentation filling the screen he is looking at
+       holds a timed check until it is gone; the page decides, this only
+       tells it (`full` in Sense). Any screen, not only the main one, because
+       the check takes the screen the pointer is on. Windows' own answer
+       first (busy, a Direct3D game, presentation mode), then the window in
+       front: covering its whole screen AND with no title bar, so a window
+       merely maximised on a screen whose taskbar hides itself is not taken
+       for a game. */
+    bool FullScreenApp()
+    {
+        int st;
+        try { if (SHQueryUserNotificationState(out st) == 0 && (st == 2 || st == 3 || st == 4)) return true; } catch { }
+        IntPtr fg = GetForegroundWindow();
+        if (fg == IntPtr.Zero || fg == Handle || (ov != null && fg == ov.Handle)) return false;
+        var cls = new StringBuilder(64);
+        GetClassName(fg, cls, cls.Capacity);
+        string c = cls.ToString();
+        if (c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd") return false;
+        const long WS_CAPTION = 0x00C00000;
+        if (((long)GetWindowLongPtr(fg, -16) & WS_CAPTION) == WS_CAPTION) return false;
+        RECT r;
+        if (!GetWindowRect(fg, out r)) return false;
+        var b = Screen.FromHandle(fg).Bounds;
+        return r.L <= b.Left && r.T <= b.Top && r.R >= b.Right && r.B >= b.Bottom;
+    }
+
     /* Asking on demand. Also how the interruption gets tested without waiting
        an hour for the timer: STATUS.exe --checkin fires one as soon as the
        page is up. */
@@ -632,6 +659,7 @@ class App : Form
         }
         string js = "window.deskHost&&deskHost({idle:" + idle +
             ",exe:" + Js(exe) + ",app:" + Js(app) + ",title:" + Js(title) +
+            ",full:" + (FullScreenApp() ? 1 : 0) +
             ",top:" + (onTop ? 1 : 0) + ",key:" + Js(Pretty(hotkey)) +
             ",boot:" + (GetBoot() ? 1 : 0) + ",tray:" + (trayOn ? 1 : 0) + "})";
         try { web.CoreWebView2.ExecuteScriptAsync(js); } catch { }
