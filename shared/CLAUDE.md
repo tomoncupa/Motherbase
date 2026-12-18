@@ -486,6 +486,8 @@ now gathers rows and `flushRows` merges them as one `Rec.merge` when the
 SDK's loop ends (a 0 ms timer), and before the value event, a push or an
 unlisten acts. One `live sync:` smoke check (40 rows, one merge).
 
+**0.2.16 (2026-12-18):** 0.2.12's buffer was named `inbox`, a top-level `var` that overwrote `function inbox()`, the client's tray reader, so no program reached a client's TRAIN since 0.2.12 (dated 2026-11-17). It is `rowsIn` now. **Never reuse a top-level name in cloud.js**; four `tray:` smoke checks catch this one.
+
 ## Live sync boundaries (2026-09-24, `cloud.js` 0.1.3)
 
 A row stamped more than a day ahead (`soon()`) is never sent and never moves

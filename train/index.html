@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.105, 2026-12-11">
+<meta name="mb-version" content="1.0.106, 2026-12-18">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -13812,7 +13812,12 @@ function boot() {
   }
   /* a program the coach sent. After the paint, never before it: the tray
      needs the network, and cloud.js arrives after io.js by itself. */
-  setTimeout(function () { if (window.Cloud) TRAIN.fromCoach(); else setTimeout(TRAIN.fromCoach, 4000); }, 2500);
+  /* cloud.js can land well after 6.5 s on a slow phone, and one late look
+     used to be the only one until the app went to the back for 5 minutes
+     (1.0.106): look every 2 s until it is in, for a minute at most */
+  (function look(n) {
+    setTimeout(function () { if (window.Cloud && Cloud.ready) TRAIN.fromCoach(); else if (n < 30) look(n + 1); }, n ? 2000 : 2500);
+  })(0);
 }
 
 /* ── the first paint does not wait for the store ──
