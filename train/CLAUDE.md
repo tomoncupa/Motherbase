@@ -542,7 +542,7 @@ and Profile fit 390px without sideways scroll. (HISTORY.md: Testing (the brief's
   out it offers SIGN IN TO SEND beside SAVE A FILE, and the file stays the
   fall-back (hard constraint 4). (HISTORY.md: Send To Coach, over the shelf (the brief's version, 2026-10-21))
 - **A program the coach sends lands on its own** (`TRAIN.fromCoach` through
-  `takeProgram`), never with `CLIENT` set. (HISTORY.md: Sends through the outbox, and programs from the coach (1.0.41, 2026-09-30))
+  `takeProgram`), never with `CLIENT` set. From 1.0.106 (2026-12-18) it looks every 2 s until cloud.js is in, a minute at most; until cloud.js 0.2.16 `Cloud.inbox` was not a function and nothing ever landed (coach/CLAUDE.md, Programs reach their TRAIN again). (HISTORY.md: Sends through the outbox, and programs from the coach (1.0.41, 2026-09-30))
 
 ## Rules from the build sessions
 
