@@ -329,12 +329,25 @@ async function reviewApp(a) {
        exist fails everywhere, forever, and looks exactly like a real fault
        across the whole suite. Three tokens now, so a typo in one of them
        cannot quietly stand in for the theme being absent. */
-    const cs = w.getComputedStyle(w.document.documentElement);
+    /* Waited for, up to 5 s past the 1.5 above, and the wait is printed.
+       In WebKit, STATUS opened straight after the home screen sometimes had
+       its theme land about 1.3 s in, so a single look at 1.5 s failed 5 runs
+       in 5 on 2026-12-18 while a plain open had it by 0.1 to 0.3 s. A wait
+       over a second is a page busy for that long: the note says so, and
+       never arriving still fails. */
     const want = ['--bg', '--text-1', '--accent'];
-    const missing = want.filter(k => !cs.getPropertyValue(k).trim());
+    const t0th = Date.now();
+    let cs = w.getComputedStyle(w.document.documentElement);
+    let missing = want.filter(k => !cs.getPropertyValue(k).trim());
+    while (missing.length && Date.now() - t0th < 5000) {
+      await wait(100);
+      cs = w.getComputedStyle(w.document.documentElement);
+      missing = want.filter(k => !cs.getPropertyValue(k).trim());
+    }
+    const late = Date.now() - t0th;
     ok(a.id + ': the theme actually reached it', !missing.length,
-      missing.length ? 'no ' + missing.join(', ') + ' on :root'
-                     : '--text-1 ' + cs.getPropertyValue('--text-1').trim());
+      missing.length ? 'no ' + missing.join(', ') + ' on :root after 6.5 s'
+                     : '--text-1 ' + cs.getPropertyValue('--text-1').trim() + (late > 150 ? ' (landed ' + late + ' ms after the first look)' : ''));
 
     /* Tom, 2026-11-29: "things ending up redrawing a million times a second".
        Left alone for three seconds with nothing changing, an app should not
