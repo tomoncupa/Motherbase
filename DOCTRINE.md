@@ -293,6 +293,7 @@ called testers until 2026-09-14, and not the coaching clients in WEALTH.
 | COACH | `coach/` | iPhone, iPad and PC | no, Tom only | Clients send their TRAIN logs here. For now, TRAIN with profiles: track each client's strength, and log the sessions of 1:1s. A separate app, with TRAIN as its core file. A profile is the same client as in WEALTH, so a 1:1 logged here is a session WEALTH counts. A log arrives as a file the client sends from TRAIN's share menu; sending again only adds what is new. Built 2026-09-22 as a Pokémon PC box: clients from CHECK IN in three boxes, a client's TRAIN file opened into their own rows, strength, recent sessions, the range, and first sets sent back as a program file. Since 1.0.1 a 1:1 is logged in COACH as sets, WEALTH counts it as a session, and every client is in both apps. Since 1.0.4 their check-ins are on the profile too — the photos, the measurements and what changed since last time, read out of CHECK IN's own rows rather than copied, and a check-in file opens here as well. |
 | FORGE | `forge/` | desktop only | no, Tom only | The program builder, built 2026-09-24. Works like BLOCK: days are lanes, exercises are plates dragged in from a bin, and weeks run along the top. Each exercise carries sets, a rep range, first-set load, RIR (0-3 unless set) and rest, per the Algrowrithm; a later week says only what changes. Every program is published into COACH's PROGRAMS, and SEND puts it on a client and saves the file their TRAIN opens, one routine per week. |
 | TOOLS | `loadout/` | desktop only | yes, since 2026-11-24 | Tools for changing a pattern: 214 worksheets on a wall, pick a few, try them, keep what works, and see on My pattern whether they are working. A tool being tried is a QUESTS todo and can serve a QUESTS goal. Also sold on as Personal Design Toolkit.exe, the same app on its own. |
+| REVIEW | `review/` | desktop, a lighter phone view | no, Tom only | A belief database (Tom, 2026-12-11): each claim he holds about training and nutrition, every study for and against it, each study's shortcomings, Claude's read, and a PRESENT mode for talks. |
 | KITCHEN | `kitchen/` | everywhere | yes, since 2026-09-28 | "Pantry inventory, meal planner, nutritional guide" (Tom, 2026-09-28). What is on the shelf: receipts add, eating subtracts, a hand count corrects either. The week's meals planned from it. Daily targets for calories, protein, fibre, vitamins and minerals, how today and the planned week meet them, and which foods on the shelf close a gap. |
 
 ARC, BLOCK and STYLE are not meant to work on a phone. Tom, 2026-09-14.
@@ -536,6 +537,16 @@ coach's target and are never logged for the client.
 
 **Never:** a program generator. It holds the numbers Tom decides, and it
 never suggests a load, a volume or a progression. Law 1: it ships no program.
+
+### REVIEW — `review/` · desktop, phone to read · Tom only
+
+**Function.** Show, for each thing he believes about training, what the studies say for it, against it, and what each study cannot tell him.
+
+**In hand:** at the PC building a talk, a post or a program, or on the phone with a client asking "is that true?".
+
+**Good looks like:** the claim in his words, one bar of the evidence weighted by design, his own confidence beside it, Claude's read in four sentences, and every study as a card: what it found with its numbers, its shortcomings, and why it counts for or against. PRESENT turns any belief into slides.
+
+**Never:** a verdict machine. Claude's direction on a study is a first read he can overrule with one press, the summary says what the studies cannot settle, and a contradicting study is shown as plainly as a supporting one. A claim with only supporting studies has not been searched properly.
 
 ### SPEAK — `speak/` · everywhere · Tom only
 

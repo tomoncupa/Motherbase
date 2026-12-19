@@ -1041,7 +1041,24 @@ function offline() {
       .catch(function () {});
     return;
   }
-  if (!ok || g.top !== g) return;
+  if (!ok) return;
+  /* ── an app opened inside the home screen ──
+     2026-12-19. Tom opened the Main Menu and FORGE was 1.0.7 three days
+     after 1.0.8 went out. Every app on the home screen is a FRAME, made when
+     he first opens it, and the catch-up below asked only from the top page,
+     1 second after the home screen loaded, before any app was opened. So an
+     app frame took the kept copy, sw.js refreshed it for later, and nothing
+     ever asked again. Now an app frame asks for itself, and reopens only
+     itself. Only under the suite's own home screen: _review.html frames
+     every app too, and a thing that watches must not change what it is
+     watching. */
+  if (g.top !== g) {
+    var under = false;
+    try { under = !!g.top.Mobile && !/\/_[^\/]*$/.test(g.top.location.pathname); } catch (e) {}
+    var src = document.currentScript && document.currentScript.src;
+    if (under && src && nav.serviceWorker.controller) catchUp(nav, src.replace(/shared\/mobile\.js.*$/, ''));
+    return;
+  }
 
   /* ?fresh=1 is what the home screen's LINKS widget puts on every address
      it hands out: it tells sw.js to fetch this open from the network rather
@@ -1179,10 +1196,12 @@ function catchUp(nav, root) {
       Mobile.catchUp = { why: why, at: asked, old: old, v: d.v || '', mine: mine, stale: d.stale || [], touched: touched, took: Date.now() - asked };
       if (!old || touched || Date.now() - asked > 8000) return;
       var last = 0;
-      try { last = +g.sessionStorage.getItem('mb.autoAt') || 0; } catch (e) {}
+      /* per page: the home screen and its app frames share one tab's store */
+      var AT = 'mb.autoAt' + (g.top !== g ? ':' + g.location.pathname : '');
+      try { last = +g.sessionStorage.getItem(AT) || 0; } catch (e) {}
       if (Date.now() - last < 60000) { Mobile.catchUp.held = 'once a minute'; return; }
       try {
-        g.sessionStorage.setItem('mb.autoAt', String(Date.now()));
+        g.sessionStorage.setItem(AT, String(Date.now()));
         g.sessionStorage.setItem('mb.updated', 'auto');
         g.sessionStorage.setItem('mb.catchUp', JSON.stringify(Mobile.catchUp));
       } catch (e) {}
