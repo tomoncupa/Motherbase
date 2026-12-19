@@ -702,3 +702,7 @@ about the whole suite. Keep Screen On covers most of what it would have fixed.
 The diary is `HISTORY.md` beside this file: what was built, watched and left
 open, including the line this app had in the root brief until 2026-09-22.
 (`HISTORY.md: History, moved from the root brief on 2026-09-22`)
+
+## A new lift that reads as one already here (1.0.107, 2026-12-19)
+
+- Tom: "a cleanup of duplicate lifts ... and have it so that it never happens again". Marc had 20 same-lift pairs (Seal Row and DB Seal Row, Lat Raise and DB Lateral Raise...). CREATE NEW EXERCISE's SAVE now asks once when `TRAIN.likeLifts(name)` finds one: the same words after `Muscles.norm` and a few fillers, one extra word that is not a variant (`TRAIN.VARIANT`: incline, front, close...), or the same master-list rule with no different kit. The panel offers Use <lift> (opens it) for up to three; SAVE again makes it anyway. Edits and renames are not asked. Tested on 32 name pairs from his clients' logs: every real pair below asked except Flat DB, DB Hammer, Dip (Chest), Decline Dlyes and Lat Pull; none of Barbell vs Dumbbell Row, Bench vs Incline Bench, Squat vs Front Squat, Barbell vs Dumbbell Curl asked.
