@@ -299,6 +299,17 @@ of 238 at 1280. **Not watched:** TRAIN opening a file with both versions.
   drawn 32px with its menu button still catching 44 (`mb-tap`). A card went
   from 144px to 109px.
 
+## Scroll and NAMES (1.0.10, 2026-12-19)
+
+- **A click never moves where he is** (Tom: "Forge is changing my scroll
+  location when I click things, this should never happen anywhere"). Every
+  write redraws the board, which came back scrolled to the top. `drawNow`
+  runs inside `Mobile.keepScroll` keyed by program, view and tab, so every
+  scrolled box is put back, and a new program or view starts at the top.
+- **NAMES** (Tom: "a compressed view where its just the movement names"):
+  the DAYS board with each card cut to its name, 34px tall (`.plate.min`).
+  Drag, the menus and + exercise still work; the column names are not drawn.
+
 ## Open
 
 - The reverse shelf (`coach/CLAUDE.md`, client files item 2) will carry the
