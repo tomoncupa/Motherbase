@@ -285,6 +285,20 @@ Days and UNDO, renamed to Gym and Home and the `cprog f-` row read
 `W1 · Day 1 · Gym`, `W1 · Day 1 · Home`. No page errors. `_review.html` 238
 of 238 at 1280. **Not watched:** TRAIN opening a file with both versions.
 
+## Defaults and the compact card (1.0.9, 2026-12-19)
+
+- **A new exercise starts at 3-4 sets and 8-15 reps** (Tom: "make the
+  default sets 3-4 and reps 8-15"), `N_DEFAULT` and `R_DEFAULT`, written on
+  the row when it is added. Exercises already in a program keep what they had.
+- **SETS takes a range.** `n` is a number or text like `"3-4"` (`readSets`);
+  counts read `nLo`/`nHi` and print a range ("11-16 sets"). Bands use the
+  low end. Sent as `n` (the low end, the sets TRAIN lays out) plus `nr`
+  (the range); TRAIN and COACH read only `n` until they learn `nr`.
+- **Too much vertical space** (Tom, with a screenshot): the column names
+  sit once over each lane (`.pcols`), not on every card, and the card head is
+  drawn 32px with its menu button still catching 44 (`mb-tap`). A card went
+  from 144px to 109px.
+
 ## Open
 
 - The reverse shelf (`coach/CLAUDE.md`, client files item 2) will carry the

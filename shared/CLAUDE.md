@@ -197,6 +197,14 @@ story that fits the device row.
   `catch-up:` smoke checks run the real sw.js against a stand-in cache.
 - Still only proved in Playwright. iOS's resume and `visibilitychange` are
   the phone's to show.
+- **An app frame asks for itself** (2026-12-19). Every app on the home
+  screen is a frame made when it is first opened, after the top page's one
+  check, so FORGE ran 1.0.7 in the Main Menu three days after 1.0.8. Now
+  `offline()` runs `catchUp` inside a frame too, only when the top page is
+  the suite (it has `Mobile`) and not a `_` page, and the reopen reloads
+  only that frame. `mb.autoAt` is kept per page path in a frame. Watched in
+  headless Chromium on a copy served on localhost: the old file stayed on
+  1.0.8; the new one reopened the FORGE frame onto 1.0.9 1.1 s after open.
 - **Ctrl+R and F5** (2026-11-16, Tom: "why do we have to open twice?"): a
   plain reload is one more open to sw.js and got the kept copy, and
   STATUS.exe has the browser's reload key off. `mobile.js` `wireReload` now

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.8, 2026-12-16">
+<meta name="mb-version" content="1.0.9, 2026-12-19">
 <title>FORGE</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -102,7 +102,7 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
 .bx .g{color:var(--text-muted);font-size:var(--f-1)}
 #binBy{margin-top:var(--s-2)}
 .plate.slot .pn{font-style:italic}
-.pmeta{font-size:var(--f-1);color:var(--text-2);margin:calc(var(--s-1) * -1) 0 var(--s-1);cursor:pointer;
+.pmeta{font-size:var(--f-1);color:var(--text-2);margin:0 0 var(--s-1);cursor:pointer;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pmeta:hover{color:var(--text-1)}
 #sum .row{display:flex;align-items:center;gap:var(--s-3);flex-wrap:wrap;width:100%}
@@ -134,7 +134,13 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
 .plates{display:flex;flex-direction:column;gap:var(--s-2);min-height:var(--tap);overflow:auto}
 .drop{height:0;border-top:2px solid var(--accent);margin:calc(var(--s-1) * -1) 0}
 .plate{border-radius:var(--radius-md);padding:var(--s-1) var(--s-2) var(--s-2)}
-.phead{display:flex;align-items:center;gap:var(--s-1);cursor:grab;min-height:var(--tap)}
+/* compact (Tom, 2026-12-19: "too much vertical space"): the head is drawn
+   32px and still catches 44 (mb-tap on its button), and the column names are
+   said once per day, over the first card, not on every card */
+.phead{display:flex;align-items:center;gap:var(--s-1);cursor:grab;min-height:var(--s-6)}
+.phead .ico{width:var(--s-6);height:var(--s-6)}
+.pcols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s-1);padding:0 calc(var(--s-2) + 1px);
+  font-size:var(--f-1);color:var(--text-muted);letter-spacing:var(--track-cap);text-align:center;margin-bottom:var(--s-1)}
 .phead .pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--w-bold);font-size:var(--f-3)}
 .phead .tag{font-size:var(--f-1);color:var(--text-muted);white-space:nowrap}
 .pgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s-1)}
@@ -421,6 +427,22 @@ function readReps(t) {
 }
 /* The RIR: a number, or a range such as 0-3. Blank reads as 0-3. */
 const RIR_DEFAULT = '0-3';
+/* SETS can be a range too (Tom, 2026-12-19: "make the default sets 3-4 and
+   reps 8-15"): `n` is a number, or text like "3-4". Anything that counts
+   reads the low and the high end (nLo, nHi); TRAIN is sent the low end as
+   `n`, the sets it lays out, and the range as `nr`. */
+function readSets(t) {
+  const m = /^(\d{1,2})(?:\s*(?:-|–|—|to)\s*(\d{1,2}))?$/i.exec(String(t || '').trim());
+  if (!m) return undefined;
+  const a = +m[1], b = m[2] == null ? a : +m[2];
+  if (!(Math.min(a, b) >= 0)) return undefined;
+  return a === b ? a : Math.min(a, b) + '-' + Math.max(a, b);
+}
+const nLo = v => v == null ? null : typeof v === 'number' ? v : (parseInt(v, 10) || 0);
+const nHi = v => v == null ? null : typeof v === 'number' ? v : (+(/-(\d+)$/.exec(v) || [])[1] || nLo(v));
+const nSum = (lo, hi) => lo === hi ? String(lo) : lo + '-' + hi;
+/* what an exercise starts with when it is put in a day (Tom, 2026-12-19) */
+const N_DEFAULT = '3-4', R_DEFAULT = '8-15';
 function readRir(t) {
   const m = /^(\d{1,2}(?:[.,]5)?)(?:\s*(?:-|–|—)\s*(\d{1,2}(?:[.,]5)?))?$/.exec(String(t || '').trim());
   if (!m) return undefined;
@@ -750,9 +772,10 @@ function flatten(pid) {
              client at SEND; one left open is picked by the client in TRAIN */
           if (x.slot) o.slot = { kind: x.slot, pat: x.pat || null, mus: x.mus || null, label: slotLabel(x) };
           if (x.cat && x.cat !== 'Other') o.catName = x.cat;
-          if (n != null) o.n = n;
+          if (n != null) o.n = nLo(n);
+          if (n != null && nHi(n) !== nLo(n)) o.nr = String(n);
           if (r != null) o.reps = String(r);
-          if (r != null && n > 1 && bands(r, n)) o.bands = bands(r, n);
+          if (r != null && nLo(n) > 1 && bands(r, nLo(n))) o.bands = bands(r, nLo(n));
           o.rir = rir != null ? String(rir) : RIR_DEFAULT;
           if (x.rest != null) o.rest = x.rest;
           if (x.note) o.note = x.note;
@@ -809,7 +832,7 @@ function addEx(dayKey, name, cat, at) {
   const pid = dayKey.split('|')[0];
   const EX = exByDay(pid)[dayKey] || [];
   const key = pid + '|' + newId();
-  Rec.set('fex', null, key, Object.assign({ day: laneDay(dayKey), name: name, cat: cat || 'Other', ord: EX.length, n: null, r: null, kg: null, rir: null, rest: null }, laneAlt(dayKey) ? { alt: 1 } : {}));
+  Rec.set('fex', null, key, Object.assign({ day: laneDay(dayKey), name: name, cat: cat || 'Other', ord: EX.length, n: N_DEFAULT, r: R_DEFAULT, kg: null, rir: null, rest: null }, laneAlt(dayKey) ? { alt: 1 } : {}));
   if (at != null) place(key, dayKey, at);
   act = dayKey;
   touch(pid);
@@ -820,7 +843,7 @@ function addSlot(dayKey, kind, v, at) {
   const EX = exByDay(pid)[dayKey] || [];
   const key = pid + '|' + newId();
   Rec.set('fex', null, key, Object.assign({ day: laneDay(dayKey), name: '', slot: kind, pat: kind === 'pat' ? v : null, mus: kind === 'mus' ? v : null,
-    cat: kind === 'mus' ? v : 'Other', ord: EX.length, n: null, r: null, kg: null, rir: null, rest: null }, laneAlt(dayKey) ? { alt: 1 } : {}));
+    cat: kind === 'mus' ? v : 'Other', ord: EX.length, n: N_DEFAULT, r: R_DEFAULT, kg: null, rir: null, rest: null }, laneAlt(dayKey) ? { alt: 1 } : {}));
   if (at != null) place(key, dayKey, at);
   act = dayKey;
   touch(pid);
@@ -1565,31 +1588,32 @@ function blank(board) {
 }
 function drawSum(board, EX) {
   const s = document.createElement('div'); s.id = 'sum';
-  const byP = {}, byM = {}; let tot = 0, nex = 0, stot = 0;
+  const byP = {}, byM = {}; let tot = 0, totH = 0, nex = 0, stot = 0, stotH = 0;
   /* the week is counted on the long days; a short day replaces its long
      one, so adding them would count one session twice */
-  Object.keys(EX).forEach(d => { if (laneAlt(d)) EX[d].forEach(e => { stot += val(e.v, 'n', wk) || 0; }); });
+  Object.keys(EX).forEach(d => { if (laneAlt(d)) EX[d].forEach(e => { const n = val(e.v, 'n', wk); stot += nLo(n) || 0; stotH += nHi(n) || 0; }); });
   Object.keys(EX).filter(d => !laneAlt(d)).forEach(d => EX[d].forEach(e => {
     nex++;
     const n = val(e.v, 'n', wk);
     if (n == null) return;
-    tot += n;
+    const lo = nLo(n), hi = nHi(n);
+    tot += lo; totH += hi;
     const p = patOfPlate(e.v).id || '';
-    byP[p] = (byP[p] || 0) + n;
+    byP[p] = byP[p] || [0, 0]; byP[p][0] += lo; byP[p][1] += hi;
     /* direct sets, as TRAIN's first view counts them: each set once,
        toward the lift's main muscle (Tom, 2026-11-16) */
     const mm = musOf(e.v)[0];
-    if (mm) byM[mm] = (byM[mm] || 0) + n;
+    if (mm) { byM[mm] = byM[mm] || [0, 0]; byM[mm][0] += lo; byM[mm][1] += hi; }
   }));
   /* the week's sets per movement pattern and per muscle group, the two
      things Tom programs in. A muscle counts a set when it is the lift's
      main muscle, the way TRAIN's DIRECT SETS view does. */
-  const chip = (label, n, col) => '<span class="it" style="--c:' + col + '"><span class="dot"></span>' + esc(label.toUpperCase()) + '&nbsp;<b>' + n + '</b></span>';
+  const chip = (label, n, col) => '<span class="it" style="--c:' + col + '"><span class="dot"></span>' + esc(label.toUpperCase()) + '&nbsp;<b>' + nSum(n[0], n[1]) + '</b></span>';
   const order = patterns().map(p => p.id).concat(['']);
-  s.innerHTML = '<div class="row"><span class="h">WEEK ' + wk + '</span><span class="it"><b>' + tot + '</b>&nbsp;SETS</span><span class="it"><b>' + nex + '</b>&nbsp;SLOTS</span>' +
-    (altOf(cur) ? '<span class="it">' + esc(altOf(cur).b.toUpperCase()) + ' DAYS&nbsp;<b>' + stot + '</b>&nbsp;SETS</span>' : '') + '</div>' +
+  s.innerHTML = '<div class="row"><span class="h">WEEK ' + wk + '</span><span class="it"><b>' + nSum(tot, totH) + '</b>&nbsp;SETS</span><span class="it"><b>' + nex + '</b>&nbsp;SLOTS</span>' +
+    (altOf(cur) ? '<span class="it">' + esc(altOf(cur).b.toUpperCase()) + ' DAYS&nbsp;<b>' + nSum(stot, stotH) + '</b>&nbsp;SETS</span>' : '') + '</div>' +
     '<div class="row"><span class="h">PATTERNS</span>' + (order.filter(p => byP[p]).map(p => chip(p ? patName(p) : 'No pattern', byP[p], catColor(p ? patName(p) : 'x'))).join('') || '<span>—</span>') + '</div>' +
-    '<div class="row"><span class="h">MUSCLES</span>' + (Object.keys(byM).sort((a, b) => byM[b] - byM[a]).map(m => chip(m, byM[m], catColor(m))).join('') || '<span>—</span>') + '</div>';
+    '<div class="row"><span class="h">MUSCLES</span>' + (Object.keys(byM).sort((a, b) => byM[b][1] - byM[a][1]).map(m => chip(m, byM[m], catColor(m))).join('') || '<span>—</span>') + '</div>';
   board.appendChild(s);
 }
 function numBox(x, key, f, w, parse, fmt, label) {
@@ -1617,13 +1641,12 @@ function numBox(x, key, f, w, parse, fmt, label) {
   };
   return i;
 }
-const intOf = t => { const n = parseInt(t, 10); return n >= 0 && n < 1000 ? n : undefined; };
 function plate(e, dayKey, pid) {
   const x = e.v, key = e.key;
   const el = document.createElement('div'); el.className = 'plate mb-plate' + (x.slot ? ' slot' : ''); el.dataset.key = key;
   el.style.setProperty('--c', plateColor(x));
   const hd = document.createElement('div'); hd.className = 'phead'; hd.draggable = true;
-  const bd = bands(val(x, 'r', wk), val(x, 'n', wk));
+  const bd = bands(val(x, 'r', wk), nLo(val(x, 'n', wk)));
   hd.innerHTML = '<span class="pn">' + esc(plateName(x)) + '</span>' + (bd ? '<span class="tag">' + esc(bd) + '</span>' : '');
   hd.title = plateName(x) + ' · drag to move';
   hd.addEventListener('dragstart', ev => { drag = { kind: 'ex', key: key }; ev.dataTransfer.setData('text/plain', x.name); ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setDragImage(el, 20, 20); } catch (er) {} });
@@ -1664,8 +1687,10 @@ function plate(e, dayKey, pid) {
   }
   el.appendChild(meta);
   const g = document.createElement('div'); g.className = 'pgrid';
-  const cell = (lab, inp) => { const l = document.createElement('label'); const s = document.createElement('span'); s.textContent = lab; l.appendChild(s); l.appendChild(inp); g.appendChild(l); };
-  cell('SETS', numBox(x, key, 'n', wk, intOf, String, 'Sets'));
+  /* the column names are over the lane, once (`.pcols`); each box keeps its
+     name for a screen reader and as its tooltip */
+  const cell = (lab, inp) => { const l = document.createElement('label'); inp.title = inp.title || lab; l.appendChild(inp); g.appendChild(l); };
+  cell('SETS', numBox(x, key, 'n', wk, readSets, String, 'Sets'));
   cell('REPS', numBox(x, key, 'r', wk, readReps, String, 'Rep range'));
   cell(unit().toUpperCase(), numBox(x, key, 'kg', wk, toKg, show, 'First set load'));
   cell('RIR', numBox(x, key, 'rir', wk, readRir, String, 'Reps in reserve'));
@@ -1757,10 +1782,10 @@ function lane(d, i, pid, EX, days, id) {
   nm.onclick = rename;
   nm.onkeydown = ev => { if (ev.key === 'Enter') rename(); };
   hd.appendChild(nm);
-  const sets = list.reduce((a, e) => a + (val(e.v, 'n', wk) || 0), 0);
+  const sLo = list.reduce((a, e) => a + (nLo(val(e.v, 'n', wk)) || 0), 0), sHi = list.reduce((a, e) => a + (nHi(val(e.v, 'n', wk)) || 0), 0);
   /* which version this is, beside the count, so the two rows read without a legend */
   if (alt) { const v = document.createElement('span'); v.className = 'ver'; v.textContent = (short ? alt.b : alt.a).toUpperCase(); hd.appendChild(v); }
-  const c = document.createElement('span'); c.className = 'cnt'; c.textContent = sets ? sets + ' sets' : ''; hd.appendChild(c);
+  const c = document.createElement('span'); c.className = 'cnt'; c.textContent = sHi ? nSum(sLo, sHi) + ' sets' : ''; hd.appendChild(c);
   const more = document.createElement('button'); more.type = 'button'; more.className = 'ico mb-press mb-tap';
   more.innerHTML = ico('more'); more.setAttribute('aria-label', 'Options for ' + (d.v.name || 'day'));
   const menu = ev => UI.menu(ev.clientX, ev.clientY, [
@@ -1778,6 +1803,11 @@ function lane(d, i, pid, EX, days, id) {
   Mobile.hold(hd, menu, { skip: 'button,input' });
   hd.appendChild(more);
   el.appendChild(hd);
+  if (list.length) {
+    const cols = document.createElement('div'); cols.className = 'pcols'; cols.setAttribute('aria-hidden', 'true');
+    cols.innerHTML = ['SETS', 'REPS', unit().toUpperCase(), 'RIR', 'REST'].map(t => '<span>' + t + '</span>').join('');
+    el.appendChild(cols);
+  }
   const box = document.createElement('div'); box.className = 'plates';
   list.forEach(e => box.appendChild(plate(e, id, pid)));
   el.appendChild(box);
