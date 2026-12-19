@@ -1,0 +1,195 @@
+# REVIEW (CLAUDE.md)
+
+Governs `review/` only. The root `CLAUDE.md` and `DOCTRINE.md` still apply.
+
+## What it is (2026-12-11)
+
+Tom: *"I want some manner of belief database regarding my fitness practices.
+I want to be able to bring up all the studies that support my claims as well
+as what might contradict"*, and *"It should also be able to show the
+shortcomings of each study."* Named REVIEW by him. Tom only, *"but I'll use
+this for presentations"*. *"Desktop only but a mobile version that's not as
+in depth."* Who judges a study: *"Claude"*.
+
+The folder is `review/`. Do not confuse it with `_review.html` at the root
+(the suite's test page) or `REVIEW.md` (the 2026-09-15 suite review).
+
+## Rows
+
+`belief`, `paper`, `evid`, all undated; the root ownership table has the
+shapes. A paper is one row however many beliefs it bears on; `evid`
+(`<belief>|<paper>`) is what one study says about one belief, kept off both.
+
+## The starting bank, `bank.js`
+
+`window.MB_REVIEW`: four beliefs, 42 papers and 42 verdicts, Claude's first
+pass on 2026-12-11 through Consensus (abstracts only). **It is a base layer,
+never written back to.** `layer()` shows the bank under the store: a row with
+the same key wins, a tombstone hides it. `put()` writes the whole payload as
+shown plus the change (root rule 1); `drop()` writes a bank-only row and
+then deletes it, so the deletion travels. The same pattern as CHECK IN's
+default fields. To add Claude's next pass, either add to `bank.js` (keys that
+are new appear; a key Tom has edited keeps his row) or send rows through the
+inbox.
+
+Keys in the bank are `c:<author><year>` because Consensus's free tier gave no
+DOI or PMID. Links go to Consensus's page for the paper; the study menu's
+Find it on PubMed searches by title. A paper found through FIND STUDIES is
+`pmid:` or `doi:`.
+
+## Weighing
+
+`WEIGHT`: meta-analysis (including systematic reviews, umbrella reviews and
+overviews) 4, RCT 3, other trial 2, cohort 2, review 1, anything else 1;
+`ind: 1` halves it, a High risk of bias halves it, an expression of
+concern halves it, and a retracted study (or a title match not yet
+dismissed) counts nothing and sorts last. The bar is the weighted share for, mixed and against; an
+unjudged study counts nothing. The screen says the weights in one line. A gap
+of 25 points or more between his confidence and the share for says which way
+(never what to do about it; root, "never tell him what a behaviour did to a
+number").
+
+## Risk of bias (2026-12-17)
+
+Tom, picking from the GitHub sweep: robvis's idea, not its code (it is R).
+The published tool for each design: **RoB 2** for an RCT (5 domains),
+**ROBIS** for a meta-analysis or review (4), **ROBINS-I** for anything else
+(7). `toolOf(kind)` picks it. Kept on the paper as `rob: {t, v, why, by,
+at}`, `v` one letter a domain, `L` low, `S` some concerns, `H` high, `?` no
+information. Overall is High if any domain is High, Low only if every
+domain is Low (RoB 2's rule; its "several Some concerns can make High" is a
+judgement, left to whoever grades). A grade made with another tool than the
+paper's kind now takes is ignored, not misread (`robOf`).
+
+Graded by hand (study, More, Grade risk of bias) or by Claude: the prompt
+names each study's tool and its domains in order, and a verdict line may
+carry two more fields, the letters and one sentence on the domains not
+Low. A count of letters that does not match the tool is dropped whole.
+Claude is told to answer `?` where the abstract does not say, never to
+guess Low. Per paper, not per belief: RoB 2 is strictly per outcome.
+
+Shown: dots and the overall on the card (words in the fold, so it never
+rests on colour alone), a bar over all the belief's studies on the
+evidence card (grey is not graded), and each domain named with its level on
+PRESENT's study slide.
+
+## Retractions (2026-12-17)
+
+`retractions.js` is Retraction Watch (the Crossref copy at
+gitlab.com/crossref/retraction-watch-data, open since 2023) as
+fingerprints: 167,545 of them from 74,766 notices, 1.47 MB, 1.06 MB
+gzipped, loaded on idle after the first paint. Each retracted paper's DOI,
+PubMed id and title (30+ letters once normalised) is hashed (cyrb53 cut to
+42 bits, 7 characters) and kept with 2 characters: retraction or expression
+of concern, and the month. The newest notice for a key wins; a
+reinstatement clears it; corrections are left out. `hash` in index.html and
+`cyrb53` in `retractions.py` must agree, and t4 checks four keys
+byte for byte, Unicode included.
+
+**Refresh it:** `py -3 review/retractions.py` (fetches about 69 MB from
+GitLab) and commit the new `retractions.js`. Nothing is stored per paper:
+the flag is worked out on every draw, so a newer file flags old papers.
+
+A DOI or PubMed id match is RETRACTED; a title match alone is POSSIBLY
+RETRACTED until Tom says it is or is not that paper (`retrYes`, `retrNo` on
+the paper). Europe PMC's own "Retracted Publication" type or "Retraction
+in" note, caught when a study is added, is kept as `epmcRetr` and counts
+too. A 42-bit fingerprint gives roughly one false match in 25 million
+lookups per key, which is why a match names what it matched on.
+
+Checked 2026-12-17: none of the 42 bank studies is in Retraction Watch.
+Retracted and close to his beliefs: Barbalho 2019 and 2021 (volume
+ceilings), Soria-Gila 2015 (variable resistance meta-analysis), Hughes
+2020 (estimating RIR).
+
+## Abstracts before Claude
+
+The bank's studies carry Claude's finding and no abstract, which is too
+little to grade bias from. CHECK WITH CLAUDE first asks Europe PMC for each
+study with no abstract by its exact title (`TITLE:"..."`), takes only a
+result whose normalised title is the same, and fills only empty fields
+(`abstract`, `pmid`, `doi`, `epmcRetr`, `cites`). Four at a time; a press
+later asks only for those still missing. The same unwatched Europe PMC call
+as FIND STUDIES.
+
+## Finding studies
+
+Europe PMC's REST search (covers PubMed, free, no key):
+`resultType=core`, 25 results, four modes (REVIEWS, TRIALS, NULL RESULTS,
+ANYTHING). NULL RESULTS adds "no significant" / "did not" / "no difference";
+for a claim like "failure is not needed" a null result supports, so it is
+named for what it finds, not "against". **The live call has not been
+watched:** this session's network did not allow www.ebi.ac.uk, so the parse
+was tested against a stand-in answer shaped like Europe PMC's documented
+JSON. Check it on the PC the first time FIND STUDIES runs.
+
+## Claude
+
+CHECK WITH CLAUDE copies a prompt (the belief, every study with its abstract
+or finding and its current verdict); PASTE VERDICTS reads lines
+`KEY :: +1|0|-1 :: why :: shortcoming; shortcoming :: finding`, a `SUMMARY ::
+text :: strong|moderate|mixed|weak|against` line and `MISSING ::` lines
+(shown, never written). One Undo for the lot. No API key in a page, the way
+ARC's CHECK WITH CLAUDE works. A press on FOR, MIXED or AGAINST is Tom's
+(`by: 'tom'`) and Claude's next paste overwrites it only if he pastes it.
+
+## PRESENT
+
+One slide per belief (claim, bar, Claude's read, strongest each way) then one
+per judged study, strongest first (finding, verdict, shortcomings).
+Arrows, space, page keys or a click on either half; Esc, DONE or back leaves.
+Asks for full screen; leaving full screen leaves PRESENT.
+
+## Phone
+
+Under 900px: the list over the belief, studies with shortcomings folded,
+no FIND, CLAUDE, PASTE, EDIT or PRESENT (class `desk`). Not checked against
+STANDARDS.md beyond the 44px targets that `_review.html` measures.
+
+## The bank graded (2026-12-19, 1.0.3)
+
+Tom: "do all these for me". Claude read all 42 abstracts (Europe PMC by
+exact title, three from OpenAlex that Europe PMC does not index), added
+`pmid` and `doi` to 41 bank papers and a `rob` grade to all 42
+(`by: 'claude'`, abstract only). Seven came out High: Refalo 2022
+scoping review (no appraisal by design), Ko 2020 and Antonio 2021
+(narrative), Kreider 2025 and Gonzalez 2026 (side effects as reported,
+not as looked for), Robinson 2025 (failure groups could not train as
+assigned), Letocart 2021 (young versus old not randomised). One Low:
+Remer 2023. The rest Some concerns, mostly for what the abstract does
+not say. Shares for after the halving: proximity 36 to 38, age 24 to
+20 (against 48 to 51), protein 69 to 71, creatine 86 to 83. None of the
+42 is in Retraction Watch by DOI or PubMed id. Verdicts and summaries
+were left as they were: the abstracts did not change a direction.
+**Not done:** grading against full texts. Before a slide, read the
+methods of any study on it.
+
+The session's network needed www.ebi.ac.uk and api.openalex.org allowed
+(Tom approved both on 2026-12-19); node's fetch reaches them with
+`NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`.
+
+## Watched (2026-12-17, 1.0.2)
+
+t4 and t5 in headless Chromium (31 checks): the fingerprints agree with
+Python's; Barbalho 2019 found by DOI and by PubMed id (retracted Apr 2020);
+Soria-Gila's retraction wins over its earlier correction; an unknown DOI
+clear; no bank study flagged; a retracted study adds nothing, sorts last,
+is counted in the list; a title match reads POSSIBLY and "a different
+paper" clears it, keeping the row; RoB 2 offered for an RCT, saved,
+halving the weight; ROBIS letters read from a pasted line and a wrong count
+dropped; the prompt names tools and domains; FIND flags the retracted
+result; Europe PMC's mark kept; PRESENT carries both; abstracts filled by
+exact title only, the bank's finding and shortcomings kept, a second press
+asks only for what is missing. Phone 390: no sideways scroll, no words
+under 12px. `_review.html` 249 / 249. **Not watched:** the real Europe PMC
+and Claude's real reply, as before.
+
+## Watched (2026-12-11)
+
+Headless Chromium, 1440x900 and 390x844: the bank draws (share for: proximity
+36, age 24 with 48 against, protein 69, creatine 86 with 11 against), a FOR press and the confidence slider write rows, the
+filter, a stand-in Europe PMC search adds a paper and an unjudged verdict,
+the prompt builds, the paste parser reads verdicts, a summary and MISSING and
+skips junk, PRESENT moves and leaves, no sideways scroll at 390.
+`_review.html` 249 / 249 at 1280. **Not watched:** WebKit, the real Europe
+PMC, Claude's real reply, his screens.
