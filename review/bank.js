@@ -15,7 +15,16 @@
    it counts half.
 
    Weight of a study (review/index.html, WEIGHT): meta-analysis 4, RCT 3,
-   other trial 2, cohort 2, review 1. Halved when indirect.               */
+   other trial 2, cohort 2, review 1. Halved when indirect.
+
+   2026-12-19, Claude's second pass: every study's abstract read from
+   Europe PMC (39 by exact title; Martikainen 2025, Robinson 2025 and
+   Kasznicki 2026 from OpenAlex), its PubMed id and DOI added, and a
+   risk-of-bias grade (`rob`) from that abstract with the tool for its
+   kind. `?` where the abstract does not say, never a guessed Low. All 42
+   checked against Retraction Watch by DOI and PubMed id: none retracted.
+   Abstracts are not kept here (they are the publishers'); CHECK WITH
+   CLAUDE fetches them on the device.                                     */
 window.MB_REVIEW = {
 made: '2026-12-11',
 beliefs: {
@@ -52,6 +61,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:b71390bf-906e-45d8-9b83-692d93fec25e/',
     find: 'Hypertrophy rose as sets ended closer to failure (the slope for RIR was negative and its interval excluded zero). Strength was similar across a wide range of RIR.',
     limits: ['RIR was not measured: it was estimated after the fact from how each study described its training', 'The authors call it exploratory; the best models fit only modestly', 'The exact shape of the curve (where the gains flatten) is unclear'],
+    pmid: '38970765', doi: '10.1007/s40279-024-02069-2',
+    rob: { t: 'robis', v: '??SS', by: 'claude', at: '2026-12-19',
+      why: 'RIR was estimated after the fact from how each study described its training, so the exposure itself is uncertain; the authors call the models exploratory with modest fit. The abstract does not give the eligibility criteria or the search.' },
   },
   'c:refalo2022ma': {
     title: 'Influence of Resistance Training Proximity-to-Failure on Skeletal Muscle Hypertrophy: A Systematic Review with Meta-analysis',
@@ -59,6 +71,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:cf78f61b-dc37-49d5-a2dd-67a1bef0d333/',
     find: 'A trivial edge for training to set failure (ES 0.19, CI 0.00 to 0.37). No edge for momentary failure over non-failure (ES 0.12, CI -0.13 to 0.37). Points to a non-linear relationship.',
     limits: ['Only 15 studies, with different definitions of "failure"', 'How far from failure the non-failure groups were is often unknown', 'Confidence intervals run from no effect to a small one'],
+    pmid: '36334240', doi: '10.1007/s40279-022-01784-y',
+    rob: { t: 'robis', v: 'LS?S', by: 'claude', at: '2026-12-19',
+      why: 'Three databases, no grey literature; how included studies were appraised is not given; "failure" means different things across the 15 studies, handled by subgroups.' },
   },
   'c:grgic2021': {
     title: 'Effects of resistance training performed to repetition failure or non-failure on muscular strength and hypertrophy: A systematic review and meta-analysis',
@@ -66,6 +81,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:31cf8b67-68fc-4ce8-92a0-ad2775ea91d7/',
     find: 'No significant difference in hypertrophy overall (ES 0.22, CI -0.11 to 0.55). In trained people failure came out ahead (ES 0.15, CI 0.03 to 0.26).',
     limits: ['Young adults only', 'Failure vs not-failure, not a range of RIR, so it cannot show a dose-response', 'Non-failure groups were often only a rep or two short of failure'],
+    pmid: '33497853', doi: '10.1016/j.jshs.2021.01.007',
+    rob: { t: 'robis', v: '???S', by: 'claude', at: '2026-12-19',
+      why: 'Search, eligibility and appraisal are not described in the abstract; the trained-subgroup result that favours failure is one of several subgroups.' },
   },
   'c:vieira2021': {
     title: 'Effects of Resistance Training Performed to Failure or Not to Failure on Muscle Strength, Hypertrophy, and Power Output: A Systematic Review With Meta-Analysis',
@@ -73,6 +91,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:82c4d139-039c-4330-a464-f0a0e8836bbc/',
     find: 'Failure grew more muscle overall (SMD 0.75), but not when training volume was equal between groups.',
     limits: ['Mixes randomized and non-randomized studies', 'The overall advantage disappears when volume is matched, so volume, not failure, may explain it', '13 studies'],
+    pmid: '33555822', doi: '10.1519/jsc.0000000000003936',
+    rob: { t: 'robis', v: 'SS?S', by: 'claude', at: '2026-12-19',
+      why: 'Mixes randomised and non-randomised studies; three databases; the overall effect vanishes when volume is equated, so it rests on volume differences.' },
   },
   'c:refalo2024': {
     title: 'Similar muscle hypertrophy following eight weeks of resistance training to momentary muscular failure or with repetitions-in-reserve in resistance-trained individuals',
@@ -80,6 +101,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:d50a36a7-def6-44db-baea-ba758b1c2edf/',
     find: 'Quadriceps thickness grew the same with failure (+0.181 cm) as with 1 to 2 RIR (+0.182 cm), one leg each.',
     limits: ['18 people', '8 weeks', 'Quadriceps only (leg press and leg extension)', 'RIR was perceived, not checked'],
+    pmid: '38393985', doi: '10.1080/02640414.2024.2321021',
+    rob: { t: 'rob2', v: 'S??S?', by: 'claude', at: '2026-12-19',
+      why: 'Legs randomised within each person (concealment not described); ultrasound assessor blinding not stated; 18 people.' },
   },
   'c:hermann2025': {
     title: 'Without Fail: Muscular Adaptations in Single-Set Resistance Training Performed to Failure or with Repetitions-in-Reserve',
@@ -87,6 +111,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:0bca1cff-f958-4311-ab35-acc0a4d6fdf4/',
     find: 'With one set per exercise, several hypertrophy measures leaned towards failure over 2 RIR; the differences were modest. Strength was the same.',
     limits: ['Single-set training only: the effect of the last reps may matter more when there is only one set', '8 weeks', 'No clear statistical support either way for most outcomes'],
+    pmid: '40249908', doi: '10.1249/mss.0000000000003728',
+    rob: { t: 'rob2', v: 'S??S?', by: 'claude', at: '2026-12-19',
+      why: 'Randomised, but concealment, completion and assessor blinding are not described; the hypertrophy edge for failure is "tended to".' },
   },
   'c:martikainen2025': {
     title: 'Influence of Varying Proximity-to-Failure on Muscular Adaptations and Repetitions-in-Reserve Estimation Accuracy in Resistance-Trained Individuals',
@@ -94,6 +121,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:4e21f1a8-6b2d-4f1a-8cd3-354d541cffa8/',
     find: 'Stepping RIR down from 4 to 1 over the block gave the same strength and size as staying at 1 RIR throughout, with lower session RPE.',
     limits: ['31 people, 10 weeks', 'Both groups spent most of the block within 1 to 4 RIR, so it says little about sets stopped far from failure', 'Underpowered for small differences'],
+    doi: '10.1007/s42978-025-00338-8',
+    rob: { t: 'rob2', v: 'S?SS?', by: 'claude', at: '2026-12-19',
+      why: 'Concealment not described; 31 finished, losses not given by group; ultrasound and MRI-type measures without stated blinding.' },
   },
   'c:robinson2025': {
     title: 'The Effect of Resistance Training Proximity to Failure on Muscular Adaptations and Longitudinal Fatigue in Trained Men',
@@ -101,6 +131,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:d39971dd-17aa-40e1-bcf8-e3edbd70b8d1/',
     find: 'Four groups from 4-6 RIR to 0 RIR. Hypertrophy was too variable to call. Strength was as good at 4-6 RIR as at 1-3, and slightly worse with sets to failure.',
     limits: ['38 men split four ways, about 9 a group', 'The failure protocols were hard to complete as written', 'Self-reported RIR'],
+    doi: '10.47206/ijsc.v5i1.393',
+    rob: { t: 'rob2', v: 'SH?S?', by: 'claude', at: '2026-12-19',
+      why: 'The 0 RIR and 0 to 3 RIR protocols were poorly feasible by the authors\' own account, so those groups did not train as assigned.' },
   },
   'c:vasconcelos2026': {
     title: 'Elbow Flexor Adaptations to Failure Versus Repetitions-in-Reserve Training: A Unilateral Within-Participant Study in Resistance-Trained Adults',
@@ -108,6 +141,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:73674420-809f-4bc3-ad5a-bddb83f84880/',
     find: '1 to 3 RIR and failure grew the elbow flexors the same (difference 0.032 cm, interval spanning zero).',
     limits: ['19 people', 'One exercise (preacher curl), one muscle', '8 weeks'],
+    pmid: '42784046', doi: '10.3390/muscles5030061',
+    rob: { t: 'rob2', v: '???S?', by: 'claude', at: '2026-12-19',
+      why: 'Which arm trained to failure, and how it was chosen, is not described; within-person design, 19 people; assessor blinding not stated.' },
   },
   'c:wu2026': {
     title: 'Effects of resistance training performed to repetition non-failure on exercise performance in healthy adults: a systematic review and meta-analysis',
@@ -115,6 +151,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:0d2f40a0-e3a8-4271-be90-76138ddb2abd/',
     find: 'Non-failure training grew as much muscle as failure training, and gave slightly more dynamic strength (SMD 0.24).',
     limits: ['Compares failure with non-failure, not how far from failure', 'Non-failure groups were not described by RIR'],
+    pmid: '42410632', doi: '10.1186/s13102-026-01861-z',
+    rob: { t: 'robis', v: 'LL?S', by: 'claude', at: '2026-12-19',
+      why: 'RCTs only and four databases; appraisal not reported in the abstract; many subgroup moderators tested.' },
   },
   'c:acsm2026': {
     title: 'American College of Sports Medicine Position Stand. Resistance Training Prescription for Muscle Function, Hypertrophy, and Physical Performance in Healthy Adults: An Overview of Reviews',
@@ -122,6 +161,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:064d78ae-991d-4007-9a31-55261c4ebf86/',
     find: 'Hypertrophy was enhanced by higher volume (10+ sets a week) and eccentric overload. Training to momentary failure did not consistently change outcomes.',
     limits: ['An overview of reviews: it inherits every review\'s failure-vs-not framing', 'Says nothing about sets stopped far from failure', 'Volume dominates the hypertrophy findings'],
+    pmid: '41843416', doi: '10.1249/mss.0000000000003897',
+    rob: { t: 'robis', v: 'LL?S', by: 'claude', at: '2026-12-19',
+      why: 'Overview of 137 reviews from six databases; how overlapping primary studies were handled is not said, and failure was judged only as "not consistently" mattering.' },
   },
   'c:lopez2020': {
     title: 'Resistance Training Load Effects on Muscle Hypertrophy and Strength Gain: Systematic Review and Network Meta-analysis',
@@ -129,6 +171,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:c774622a-cf9f-4fde-a604-c2b5bc78007f/',
     find: 'With every set taken to failure, low, moderate and high loads grew the same muscle.',
     limits: ['About load, not proximity: it only included sets to failure', 'Supports the claim only by inference (effort held high, load stopped mattering)'],
+    pmid: '33433148', doi: '10.1249/mss.0000000000002585',
+    rob: { t: 'robis', v: 'LLLS', by: 'claude', at: '2026-12-19',
+      why: 'Five databases and a high-quality subgroup; a network meta-analysis of load, so it speaks to failure only indirectly (every arm went to failure).' },
   },
   'c:refalo2022scope': {
     title: 'Towards an improved understanding of proximity-to-failure in resistance training and its influence on skeletal muscle hypertrophy, neuromuscular fatigue, muscle damage, and perceived discomfort: A scoping review',
@@ -136,6 +181,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:e5c1c56b-e87d-43d8-bf44-0b5777d6b62e/',
     find: 'Set failure is likely not better than non-failure for hypertrophy, and costs more fatigue, muscle damage and discomfort.',
     limits: ['A scoping review: it maps the studies, it does not pool them', 'Found no agreed definition of failure in the literature'],
+    pmid: '35658845', doi: '10.1080/02640414.2022.2080165',
+    rob: { t: 'robis', v: 'LLHS', by: 'claude', at: '2026-12-19',
+      why: 'A scoping review: it maps studies and by design does not appraise them, so its conclusions carry no quality filter.' },
   },
 
   /* ── age ── */
@@ -145,6 +193,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:85bdbc88-d976-47c6-8c77-9e9e4542f854/',
     find: 'Quadriceps volume (MRI) grew no differently in young and older people. Sex mattered: men grew about twice as much as women.',
     limits: ['One exercise (knee extension), one leg', '9 weeks', 'About 11 people per age-sex group'],
+    pmid: '11078093', doi: '10.1093/gerona/55.11.m641',
+    rob: { t: 'robins', v: 'SSL??S?', by: 'claude', at: '2026-12-19',
+      why: 'Age groups were volunteers compared with no randomisation possible; about 11 a group; MRI reading blinding not stated.' },
   },
   'c:letocart2021': {
     title: 'Muscles adaptation to aging and training: architectural changes - a randomised trial',
@@ -152,6 +203,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:95a3752e-7a31-4517-86d4-231ec10f863b/',
     find: 'On the same volume, older men gained as much or more quadriceps volume (+6.7% at 55% 1RM) as young men (+4.3%).',
     limits: ['11 young men', '12 weeks', 'The young group was not randomised against the old: age cannot be randomised'],
+    pmid: '33441116', doi: '10.1186/s12877-020-02000-0',
+    rob: { t: 'rob2', v: 'H??SL', by: 'claude', at: '2026-12-19',
+      why: 'Only the two older groups were randomised; young versus old, the comparison this belief needs, is not. Registered (NCT03079180).' },
   },
   'c:walker2014': {
     title: 'Similar Increases in Strength After Short-Term Resistance Training Due to Different Neuromuscular Adaptations in Young and Older Men',
@@ -159,6 +213,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:58b563be-9335-4161-861d-6b6ef40e6da9/',
     find: 'Leg press 1RM rose the same (13% young, 14% older), but only the young men gained lower-limb lean mass (+2.4%). The older men got stronger through the nervous system.',
     limits: ['10 weeks, twice a week', 'Lean mass by DXA, which is a blunt measure of muscle'],
+    pmid: '25051001', doi: '10.1519/jsc.0000000000000381',
+    rob: { t: 'robins', v: 'SSL??S?', by: 'claude', at: '2026-12-19',
+      why: 'Volunteers, non-training controls in both ages; lean mass by DXA and CSA without stated blinding.' },
   },
   'c:phillips2017': {
     title: 'Physiological adaptations to resistance exercise as a function of age',
@@ -166,6 +223,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:6a5ad1b1-88cc-48b0-903e-a65df14157b5/',
     find: 'After 20 weeks of fully supervised training, only the young group gained muscle mass, and growth fell with age. Muscle quality rose at every age.',
     limits: ['11 young people', 'One program for everyone: it was not tuned to older adults', 'Muscle mass by DXA'],
+    pmid: '28878131', doi: '10.1172/jci.insight.95581',
+    rob: { t: 'robins', v: 'SSLL?S?', by: 'claude', at: '2026-12-19',
+      why: 'Fully supervised for 20 weeks; groups matched at baseline but only 11 young; volunteers.' },
   },
   'c:brook2016': {
     title: 'Synchronous deficits in cumulative muscle protein synthesis and ribosomal biogenesis underlie age-related anabolic resistance to exercise in humans',
@@ -173,6 +233,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:6efbd9c9-d01e-4e4d-9ec8-7316ca674426/',
     find: 'Muscle thickness rose 11% in young men and 3.5% in older men on the same training. Older men had lower muscle protein synthesis, ribosome building and testosterone.',
     limits: ['10 people per group', '6 weeks: older muscle may simply be slower to start', 'One leg, one exercise'],
+    pmid: '27654940', doi: '10.1113/jp272857',
+    rob: { t: 'robins', v: 'SSL??S?', by: 'claude', at: '2026-12-19',
+      why: '10 men a group; older men had lower testosterone, which the authors treat as a mechanism but is also a confounder.' },
   },
   'c:kosek2006': {
     title: 'Efficacy of 3 days/wk resistance training on myofiber hypertrophy and myogenic mechanisms in young vs. older adults',
@@ -180,6 +243,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:00b28e45-42fa-4a8f-b1b2-ee1451542a98/',
     find: 'Both ages grew type II fibres (older +23%, young +32%), but only the young grew type I fibres, and young men grew most.',
     limits: ['The older group was described as sarcopenic, so not "trained properly" people', 'Fibre size from biopsies, not whole muscle'],
+    pmid: '16614355', doi: '10.1152/japplphysiol.01474.2005',
+    rob: { t: 'robins', v: 'SSL??S?', by: 'claude', at: '2026-12-19',
+      why: 'Older group was sarcopenic by design, so age and sarcopenia are mixed; supervision and losses not given.' },
   },
   'c:welle1996': {
     title: 'Effect of Age on Muscle Hypertrophy Induced by Resistance Training',
@@ -187,6 +253,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:c69c4c65-8a29-44ed-bbee-b6d001e71992/',
     find: 'Older people grew less in the elbow flexors (9% vs 22%) and knee flexors (1% vs 8%), but the same in the knee extensors (6% vs 4%).',
     limits: ['17 people', '12 weeks', 'Mixed results across muscles'],
+    pmid: '8914498', doi: '10.1093/gerona/51a.6.m270',
+    rob: { t: 'robins', v: 'SSL??S?', by: 'claude', at: '2026-12-19',
+      why: 'Eight older and nine young people; load set relative to baseline strength.' },
   },
   'c:straight2020': {
     title: 'Improvements in skeletal muscle fiber size with resistance training are age-dependent in older adults: a systematic review and meta-analysis',
@@ -194,6 +263,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:340513fd-f795-44a9-b95e-c5af4013c658/',
     find: 'Training grew both fibre types in older adults (ES +0.51 type I, +0.81 type II), but less the older the group was.',
     limits: ['Compares across studies, not people within one study', 'Age explained only about 10% of the variation', 'Fibre size, not whole muscle'],
+    pmid: '32702280', doi: '10.1152/japplphysiol.00170.2020',
+    rob: { t: 'robis', v: '???S', by: 'claude', at: '2026-12-19',
+      why: 'Search and appraisal not described; age effect from meta-regression across studies (ecological), explaining about 10% of variance.' },
   },
   'c:lewis2026': {
     title: 'Aging concomitantly reduces skeletal muscle proteome plasticity and hypertrophic responses to resistance training in male adults',
@@ -201,6 +273,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:4f863dc9-9684-4389-9c52-b330f96c07e1/',
     find: 'On the same volume, younger men gained more lean mass (+2.73 vs +1.18 kg) and vastus lateralis thickness (+0.49 vs +0.20 cm).',
     limits: ['Untrained men', '10-12 weeks', 'The older group averaged 57, middle-aged rather than old'],
+    pmid: '42860700', doi: '10.14814/phy2.71141',
+    rob: { t: 'robins', v: 'SSLL?S?', by: 'claude', at: '2026-12-19',
+      why: 'Training volume shown similar between ages; untrained men, older group 57 on average, so it says little about 65+.' },
   },
   'c:grgic2020': {
     title: 'Effects of Resistance Training on Muscle Size and Strength in Very Elderly Adults: A Systematic Review and Meta-Analysis of Randomized Controlled Trials',
@@ -208,6 +283,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:1ed744e1-f309-4094-904f-39e238270414/',
     find: 'People over 75 gained strength (ES 0.97) and muscle (ES 0.30) from training; over 80, strength still rose (ES 1.28).',
     limits: ['Compares training with no training, not old with young', 'Shows trainability, not that the response matches a young person\'s'],
+    pmid: '32740889', doi: '10.1007/s40279-020-01331-7',
+    rob: { t: 'robis', v: 'L??L', by: 'claude', at: '2026-12-19',
+      why: 'RCTs in people 75+; the search and appraisal are not described in the abstract. Bears on the claim indirectly: trained versus untrained old, not old versus young.' },
   },
   'c:polito2021': {
     title: 'Moderators of strength gains and hypertrophy in resistance training: A systematic review and meta-analysis',
@@ -215,6 +293,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:af479e23-5045-4358-92aa-0b8e74371022/',
     find: 'Young and older untrained adults both improved. In older adults, 3+ days a week, 12+ weeks and non-failure sets gave more; more than 3 sets per exercise gave less.',
     limits: ['Untrained people only', 'Moderators compared across studies', 'Supports "train properly" more than "negligible decline"'],
+    pmid: '33977848', doi: '10.1080/02640414.2021.1924978',
+    rob: { t: 'robis', v: 'L??S', by: 'claude', at: '2026-12-19',
+      why: 'RCTs only; search and appraisal not described; many moderator comparisons in two age groups invite chance findings.' },
   },
   'c:negaresh2017': {
     title: 'The effect of resistance training on quadriceps muscle volume and some growth factors in elderly and young men',
@@ -222,6 +303,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:8f72e64b-a705-4a3a-ac28-1c4938cca72d/',
     find: 'Quadriceps volume grew more in young men; strength rose more in the elderly men.',
     limits: ['31 people', '8 weeks', 'Small journal, low citation count'],
+    pmid: '29608833',
+    rob: { t: 'robins', v: 'SSL??SS', by: 'claude', at: '2026-12-19',
+      why: 'Small volunteer groups; many hormones and growth factors tested, which raises the chance of a selective result.' },
   },
 
   /* ── protein ── */
@@ -231,6 +315,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:fe587374-5b9e-4e51-b38b-fb1ee2fffce8/',
     find: 'The CHANGE in GFR did not differ between higher protein (1.5+ g/kg) and normal intakes (SMD 0.11, CI -0.05 to 0.27).',
     limits: ['Trials as short as 4 days', 'Unclear risk of selection bias in the included trials', 'GFR mostly estimated, not measured'],
+    pmid: '30383278', doi: '10.1093/jn/nxy197',
+    rob: { t: 'robis', v: 'LSLS', by: 'claude', at: '2026-12-19',
+      why: 'Two databases only; the authors themselves flag unclear selection bias in the included trials, and the post-only and change analyses disagree.' },
   },
   'c:silva2026': {
     title: 'Effects of High-Protein Diets on Renal Function and Body Composition in Adults Without Chronic Kidney Disease: A Systematic Review and Meta-Analysis of Randomised Trials',
@@ -238,6 +325,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:c3721543-8f19-4519-b210-b2ee3a8bf719/',
     find: 'eGFR rose on high protein (SMD 0.39) and serum creatinine did not change; no consistent sign of kidney injury. Body fat fell.',
     limits: ['Mostly short trials', 'eGFR from creatinine, which protein intake itself changes', 'High heterogeneity (I2 75%)'],
+    pmid: '42289790', doi: '10.1111/dom.70996',
+    rob: { t: 'robis', v: 'LLLS', by: 'claude', at: '2026-12-19',
+      why: 'Registered, three databases, RoB 2 and GRADE; eGFR result heterogeneous (I² 75%) and mostly creatinine-based, short trials.' },
   },
   'c:vanelswyk2018': {
     title: 'A Systematic Review of Renal Health in Healthy Individuals Associated with Protein Intake above the US Recommended Daily Allowance in Randomized Controlled Trials and Observational Studies',
@@ -245,6 +335,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:ca9a1786-ec94-4281-b746-767c52d6da9d/',
     find: 'Higher protein usually raised GFR, always within normal range, with little or no effect on blood markers or blood pressure.',
     limits: ['All studies at moderate to high risk of bias', 'Nearly all under 6 months', 'Upper intake capped at 35% of energy'],
+    pmid: '30032227', doi: '10.1093/advances/nmy026',
+    rob: { t: 'robis', v: 'L?LS', by: 'claude', at: '2026-12-19',
+      why: 'No pooling; the authors rate every included study moderate to high risk of bias and nearly all under 6 months.' },
   },
   'c:remer2023': {
     title: 'Protein intake and risk of urolithiasis and kidney diseases: an umbrella review of systematic reviews for the evidence-based guideline of the German Nutrition Society',
@@ -252,6 +345,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:4513d83d-f5d8-43be-a74c-886294eb7124/',
     find: 'No evidence that higher protein triggers kidney stones or kidney disease; the changes seen look like normal regulation, not damage.',
     limits: ['Certainty graded only "possible" or "probable"', 'The authors say decades-long data are missing'],
+    pmid: '37133532', doi: '10.1007/s00394-023-03143-7',
+    rob: { t: 'robis', v: 'LLLL', by: 'claude', at: '2026-12-19',
+      why: 'Umbrella review with AMSTAR 2 and NutriGrade, three databases; the limit is the evidence it found (short term), not how it was reviewed.' },
   },
   'c:cheng2024': {
     title: 'Association between dietary protein intake and risk of chronic kidney disease: a systematic review and meta-analysis',
@@ -259,6 +355,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:6352c445-a2b7-42be-b4b5-23c05ac10b71/',
     find: 'More protein went with LESS chronic kidney disease (RR 0.82), plant and animal alike.',
     limits: ['Observational: healthier eaters may differ in other ways', 'Intake mostly from food questionnaires', 'Only 6 studies'],
+    pmid: '38946781', doi: '10.3389/fnut.2024.1408424',
+    rob: { t: 'robins', v: 'S?S???S', by: 'claude', at: '2026-12-19',
+      why: 'Six cohorts; diet from food questionnaires; heterogeneity traced to studies that did not adjust for several covariates; higher protein may mark healthier people.' },
   },
   'c:schwingshackl2014': {
     title: 'Comparison of High vs. Normal/Low Protein Diets on Renal Function in Subjects without Chronic Kidney Disease: A Systematic Review and Meta-Analysis',
@@ -266,6 +365,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:443fd718-d4ae-430f-97b3-55d77c823146/',
     find: 'High protein raised GFR (+7.2 ml/min), serum urea, urinary calcium and uric acid. The authors urge caution for obese people on high-protein weight loss diets.',
     limits: ['Measures markers, not kidney disease', 'Higher GFR on protein is a known normal response, and whether it harms is the open question', 'Many participants were obese'],
+    pmid: '24852037', doi: '10.1371/journal.pone.0097656',
+    rob: { t: 'robis', v: '?L?S', by: 'claude', at: '2026-12-19',
+      why: 'Three databases including Cochrane; eligibility and appraisal not given; pools healthy and obese people on weight-loss diets.' },
   },
   'c:ko2020': {
     title: 'The Effects of High-Protein Diets on Kidney Health and Longevity',
@@ -273,6 +375,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:11cf286e-1011-4988-bd0c-1cc7fde6c6e2/',
     find: 'Argues that high protein raises pressure inside the glomeruli and may lead to new kidney disease over the long term; links animal protein with kidney failure in observational studies.',
     limits: ['A narrative review: the authors chose the studies', 'The harm shown is mostly in people who already had kidney disease, or from observational data', 'The authors call for long-term trials, which do not exist yet'],
+    pmid: '32669325', doi: '10.1681/asn.2020010028',
+    rob: { t: 'robis', v: 'HH?S', by: 'claude', at: '2026-12-19',
+      why: 'Narrative review: no stated eligibility criteria or systematic search, so which studies it cites is the authors\' choice.' },
   },
   'c:juraschek2012': {
     title: 'Effect of a High-Protein Diet on Kidney Function in Healthy Adults: Results From the OmniHeart Trial',
@@ -280,6 +385,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:25c2983d-939e-4045-994e-44f7da93259c/',
     find: 'A protein-rich diet (25% of energy) raised cystatin C-based eGFR by about 4 ml/min.',
     limits: ['6 weeks per diet', '25% of energy is moderate, not the 2+ g/kg lifters eat', 'Whether a higher GFR helps or harms long term is not tested'],
+    pmid: '23219108', doi: '10.1053/j.ajkd.2012.10.017',
+    rob: { t: 'rob2', v: 'SL?LS', by: 'claude', at: '2026-12-19',
+      why: 'All food provided and weight held constant; lab outcomes; an ancillary analysis of a trial built for blood pressure, with concealment not described.' },
   },
 
   /* ── creatine ── */
@@ -289,6 +397,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:d32776ab-0b3b-4b51-9660-20534ae898e5/',
     find: 'Side effects were reported in 13.2% of studies on placebo and 13.7% on creatine (no difference), at about 12.5 g a day, in studies up to 14 years long.',
     limits: ['Counts side effects as each trial reported them, and many trials report them loosely', 'Not a formal meta-analysis of risk', 'Check the paper\'s conflict-of-interest statement: the lead author has disclosed creatine-industry ties in earlier papers'],
+    pmid: '40198156', doi: '10.1080/15502783.2025.2488937',
+    rob: { t: 'robis', v: '??HS', by: 'claude', at: '2026-12-19',
+      why: 'Counts whether trials reported side effects at all, with no appraisal of how each trial looked for them; under-ascertainment would hide harm in both arms equally.' },
   },
   'c:gonzalez2026': {
     title: 'Creatine Supplementation Dose and Duration Are Not Associated with Increased Side Effects: A Structured Review and Study-Level Dose-Response Analysis of Randomized Controlled Trials',
@@ -296,6 +407,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:7457b113-edbd-4514-adcc-eaef254cb5cf/',
     find: 'Higher doses and longer use did not bring more side effects in any consistent way.',
     limits: ['The same trial set as Kreider 2025, so not independent evidence', 'Study-level, not person-level, data'],
+    pmid: '42043069', doi: '10.3390/sports14040137',
+    rob: { t: 'robis', v: '??HS', by: 'claude', at: '2026-12-19',
+      why: 'The same trial set as Kreider 2025, tallied by dose and duration; side effects as reported, not as looked for, at the study level.' },
   },
   'c:kabiri2025': {
     title: 'Effect of creatine supplementation on kidney function: a systematic review and meta-analysis',
@@ -303,6 +417,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:c66b3118-0f8c-41c7-9ac3-c43713196b73/',
     find: 'Serum creatinine rose a little; GFR did not change.',
     limits: ['Only 440 people in the creatinine analysis', 'Creatinine-based measures'],
+    pmid: '41199218', doi: '10.1186/s12882-025-04558-6',
+    rob: { t: 'robis', v: 'SL?S', by: 'claude', at: '2026-12-19',
+      why: '21 studies but only 12 (440 people) pooled, eligibility includes non-randomised designs; the creatinine difference is printed as 0.07 µmol/L, which looks like a unit error.' },
   },
   'c:almeida2026': {
     title: 'Impact of creatine supplementation on kidney health: a systematic review and meta-analysis',
@@ -310,6 +427,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:173c1f21-6dd4-49d6-a9cf-3d65c243ebab/',
     find: 'Creatinine-based GFR FELL by 10.75 ml/min, but GFR measured with Cr-EDTA (which creatine does not affect) did not change. No change in urea, albuminuria or proteinuria.',
     limits: ['Includes people with kidney disease and on dialysis alongside healthy people', 'Very high heterogeneity for creatinine (I2 94%)', 'Read alone, the headline number looks like harm: it is the test, not the kidney'],
+    pmid: '42507286', doi: '10.1007/s11255-026-05287-x',
+    rob: { t: 'robis', v: 'LL?S', by: 'claude', at: '2026-12-19',
+      why: 'Registered, RCTs only, two independent reviewers; appraisal not in the abstract; creatinine result very heterogeneous (I² 94%), mixing healthy and dialysis patients.' },
   },
   'c:tsiaras2026': {
     title: 'The Effect of Creatine Supplementation on Kidney Function: A Systematic Review and Meta-Analysis of Randomized Controlled Trials',
@@ -317,6 +437,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:e5cc5802-446c-4151-927d-db2c86618934/',
     find: 'Serum creatinine rose (+0.13 mg/dL); urea and eGFR did not change, under or over a month.',
     limits: ['eGFR in only 8 trials', 'The authors ask for trials longer than a year'],
+    pmid: '42035842', doi: '10.1053/j.jrn.2026.04.010',
+    rob: { t: 'robis', v: 'L??S', by: 'claude', at: '2026-12-19',
+      why: 'RCTs only; search and appraisal not described; eGFR from 8 trials only.' },
   },
   'c:lak2025': {
     title: 'Does creatine cause hair loss? A 12-week randomized controlled trial',
@@ -324,6 +447,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:6ca35f2b-858c-4873-a5ad-f2298229d55a/',
     find: '5 g a day for 12 weeks changed neither DHT, the DHT:testosterone ratio, nor hair density, follicle count or thickness, compared with placebo.',
     limits: ['38 finished', '12 weeks: hair loss takes longer to show', 'No loading phase, unlike the study that raised the worry'],
+    pmid: '40265319', doi: '10.1080/15502783.2025.2495229',
+    rob: { t: 'rob2', v: 'S?SL?', by: 'claude', at: '2026-12-19',
+      why: 'Placebo matched (maltodextrin), but blinding and concealment not described; 38 of 45 finished; hair and hormone measures objective.' },
   },
   'c:vandermerwe2009': {
     title: 'Three Weeks of Creatine Monohydrate Supplementation Affects Dihydrotestosterone to Testosterone Ratio in College-Aged Rugby Players',
@@ -331,6 +457,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:6c06b32a-38cd-4b3a-8164-82b0384f6f74/',
     find: 'DHT rose 56% after a week of loading (25 g/day) and stayed 40% up on 5 g/day; testosterone did not change.',
     limits: ['20 people, 3 weeks', 'Hair was never measured', 'Not replicated: the 2025 RCT found no DHT change'],
+    pmid: '19741313', doi: '10.1097/jsm.0b013e3181b8b52f',
+    rob: { t: 'rob2', v: '?S?LS', by: 'claude', at: '2026-12-19',
+      why: 'Randomisation not described; placebo was 50 g glucose against 25 g plus creatine, in-season athletes, 20 men; DHT:T was the single hypothesis.' },
   },
   'c:antonio2021': {
     title: 'Common questions and misconceptions about creatine supplementation: what does the scientific evidence really show?',
@@ -338,6 +467,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:ebe3ec7f-1a13-4580-bfaf-df7b4dbe4523/',
     find: 'An expert panel finds creatine well tolerated at 3-5 g/day, and the kidney, hair, cramping and dehydration claims unsupported.',
     limits: ['A narrative review by creatine researchers', 'Check the conflict-of-interest statement for creatine-industry ties'],
+    pmid: '33557850', doi: '10.1186/s12970-021-00412-w',
+    rob: { t: 'robis', v: 'HH?S', by: 'claude', at: '2026-12-19',
+      why: 'Expert Q&A review with no systematic search or criteria; written by researchers prominent in creatine work.' },
   },
   'c:kasznicki2026': {
     title: 'Creatine supplementation and renal safety: The nephron reserve hypothesis',
@@ -345,6 +477,9 @@ papers: {
     url: 'https://consensus.app/papers/details/w:5c21b083-221b-4ec3-8343-b7c96bc09efe/',
     find: 'Safe where kidney reserve is normal; case reports and animal models suggest creatine may unmask problems in kidneys that are already compromised.',
     limits: ['A narrative review proposing a hypothesis', 'The harm evidence is case reports and animals'],
+    doi: '10.12775/qs.2026.57.72506',
+    rob: { t: 'robis', v: 'SS?S', by: 'claude', at: '2026-12-19',
+      why: 'Narrative review that names its databases but no inclusion criteria or appraisal; leans on case reports and animal models for the risk side.' },
   },
 },
 /* belief | paper -> Claude's read. dir: 1 for, -1 against, 0 mixed. */

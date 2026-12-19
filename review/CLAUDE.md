@@ -146,6 +146,28 @@ Under 900px: the list over the belief, studies with shortcomings folded,
 no FIND, CLAUDE, PASTE, EDIT or PRESENT (class `desk`). Not checked against
 STANDARDS.md beyond the 44px targets that `_review.html` measures.
 
+## The bank graded (2026-12-19, 1.0.3)
+
+Tom: "do all these for me". Claude read all 42 abstracts (Europe PMC by
+exact title, three from OpenAlex that Europe PMC does not index), added
+`pmid` and `doi` to 41 bank papers and a `rob` grade to all 42
+(`by: 'claude'`, abstract only). Seven came out High: Refalo 2022
+scoping review (no appraisal by design), Ko 2020 and Antonio 2021
+(narrative), Kreider 2025 and Gonzalez 2026 (side effects as reported,
+not as looked for), Robinson 2025 (failure groups could not train as
+assigned), Letocart 2021 (young versus old not randomised). One Low:
+Remer 2023. The rest Some concerns, mostly for what the abstract does
+not say. Shares for after the halving: proximity 36 to 38, age 24 to
+20 (against 48 to 51), protein 69 to 71, creatine 86 to 83. None of the
+42 is in Retraction Watch by DOI or PubMed id. Verdicts and summaries
+were left as they were: the abstracts did not change a direction.
+**Not done:** grading against full texts. Before a slide, read the
+methods of any study on it.
+
+The session's network needed www.ebi.ac.uk and api.openalex.org allowed
+(Tom approved both on 2026-12-19); node's fetch reaches them with
+`NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`.
+
 ## Watched (2026-12-17, 1.0.2)
 
 t4 and t5 in headless Chromium (31 checks): the fingerprints agree with
