@@ -40,7 +40,7 @@
   const todos = () => g.Rec.all('note')
     .filter(r => r.payload && r.payload.kind === 'todo' && !r.payload.cancelled)
     .map(r => Object.assign({ key: r.key, date: r.date }, r.payload));
-  const due = x => x.due === undefined ? (x.date || null) : (x.due || null);
+  const due = x => g.Journal && g.Journal.dueNow ? g.Journal.dueNow(x, x.date) : x.due === undefined ? (x.date || null) : (x.due || null);
   const aims = () => Object.entries(g.Rec.map('aim') || {})
     .map(e => Object.assign({ key: e[0] }, e[1]))
     .filter(a => !a.state)

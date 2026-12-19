@@ -57,6 +57,8 @@ function place(r, d) {
   const p = r && r.payload;
   if (!p) return null;
   const D = Day();
+  /* written by Claude for SPEAK: not on anyone's day (see `fed`) */
+  if (p.kind === 'todo' && !p.done && fed(p)) return null;
   /* MOVED AWAY from this day. Tom, 2026-09-14: a moved todo "is still shown
      as >, but moved to the bottom of the list"; "if a todo is rescheduled to
      the future then it doesn't show up on skipped dates"; and "> should
@@ -71,7 +73,9 @@ function place(r, d) {
     return Object.assign({ key: r.key, date: r.date }, p, { movedAway: true });
   if (p.kind === 'todo' && p.due !== undefined && !p.done && !p.cancelled) {
     if (!p.due || p.due > d) return null;
-    return Object.assign({ key: r.key, date: r.date }, p, p.due < d ? { carried: D.diff(d, p.due) } : {});
+    const now = dueNow(p, r.date, d);
+    if (now > d) return null;
+    return Object.assign({ key: r.key, date: r.date }, p, now < d ? { carried: D.diff(d, now) } : {});
   }
   if (r.date === d) return Object.assign({ key: r.key, date: d }, p);
   if (!r.date) return null;
@@ -544,9 +548,36 @@ function occursAfter(rep, anchor, after) {
    later, that day or today, so ticking a week-late daily todo does not leave
    six rounds overdue. `own` is the date the row lives on. */
 const roundDue = (cur, own) => cur.due === undefined ? own : (cur.due || Day().today());
-function nextRound(cur, own) {
-  const due = roundDue(cur, own), t = Day().today();
+/* A daily todo starts fresh each day: yesterday's round is gone, not owed
+   (Tom, 2026-12-19; his eight daily quests read "weeks late" for 25 days). So
+   the day it is due is worked out, never stored: an every-day or every-weekday
+   todo is due on its next round from `on` (today), and any other repeat that
+   serves a main quest on its latest one. Rent on the 5th stays late until paid. */
+const isDaily = rep => !!rep && ((rep.unit === 'day' && Math.max(1, rep.every || 1) === 1) || rep.unit === 'weekday');
+function dueNow(p, own, on) {
+  const t = on || Day().today(), due = p.due === undefined ? (own || null) : (p.due || null);
+  if (!due || due >= t || p.done || !p.rep) return due;
+  if (isDaily(p.rep)) return occursAfter(p.rep, p.rep.from || due, Day().shift(t, -1)) || due;
+  if (!p.aim) return due;
+  let d = due, n, i = 0;
+  while ((n = occursAfter(p.rep, p.rep.from || due, d)) && n > d && n <= t && i++ < 800) d = n;
+  return d;
+}
+function nextRound(cur, own, day) {
+  const due = day ? dueNow(cur, own, day) : roundDue(cur, own), t = day && isDaily(cur.rep) ? day : Day().today();
   return occursAfter(cur.rep, cur.rep.from || due, due > t ? due : t);
+}
+/* Claude writes SPEAK's questions and topics into Todoist as "Topic: ..." and
+   the like, 146 of 605 open on 2026-12-19. SPEAK reads the rows itself, so
+   they leave every list and count and have a place of their own in QUESTS.
+   Only where SPEAK is used (a `take` exists): anyone else's "Other: ..." is
+   their own task. */
+const FED_RE = /^(Topic|Shoot|Other|Ask|Speaker):/i;
+let speaks = false, speaksAt = 0;
+function fed(p) {
+  if (!p || !(p.td || p.src === 'todoist') || !FED_RE.test(p.text || '')) return false;
+  if (!speaks && Date.now() - speaksAt > 1000) { speaksAt = Date.now(); try { speaks = Rec().all('take').length > 0; } catch (e) {} }
+  return speaks;
 }
 
 /* ══════════════ TICKING A TODO ══════════════
@@ -557,6 +588,8 @@ function nextRound(cur, own) {
          stamp   the Done time, HH:MM (default now)
          row     the line as shown, used only if the row cannot be read
          src     which app is writing (default the app that declared)
+         copyKey the done copy's key, for a tick the data made (shared/tasks.js)
+         proof   what answered it, in words, kept on that copy
          publish false to leave the journal counters alone
 
    A PLAIN TODO flips. The Done time IS the tick time, because a field called
@@ -588,14 +621,14 @@ function tick(date, key, opts) {
   };
 
   if (!cur.done && cur.rep) {
-    const due = roundDue(cur, date);
-    const next = nextRound(cur, date);
-    const copyKey = newKey();
+    const due = cur.due === '' ? roundDue(cur, date) : dueNow(cur, date, d);
+    const next = nextRound(cur, date, cur.due === '' ? null : d);
+    const copyKey = opts.copyKey || newKey();
     R.set('note', d, copyKey, Object.assign({}, cur, {
       t: Date.now(), made: d, ord: R.all('note', { date: d }).length,
       done: 1, doneAt: stamp, doneOn: d, by: stamp, byAuto: 1, byWas: null,
       due: due, rep: null, of: key, cancelled: 0,
-    }));
+    }, opts.proof ? { proof: opts.proof } : {}));
     if (next) R.set('note', date, key, Object.assign({}, cur, { due: next }));
     pub([d, date]);
     return { round: true, done: true, next: next, text: cur.text, at: cur.at || null,
@@ -955,7 +988,7 @@ g.Journal = {
   topFeels: topFeels, moodToDay: moodToDay, moodMemo: memo,
   hhmm: hhmm, clockLabel: clockLabel, durLabel: durLabel,
   publishTimed: publishTimed, publishNotes: publishNotes, add: add, paidOf: paidOf,
-  occursAfter: occursAfter, nextRound: nextRound, tick: tick,
+  occursAfter: occursAfter, nextRound: nextRound, dueNow: dueNow, isDaily: isDaily, fed: fed, tick: tick,
   css: css, markHTML: markHTML, timeText: timeText, sortClock: sortClock, textHTML: textHTML,
   moveTo: moveTo, moveToTomorrow: moveToTomorrow, movedAfter: movedAfter,
   cancel: cancel, menuItems: menuItems, askDay: askDay, dedupe: dedupe,

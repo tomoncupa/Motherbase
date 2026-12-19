@@ -15,6 +15,7 @@
 <script src="chapter.js"></script>
 <script src="e1rm.js"></script>
 <script src="goals.js"></script>
+<script src="tasks.js"></script>
 <script src="flow.js"></script>
 <script src="muscles.js"></script>
 <script src="muscle-key.js"></script>
@@ -1267,6 +1268,80 @@ async function run() {
     return g.letter === 'F' && g.pct === 0 && g.pending.length === 4 && Grade.pillarLetter('protein', 220, 175) === 'S';
   }));
   ok('grade: eating under for free still needs two thirds of the target, or it is an F', Grade.pillarLetter !== null && Grade.accuracy(300, 2220, 'under') === 0 && Grade.accuracy(1400, 2220, 'under') === 0 && Grade.accuracy(1500, 2220, 'under') === 100 && Grade.accuracy(2220, 2220, 'under') === 100 && Grade.accuracy(2400, 2220, 'under') < 100);
+  /* ---- a long list ----
+     shared/journal.js (dueNow, fed) and shared/tasks.js, through a stand-in
+     store: a daily todo is never late, rent is, Claude's go only where SPEAK
+     is used, his data ticks a repeat once and never twice, and the shelf
+     takes an old undated family whole or not at all. */
+  const taskRun = fn => {
+    const real = window.Rec, t = Day.today(), rows = { note: [], ev: [], field: [], take: [], tick: [], activity: [], meal: [], session: [], set: [], aim: [], project: [], setting: [] }, dead = [];
+    const find = (ty, d, k) => (rows[ty] || []).find(r => r.date === d && r.key === k);
+    window.Rec = { appId: 'smoke', USER: 'local', setting: () => null, loaded: () => true, ready: f => f(), on: () => {},
+      all: (ty, o) => (rows[ty] || []).filter(r => !o || o.date == null || r.date === o.date),
+      map: ty => { const m = {}; (rows[ty] || []).forEach(r => { m[r.key] = r.payload; }); return m; },
+      get: (ty, d, k) => { const r = find(ty, d, k); return r ? Object.assign({}, r.payload) : null; },
+      set: (ty, d, k, p) => { const r = find(ty, d, k); if (r) r.payload = p; else (rows[ty] = rows[ty] || []).push({ type: ty, date: d, key: k, payload: p }); },
+      del: (ty, d, k) => { rows[ty] = (rows[ty] || []).filter(r => !(r.date === d && r.key === k)); if (ty === 'note') dead.push({ date: d, key: k }); },
+      tombstones: () => dead };
+    const todo = (k, ago, p) => rows.note.push({ type: 'note', key: k, date: Day.shift(t, -ago), payload: Object.assign({ kind: 'todo', text: k, done: 0 }, p) });
+    try { return fn(t, rows, todo); } finally { window.Rec = real; }
+  };
+  const every = (unit, from, x) => Object.assign({ unit: unit, every: 1, from: from }, x);
+  ok('tasks: loaded', !!window.Tasks && typeof Tasks.run === 'function');
+  ok('tasks: a daily todo missed for weeks is due today, not late, and monthly rent stays late', taskRun((t, rows, todo) => {
+    const a = Day.shift(t, -25), b = Day.shift(t, -10);
+    const daily = { kind: 'todo', due: a, rep: every('day', a) }, rent = { kind: 'todo', due: b, rep: every('month', b) };
+    const shown = Journal.place({ key: 'd', date: a, payload: daily }, t), late = Journal.place({ key: 'r', date: b, payload: rent }, t);
+    return Journal.dueNow(daily, a) === t && !shown.carried && Journal.dueNow(rent, b) === b && late.carried === 10;
+  }));
+  ok('tasks: ticking a missed daily todo makes one done copy for that day and moves it on one day', taskRun((t, rows, todo) => {
+    const a = Day.shift(t, -25);
+    todo('d', 25, { due: a, rep: every('day', a) });
+    Journal.tick(a, 'd', { day: t, publish: false });
+    const c = rows.note.filter(r => r.payload.of === 'd');
+    return c.length === 1 && c[0].date === t && c[0].payload.due === t && Rec.get('note', a, 'd').due === Day.shift(t, 1);
+  }));
+  ok('tasks: his data ticks a quest at its target, yesterday too, once, and not again after an undo', taskRun((t, rows, todo) => {
+    const a = Day.shift(t, -5), y = Day.shift(t, -1);
+    rows.field.push({ key: 'steps', date: null, payload: { label: 'Steps', target: 10000, on: 1 } });
+    const walk = (d, v) => Rec.set('ev', d, 'steps', { e: [{ t: 1, v: v }] });
+    todo('q', 5, { text: 'Steps', due: a, rep: every('day', a) });
+    walk(y, 12000); walk(t, 9000);
+    const one = Tasks.run('smoke').length, due1 = Rec.get('note', a, 'q').due;
+    walk(t, 10100);
+    const two = Tasks.run('smoke').length, three = Tasks.run('smoke').length;
+    Rec.del('note', t, 'q-p' + t); Rec.set('note', a, 'q', Object.assign(Rec.get('note', a, 'q'), { due: t }));
+    return one === 1 && due1 === t && two === 1 && three === 0 && Tasks.run('smoke').length === 0;
+  }));
+  ok('tasks: words are read whole, so "Steps" is the measure and "Post on Steps page" is nothing', taskRun((t, rows) => {
+    rows.field.push({ key: 'steps', date: null, payload: { label: 'Steps', target: 10000, on: 1 } });
+    return Tasks.guess('8k steps').n === 8000 && Tasks.guess('10 SPEAK Takes').n === 10 && Tasks.guess('Protein').kind === 'protein' && !Tasks.guess('Post on Steps page');
+  }));
+  ok('tasks: the shelf takes an old undated family whole, and leaves P1, dated, repeating and young ones', taskRun((t, rows, todo) => {
+    todo('old', 200, { due: '' }); todo('p1', 200, { due: '', pri: 1 }); todo('dated', 200, { due: t }); todo('young', 20, { due: '' });
+    todo('rep', 200, { due: '', rep: every('week', t) }); todo('seen', 200, { due: '', seen: t });
+    todo('td-a', 200, { due: '' }); todo('td-b', 10, { due: '', td: { parent: 'a' } });
+    todo('td-c', 200, { due: '' }); todo('td-d', 190, { due: '', td: { parent: 'c' } });
+    return Object.keys(Tasks.shelf()).sort().join() === 'old,td-c,td-d';
+  }));
+  ok('tasks: five come back, fewer as they are answered', taskRun((t, rows, todo) => {
+    for (let i = 0; i < 9; i++) todo('o' + i, 100 + i, { due: '' });
+    const n = Tasks.five().length;
+    rows.note[0].payload.asked = Tasks.sunday(); rows.note[1].payload = Object.assign(rows.note[1].payload, { asked: Tasks.sunday(), cancelled: 1 });
+    return n === 5 && Tasks.five().length === 3;
+  }));
+  ok('tasks: three for a day leads with a main quest, and a pick fills a place', taskRun((t, rows, todo) => {
+    rows.aim.push({ key: 'g', date: null, payload: { text: 'G', state: '', made: t } });
+    todo('a', 3, { due: '', pri: 2 }); todo('b', 3, { due: '', pri: 2 }); todo('c', 3, { due: '' }); todo('m', 3, { due: '', aim: 'g' });
+    const d = Day.shift(t, 1), r = Tasks.three(d);
+    Object.assign(rows.note[0].payload, Tasks.pickFor({ key: 'a', date: rows.note[0].date, due: '' }, d));
+    const s = Tasks.three(d);
+    return r.offer.length === 3 && r.offer[0].key === 'm' && s.picked.length === 1 && s.offer.length === 2;
+  }));
+  ok('tasks: a section moved here holds until Todoist moves it', (() => {
+    const x = { proj: 'p', td: { proj: 'p', secName: 'A' } }, y = Object.assign({}, x, Tasks.toSection(x, 'B'));
+    return Tasks.section(x) === 'A' && Tasks.section(y) === 'B' && Tasks.section(Object.assign({}, y, { td: { proj: 'p', secName: 'C' } })) === 'C';
+  })());
   /* ---- a goal's week ----
      shared/goals.js is the one answer to "how is this goal doing this week",
      read by QUESTS's Goals screen and HOME's THIS WEEK card. Through a

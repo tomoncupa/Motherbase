@@ -188,3 +188,7 @@ Tom: "make the whole look of everything in block follow its original, idk why pl
 ## 1.0.45, 2026-12-02: no drawn drag edges in PLAN
 
 Tom: "Things should definitely not have distinct draggable handles, that's visually confusing I thought they were events". **A PLAN edge is never drawn**: no fill on hover, none while dragging. Only the resize cursor says it is there; the length readout moving is the feedback. A routine's stretch edge is its own bottom border (6px, the bottom 2px inside and 4px under), not a strip below the cluster; a block's own bottom edge keeps the 4px just above it. The Day's `.lane-size` strip is unchanged.
+
+## 1.0.46, 2026-12-19: Your three
+
+PLAN's Quests to do opens with up to three tasks for the day shown, one for each main quest first (`Tasks.three`). **Pick** makes it due that day and marks it (`pick`), which puts it on top of QUESTS's Today. **Swap** offers another and writes nothing. Take off clears the mark and the date. Past days show none.

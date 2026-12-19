@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.45, 2026-12-02">
+<meta name="mb-version" content="1.0.46, 2026-12-19">
 <title>BLOCK — routine scheduler</title>
 <link rel="icon" href="icon-192.png">
 <!-- No font link. skins.js fetches the face the chosen theme asks for and
@@ -612,6 +612,12 @@ button.moc:hover{border-color:var(--good)}
 .pl-k span{font-weight:500;letter-spacing:.04em;text-transform:none;color:var(--text-muted)}
 .pl-k .pl-ib{margin-left:auto}
 .pl-k2{font-family:var(--font-display);font-size:var(--f-1);letter-spacing:.1em;text-transform:uppercase;color:var(--text-muted);padding:var(--s-1) 0}
+.pl-three{display:flex;flex-direction:column;flex:0 0 auto;padding-bottom:var(--s-2);border-bottom:1px solid var(--line)}
+.pl-three .pl-qr{cursor:default}
+.pl-three .picked{box-shadow:inset 3px 0 0 var(--acc)}
+.pl-tb{min-height:var(--s-6);padding:0 var(--s-2);border:1px solid var(--line);border-radius:var(--radius-sm);background:none;color:var(--text-2);font-size:var(--f-1);flex:0 0 auto}
+.pl-tb:hover{border-color:var(--acc)}
+.pl-tb.go{border-color:var(--acc);color:var(--text-1);font-weight:600}
 .pl-hint{font-size:var(--f-1);color:var(--text-muted);margin-top:calc(-1 * var(--s-1))}
 .pl-ib{width:var(--s-6);height:var(--s-6);display:grid;place-items:center;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--panel);color:var(--text-2);flex:0 0 auto}
 .pl-ib:hover{border-color:var(--acc)}
@@ -1140,6 +1146,7 @@ if (window.Icons) Icons.paint();
 <script src="../shared/grade.js"></script>
 <script src="../shared/flow.js"></script>
 <script src="../shared/goals.js"></script>
+<script src="../shared/tasks.js"></script>
 <script>
 /* ══════════════════════════ LIFEOS KERNEL v2 ══════════════════════════
    Identical in every app that shares data — edit the copy in index.html and
@@ -3011,6 +3018,34 @@ function plTopQuest(x, dm) {
   const s = hm2min(x.at), e = plQEnd(x);
   plPatchQuest(x, { at: plHM(s + dm), by: plHM(e % 1440), dur: null }, '<b>' + esc(x.text) + '</b> ' + fmt(s + dm) + ' - ' + fmt(e));
 }
+/* ── three for the day (1.0.46, Tom 2026-12-19) ──
+   The night before, up to three tasks for the day are offered, one for each
+   main quest first (shared/tasks.js, three). Pick makes it due that day and
+   marks it (`pick`), and QUESTS puts the three on top of that day's list.
+   Swap offers the next one; nothing is written by swapping. */
+PL.skip = {};
+function plThree(d) {
+  if (!window.Tasks || d < todayKey()) return null;
+  const r = Tasks.three(d, PL.skip[d]), box = el('div', 'pl-three');
+  if (!r.picked.length && !r.offer.length) return null;
+  box.appendChild(el('div', 'pl-k2', 'Your three for ' + esc(plDay(d)) + ' · ' + r.picked.length + ' picked'));
+  const row = (x, on) => {
+    const q = el('div', 'pl-qr' + (on ? ' picked' : '') + (x.done ? ' done' : ''));
+    q.append(el('span', 'pl-qn', esc(x.text)));
+    const b = (label, tip, go, fn) => { const k = el('button', 'pl-tb' + (go ? ' go' : ''), label); k.dataset.tip = tip; k.setAttribute('aria-label', label + ': ' + x.text); k.onclick = e => { e.stopPropagation(); fn(); }; q.append(k); };
+    if (on && !x.done) b('Take off', 'Takes it off ' + esc(plDay(d)) + ' and leaves it with no date', 0, () => plPatchQuest(x, { pick: '', due: '', at: null, by: null }, '<b>' + esc(x.text) + '</b> is off ' + plDay(d)));
+    if (!on) {
+      if (r.more > r.offer.length) b('Swap', 'Offers a different task', 0, () => { (PL.skip[d] = PL.skip[d] || {})[x.key] = 1; renderPlan(); });
+      b('Pick', 'Puts it on ' + esc(plDay(d)) + ', on top of QUESTS', 1, () => plPatchQuest(x, Tasks.pickFor(x, d), '<b>' + esc(x.text) + '</b> picked for ' + plDay(d)));
+    }
+    q.addEventListener('contextmenu', e => { e.preventDefault(); plQuestMenu(x, e.clientX, e.clientY); });
+    if (on && !x.done) plDragOnto(q, x.text, m => plTimeQuest(x, m));
+    box.appendChild(q);
+  };
+  r.picked.forEach(x => row(x, true));
+  r.offer.forEach(x => row(x, false));
+  return box;
+}
 function plTickQuest(x) {
   const d = plDate(), t = todayKey();
   const res = Journal.tick(x.date, x.key, { day: d > t ? t : d, stamp: hhmm(nowMin()), row: x, src: 'block' });
@@ -3221,6 +3256,7 @@ function renderPlan() {
   };
   qh.appendChild(add); qp.appendChild(qh);
   qp.appendChild(el('div', 'pl-hint', 'Tick to finish. Drag onto the day to set its time. Its time opens Move and Cancel.'));
+  const p3 = plThree(d); if (p3) qp.appendChild(p3);
   const ql = el('div', 'pl-list');
   /* a quest linked to a main quest sits under it in Main quests, not here too */
   const rest = qsSorted.filter(x => !aimCol[aimOf(x)]);

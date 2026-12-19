@@ -195,6 +195,11 @@
     const P = {}, SEC = {}, seen = {}, ix = index();
     (data.projects || []).forEach(p => { P[p.id] = p; });
     (data.sections || []).forEach(s => { SEC[s.id] = s; });
+    /* the sections' order, for QUESTS's project lists: one setting, not a
+       field on every row, which an older copy of this file would strip off */
+    const secs = {};
+    (data.sections || []).forEach(s => { if (!s.is_deleted && !s.is_archived) secs[s.id] = +s.section_order || 0; });
+    if (!same(secs, Rec.setting('todoist', 'secs'))) Rec.setting('todoist', 'secs', secs);
     (data.items || []).forEach(it => {
       if (it.checked || it.is_deleted) return;
       seen[it.id] = 1;

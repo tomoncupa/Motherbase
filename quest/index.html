@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.45, 2026-12-01">
+<meta name="mb-version" content="1.0.46, 2026-12-19">
 <title>QUESTS</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -21,6 +21,7 @@
 <script src="../shared/chapter.js"></script>
 <script src="../shared/e1rm.js"></script>
 <script src="../shared/goals.js"></script>
+<script src="../shared/tasks.js"></script>
 <script src="../shared/notice.js"></script>
 <script src="../shared/todoist.js"></script>
 <script src="../shared/mobile.js"></script>
@@ -256,6 +257,34 @@ h1 small{font-family:var(--font-body);font-size:var(--f-2);color:var(--text-mute
 .row.blk.past .tt{color:var(--text-muted)}
 .row.blk.now{background:color-mix(in srgb,var(--success) 8%,transparent)}
 .tk:disabled{cursor:default;opacity:.4}
+.vnote{color:var(--text-muted);font-size:var(--f-2);margin-bottom:var(--s-4);max-width:75ch;column-span:all}
+/* subtasks: stepped in, with a line down the side */
+.row.sub{margin-left:calc(var(--in,1) * var(--s-5));border-left:2px solid var(--border);padding-left:var(--s-3)}
+.kidsb{position:relative;display:inline-flex;align-items:center;gap:var(--s-1);border:0;background:none;padding:0;cursor:pointer;
+  font:inherit;color:var(--text-1);text-decoration:underline;text-decoration-color:var(--border-strong);text-underline-offset:3px}
+.row .meta .inp{white-space:normal;overflow-wrap:anywhere}
+.tdesc{margin-top:var(--s-4);white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--f-2);color:var(--text-2);
+  max-height:40vh;overflow-y:auto}
+.tdesc small{display:block;color:var(--text-muted);font-size:var(--f-1);margin-bottom:var(--s-1)}
+.kidsb svg{width:1em;height:1em} h1 .fbtn{gap:var(--s-2)} .five .drow:not(.keep) .tt{color:var(--text-1)}
+.five .drow{flex-wrap:wrap} .five .drow .body{flex:1 1 calc(var(--s-10) * 1.6)} .five .chips{margin-top:0;flex-wrap:nowrap}
+/* the board: columns side by side, each scrolling on its own */
+.bbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-3);margin-bottom:var(--s-4)}
+.board{display:grid;grid-template-columns:repeat(var(--n),minmax(calc(var(--s-10) * 2),1fr));gap:var(--s-3);overflow-x:auto;padding-bottom:var(--s-3)}
+.bcol{display:flex;flex-direction:column;min-width:0;max-height:calc(100vh - var(--s-10) * 1.8);background:var(--surface-1);
+  border:var(--border-width) solid var(--border);border-radius:var(--radius-md)}
+.bcol.drop{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface-1))}
+.bh{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--s-2);padding:var(--s-3);border-bottom:var(--border-width) solid var(--border)}
+.bh b{font-family:var(--font-display);font-size:var(--f-3);overflow-wrap:anywhere}
+.bh .n{font-family:var(--font-mono);font-size:var(--f-1);color:var(--text-muted)}
+.bh small{flex-basis:100%;font-size:var(--f-1);color:var(--text-muted)}
+.bl{overflow-y:auto;min-height:calc(var(--s-9) * 1.5);padding:0 var(--s-2)}
+/* a card moves by its menu on a phone, so the menu button shows there */
+.row.bcard{user-select:none;-webkit-user-select:none;cursor:grab} .row.bcard .acts{display:flex} .row.bcard .acts .wide{display:none}
+.row.bcard.lift{position:relative;z-index:5;pointer-events:none;background:var(--surface-3);cursor:grabbing}
+.bcol:has(.lift){z-index:2} .board:has(.lift),.bcol:has(.lift),.bcol:has(.lift) .bl{overflow:visible}
+@media (max-width:600px){.board{grid-template-columns:repeat(var(--n),80%);scroll-snap-type:x mandatory}.bcol{scroll-snap-align:start}
+  .five .chips{flex-basis:100%}}
 .empty{color:var(--text-muted);padding:var(--s-6) 0;text-align:center}
 /* the daily brief: Tom, 2026-09-22 */
 .brief .gh{cursor:pointer}
@@ -849,16 +878,25 @@ function parseQuest(raw, ignore) {
 }
 
 /* ══════════════ THE TODOS ══════════════ */
+/* one todo's words by its key, for a subtask shown away from its task */
+const wordsOf = k => { const r = Rec.all('note').find(r => r.key === k); return r && r.payload ? r.payload.text : ''; };
 const quests = () => Rec.all('note')
   .filter(r => r.payload && r.payload.kind === 'todo' && !r.payload.cancelled)
   .map(r => Object.assign({ key: r.key, date: r.date }, r.payload));
 /* A row from before QUESTS has no `due`: it is due the day it was written,
    which is exactly where STATUS already shows it. `''` is No date. */
-const dueOf = x => x.due === undefined ? (x.date || null) : (x.due || null);
+/* A daily one is due today, never weeks late (Journal.dueNow, 2026-12-19). */
+const dueOf = x => Journal.dueNow(x, x.date);
+/* His own todos: without the ones Claude writes for SPEAK, which have a view
+   of their own (Journal.fed), and without the Someday shelf for the lists
+   that hold undated todos (shared/tasks.js). */
+const mine = () => quests().filter(x => x.done || !Journal.fed(x));
+const fedOpen = () => quests().filter(x => !x.done && Journal.fed(x));
+let SHELF = {};
 /* Todos moved away from a day, still shown on it as > at the bottom. Tom,
    2026-09-14: "Yes do that for QUESTS", the rule STATUS and LOG read from
    Journal.place in shared/journal.js. Not counted and not to be done there. */
-const movedFrom = d => quests().filter(x => {
+const movedFrom = d => mine().filter(x => {
   const p = Journal.place({ key: x.key, date: x.date, payload: x }, d);
   return p && p.movedAway;
 }).map(x => Object.assign({}, x, { movedAway: true }));
@@ -1243,7 +1281,7 @@ function draftWeek() {
   const t = T(), r = draftRange(), load = {}, items = [], used = {};
   if (DRAFT.ws !== r.ws) DRAFT = { ws: r.ws, off: {}, day: {}, txt: {} };
   r.days.forEach(d => { load[d] = 0; });
-  const open = quests().filter(x => !x.done);
+  const open = mine().filter(x => !x.done && !SHELF[x.key]);
   open.forEach(x => { const d = dueOf(x); if (d in load) load[d]++; });
   const roomy = () => r.days.slice().sort((a, b) => load[a] - load[b] || a.localeCompare(b))[0];
   const earliest = () => r.days.find(d => load[d] < DAY_CAP) || roomy();
@@ -1423,7 +1461,7 @@ const AI_SITES = { claude: ['Claude', 'https://claude.ai/new'], chatgpt: ['ChatG
 /* a task's five-letter name in the prompt: a hash of its key, so two keys ending alike never share one */
 const shortId = k => { let h = 5381; for (const c of String(k)) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return ('0000' + h.toString(36)).slice(-5); };
 function aiPrompt(r) {
-  const t = T(), open = quests().filter(x => !x.done), end = r.days[r.days.length - 1];
+  const t = T(), open = mine().filter(x => !x.done && !SHELF[x.key]), end = r.days[r.days.length - 1];
   const goals = openAims().map(a => {
     const h = aimHealth(a), nx = aimNext(a);
     return '- ' + a.text + ' (^' + a.tag + '): ' + (h && h.v ? HEALTH[h.v] : 'new') + (h && h.line ? '; ' + h.line : '') +
@@ -1686,11 +1724,34 @@ function byDate(list) {
    the add bar writes to that day. `calDay` is the day open, if any. */
 let calMonth = T().slice(0, 7), calDay = '';
 function onDay(d) {
-  const all = quests();
+  const all = mine();
   return all.filter(x => (!x.done && dueOf(x) === d) || (x.done && x.doneOn === d));
 }
+/* A list that holds undated todos, by section: late first, then each of
+   Todoist's sections (or his own) in its order, or by day when it has none. */
+function bySection(list) {
+  if (!list.some(x => Tasks.section(x))) return byDate(list);
+  const t = T(), over = list.filter(x => dueOf(x) && dueOf(x) < t), rest = list.filter(x => over.indexOf(x) < 0), by = {};
+  rest.forEach(x => { const s = Tasks.section(x); (by[s] = by[s] || []).push(x); });
+  return (over.length ? [{ id: 'over', title: 'Overdue', over: true, items: over }] : [])
+    .concat(Object.keys(by).sort(Tasks.sectionRank(rest)).map(s => ({ id: 's:' + s, title: s || 'No section', items: by[s], tree: true })));
+}
+const treed = groups => groups.map(g => g.over ? g : Object.assign(g, { tree: true }));
 function viewInfo(v) {
-  const t = T(), all = quests(), open = all.filter(x => !x.done);
+  const t = T(), all = mine(), open = all.filter(x => !x.done), live = open.filter(x => !SHELF[x.key]);
+  if (v === 'board') return { title: 'Board', groups: [], due: '', proj: S.get('boardProj', ''), showProj: true };
+  if (v === 'someday') {
+    const by = {};
+    open.filter(x => SHELF[x.key]).forEach(x => { (by[x.proj || ''] = by[x.proj || ''] || []).push(x); });
+    return { title: 'Someday', due: '', proj: '', showProj: false,
+      groups: Object.keys(by).sort((a, b) => by[b].length - by[a].length).map(k => ({ id: 'sd:' + k, title: k ? projName(k) : 'Inbox', items: by[k], tree: true })) };
+  }
+  if (v === 'speak') {
+    const by = {}, name = { ask: 'Questions for you', shoot: 'Shoot', topic: 'Topics', other: 'Other topics', speaker: 'Speakers' };
+    fedOpen().forEach(x => { const k = x.text.split(':')[0].toLowerCase(); (by[k] = by[k] || []).push(x); });
+    return { title: 'For SPEAK', due: '', proj: '', showProj: false, fed: true,
+      groups: Object.keys(name).filter(k => by[k]).map(k => ({ id: 'f:' + k, title: name[k], items: by[k] })) };
+  }
   if (v === 'cal') {
     const d = calDay || t;
     return { title: 'Calendar', sub: calDay ? dayTitle(d) : '', back: !!calDay,
@@ -1698,7 +1759,7 @@ function viewInfo(v) {
       due: d, proj: '', showProj: true };
   }
   if (v === 'goals') return { title: 'Main quests', groups: [], due: '', proj: '', showProj: true };
-  if (v === 'inbox') return { title: 'Inbox', groups: byDate(open.filter(x => !x.proj)), due: '', proj: '', showProj: false };
+  if (v === 'inbox') return { title: 'Inbox', groups: treed(byDate(live.filter(x => !x.proj))), due: '', proj: '', showProj: false, off: open.filter(x => !x.proj && SHELF[x.key]).length };
   if (v === 'upcoming') {
     const over = open.filter(x => dueOf(x) && dueOf(x) < t), groups = [];
     if (over.length) groups.push({ id: 'over', title: 'Overdue', over: true, items: over });
@@ -1712,19 +1773,23 @@ function viewInfo(v) {
   }
   if (v.indexOf('p:') === 0) {
     const k = v.slice(2);
-    return { title: projName(k), hash: true, groups: byDate(open.filter(x => x.proj === k)), due: '', proj: k, showProj: false };
+    return { title: projName(k), hash: true, groups: treed(bySection(live.filter(x => x.proj === k))), due: '', proj: k, showProj: false,
+      off: open.filter(x => x.proj === k && SHELF[x.key]).length };
   }
   if (v.indexOf('t:') === 0) {
     const tg = v.slice(2);
-    return { title: tg, at: true, groups: byDate(open.filter(x => (x.tags || []).indexOf(tg) > -1)),
+    return { title: tg, at: true, groups: byDate(live.filter(x => (x.tags || []).indexOf(tg) > -1)),
       due: '', proj: '', tag: tg, showProj: true };
   }
   /* the Today filter hides; it never changes a todo (Journal.filterShows) */
   const F = Journal.todayFilter(), shows = x => Journal.filterShows(x, F);
   const over0 = open.filter(x => dueOf(x) && dueOf(x) < t), now0 = open.filter(x => dueOf(x) === t);
-  const over = over0.filter(shows), now = now0.filter(shows);
-  const done = all.filter(x => x.done && x.doneOn === t && shows(x));
+  /* the three he picked for today in BLOCK's PLAN stand on top, filter or not */
+  const three = all.filter(x => x.pick === t && (x.done ? x.doneOn === t : dueOf(x) === t)), is3 = x => three.indexOf(x) > -1;
+  const over = over0.filter(shows), now = now0.filter(x => shows(x) && !is3(x));
+  const done = all.filter(x => x.done && x.doneOn === t && shows(x) && !is3(x));
   const groups = [];
+  if (three.length) groups.push({ id: 'three', title: 'Your three', items: three });
   if (over.length) groups.push({ id: 'over', title: 'Overdue', over: true, items: over });
   /* What BLOCK planned for today. Tom, 2026-09-14: "Daily tasks, and whats
      next from BLOCK is what QUEST is for." Read from BLOCK's published plan,
@@ -1736,14 +1801,15 @@ function viewInfo(v) {
   if (done.length && S.get('showDone', 1) !== 0) groups.push({ id: 'done', title: 'Completed', items: done, quiet: true });
   return { title: 'Today', sub: asDate(t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
     groups: groups, due: t, proj: '', showProj: true,
-    hidden: over0.length + now0.length - over.length - now.length, pool: over0.concat(now0) };
+    hidden: over0.length + now0.filter(x => !is3(x)).length - over.length - now.length, pool: over0.concat(now0) };
 }
 function counts() {
-  const t = T(), open = quests().filter(x => !x.done), c = { inbox: 0, today: 0, upcoming: 0 };
+  const t = T(), open = mine().filter(x => !x.done), c = { inbox: 0, today: 0, upcoming: 0, someday: 0, speak: fedOpen().length };
   open.forEach(x => {
     const d = dueOf(x);
-    if (!x.proj) c.inbox++;
+    if (SHELF[x.key]) { c.someday++; return; }
     if (d && d <= t) c.today++;
+    if (!x.proj) c.inbox++;
     if (x.proj) c['p:' + x.proj] = (c['p:' + x.proj] || 0) + 1;
     (x.tags || []).forEach(t2 => { c['t:' + t2] = (c['t:' + t2] || 0) + 1; });
   });
@@ -1757,7 +1823,7 @@ function counts() {
    carries neither. */
 function tagsInUse() {
   const n = {};
-  quests().filter(x => !x.done).forEach(x => (x.tags || []).forEach(t2 => { n[t2] = (n[t2] || 0) + 1; }));
+  mine().filter(x => !x.done && !SHELF[x.key]).forEach(x => (x.tags || []).forEach(t2 => { n[t2] = (n[t2] || 0) + 1; }));
   return Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b));
 }
 
@@ -1793,6 +1859,9 @@ function drawSide() {
   nav('upcoming', ico('schedule'), 'Upcoming');
   nav('cal', ico('calendar'), 'Calendar').addEventListener('click', () => { calDay = ''; calMonth = T().slice(0, 7); draw(); });
   nav('goals', ico('goal'), 'Main quests');
+  nav('board', ico('board'), 'Board');
+  if (c.someday || VIEW === 'someday') nav('someday', ico('shelf'), 'Someday');
+  if (c.speak || VIEW === 'speak') nav('speak', ico('speak'), 'For SPEAK');
   const ps = projects();
   if (ps.length) side.appendChild(el('h3', null, 'Projects'));
   ps.forEach(p => {
@@ -2964,6 +3033,9 @@ function drawTabs() {
   more.type = 'button';
   more.onclick = () => choose(more, 'More', [
     { label: 'Calendar', icon: ico('calendar'), fn: () => { calDay = ''; calMonth = T().slice(0, 7); go('cal'); } },
+    { label: 'Board', icon: ico('board'), fn: () => go('board') },
+    { label: 'Someday', icon: ico('shelf'), fn: () => go('someday') },
+    ...(fedOpen().length ? [{ label: 'For SPEAK', icon: ico('speak'), fn: () => go('speak') }] : []),
     ...projects().map(pr => ({ label: '# ' + pr.name, fn: () => go('p:' + pr.key) })),
     ...tagsInUse().map(t2 => ({ label: '@ ' + t2, fn: () => go('t:' + t2) })),
   ]);
@@ -3032,6 +3104,9 @@ function draw() {
   if (!$('#main')) return;
   const fa = document.activeElement;
   if (fa && fa.closest && fa.closest('.wkd input')) { DRAW_HELD = true; return; }
+  /* a card in the hand: the drop draws */
+  if (BCARD) return;
+  SHELF = Tasks.shelf();
   briefTodos();
   reviewTodos();
   if (VIEW.indexOf('p:') === 0 && !Rec.get('project', null, VIEW.slice(2))) VIEW = 'today';
@@ -3048,7 +3123,18 @@ function draw() {
   const list = $('#list');
   list.innerHTML = '';
   /* Goals are made on their own screen, not typed into the task line. */
-  $('#main').classList.toggle('goalsv', VIEW === 'goals');
+  $('#main').classList.toggle('goalsv', VIEW === 'goals' || VIEW === 'speak' || VIEW === 'someday');
+  if (VIEW === 'board') { drawBoard(list); fit(list); return; }
+  if (VIEW.indexOf('p:') === 0) {
+    const bb = el('button', 'mb-btn mb-press mb-tap flat fbtn', ico('board') + '<span>Board</span>');
+    bb.onclick = () => { S.set('boardProj', VIEW.slice(2)); go('board'); };
+    h.appendChild(bb);
+  }
+  if (VIEW === 'speak') list.appendChild(el('p', 'vnote', 'Claude writes these in Todoist and SPEAK asks them. They are not in your lists or counts.'));
+  if (VIEW === 'someday') {
+    list.appendChild(el('p', 'vnote', 'Tasks with no date, untouched for 90 days. Five come back each Sunday for you to keep, drop or leave.'));
+    drawFive(list);
+  }
   if (VIEW === 'goals') { drawGoals(list); fit(list); return; }
   if (VIEW === 'cal') {
     if (!calDay) { drawMonth(list); fit(list); return; }
@@ -3061,7 +3147,7 @@ function draw() {
     quietOffer(list);
     drawBrief(list);
     /* the week draft comes to Today on Sunday and Monday, and lives on Upcoming */
-    if (Day.dow(T()) < 2) drawDraft(list, false);
+    if (Day.dow(T()) < 2) { drawDraft(list, false); drawFive(list); }
     if (S.get('showAim', 1) !== 0) drawAimCard(list);
   }
   if (VIEW === 'upcoming') drawDraft(list, DRAFT_OPEN);
@@ -3085,12 +3171,182 @@ function draw() {
       const n = new Date(), mins = n.getHours() * 60 + n.getMinutes();
       const next = g.items.map(x => x.blk).filter(b => b && b.s != null && b.s > mins).sort((a, b) => a.s - b.s)[0];
       g.items.slice().sort(sortDay).forEach(x => box.appendChild(x.blk ? blockRow(x.blk, g.day, mins, next) : rowEl(x, info)));
-    } else g.items.slice().sort(sortQ).forEach(x => box.appendChild(rowEl(x, info)));
+    } else if (g.tree) treeRows(box, g.items, info);
+    else g.items.slice().sort(sortQ).forEach(x => box.appendChild(rowEl(x, info)));
     list.appendChild(box);
   });
+  if (info.off) {
+    const s = el('button', 'pline', '<span class="gi">' + ico('shelf') + '</span><span class="nm">On the Someday shelf</span><span class="rt">' + info.off + '</span>' + ico('next'));
+    s.type = 'button'; s.onclick = () => go('someday');
+    list.appendChild(s);
+  }
   if (!any) list.appendChild(el('div', 'empty', VIEW === 'today' ? (info.hidden ? 'Every task today is hidden by the filter.' : 'Nothing due today') : 'No tasks'));
   fit(list);
 }
+/* ── subtasks under their task ──
+   Todoist's parent, 188 of them on 2026-12-19, drawn flat until then. Folded,
+   with how many are open; what is open stays open until the page goes. */
+const KIDS_OPEN = {};
+function treeRows(box, items, info) {
+  const by = {}, kids = {}, top = [];
+  items.forEach(x => { by[x.key] = x; });
+  items.forEach(x => { const p = Tasks.parent(x); if (p && by[p]) (kids[p] = kids[p] || []).push(x); else top.push(x); });
+  const put = (x, depth) => {
+    const its = kids[x.key] || [], r = rowEl(x, info, depth > 0);
+    if (depth) { r.classList.add('sub'); r.style.setProperty('--in', Math.min(depth, 3)); }
+    box.appendChild(r);
+    if (!its.length) return;
+    const b = el('button', 'kidsb mb-tap', ico(KIDS_OPEN[x.key] ? 'collapse' : 'expand') + '<span>' + its.length + (its.length === 1 ? ' subtask' : ' subtasks') + '</span>');
+    b.type = 'button'; b.setAttribute('aria-expanded', KIDS_OPEN[x.key] ? 'true' : 'false');
+    b.onclick = e => { e.stopPropagation(); KIDS_OPEN[x.key] = !KIDS_OPEN[x.key]; draw(); };
+    r.querySelector('.meta').prepend(b);
+    if (KIDS_OPEN[x.key]) its.sort(sortQ).forEach(k => put(k, depth + 1));
+  };
+  top.sort(sortQ).forEach(x => put(x, 0));
+}
+
+/* ── five from Someday ──
+   Tom, 2026-12-19: five come back each Sunday, keep, drop or leave. It stands
+   on Today on Sunday and Monday and on the shelf any day, until the week's
+   five are answered. Dropping cancels the task here and leaves Todoist alone. */
+function drawFive(list) {
+  const all = quests(), five = Tasks.five(all, SHELF), s = Tasks.sunday();
+  if (!five.length) return;
+  const box = el('section', 'grp brief five');
+  box.appendChild(el('div', 'gh', '<span class="gi">' + ico('shelf') + '</span><b>From Someday</b><span class="n">' + five.length + '</span>'));
+  const bx = el('div', 'bx');
+  five.forEach(x => {
+    const row = el('div', 'drow'), body = el('div', 'body'), fam = Tasks.family(x.key, all), kids = fam.length - 1;
+    body.appendChild(el('div', 'tt', esc(x.text)));
+    body.appendChild(el('div', 'meta', (x.proj ? '#' + esc(projName(x.proj)) + ' · ' : '') + 'Since ' +
+      asDate(Tasks.touched(x)).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) + (kids ? ' · ' + kids + (kids === 1 ? ' subtask' : ' subtasks') : '')));
+    row.appendChild(body);
+    const acts = el('div', 'chips');
+    const act = (label, what, fn) => {
+      const b = el('button', 'chip', label); b.type = 'button'; b.setAttribute('aria-label', label + ': ' + x.text);
+      b.onclick = () => {
+        const was = fam.map(k => { const r = all.find(q => q.key === k); return [r.date, k, Rec.get('note', r.date, k)]; });
+        fn(was);
+        UI.undo(what + ' <b>' + esc(x.text) + '</b>', () => was.forEach(w => { Rec.set('note', w[0], w[1], w[2]); publishNotes(w[0]); }));
+      };
+      acts.appendChild(b);
+    };
+    act('Keep', 'Back on your list:', () => Rec.patch('note', x.date, x.key, { seen: T(), some: 0, asked: s }));
+    act('Drop', 'Dropped', was => { Rec.patch('note', x.date, x.key, { asked: s }); was.forEach(w => Journal.cancel(w[0], w[1], 1, APP.id)); });
+    act('Leave', 'Left on the shelf:', () => Rec.patch('note', x.date, x.key, { asked: s }));
+    row.appendChild(acts);
+    bx.appendChild(row);
+  });
+  box.appendChild(bx);
+  list.appendChild(box);
+}
+/* to the shelf and back, by hand */
+function shelve(x, on) {
+  const keep = Rec.get('note', x.date, x.key);
+  Rec.patch('note', x.date, x.key, on ? { some: 1, due: '', at: null } : { some: 0, seen: T() });
+  publishNotes(x.date);
+  UI.undo((on ? 'On the Someday shelf: <b>' : 'Back on your list: <b>') + esc(x.text) + '</b>', () => Rec.set('note', x.date, x.key, keep));
+}
+
+/* ══════════════ THE BOARD ══════════════
+   Tom, 2026-10-29, picked all four ways of grouping one board: by stage, by
+   section, by priority, and urgent against important. A card drags to another
+   column on a PC; its menu's Move to does the same everywhere. The shelf and
+   Claude's tasks are left off it. Moving a card has an Undo and changes one
+   thing: the stage (`stage: 'doing'` on the row), the section, the priority,
+   or for the four boxes the priority and the date. */
+let BCARD = null;
+const BOARDS = [{ id: 'stage', name: 'Stage' }, { id: 'sec', name: 'Section' }, { id: 'pri', name: 'Priority' }, { id: 'box', name: 'Four boxes' }];
+const urgent = x => !!dueOf(x) && dueOf(x) <= Day.shift(T(), 1), vital = x => x.pri === 1 || x.pri === 2;
+function boardCols(by, open, all) {
+  if (by === 'stage') {
+    const wk = Day.shift(T(), -6);
+    return [{ name: 'To do', items: open.filter(x => x.stage !== 'doing'), to: x => ({ undone: x.done, stage: '' }) },
+      { name: 'Doing', items: open.filter(x => x.stage === 'doing'), to: x => ({ undone: x.done, stage: 'doing' }) },
+      { name: 'Done', note: 'Last 7 days', kept: true, to: () => ({ done: 1 }),
+        items: all.filter(x => x.done && x.doneOn >= wk).sort((a, b) => b.doneOn.localeCompare(a.doneOn)) }];
+  }
+  if (by === 'pri') return [1, 2, 3, 0].map(n => ({ name: n ? 'Priority ' + n : 'No priority', items: open.filter(x => (x.pri || 0) === n), to: () => ({ pri: n }) }));
+  if (by === 'box') {
+    const c = (name, note, u, v) => ({ name: name, note: note, items: open.filter(x => urgent(x) === u && vital(x) === v), to: x => {
+      const p = {};
+      if (vital(x) !== v) p.pri = v ? 2 : 3;
+      if (urgent(x) !== u) p.due = u ? T() : '';
+      return p;
+    } });
+    return [c('Do now', 'Due by tomorrow, P1 or P2', true, true), c('Plan a day', 'P1 or P2, not due yet', false, true),
+      c('Quick ones', 'Due by tomorrow, P3 or none', true, false), c('Later', 'P3 or none, not due yet', false, false)];
+  }
+  const names = [...new Set(open.map(Tasks.section))].sort(Tasks.sectionRank(open));
+  if (names[0] !== '') names.unshift('');
+  return names.map(s => ({ name: s || 'No section', items: open.filter(x => Tasks.section(x) === s), to: x => Tasks.toSection(x, s) }));
+}
+function boardMove(x, col) {
+  const p = col.to(x), was = Rec.get('note', x.date, x.key);
+  if (!was) return;
+  if (p.done) { if (!x.done) tick(x); return; }
+  if (p.undone) Journal.tick(x.date, x.key, { day: T(), stamp: nowHHMM(), src: APP.id });
+  delete p.undone;
+  saveRow(Object.assign({ key: x.key, date: x.date }, Rec.get('note', x.date, x.key)), p);
+  UI.undo('<b>' + esc(x.text) + '</b> to ' + esc(col.name), () => { Rec.set('note', x.date, x.key, was); publishNotes(x.date); });
+}
+function drawBoard(list) {
+  const by = S.get('boardBy', 'stage'), pk = S.get('boardProj', ''), ok = pk && Rec.get('project', null, pk);
+  const all = mine().filter(x => !ok || x.proj === pk), open = all.filter(x => !x.done && !SHELF[x.key]);
+  const bar = el('div', 'bbar');
+  bar.appendChild(UI.segmented(BOARDS, by, id => { S.set('boardBy', id); draw(); }));
+  const pb = el('button', 'mb-btn mb-press mb-tap flat', '<span>' + (ok ? '<span class="hash">#</span> ' + esc(projName(pk)) : 'All projects') + '</span>' + ico('expand'));
+  pb.onclick = () => choose(pb, 'Show', [{ label: 'All projects', on: !ok, fn: () => { S.set('boardProj', ''); draw(); } }]
+    .concat(projects().map(pr => ({ label: pr.name, on: pr.key === pk, fn: () => { S.set('boardProj', pr.key); draw(); } }))));
+  bar.appendChild(pb);
+  list.appendChild(bar);
+  const cols = boardCols(by, open, all), wrap = el('div', 'board');
+  wrap.style.setProperty('--n', cols.length);
+  cols.forEach(c => {
+    const col = el('div', 'bcol');
+    col._to = c;
+    col.appendChild(el('div', 'bh', '<b>' + esc(c.name) + '</b><span class="n">' + c.items.length + '</span>' + (c.note ? '<small>' + esc(c.note) + '</small>' : '')));
+    const lst = el('div', 'bl');
+    (c.kept ? c.items : c.items.slice().sort(sortQ)).forEach(x => lst.appendChild(boardCard(x, cols, c)));
+    if (!c.items.length) lst.appendChild(el('div', 'empty sm', 'No tasks'));
+    col.appendChild(lst);
+    wrap.appendChild(col);
+  });
+  list.appendChild(wrap);
+}
+function boardCard(x, cols, from) {
+  const r = rowEl(x, { showProj: !S.get('boardProj', '') });
+  r.classList.add('bcard');
+  const menu = at => choose(at, x.text, cols.filter(c => c !== from).map(c => ({ label: 'Move to ' + c.name, icon: ico('next'), fn: () => boardMove(x, c) }))
+    .concat([{ label: 'More', icon: ico('more'), fn: () => rowMenu(x, at) }]));
+  const more = r.querySelector('.acts button:last-child');
+  more.onclick = e => { e.stopPropagation(); menu(more); };
+  r.oncontextmenu = e => { e.preventDefault(); menu({ x: e.clientX, y: e.clientY }); };
+  r._menu = menu;
+  r.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('button')) return;
+    let over = null;
+    const clear = () => { if (over) over.classList.remove('drop'); over = null; };
+    const end = () => { clear(); r.classList.remove('lift'); r.style.transform = ''; BCARD = null; };
+    Mobile.drag(e, {
+      start: () => { BCARD = x.key; r.classList.add('lift'); },
+      move: (ev, d) => {
+        r.style.transform = 'translate(' + (d.x - d.x0) + 'px,' + (d.y - d.y0) + 'px)';
+        const hit = document.elementFromPoint(d.x, d.y), c = hit && hit.closest('.bcol');
+        if (c !== over) { clear(); if (c && c._to !== from) { over = c; c.classList.add('drop'); } }
+      },
+      drop: () => {
+        const c = over && over._to; end();
+        /* the click that follows the release must not open the card */
+        r.dataset.held = '1'; setTimeout(() => { delete r.dataset.held; }, 50);
+        if (c) boardMove(x, c); else draw();
+      },
+      cancel: () => { const was = BCARD; end(); if (was) draw(); },
+    });
+  });
+  return r;
+}
+
 /* ── Today's filter ──
    Tom, 2026-11-17: "Add filter functionality in QUESTS, I may not want all
    of today's tasks visible at a glance." Show only some projects,
@@ -3187,8 +3443,9 @@ function filterPicker(anchor, info) {
    how anything is laid out. A section over eight rows may break between
    columns; a smaller one stays whole. */
 function fit(list) {
-  const m = $('#main'), secs = list.querySelectorAll(':scope > section'), month = VIEW === 'cal' && !calDay;
+  const m = $('#main'), secs = list.querySelectorAll(':scope > section'), month = (VIEW === 'cal' && !calDay) || VIEW === 'board';
   m.classList.toggle('month', month);
+  m.classList.toggle('boardv', VIEW === 'board');
   m.classList.toggle('many', month || secs.length > 1);
   list.classList.toggle('cols', !month);
   m.style.setProperty('--cols', String(Math.max(1, secs.length)));
@@ -3229,7 +3486,7 @@ function drawMonth(list) {
   }
   list.appendChild(g);
 }
-function rowEl(x, info) {
+function rowEl(x, info, isSub) {
   const due = dueOf(x), late = !x.done && due && due < T();
   /* The todo itself is shared/journal.js: STATUS's box, the words and the
      time after them, the same as STATUS and LOG (Tom, 2026-09-14). What is
@@ -3249,7 +3506,14 @@ function rowEl(x, info) {
   }
   if (x.rep) meta.appendChild(el('span', null, ico('repeat') + esc(repLabel(x.rep))));
   else if (x.td && x.td.rec) meta.appendChild(el('span', null, ico('repeat') + esc(x.td.rec)));
-  meta.appendChild(el('span', 'src', esc(srcName(x))));
+  /* what ticks it, or what did (shared/tasks.js) */
+  const pr = !x.done && x.rep ? Tasks.says(Tasks.rule(x)) : '';
+  if (pr) meta.appendChild(el('span', null, ico('done') + 'Ticks itself: ' + esc(pr)));
+  if (x.done && x.proof) meta.appendChild(el('span', null, 'Ticked by ' + esc(x.proof)));
+  const pa = !isSub && Tasks.parent(x), pt = pa && wordsOf(pa);
+  if (pt) meta.appendChild(el('span', 'inp', 'In: ' + esc(pt)));
+  if (x.td && x.td.desc && !info.fed) meta.appendChild(el('span', null, 'Has notes'));
+  if (!info.fed) meta.appendChild(el('span', 'src', esc(srcName(x))));
   const ak = aimOf(x);
   if (ak && aimName(ak)) meta.appendChild(el('span', 'pj', '<span class="hat">^</span> ' + esc(aimName(ak))));
   if (x.proj && info.showProj) meta.appendChild(el('span', 'pj', '<span class="hash" style="--mk:var(--data-' +
@@ -3279,7 +3543,7 @@ function rowEl(x, info) {
   /* a review todo is about the goals, so it opens them */
   r.onclick = () => x.aimrev ? go('goals') : editSheet(x);
   r.oncontextmenu = e => { e.preventDefault(); rowMenu(x, { x: e.clientX, y: e.clientY }); };
-  holdMenu(r, pt => PHONE() ? quickSheet(x) : rowMenu(x, pt));
+  holdMenu(r, pt => r._menu ? r._menu(pt) : PHONE() ? quickSheet(x) : rowMenu(x, pt));
   return r;
 }
 /* ── a block from BLOCK's plan ──
@@ -3773,11 +4037,42 @@ function rowMenu(x, anchor) {
       choose(anchor, 'Move to', projItems(x.proj, pr => saveRow(x, pr ? { proj: pr.key, projName: pr.name } : { proj: '' }))) },
     ...(x.aim || openAims().length ? [{ label: 'Serves a main quest', icon: ico('goal'), rt: aimName(x.aim), fn: () =>
       choose(anchor, 'Serves a main quest', aimItems(x.aim, k => saveRow(x, { aim: k }))) }] : []),
+    ...(x.proj ? [{ label: 'Section', icon: ico('rows'), rt: Tasks.section(x) || 'None', fn: () => sectionMenu(x, anchor) }] : []),
+    ...(x.rep ? [{ label: 'Ticks itself', icon: ico('done'), rt: Tasks.says(Tasks.rule(x)) || 'Off', fn: () => autoMenu(x, anchor) }] : []),
+    ...(!x.done && !x.rep && !Journal.fed(x) ? [SHELF[x.key] ? { label: 'Back on the list', icon: ico('shelf'), fn: () => shelve(x, false) }
+      : { label: 'Put on the Someday shelf', icon: ico('shelf'), fn: () => shelve(x, true) }] : []),
     { label: x.done ? 'Mark not done' : 'Complete', icon: ico('done'), fn: () => tick(x) },
     /* Move to tomorrow and Cancel it, the same as STATUS and LOG */
     ...Journal.menuItems(x, null, APP.id),
     { label: 'Delete', icon: ico('delete'), cls: 'bad', kind: 'bad', fn: () => removeQuest(x) },
   ]);
+}
+/* the project's sections, Todoist's and his own; the move stays in QUESTS */
+function sectionMenu(x, anchor) {
+  const L = mine().filter(q => !q.done && q.proj === x.proj), cur = Tasks.section(x);
+  const names = [...new Set(L.map(Tasks.section))].filter(Boolean).sort(Tasks.sectionRank(L));
+  choose(anchor, 'Section', [{ label: 'No section', on: !cur, fn: () => saveRow(x, Tasks.toSection(x, '')) }]
+    .concat(names.map(s => ({ label: s, on: s === cur, fn: () => saveRow(x, Tasks.toSection(x, s)) })), [{ label: 'New section', icon: ico('add'), fn: () => {
+      UI.dialog({ title: 'NEW SECTION', width: 420, focus: true, body: (b, h) => {
+        const i = UI.field('text', { placeholder: 'Section name' });
+        b.appendChild(i);
+        i.onkeydown = e => { if (e.key === 'Enter' && i.value.trim()) { e.preventDefault(); saveRow(x, Tasks.toSection(x, i.value.trim())); h.close(); } };
+      }, actions: [{ label: 'CANCEL' }, { label: 'ADD', kind: 'go', fn: h => { const v = h.body.querySelector('input').value.trim(); if (!v) return false; saveRow(x, Tasks.toSection(x, v)); } }] });
+    } }]));
+}
+/* what ticks a repeating task by itself: read off its words, or picked here */
+function autoMenu(x, anchor) {
+  const now = Tasks.rule(x), word = Tasks.guess(x.text), set = a => () => {
+    const keep = Rec.get('note', x.date, x.key);
+    saveRow(x, { auto: a });
+    UI.undo('Ticks itself: <b>' + esc(a === 'off' ? 'Off' : Tasks.says(a)) + '</b>', () => Rec.set('note', x.date, x.key, keep));
+  };
+  const same = a => !!now && now.kind === a.kind && (now.id || '') === (a.id || ''), seen = {};
+  const opts = (word ? [word] : []).concat([{ kind: 'train' }, { kind: 'protein' }], Tasks.fields().map(f => ({ kind: 'ev', id: f.id })),
+    Rec.all('take').length ? [{ kind: 'take', n: 1 }] : [])
+    .filter(a => { const k = a.kind + (a.id || ''); if (seen[k]) return false; seen[k] = 1; return true; });
+  choose(anchor, 'Ticks itself on', [{ label: 'Off, I tick it', on: !now, fn: set('off') }]
+    .concat(opts.map(a => { const s = Tasks.says(a); return { label: s.charAt(0).toUpperCase() + s.slice(1), on: same(a), fn: set(a) }; })));
 }
 function projectMenu(p, anchor) {
   choose(anchor, p.name, [
@@ -3864,6 +4159,8 @@ function editSheet(x) {
           c => choose(c, 'Serves a main quest', aimItems(st.aim, k => { st.aim = k; paint(); })));
       };
       paint();
+      /* Todoist's description, read only: it changes in Todoist */
+      if (x.td && x.td.desc) b.appendChild(el('div', 'tdesc', '<small>Notes from Todoist</small>' + esc(x.td.desc)));
       if (x.t) {
         const w = new Date(x.t);
         b.appendChild(el('div', 'empty', 'Written ' + w.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ' +
@@ -3900,6 +4197,8 @@ if (location.hash === '#add' && ADD) UI.focusSoon(ADD.input);
 /* Todoist: on open, on coming back to the page, every five minutes, and
    8 s after a tick on one of its rows (shared/todoist.js). */
 TD.start({ app: APP.id, draw: draw });
+/* Daily quests his own data answers (shared/tasks.js). */
+Tasks.start(APP.id);
 </script>
 </body>
 </html>

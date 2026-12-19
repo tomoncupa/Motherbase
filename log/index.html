@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.36, 2026-12-11">
+<meta name="mb-version" content="1.0.37, 2026-12-19">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -961,7 +961,8 @@ function indexJournal() {
     const open = kind === 'todo' && !p.done && !p.cancelled;
     /* `due: ''` is QUESTS's No date: shown nowhere until done, as in STATUS */
     if (open && p.due === '') return;
-    const day = kind === 'todo' && p.done ? (p.doneOn || r.date) : (open && p.due ? p.due : r.date);
+    if (open && Journal.fed(p)) return;
+    const day = kind === 'todo' && p.done ? (p.doneOn || r.date) : (open && p.due ? Journal.dueNow(p, r.date) : r.date);
     if (!day || !DATE_OK.test(day)) return;
     if (kind === 'todo' && p.done && !p.cancelled && String(p.text || '').trim()) {
       if (!doneBy.has(day)) doneBy.set(day, []);

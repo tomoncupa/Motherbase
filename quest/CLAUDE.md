@@ -194,19 +194,6 @@ beside the pointer on a wide window and up from the bottom on a phone.
   energy check every N hours. A mode of STATUS, which owns all three.
 - **The chart maker.** Tabled by Tom, 2026-09-14.
 
-## History, moved from the root brief on 2026-09-22
-
-What was built and watched, newest last. Moved here verbatim so the root brief
-stays small enough for per-module sessions.
-
-QUESTS, built 2026-09-14 and tested in the browser at desktop width; phone width not measured, because the test pane reported no width. Todoist's Inbox, Today, Upcoming and projects over STATUS's todo rows. Reads dates, times, P1 to P3, #projects and repeats from anywhere in the line, highlighted as typed, with a chip to give the words back. Todoist's date menu and overdue Reschedule. Ticking a repeat writes a finished copy and moves the todo on; STATUS does the same. In the client build since 2026-09-14. Today also lists BLOCK's published plan with Now and Next, every row says whether it came from QUESTS, STATUS or BLOCK, and Date, Priority, Move to and More are visible buttons on each row. STATUS's journal keeps showing todos, on their due date. A clock with no am or pm is the next time it comes round today, in QUESTS, STATUS and LOG, for every kind of line; on another day 1 to 6 is the afternoon. Each app carries its own copy of the rule. LOG's copy of `notes()` does not know `due` yet, so LOG still shows those todos on the day written. 1.0.9, 2026-09-17: @labels, beside the #projects that were already there. Tom: "Can we copy Todoists #Project and @Tag system on Quests?" A todo has ONE project and ANY NUMBER of labels, which is the whole difference between them: a project is where a job lives, a label is a condition it needs before it can be done. Typed anywhere in the line and highlighted as typed, one chip each so a single one can be given back, a Labels section in the side listing every one in use with its count, and a view per label. Labels have no rows: a label is a word on a todo and nothing else, so the list is read off the todos and one nobody uses stops being listed — projects have rows because they carry a colour and an order, and a label carries neither. Two details worth keeping: the label rule sits AFTER the time rules so `@8` and `at 8` still mean eight o'clock, and it is the one rule allowed to match more than once per line, since `@phone @15min` is two conditions rather than a second attempt at naming one. Watched: both labels off one line, a repeat ignored, `@8` still a time, the side counting, the view filtering, and the label you are standing in left off its own rows. 1.0.10, the same day: typing @ offers the labels already in use. Tom: "How can we ensure labels get used correctly?" What ruins a label set is not misuse, it is SPRAWL — @phone, @Phone and @calls all meaning one condition, after which no label view is complete and you stop trusting them. Case was already dealt with, since a label is slugged. This is the rest: the moment you type @, the ones you already use sit under the box, narrowed as you type, so picking an existing label is less work than inventing one, and a word that matches nothing says `new label` rather than letting you make a fourth synonym without noticing. Read off the CARET, not the line, so a second @ offers a list that leaves out the label already on the row. Watched: no @ offers nothing, a bare @ offers all three, @d narrows, @zzz offers only new label, and a pick completes both at the end of a line and mid-line.
-
-1.0.21, 2026-10-02: wide windows use the width. Tom runs a 5120x1440 ultrawide and QUESTS gets a 2560-wide frame on it; every view drew one 768px column. Tom's rule: on a wide window, lay things out side by side; never fold text. Past 1240px (the wide-window block in the CSS, `fit()` at the end of `draw()`) the sections flow into CSS columns (`column-width` 448px, `column-count` = the view's section count, the wrap capped at 576px a column so the brief's lines stay under about 80 characters); a section of eight rows or fewer never breaks across columns, a longer one may. The title and the add bar share a row. Views with one section (Inbox, most projects) stay at 768px. Measured in headless Chromium on the demo plus 24 extra todos and a brief, `main` scroll height over the window: Upcoming 3.12 to 1.77 at 1280x1300, 3.12 to 1.31 at 1720x1300, 3.12 to 1.07 at 2560x1300, 4.06 to 1.68 at 1920x1000; Today 1.06 to 0.95, and 1.37 to 0.93 at 1920x1000. On the plain demo Upcoming went from 1.62 to under 1 at every wide size. The phone (390x844) and the iPad (below 1240px) are untouched: every element's box was identical before and after on all eleven views, and the phone screenshots byte-identical.
-
-1.0.23, 2026-10-22: words in a meaning colour read in every theme. In Craft Day (minecraft2) the #, @, Overdue, Reschedule, Yesterday and Today in the row's date measured 1.06 to 2.5 to 1 against 4.5. A chart or meaning colour is a line colour, not a word colour (root brief, Known traps), so every word keeps its text colour and the colour goes on a mark: a 3px line under # and @ (`--mk`, set where the # is drawn), a dot before Overdue and Now (`.mk-dot`), a red underline on Reschedule, the calendar icon for a late or today date, the chip's border for P1 to P3, a bar down the left of a late todo in the month grid, a ring round today in the date menu. Measured in headless Chromium on the demo at 1280, all 23 factory themes, Today view: failing words 168 to 10, words in a chart colour 158 to 0; the 10 left are Brick's own text token, Ragnarok's logo and FFVII's ADD, theme faults. Block 0 to 0. Looked at in Block and Craft Day at 390, and the project list at 1280: in Block a project's colour is now the line under its #, not the # itself. Not seen on the iPhone; month grid and date menu not measured, only changed.
-
-1.0.26, 2026-10-30 (written 2026-10-27, merged after Todoist sync took 1.0.25): Goals (above). Also fixed in passing: labels typed in the add bar were never saved, because `final()` built its result without `tags` and `addQuest` read `tags` off it; watched on main, `Call the bank @phone @15min` saved no tags. Watched in headless Chromium: 30 checks on the goals (typing `^`, the chip, the highlight, saving `aim` and both labels, an unknown `^word` left as words, project linking, three reviews written once and a deleted one staying deleted, the card, the daily rotation over four stubbed days, Goals' five horizons, making a 5 year goal, a check-in, Another year, Finished, a review opening Goals, nothing sideways at 390), and `_review.html` 195 of 195 at 1280 and 210 of 210 at 390. Not run in WebKit (none in that cloud session) and not seen on the iPhone.
-
 ## Todoist sync (decided and built 2026-10-29, 1.0.25)
 
 Tom: "something to check Todoist every once in a while and then have it
@@ -564,3 +551,28 @@ to track a metric that's not currently in the system"):
 ## Polish (Tom, 2026-12-01: "I want quests to look this polished", a Todoist Today screenshot; 1.0.45)
 
 Craft taken from Todoist, not its look: the side and the header are one surface (`--surface-1`) framing the list on the page colour; the side's names at `--f-2` in `--text-2`, the open view tinted with the accent and its count right-aligned; no card behind the add line; section actions (Reschedule, One by one) are plain accent words, no underline; a row's own buttons are muted, only priority keeps its colour; the source word has no box; Filter sits in the title's row when no filter is on. CSS only, through tokens, plus the Filter move, so a theme (the bullet journal theme being drawn alongside) changes all of it. Kept on purpose, from Tom's own decisions above: STATUS's square box (no priority-coloured circle), newspaper columns past 1240px, and his words never ellipsed (DESIGN.md).
+
+## A long list made workable (Tom, 2026-12-19: "keep todoist, but improve ... QUEST", then "all"; 1.0.46)
+
+The rules live in `shared/tasks.js` and `shared/journal.js`, never here.
+**Judge it after two weeks of use:** daily quests ticked most days, and more
+than the 13 tasks finished in the month before it.
+
+- **Daily quests start fresh.** A daily or weekday todo is due today, never
+  "weeks late" (`Journal.dueNow`). Weekly, monthly and bills stay late.
+- **They tick themselves** when his data proves it. The rule is read off the
+  words ("Steps", "Protein", "10 SPEAK Takes") or picked under Ticks itself in
+  the task's menu; the row says what ticks it. Today and yesterday are proved.
+  A tick he undoes is never made again for that day.
+- **For SPEAK** holds the tasks Claude writes (Topic, Shoot, Other, Ask,
+  Speaker). They count in no list. Only where SPEAK has been used, so a client
+  who types "Ask: ..." keeps it.
+- **Someday** holds undated tasks untouched for 90 days. P1, main quest,
+  repeating and other apps' tasks never go. Nothing is written by shelving.
+  Five come back each week on Today (Sunday and Monday) and on the shelf: Keep,
+  Drop (cancelled here, Todoist untouched) or Leave, each with Undo.
+- **Your three** tops Today: what he picked in BLOCK's PLAN (`pick`).
+- **Sections and subtasks** show in projects, subtasks folded under their
+  task. A section changed here stays here until Todoist moves the task.
+- **Board**: one view, four groupings (Stage, Section, Priority, Four boxes).
+  Mouse drags; the card's menu does the same on every device.

@@ -248,7 +248,7 @@ const ROLES = {
 
   /* structure */
   routine: 'repeat', repeat: 'repeat', cycle: 'repeat',
-  lane: 'grid', board: 'grid', layout: 'grid',
+  lane: 'grid', board: 'grid', layout: 'grid', shelf: 'book',
   mind: 'nodes', map: 'nodes', canvas: 'nodes',
   brief: 'book', docs: 'book', read: 'book',
 };

@@ -78,6 +78,7 @@ const PRECACHE = [
   'shared/grade.js',
   'shared/e1rm.js',
   'shared/goals.js',
+  'shared/tasks.js',
   'shared/chapter.js',
   'shared/flow.js',
   'shared/skins.js',

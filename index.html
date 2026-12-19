@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.151, 2026-12-04">
+<meta name="mb-version" content="1.0.152, 2026-12-19">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -55,6 +55,7 @@ html.wmode #cardframes, html.wmode #over:empty { display: none; }
 <script src="shared/flow.js"></script>
 <script src="shared/e1rm.js"></script>
 <script src="shared/goals.js"></script>
+<script src="shared/tasks.js"></script>
 <script src="shared/measure.js"></script>
 <script src="shared/chart.js"></script>
 <script src="shared/muscles.js"></script>
@@ -1821,9 +1822,9 @@ function todoSource(r) {
 }
 
 function openTodos() {
-  const today = LifeOS.day();
+  const today = LifeOS.day(), shelf = Tasks.shelf();
   return noteRows()
-    .filter(r => r.payload.kind === 'todo' && !r.payload.done && !r.payload.cancelled &&
+    .filter(r => r.payload.kind === 'todo' && !r.payload.done && !r.payload.cancelled && !Journal.fed(r.payload) && !shelf[r.key] &&
       !(r.payload.due && r.payload.due > today))
     .sort((a, b) => String(todoFrom(a) || '9999').localeCompare(String(todoFrom(b) || '9999')));
 }
@@ -2328,8 +2329,9 @@ const peso = n => (n < 0 ? '-' : '') + '\u20b1' + Math.round(Math.abs(n)).toLoca
    QUESTS's sortQ (priority, time, when written) for late ones, its sortDay
    (the clock first) for today's. A todo with no `due` is due the day it was
    written; `''` is No date. */
-const dueOfRow = r => r.payload.due === undefined ? r.date : (r.payload.due || null);
-const openTodo = r => r.payload.kind === 'todo' && !r.payload.done && !r.payload.cancelled;
+/* a daily todo is due today, not the day it was last ticked; Claude's for SPEAK are on no list (shared/journal.js) */
+const dueOfRow = r => Journal.dueNow(r.payload, r.date);
+const openTodo = r => r.payload.kind === 'todo' && !r.payload.done && !r.payload.cancelled && !Journal.fed(r.payload);
 const atMins = r => r.payload.at ? +r.payload.at.slice(0, 2) * 60 + +r.payload.at.slice(3, 5) : 9999;
 const nextQ = (a, b) => ((+a.payload.pri || 4) - (+b.payload.pri || 4)) || (atMins(a) - atMins(b)) ||
   ((a.payload.t || 0) - (b.payload.t || 0));
@@ -4594,7 +4596,7 @@ const WIDGETS = {
     parts: [['heads', 'Day headings'], ['src', 'Where it came from']],
     list(cfg) {
       const t = LifeOS.day(), end = LifeOS.shift(t, (cfg && cfg.days) || 7);
-      return noteRows().filter(r => r.payload.kind === 'todo' && !r.payload.done && !r.payload.cancelled &&
+      return noteRows().filter(r => r.payload.kind === 'todo' && !r.payload.done && !r.payload.cancelled && !Journal.fed(r.payload) &&
         r.payload.due && r.payload.due > t && r.payload.due <= end)
         .sort((a, b) => a.payload.due.localeCompare(b.payload.due));
     },
