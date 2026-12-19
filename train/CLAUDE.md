@@ -542,7 +542,7 @@ and Profile fit 390px without sideways scroll. (HISTORY.md: Testing (the brief's
   out it offers SIGN IN TO SEND beside SAVE A FILE, and the file stays the
   fall-back (hard constraint 4). (HISTORY.md: Send To Coach, over the shelf (the brief's version, 2026-10-21))
 - **A program the coach sends lands on its own** (`TRAIN.fromCoach` through
-  `takeProgram`), never with `CLIENT` set. (HISTORY.md: Sends through the outbox, and programs from the coach (1.0.41, 2026-09-30))
+  `takeProgram`), never with `CLIENT` set. From 1.0.106 (2026-12-18) it looks every 2 s until cloud.js is in, a minute at most; until cloud.js 0.2.16 `Cloud.inbox` was not a function and nothing ever landed (coach/CLAUDE.md, Programs reach their TRAIN again). (HISTORY.md: Sends through the outbox, and programs from the coach (1.0.41, 2026-09-30))
 
 ## Rules from the build sessions
 
@@ -702,3 +702,7 @@ about the whole suite. Keep Screen On covers most of what it would have fixed.
 The diary is `HISTORY.md` beside this file: what was built, watched and left
 open, including the line this app had in the root brief until 2026-09-22.
 (`HISTORY.md: History, moved from the root brief on 2026-09-22`)
+
+## A new lift that reads as one already here (1.0.107, 2026-12-19)
+
+- Tom: "a cleanup of duplicate lifts ... and have it so that it never happens again". Marc had 20 same-lift pairs (Seal Row and DB Seal Row, Lat Raise and DB Lateral Raise...). CREATE NEW EXERCISE's SAVE now asks once when `TRAIN.likeLifts(name)` finds one: the same words after `Muscles.norm` and a few fillers, one extra word that is not a variant (`TRAIN.VARIANT`: incline, front, close...), or the same master-list rule with no different kit. The panel offers Use <lift> (opens it) for up to three; SAVE again makes it anyway. Edits and renames are not asked. Tested on 32 name pairs from his clients' logs: every real pair below asked except Flat DB, DB Hammer, Dip (Chest), Decline Dlyes and Lat Pull; none of Barbell vs Dumbbell Row, Bench vs Incline Bench, Squat vs Front Squat, Barbell vs Dumbbell Curl asked.

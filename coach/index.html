@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.34, 2026-12-07">
+<meta name="mb-version" content="1.0.35, 2026-12-18">
 <title>COACH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -2649,7 +2649,22 @@ Rec.ready(() => { draw(); setTimeout(forgeOut, 2500); });
 draw();
 /* After the first paint, never before it: the shelf needs the network and a
    paint must not. */
-setTimeout(() => lookShelf(false), 1500);
+/* cloud.js arrives after the store answers, which on the PC's store is
+   often past 1.5 s, and one look then found no Cloud and said "not set up"
+   until Sends was pressed (1.0.35): look once it is in, for a minute at most,
+   and again on coming back after 5 minutes away, so a send that came in
+   while COACH sat open is counted. FORGE's send waits on the same. */
+let shelfAt = 0;
+function shelfSoon(n) {
+  setTimeout(() => {
+    if (window.Cloud && Cloud.ready) { shelfAt = Date.now(); lookShelf(false); forgeOut(); }
+    else if (n < 30) shelfSoon(n + 1);
+  }, n ? 2000 : 1500);
+}
+shelfSoon(0);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && shelfAt && Date.now() - shelfAt > 300000) { shelfAt = Date.now(); lookShelf(false); }
+});
 </script>
 </body>
 </html>

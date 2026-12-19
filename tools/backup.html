@@ -138,7 +138,10 @@
       if (n.key === key && !n.deleted && n.payload && !n.payload.done) Rec.patch('note', n.date, n.key, { done: 1 });
     });
   }
-  var FIX_TYPES = { exercise: 1, set: 1, excat: 1 };
+  /* COACH's copies of a client's TRAIN too (2026-12-18, Tom: "Add this as a
+     second session for Marc dec 5"): a session he reads out is typed in as
+     `make` rows, added only where no live row has that key. */
+  var FIX_TYPES = { exercise: 1, set: 1, excat: 1, cset: 1, csession: 1, cex: 1 };
   function inbox() {
     var files = window.MB_INBOX || [], put = 0, del = 0, bad = [];
     files.forEach(function (f) {
@@ -187,10 +190,64 @@
           if (!r || !FIX_TYPES[r.type] || !r.key) return;
           if (Rec.get(r.type, r.date || null, r.key) != null) { Rec.del(r.type, r.date || null, r.key); del++; }
         });
+        /* `mergeLifts` [{pid, from, to}]: a COACH client's two lifts become
+           one, step for step what TRAIN's Merge Into does on their profile
+           (TRAIN.mergeExercise): every set, routine entry, goal, superset
+           and day order on `from` moves to `to`, a favourite, note or setup
+           `to` lacks comes across, `from` is deleted. Their record flags are
+           worked out again the next time their TRAIN opens (prRule back to
+           4). Tom, 2026-12-19, picked the 20 merges in his cleanup plan. */
+        var mergedFor = {};
+        (bag.mergeLifts || []).forEach(function (m) {
+          if (!m || !m.pid || !m.from || !m.to || m.from === m.to) return;
+          var pre = m.pid + '|', fromK = pre + m.from, toK = pre + m.to;
+          var from = Rec.get('cex', null, fromK), to = Rec.get('cex', null, toK);
+          if (!from || !to) { B.mergeSkip = (B.mergeSkip || 0) + 1; return; }
+          var mine = function (r) { return r && !r.deleted && String(r.key).indexOf(pre) === 0 && r.payload; };
+          var swap = function (list) {
+            var seen = {}, out = [];
+            list.forEach(function (e) { var id = e === m.from ? m.to : e; if (!seen[id]) { seen[id] = 1; out.push(id); } });
+            return out;
+          };
+          Rec.all('cset').forEach(function (r) {
+            if (mine(r) && r.payload.ex === m.from) { Rec.patch('cset', r.date, r.key, { ex: m.to }); put++; }
+          });
+          Rec.all('cprogex').forEach(function (r) {
+            if (mine(r) && r.payload.ex === m.from) { Rec.patch('cprogex', r.date, r.key, { ex: m.to }); put++; }
+          });
+          Rec.all('cgoal').forEach(function (r) {
+            if (!mine(r) || r.payload.ex !== m.from) return;
+            var ch = { ex: m.to };
+            if (r.payload.title === from.name) ch.title = to.name;
+            Rec.patch('cgoal', r.date, r.key, ch); put++;
+          });
+          Rec.all('csgroup').forEach(function (r) {
+            var ex = mine(r) && r.payload.ex;
+            if (Array.isArray(ex) && ex.indexOf(m.from) > -1) { Rec.patch('csgroup', r.date, r.key, { ex: swap(ex) }); put++; }
+          });
+          Rec.all('csession').forEach(function (r) {
+            var o = mine(r) && r.payload.order;
+            if (Array.isArray(o) && o.indexOf(m.from) > -1) { Rec.patch('csession', r.date, r.key, { order: swap(o) }); put++; }
+          });
+          var carry = {};
+          if (from.fav && !to.fav) carry.fav = from.fav;
+          if (from.note && !to.note) carry.note = from.note;
+          var su = (to.setup || []).slice(), have = {};
+          su.forEach(function (f) { have[f.id] = 1; });
+          (from.setup || []).forEach(function (f) { if (!have[f.id]) { su.push(f); carry.setup = su; } });
+          if (Object.keys(carry).length) { Rec.patch('cex', null, toK, carry); put++; }
+          Rec.del('cex', null, fromK); del++;
+          mergedFor[m.pid] = 1;
+          B.merged = (B.merged || 0) + 1;
+        });
+        Object.keys(mergedFor).forEach(function (pid) {
+          Rec.set('setting', null, 'train.' + pid + '|prRule', { v: 4 });
+        });
       }
       B.took.push(f.name);
     });
     B.inbox = files.length ? files.length + ' inbox file' + (files.length === 1 ? '' : 's') + ': ' + put + ' rows in, ' + del + ' removed' +
+      (B.merged ? ', ' + B.merged + ' lifts merged' : '') + (B.mergeSkip ? ', ' + B.mergeSkip + ' merges skipped (a lift was not there)' : '') +
       (bad.length ? ', not read: ' + bad.join(', ') : '') : '';
   }
 

@@ -1,4 +1,4 @@
-/* shared/cloud.js — 0.2.15 — Firebase as a SECOND sync, beside the Google Sheet,
+/* shared/cloud.js — 0.2.16 — Firebase as a SECOND sync, beside the Google Sheet,
    and since 0.2.0 the trays a client and the coach send each other things by.
 
    Tom, 2026-09-20: "Keep the google sheet sync, I like it". So this is not a
@@ -986,7 +986,11 @@ function rules(coach) {
    so long to open"). Rows now gather and go into ONE `Rec.merge` as soon as
    the loop ends, or before the answer's value event is acted on, so one
    answer is one announce, one redraw and one save of `seen`. */
-var inbox = [], inboxT = 0;
+/* Not `inbox`: a top-level `var inbox` here overwrote the client's tray
+   reader `function inbox()` above (both hoist, the assignment wins), so from
+   0.2.12 to 0.2.15 `Cloud.inbox` was this list and no program Tom sent ever
+   reached a client's TRAIN (found 2026-12-18). */
+var rowsIn = [], inboxT = 0;
 function onRow(snap) {
   var v = null;
   try { v = snap.val(); } catch (e) {}
@@ -995,13 +999,13 @@ function onRow(snap) {
      payload was only those, such as BLOCK's `{v: []}`, comes down with no
      payload at all, and an app reading a field off it throws (2026-09-25). */
   if (v.payload == null && !v.deleted) v.payload = {};
-  inbox.push(v);
+  rowsIn.push(v);
   if (!inboxT) inboxT = setTimeout(flushRows, 0);
 }
 function flushRows() {
   clearTimeout(inboxT); inboxT = 0;
-  if (!inbox.length) return;
-  var list = inbox; inbox = [];
+  if (!rowsIn.length) return;
+  var list = rowsIn; rowsIn = [];
   var R = store(), n = 0;
   try { n = R ? R.merge(list) : 0; } catch (e) { return; }
   var seen = cfg.seen || '', top = soon(), unkept = unkeptNow(), resend = 0;
@@ -1587,7 +1591,7 @@ function topCloud() {
 
 /* ── the public face ────────────────────────────────────────────────────── */
 var Cloud = {
-  VERSION: '0.2.11',
+  VERSION: '0.2.16',
 
   /** everything a settings row needs, and nothing it can break */
   state: function () {

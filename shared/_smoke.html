@@ -3911,6 +3911,48 @@ async function run() {
     ok('shelf: signed out, a send refuses and says why', !!R.out, say);
   }
 
+  /* ── the coach's tray to a client (cloud.js 0.2.16, 2026-12-18) ──
+     From 0.2.12 a top-level `var inbox` overwrote `function inbox()`, so
+     `Cloud.inbox` was a list and every program COACH sent sat in the
+     client's tray for good. This runs the whole trip: COACH gives, the
+     client reads its own tray, opens the parcel, and the tray is empty. */
+  {
+    const DB = {};
+    const fakeDb = {
+      ref: path => ({
+        set: v => (DB[path] = JSON.parse(JSON.stringify(v)), Promise.resolve()),
+        remove: () => (delete DB[path], Promise.resolve()),
+        once: () => {
+          const kids = {};
+          Object.keys(DB).forEach(k => { if (k.indexOf(path + '/') === 0) kids[k.slice(path.length + 1)] = DB[k]; });
+          const v = path in DB ? DB[path] : (Object.keys(kids).length ? kids : null);
+          return Promise.resolve({ val: () => v });
+        },
+      }),
+    };
+    const R = {};
+    try {
+      R.fn = typeof Cloud.inbox === 'function' && typeof Cloud.opened === 'function' && typeof Cloud.give === 'function';
+      Cloud._probe(() => ({ uid: 'uidCoach', email: 't@x', db: fakeDb }));
+      const g = await Cloud.give('uidK', 'prog@c-pk', 'program', { kind: 'motherbase-program', id: 'c-pk', days: [] }, '');
+      R.gave = !g.left && !!DB['drop/client/uidK/prog@c-pk'];
+      Cloud._probe(() => ({ uid: 'uidK', email: 'k@x', db: fakeDb }));
+      const l = await Cloud.inbox();
+      R.read = l.length === 1 && l[0].id === 'prog@c-pk' && l[0].body && l[0].body.id === 'c-pk';
+      await Cloud.opened('prog@c-pk');
+      R.gone = !Object.keys(DB).length;
+    } catch (e) {
+      R.threw = e.message;
+    } finally {
+      Cloud._probe(null);
+    }
+    const say = R.threw ? ' — threw: ' + R.threw : '';
+    ok('tray: inbox, opened and give are functions', !!R.fn, say);
+    ok('tray: a program COACH gives lands in that client\'s own tray', !!R.gave, say);
+    ok('tray: the client reads it back whole from their tray', !!R.read, say);
+    ok('tray: opening it clears it from the tray', !!R.gone, say);
+  }
+
   /* ── live sync waking up (cloud.js 0.2.7, 2026-10-18) ──
      Tom's iPhone TRAIN app sent three sets on 15 Oct and nothing after, with
      the dot green on 8 Oct while nothing arrived. One level under "the sets
