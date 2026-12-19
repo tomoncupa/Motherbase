@@ -1007,6 +1007,60 @@ const Mobile = {
   },
 
   /** make anything feel pressable: press state, hit area, feedback, action */
+  /* ── a redraw keeps every scroll place ──
+     Tom, 2026-12-19: "Forge is changing my scroll location when I click
+     things, this should never happen anywhere." An app that redraws from
+     Rec empties a box and fills it again, and the box that scrolled comes
+     back at the top. `Mobile.keepScroll(root, key, fn)` notes every
+     scrolled box under `root`, `root` itself and the boxes around it, runs the
+     draw, and puts each back by a name that survives the redraw: its id, or
+     its nearest [data-key]/[data-day]/[data-tab] holder and its class, and
+     its place among boxes of that name. `key` names what is on screen (the
+     tab, the program): when it changes, nothing is put back, as on a new
+     page. */
+  keepScroll(root, key, fn) {
+    if (!root) return fn();
+    var marks = Mobile._scrollMarks || (Mobile._scrollMarks = new WeakMap());
+    var last = marks.get(root), same = last === key;
+    function names(list) {
+      var count = {}, out = [];
+      list.forEach(function (el) {
+        var n;
+        if (el === document.scrollingElement) n = 'page';
+        else if (el.id) n = '#' + el.id;
+        else {
+          var h = el.closest('[data-key],[data-day],[data-tab]');
+          n = (h && h !== el ? (h.dataset.key || h.dataset.day || h.dataset.tab) + '>' : '') + el.tagName + '.' + String(el.className || '').split(' ')[0];
+        }
+        count[n] = (count[n] || 0) + 1;
+        out.push(n + '#' + count[n]);
+      });
+      return out;
+    }
+    function scrollers() {
+      var up = [];
+      for (var p = root.parentElement; p; p = p.parentElement) up.push(p);
+      var l = [document.scrollingElement].concat(up, [root], Array.prototype.slice.call(root.querySelectorAll('*')));
+      return l.filter(function (el, i) { return el && l.indexOf(el) === i && (el.scrollTop || el.scrollLeft || el.scrollHeight > el.clientHeight); });
+    }
+    var was = {};
+    if (same) {
+      var a = scrollers(), an = names(a);
+      a.forEach(function (el, i) { if (el.scrollTop || el.scrollLeft) was[an[i]] = [el.scrollTop, el.scrollLeft]; });
+    }
+    var r = fn();
+    marks.set(root, key);
+    if (same) {
+      var b = scrollers(), bn = names(b);
+      b.forEach(function (el, i) {
+        var w = was[bn[i]];
+        if (!w) return;
+        if (el.scrollTop !== w[0]) el.scrollTop = w[0];
+        if (el.scrollLeft !== w[1]) el.scrollLeft = w[1];
+      });
+    }
+    return r;
+  },
   pressable(el, fn, kind) {
     el.classList.add('mb-press', 'mb-tap');
     if (fn) el.addEventListener('click', e => { Mobile.feedback(kind || 'select'); fn(e); });
