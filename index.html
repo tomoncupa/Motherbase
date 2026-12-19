@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.153, 2026-12-19">
+<meta name="mb-version" content="1.0.154, 2026-12-19">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -9786,7 +9786,10 @@ let homeHeld = false;
 function redrawHome() {
   if (typingInGrid()) { homeHeld = true; return; }
   homeHeld = false;
-  reloadLayout(); drawHome();
+  /* a card that scrolls (the body map's list) keeps its place through the
+     redraw (Tom, 2026-12-19: a click must never move where he is) */
+  const draw = () => { reloadLayout(); drawHome(); };
+  if (window.Mobile && Mobile.keepScroll) Mobile.keepScroll($('#grid'), 'home', draw); else draw();
 }
 $('#grid').addEventListener('focusout', () => {
   if (!homeHeld) return;
