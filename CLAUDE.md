@@ -1143,6 +1143,14 @@ answer, or take it out.
 - **WebView2, the engine inside every desktop program, has no speech-to-text.** The browser's SpeechRecognition exists there but never hears anything, so every SPEAK take made in SPEAK.exe had no transcript, and every test passed because the tests plugged in a fake transcript in headless Chromium (2026-11-16). SPEAK.exe now transcribes on the PC with CLIP's faster-whisper (`desktop/SpeakRefine.cs`, `Hear`). Anything that needs a feature of the engine itself (speech, a permission, a codec) is tested once inside the real program, not only in a test browser with the feature faked.
 - **Borrowing the suite sheet's classes takes three things.** `mb-veil` and `mb-sheet` start see-through and off screen, so the sheet needs `wide` to sit centred on a desk and `on` added a frame after it is shown; and `mobile.js` and `ui.js` put those styles in only on first use, so call a shared part (`UI.digits` on a spare node) at boot. TOOLS's panel drew invisibly at the page bottom until all three (2026-11-30). Prefer `UI.dialog`; and name a page's own top bar something no card uses (`.top` clashed with each card's header row and drew cards over the sticky bar).
 - **An app rule that overrides a shared component must out-rank its STATE classes too.** `mobile.js` centres a wide sheet with `.mb-sheet.wide.on{transform:translate(-50%,-50%)}` (0,3,0), and STATUS's full-window settings, `body .mb-sheet.stwide{transform:none}` (0,2,1), lost to it: the panel sat half off the top left, showing only the end of its last column under a DONE (2026-12-02, STATUS 1.0.124). Name `.on` (or whatever state the shared file adds) in the override, and look at the box after it opens, not before.
+- **A redraw from `Rec` must keep every scroll place.** An app that empties
+  a box and fills it again puts the box (or the one around it, clamped
+  while empty) back at the top, so a click that saves moves him. FORGE,
+  KITCHEN, WEALTH and the home screen's body map did (Tom, 2026-12-19: "this
+  should never happen anywhere"). Wrap the redraw in
+  `Mobile.keepScroll(root, key, fn)`, `key` naming the tab so a new tab
+  still starts at the top. A view that snaps to today must count a wheel
+  or a finger as him moving away (LOG did not).
 - **WinForms `TopMost = true` is ignored from a program that is not in front.** STATUS.exe needed `SetWindowPos(HWND_TOPMOST, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE)` too (`Pin` in `desktop/StatusApp.cs`, 2026-11-16).
 
 ---
