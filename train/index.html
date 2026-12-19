@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.106, 2026-12-18">
+<meta name="mb-version" content="1.0.107, 2026-12-19">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -4466,6 +4466,64 @@ TRAIN.autoFill = function (exId, date) {
 
 /* Create or edit one exercise: name, category, and the two things that
    actually change how it behaves — its weight step and its rest time. */
+/* The lifts already here that a new name reads as (1.0.107). Names go
+   through the suite's master list's spelling (`Muscles.norm`: DB is
+   dumbbell, Ext is extension, plurals off), then a few words that never
+   make a different lift (flat, the, standing, seated...) come off. Two names
+   are alike when their words are the same, or when one has every word of
+   the other and one more (Seal Row and DB Seal Row). Only asks; never
+   blocks. */
+TRAIN.liftWords = function (name) {
+  var n = window.Muscles && Muscles.norm ? Muscles.norm(name) : String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  var FILL = { flat: 1, the: 1, a: 1, s: 1, exercise: 1, lift: 1 };
+  n = n.replace(/\bover head\b/g, 'overhead').replace(/\boverext\b/g, 'overhead extension').replace(/\blat raise\b/g, 'lateral raise');
+  var w = {};
+  n.split(' ').forEach(function (t) {
+    if (!t) return;
+    if (t.length > 3 && /s$/.test(t) && !/ss$/.test(t)) t = t.slice(0, -1);
+    if (t === 'legged') t = 'leg';
+    if (!FILL[t]) w[t] = 1;
+  });
+  return Object.keys(w);
+};
+/* a word that makes a different lift of the same name: Incline Bench Press
+   is not Bench Press */
+TRAIN.VARIANT = { incline: 1, decline: 1, front: 1, back: 1, close: 1, wide: 1, single: 1, reverse: 1,
+  romanian: 1, sumo: 1, pause: 1, paused: 1, deficit: 1, split: 1, bulgarian: 1, goblet: 1, hack: 1, high: 1, low: 1 };
+TRAIN.likeLifts = function (name) {
+  var mine = TRAIN.liftWords(name), all = TRAIN.exercises(), out = [];
+  if (!mine.length) return out;
+  Object.keys(all).forEach(function (k) {
+    var e = all[k];
+    if (!e || !e.name) return;
+    var theirs = TRAIN.liftWords(e.name);
+    if (!theirs.length) return;
+    var a = mine.length <= theirs.length ? mine : theirs, b = a === mine ? theirs : mine;
+    var inB = a.every(function (t) { return b.indexOf(t) >= 0; });
+    if (!inB) return;
+    var extra = b.filter(function (t) { return a.indexOf(t) < 0; });
+    if (b.length === a.length || (extra.length === 1 && a.length >= 2 && !TRAIN.VARIANT[extra[0]])) out.push(k);
+  });
+  /* Or the master list reads both as one movement and they ask for no
+     different kit: Bicep Curl and Dumbbell Curl, Dips and Dip (Chest), DB
+     Incline and Incline Dumbbell Bench Press. Barbell Row and Dumbbell Row
+     name different kit and are left alone. */
+  var rule = window.Muscles && Muscles.of ? Muscles.of(name) : null;
+  if (rule) {
+    var KIT = /\b(dumbbell|barbell|cable|machine|smith|kettlebell|band|ez|bodyweight|plate|trap bar|landmine)\b/g;
+    var kitOf = function (n) { return (Muscles.norm(n).match(KIT) || []).sort().join(' '); };
+    var myKit = kitOf(name);
+    Object.keys(all).forEach(function (k) {
+      var e = all[k];
+      if (!e || !e.name || out.indexOf(k) >= 0) return;
+      var r2 = Muscles.of(e.name);
+      if (!r2 || r2.rule !== rule.rule) return;
+      var kit = kitOf(e.name);
+      if (!myKit || !kit || myKit === kit) out.push(k);
+    });
+  }
+  return out;
+};
 TRAIN.exerciseDialog = function (exId, prefill) {
   var exs = TRAIN.exercises(), cats = TRAIN.cats();
   var cur = exId ? exs[exId] : null;
@@ -4474,12 +4532,14 @@ TRAIN.exerciseDialog = function (exId, prefill) {
   var kind = cur ? TRAIN.kindOf(exId) : 'wr';
   var nameEl = null, sel = null, inc = null, rest = null, also = {}, barSw = null, barOn = null, asOn = null;
   var mus = {}, musTouched = false, musReset = false, filedNow = function () { return null; };
+  var bodyEl = null, dlg = null, warned = '';
   var wu = cur && (cur.wu === 'kg' || cur.wu === 'lb') ? cur.wu : '';
   if (cur && cur.also) Object.keys(cur.also).forEach(function (k) { also[k] = cur.also[k]; });
 
   UI.dialog({
     title: cur ? 'EDIT EXERCISE' : 'CREATE NEW EXERCISE', width: 460,
     body: function (b, h) {
+      bodyEl = b; dlg = h;
       nameEl = UI.field('name', { value: cur ? cur.name : (prefill || ''), placeholder: 'Exercise name' });
       b.appendChild(UI.row('Name', '', nameEl));
 
@@ -4646,6 +4706,30 @@ TRAIN.exerciseDialog = function (exId, prefill) {
           return k !== exId && String(all[k].name).toLowerCase() === nm.toLowerCase();
         });
         if (dupe) { UI.toast('An exercise called ' + UI.esc(nm) + ' exists', { bad: true }); return false; }
+        /* A new lift that reads as one already here (DB Seal Row beside Seal
+           Row, Lat Raise beside DB Lateral Raise) is asked about once, 1.0.107.
+           Tom, 2026-12-19: "a cleanup of duplicate lifts ... and have it so
+           that it never happens again". SAVE again makes it anyway. */
+        var like = !exId && warned !== nm.toLowerCase() ? TRAIN.likeLifts(nm) : [];
+        if (like.length) {
+          warned = nm.toLowerCase();
+          var old = bodyEl && bodyEl.querySelector('.likebox');
+          if (old) old.remove();
+          var box = UI.el('div', 'likebox');
+          var say = UI.el('p', 'empty');
+          say.textContent = 'This looks like a lift you already have. Use it, or press SAVE again to make ' + nm + ' anyway.';
+          box.appendChild(say);
+          like.slice(0, 3).forEach(function (k) {
+            var use = UI.el('button', 'mb-btn mb-press mb-tap');
+            use.type = 'button';
+            use.textContent = 'Use ' + all[k].name;
+            use.onclick = function () { if (dlg && dlg.close) dlg.close(); TRAIN.openExercise(k); };
+            box.appendChild(use);
+          });
+          if (bodyEl) { bodyEl.insertBefore(box, bodyEl.firstChild); box.scrollIntoView && box.scrollIntoView({ block: 'nearest' }); }
+          Mobile.haptic && Mobile.haptic('warn');
+          return false;
+        }
         var g = filedNow();
         var changes = {
           name: nm, cat: g ? TRAIN.catForGroup(g) : sel.value ? (sel.value.charAt(0) === '+' ? TRAIN.catForGroup(sel.value.slice(1)) : sel.value) : ((cur && cur.cat) || null), kind: kind,
