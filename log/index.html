@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.37, 2026-12-19">
+<meta name="mb-version" content="1.0.38, 2026-12-19">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -3134,8 +3134,11 @@ window.addEventListener('keydown', e => {
 });
 
 let drag = null, swallowClick = false, swallowMenuAt = 0;
-sc.addEventListener('wheel', () => { userAt = Date.now(); }, { passive: true });
-sc.addEventListener('touchmove', () => { userAt = Date.now(); }, { passive: true });
+/* a wheel or a finger is him moving too, so a redraw keeps where he went
+   rather than going back to today (Tom, 2026-12-19: a click must never move
+   where he is; a store write snapped a wheeled-away LOG back to today) */
+sc.addEventListener('wheel', () => { userAt = Date.now(); touched = true; }, { passive: true });
+sc.addEventListener('touchmove', () => { userAt = Date.now(); touched = true; }, { passive: true });
 window.addEventListener('keydown', e => { if (!typingIn(e.target)) userAt = Date.now(); });
 sc.addEventListener('pointerdown', e => {
   userAt = Date.now();
