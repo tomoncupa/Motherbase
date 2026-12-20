@@ -8,7 +8,7 @@
    this browser made up once:
 
      { name, seen, sync, syncedAt, v: {app: version}, errs: [{t, app, m, at}], errN,
-       open: {app: {s, p, r, at}}, auth: {kept, lost, lostKept, err}, disk }
+       open: {app: {s, p, r, at}}, auth: {kept, lost, lostKept, err, outs}, disk }
 
    `seen` is the last time any app opened here, `sync` and `syncedAt` what
    LIVE SYNC last really did, `v` the version of every app opened here, and
@@ -94,8 +94,12 @@
       revived: s.revived || '',
       /* Where the sign-in is kept and when it last went (cloud.js 0.2.4).
          Error codes and storage names only, never a token. */
-      auth: s.kept || s.lost || s.authErr
-        ? { kept: s.kept || '', lost: s.lost || '', lostKept: s.lostKept || '', err: s.authErr || '' } : null,
+      auth: s.kept || s.lost || s.authErr || (s.outs && s.outs.length)
+        ? Object.assign({ kept: s.kept || '', lost: s.lost || '', lostKept: s.lostKept || '', err: s.authErr || '' },
+          /* cloud.js 0.2.17: every sign-out and when it was signed in again.
+             Left off when none: live sync drops an empty list, and the copy
+             that came back would read as changed on every open. */
+          s.outs && s.outs.length ? { outs: s.outs } : {}) : null,
     };
   }
 

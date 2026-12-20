@@ -1,4 +1,4 @@
-/* shared/cloud.js — 0.2.16 — Firebase as a SECOND sync, beside the Google Sheet,
+/* shared/cloud.js — 0.2.17 — Firebase as a SECOND sync, beside the Google Sheet,
    and since 0.2.0 the trays a client and the coach send each other things by.
 
    Tom, 2026-09-20: "Keep the google sheet sync, I like it". So this is not a
@@ -122,6 +122,18 @@ function soon() { return new Date(Date.now() + 864e5).toISOString(); }
    syncs from. `probed` is set only while that runs. */
 var probed = null;
 function csave() { if (probed) return; try { localStorage.setItem(CKEY, JSON.stringify(cfg)); } catch (e) {} }
+/* ── every sign-out, kept past the next sign-in (0.2.17) ──
+   Tom, 2026-12-20, after the iPad's COACH went nine days signed out: "lessen
+   the need to sign in". Until now signing back in wiped `lost`, so the one
+   note that said when Google ended a sign-in, and why, was gone before the
+   device row could carry it to the PC. Each one moves to `outs` instead, the
+   last five, when the device is signed in again. Dates and Google's error
+   code only, never a token. */
+function backIn() {
+  if (!cfg.lost) return;
+  var o = { lost: cfg.lost, kept: cfg.lostKept || '', err: cfg.authErr || '', back: new Date().toLocaleString() };
+  cfg.outs = [o].concat(Array.isArray(cfg.outs) ? cfg.outs : []).slice(0, 5);
+}
 cread();
 
 /* The one document that connects. Normally the top one. ROOM's wallpaper
@@ -439,7 +451,7 @@ function handoff(j) {
   if (started) return false;
   if (handTried(handTag(j), HKEY)) return false;
   try { localStorage.setItem(SKEY, JSON.stringify(j)); } catch (x) { return false; }
-  cfg.on = 1; cfg.uid = j.uid; cfg.email = j.email || cfg.email || ''; cfg.lost = ''; csave();
+  cfg.on = 1; cfg.uid = j.uid; cfg.email = j.email || cfg.email || ''; backIn(); cfg.lost = ''; csave();
   note('', 1);
   /* Firebase already running reads its slot only at start: reload, but only
      once it has said there is nobody signed in here */
@@ -479,7 +491,7 @@ function signIn() {
     var u = r && r.user;
     if (!u) throw new Error('signed in, but no account came back');
     keepSignIn(u);
-    cfg.uid = u.uid; cfg.email = u.email || ''; cfg.on = 1; cfg.lost = ''; csave();
+    cfg.uid = u.uid; cfg.email = u.email || ''; cfg.on = 1; backIn(); cfg.lost = ''; csave();
     note('', 1);
     /* anything that waited for a sign-in goes now */
     setTimeout(autoFlush, 500);
@@ -1123,7 +1135,7 @@ function start1() {
       cfg.pushed = me.pushed || ''; cfg.seen = me.seen || ''; cfg.checked = me.checked || '';
     }
     acct = me; uid = me.uid; db = me.db;
-    cfg.uid = uid; cfg.email = me.email || ''; cfg.lost = '';
+    cfg.uid = uid; cfg.email = me.email || ''; backIn(); cfg.lost = '';
     if (!probe) cfg.kept = keptIn();
     /* Nothing pushed from here yet, so every row here is about to be compared
        with the cloud's copy. Read every row there first. */
@@ -1591,7 +1603,7 @@ function topCloud() {
 
 /* ── the public face ────────────────────────────────────────────────────── */
 var Cloud = {
-  VERSION: '0.2.16',
+  VERSION: '0.2.17',
 
   /** everything a settings row needs, and nothing it can break */
   state: function () {
@@ -1614,6 +1626,8 @@ var Cloud = {
          the sign-out was noticed, and Google's last refusal. report.js puts
          them on the device row, so a sign-out is read in the nightly backup. */
       kept: cfg.kept || '', lostKept: cfg.lostKept || '', authErr: cfg.authErr || '',
+      /* 0.2.17: the last five sign-outs, each with when it was signed in again */
+      outs: Array.isArray(cfg.outs) ? cfg.outs.slice() : [],
       email: cfg.email || '',
       at: cfg.at || '',
       sentAt: cfg.sentAt || '',
@@ -1750,6 +1764,7 @@ var Cloud = {
     say();
   },
   _push: function () { return push('check'); },
+  _backIn: backIn,
   _stuck: stuck,
   _revive: revive,
   _check: check,

@@ -3855,6 +3855,17 @@ async function run() {
     const t = rowSays({ live: true, conn: true, email: 'a@b', at: 'OPENED', sentAt: 'SENT' });
     return /Last sent SENT/.test(t) && !/OPENED/.test(t);
   });
+  ok('live sync: a sign-out is kept past the next sign-in, five at most', () => {
+    const c = Cloud._cfg(), was = JSON.stringify(c);
+    try {
+      c.outs = []; c.lost = 'L1'; c.lostKept = 'LOCAL'; c.authErr = 'E1';
+      Cloud._backIn();
+      for (let i = 2; i <= 7; i++) { c.lost = 'L' + i; Cloud._backIn(); }
+      c.lost = ''; Cloud._backIn();
+      const o = Cloud.state().outs;
+      return o.length === 5 && o[0].lost === 'L7' && o[4].lost === 'L3' && o[4].err === 'E1' && !!o[0].back;
+    } finally { Object.keys(c).forEach(k => delete c[k]); Object.assign(c, JSON.parse(was)); }
+  });
   ok('live sync: the state says connected only when it is listening', () => {
     const st = Cloud.state();
     return typeof st.conn === 'boolean' && (!st.conn || st.live);
