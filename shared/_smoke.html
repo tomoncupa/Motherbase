@@ -1404,6 +1404,13 @@ async function run() {
     const slow = Goals.health(a);
     return lift.v === 'on' && /Reached/.test(lift.line) && m.v === 'on' && slow.v === 'adj' && Goals.startOf({ kind: 'ev', field: 'kg' }) === 84;
   }));
+  ok('goals: a blank entry on a measure is no reading, never 0 (the same rule STATUS shows)', goalRun((t, rows) => {
+    rows.ev = [{ key: 'kg', date: Day.shift(t, -2), payload: { e: [{ t: 1, v: 92 }] } },
+      { key: 'kg', date: Day.shift(t, -1), payload: { e: [{ t: 1, v: 91 }, { t: 2, v: '' }, { t: 3, v: null }] } },
+      { key: 'kg', date: t, payload: { e: [{ t: 4, v: '' }] } }];
+    const h = Goals.health({ key: 'm', made: Day.shift(t, -10), by: Day.shift(t, 30), state: '', src: { kind: 'ev', field: 'kg', target: 80, start: 92 } });
+    return /^Now 91,/.test(h.line) && !/Reached/.test(h.line) && Goals.startOf({ kind: 'ev', field: 'kg' }) === 91;
+  }));
   ok('goals: three weeks under half offers a smaller count, one step past his best; Keep it waits three weeks', goalRun((t, rows) => {
     const ws = Goals.weekStart(t);
     rows.set = [1, 2, 3].map(w => ({ key: 's' + w, date: Day.shift(ws, -7 * w + 1), payload: { ex: 'b', kg: 50, r: 5, done: 1 } }));
