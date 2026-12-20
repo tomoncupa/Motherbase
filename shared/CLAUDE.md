@@ -842,6 +842,24 @@ none. A bad state shows only after 10 s, which covers every open's connect.
 Phone headers stack the two words (under 480px), measured with no overflow
 at 390 in TRAIN, STATUS, KITCHEN, SPEAK, CHECK IN, BULLET.
 
+## Signed out, said loudly (2026-12-20, `io.js`, cloud.js 0.2.17)
+
+The iPad's COACH sat signed out by Google from 11 to 20 Dec behind the dot's
+two small words, and every set logged there stayed on the iPad. Tom: "lessen
+the need to sign in". `IO.signedOutBar()` (after cloud.js loads, every app,
+top document, not the demo or a folder) puts a fixed bar across the top while
+`state().out`: what it means, LATER (this open only) and SIGN IN, which calls
+`Cloud.signIn` there and then. Hidden for 4 s after open so a start that puts
+the second copy back never flashes it. A device that never signed in or
+signed out on purpose never sees it.
+
+Why the sign-in went is still unknown, and signing back in used to wipe the
+note that said (`lost`). Since 0.2.17 `backIn()` moves `lost`, `lostKept` and
+`authErr` into `cfg.outs` (the last five, each with `back`, when it was signed
+in again); `state().outs` carries them and report.js puts them on the device
+row's `auth.outs`, so every sign-out reaches the nightly backup. Read those
+before changing how a sign-in is kept. One smoke check.
+
 ## A tag at the point, always (2026-10-07, `chart.js`)
 
 Tom, 2026-10-06: a pointed-at point shows its data AT the point. `c.scrub`

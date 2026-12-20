@@ -3595,9 +3595,68 @@ IO.syncDot = function () {
   g.Cloud.on(draw);
   draw();
 };
+
+/* ── signed out, said on the screen he is using (2026-12-20) ──
+   The iPad's COACH went nine days signed out and the only sign was the red
+   dot's two small words beside the logo; every set logged there in those days
+   stayed on the iPad. Tom: "lessen the need to sign in". So when Google has
+   ended this device's sign-in (`out`), a bar across the top of every app says
+   what it means and signs in with one press, without going to Settings, DATA.
+   LATER hides it for this open only. Top document only, never the demo, never
+   a device that was never signed in or was signed out on purpose. */
+IO.signedOutBar = function () {
+  if (DEMO || g.top !== g || !g.Cloud || document.querySelector('.mb-outbar')) return;
+  if (!document.getElementById('mb-outbar-css')) {
+    const st = document.createElement('style');
+    st.id = 'mb-outbar-css';
+    st.textContent =
+      '.mb-outbar{position:fixed;left:0;right:0;top:0;z-index:2147483000;display:flex;flex-wrap:wrap;align-items:center;' +
+        'gap:var(--s-2,8px) var(--s-3,12px);padding:calc(var(--safe-t,0px) + var(--s-2,8px)) calc(var(--safe-r,0px) + var(--s-3,12px)) var(--s-2,8px) calc(var(--safe-l,0px) + var(--s-3,12px));' +
+        'background:var(--surface-2,var(--panel,Canvas));color:var(--text-1,CanvasText);' +
+        'border-bottom:3px solid var(--danger,red);box-shadow:var(--e-5,0 4px 16px rgba(0,0,0,.4));font-family:var(--font-body,system-ui)}' +
+      '.mb-outbar[hidden]{display:none}' +
+      '.mb-outbar>i{display:block;width:10px;height:10px;border-radius:50%;flex:0 0 auto;background:var(--danger,red)}' +
+      '.mb-outbar>p{flex:1 1 220px;min-width:0;margin:0;font-size:var(--f-2,13px);line-height:var(--lh-tight,1.25)}' +
+      '.mb-outbar>p b{display:block;font-size:var(--f-3,15px)}' +
+      '.mb-outbar>span{display:flex;gap:var(--s-2,8px);flex:0 0 auto;margin-left:auto}';
+    document.head.appendChild(st);
+  }
+  const bar = el('div', 'mb-outbar');
+  bar.setAttribute('role', 'alert');
+  bar.hidden = true;
+  bar.innerHTML = '<i></i><p><b>Signed out of live sync</b>Nothing logged here reaches your other devices until you sign in. It is all saved here and goes up once you do.</p><span></span>';
+  const row = bar.querySelector('span');
+  const go = el('button', 'mb-btn go mb-press mb-tap', 'SIGN IN');
+  const later = el('button', 'mb-btn mb-press mb-tap', 'LATER');
+  go.type = later.type = 'button';
+  row.appendChild(later); row.appendChild(go);
+  document.body.appendChild(bar);
+  /* a start that is putting the kept second copy back reads as signed out
+     for a moment; say nothing until it has had a few seconds */
+  let shut = false, settled = false;
+  setTimeout(() => { settled = true; draw(); }, 4000);
+  const draw = () => {
+    let s = null;
+    try { s = g.Cloud.state(); } catch (e) {}
+    bar.hidden = shut || !settled || !(s && s.has && !s.file && s.out);
+  };
+  later.onclick = () => { shut = true; draw(); };
+  go.onclick = () => {
+    go.disabled = true;
+    g.Cloud.signIn().then(() => {
+      go.disabled = false; draw();
+      toast('Signed in. Everything logged here is going up now');
+    }, err => {
+      go.disabled = false; draw();
+      toast(esc(err && err.message ? err.message : 'could not sign in'), { bad: true });
+    });
+  };
+  g.Cloud.on(draw);
+  draw();
+};
 (function afterOpen() {
   if (DEMO) return;
-  const go = () => setTimeout(() => { addShared('mb-report-js', 'report.js'); IO.loadCloud(() => IO.syncDot()); }, 0);
+  const go = () => setTimeout(() => { addShared('mb-report-js', 'report.js'); IO.loadCloud(() => { IO.syncDot(); IO.signedOutBar(); }); }, 0);
   if (g.Rec && g.Rec.ready) g.Rec.ready(go);
   else g.addEventListener('load', go, { once: true });
 })();
