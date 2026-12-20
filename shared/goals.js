@@ -134,11 +134,19 @@
       out[D().today()] = bal;
       return out;
     }
+    /* STATUS's rule (shared/dose.js): a blank entry is no reading, never 0, and the day's
+       reading is its newest by time. `+''` and `+null` are 0, so a blank entry read as a
+       weight of 0 and the card said "Now 0 ... Reached" while STATUS showed his real weight
+       (Tom, 2026-12-20: "wdym 0"). */
     const out = {};
     g.Rec.all('ev').forEach(r => {
       if (r.key !== src.field || !r.date) return;
-      const e = (r.payload && r.payload.e) || [], v = e.length ? +e[e.length - 1].v : NaN;
-      if (isFinite(v)) out[r.date] = v;
+      let best = null;
+      ((r.payload && r.payload.e) || []).forEach(e => {
+        const v = !e || e.v === '' || e.v == null ? NaN : Number(e.v);
+        if (isFinite(v) && v >= 0 && (!best || (+e.t || 0) >= best.t)) best = { t: +e.t || 0, v: v };
+      });
+      if (best) out[r.date] = best.v;
     });
     return out;
   }
