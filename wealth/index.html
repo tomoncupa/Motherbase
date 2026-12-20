@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.44, 2026-12-19">
+<meta name="mb-version" content="1.0.45, 2026-12-20">
 <title>WEALTH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -5531,18 +5531,24 @@ function clientSheet(c) {
         if (perS) seshBox.appendChild(el('div', 'note', '<b>' + esc(earnWords(perS, num(pace.value, 0))) + '</b>' +
           (num(pace.value, 0) ? '' : '. Put in sessions a week to see a week\u2019s worth.')));
         const blocks = seshBlocks(c.id, Math.max(1, num(every.value, 1)));
-        drawBlocks(blocks, blocks[0], bk => 'SESSIONS ' + bk.first + ' TO ' + (bk.first + bk.size - 1));
+        /* Tom, 2026-12-20, "marc sessions arent showing up": the moment a
+           block fills, the newest block is the next one and it is empty, so
+           all fifteen of Marc's went behind Show earlier sessions. An empty
+           new block shows the full one under it. */
+        drawBlocks(blocks, blocks[0].sessions.length || !blocks[1] ? [blocks[0]] : blocks.slice(0, 2),
+          bk => 'SESSIONS ' + bk.first + ' TO ' + (bk.first + bk.size - 1));
       }
       /* The block being worked through, and the rest behind one button. */
       let allBlocks = false;
       function drawBlocks(blocks, current, label) {
         if (!blocks.length) return;
-        (allBlocks ? blocks : [current]).forEach(bk => {
+        const shown = allBlocks ? blocks : [].concat(current);
+        shown.forEach(bk => {
           seshBox.appendChild(el('h2', null, esc(label(bk))));
           const alt = cycle.get() === 'pack' && !bk.extra ? altOf({ alt: readAlt() }) : null;
           seshBoxes(seshBox, c.id, bk, paintSesh, alt && alt.name);
         });
-        if (blocks.length > 1) {
+        if (blocks.length > [].concat(current).length) {
           const more = el('button', 'btn mb-press mb-tap', allBlocks ? 'Show only this block' : 'Show earlier sessions');
           more.type = 'button';
           more.onclick = () => { allBlocks = !allBlocks; paintSesh(); };
