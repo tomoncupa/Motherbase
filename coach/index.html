@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.35, 2026-12-18">
+<meta name="mb-version" content="1.0.36, 2026-12-21">
 <title>COACH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -334,7 +334,7 @@ table.lifts td.n{text-align:right;font-variant-numeric:tabular-nums}
    them, and shown in the unit chosen in Settings. */
 const APP = { id: 'coach', name: 'Coach', icon: '✦', blurb: 'your clients, their training, their first sets',
   types: ['cset', 'cex', 'cphase', 'csession', 'cprog',
-    'cexcat', 'csgroup', 'cgoal', 'cprogram', 'cprogday', 'cprogex'] };
+    'cexcat', 'csgroup', 'cgoal', 'cprogram', 'cprogday', 'cprogex', 'ckeep'] };
 Skins.load('../shared/skins.json').then(() => { Skins.restore(APP.id); if (window.Icons) Icons.paint(null, { force: true }); });
 if (window.Icons) Icons.paint();
 Sfx.init(APP.id);
@@ -777,6 +777,110 @@ function mendNames(bags) {
   keys.forEach(k => Rec.set('cex', null, k, Object.assign({}, lost[k].payload, best[k].payload)));
   return { mended: keys.length, left: Object.keys(lost).length - keys.length };
 }
+/* ── nothing lost (1.0.36, Tom 2026-12-21: "I don't want coach to ever lose
+   clients or movements") ──
+   Every loss so far was the same shape: a client's `cperson` or a lift's
+   `cex` was deleted or blanked somewhere else (an iPad on half a store, a
+   client's own send carrying a tombstone, CHECK IN's Remove, a merge on one
+   device while another still logged into the old lift), and a tombstone
+   carries no payload, so the name was gone from every device at once and
+   only the nightly backups on the PC still had it.
+   So COACH keeps a copy. `ckeep`, key `<type>:<row key>`, holds the last
+   live payload of every client and every client lift with a real name, and
+   when the stamp it was taken from. Nothing ever deletes a `ckeep`. Then:
+   · a client deleted while anything of theirs is left (training, a lift, a
+     block, a program, their WEALTH twin) comes back, in the box they were in
+   · a lift deleted while live sets still point at it comes back, unless a
+     live lift of theirs has the same name (it was merged), in which case the
+     late sets move onto that one
+   · a lift that is blank or "Unnamed lift" gets its kept name back
+   A lift deleted with its sets (TRAIN's Delete) or emptied by a merge has
+   nothing pointing at it and stays deleted. Runs only once the whole store
+   is in and live sync has answered, the same gate as the pairs, so a row on
+   its way is never mistaken for one deleted. */
+const KEEP = 'ckeep';
+const realName = n => { const s = String(n || '').trim(); return !!s && s.toLowerCase() !== 'unnamed lift'; };
+let wholeIn = false, keepT = 0;
+function keepSoon(ms) { clearTimeout(keepT); keepT = setTimeout(keepAll, ms == null ? 1500 : ms); }
+/* IndexedDB failing means this page may never see every row, so nothing is
+   written on its say; the demo keeps every row in the tab and is whole */
+if (Rec.whole) Rec.whole().then(r => { if (r && r.ok === false && !window.MB_DEMO) return; wholeIn = true; keepSoon(0); }, () => {});
+else Rec.ready(() => { wholeIn = true; keepSoon(0); });
+function keepAll() {
+  if (!wholeIn || !Rec.hydrated) return null;
+  if (syncPending()) { keepSoon(2000); return null; }
+  const out = { kept: 0, clients: [], lifts: 0, moved: 0 };
+  const kept = {}; Rec.all(KEEP).forEach(r => { kept[r.key] = r.payload; });
+  const sets = {};
+  Rec.all('cset').forEach(r => {
+    const e = r.payload && r.payload.ex, k = String(r.key), i = k.indexOf('|');
+    if (e == null || i < 1) return;
+    (sets[k.slice(0, i) + '|' + e] || (sets[k.slice(0, i) + '|' + e] = [])).push(r);
+  });
+  const hold = (t, r) => {
+    const k = t + ':' + r.key, was = kept[k];
+    if (was && String(was.at) >= String(r.updated_at)) return;
+    if (was && JSON.stringify(was.p) === JSON.stringify(r.payload)) return;
+    kept[k] = { t: t, p: r.payload, at: r.updated_at };
+    Rec.set(KEEP, null, k, kept[k]); out.kept++;
+  };
+  /* 1. what to keep: every client, every lift with a real name but an
+     unused starter (TRAIN prunes those on purpose) */
+  Rec.all('cperson').forEach(r => { if (r.payload) hold('cperson', r); });
+  const live = {};
+  Rec.all('cex').forEach(r => {
+    live[r.key] = r.payload || {};
+    if (!r.payload || !realName(r.payload.name)) return;
+    const i = String(r.key).indexOf('|');
+    if (String(r.key).slice(i + 1).indexOf('seed-') === 0 && !sets[r.key]) return;
+    hold('cex', r);
+  });
+  /* 2. clients */
+  const ps = people(), ws = Rec.map('client');
+  const leftOf = pid => !!(Object.keys(live).some(k => k.indexOf(pid + '|') === 0) ||
+    Object.keys(sets).some(k => k.indexOf(pid + '|') === 0) || own('cphase', pid).length ||
+    Rec.get('cprog', null, clientProgKey(pid)) || Object.keys(ws).some(w => ws[w] && ws[w].cp === pid));
+  Object.keys(kept).forEach(k => {
+    const v = kept[k];
+    if (!v || v.t !== 'cperson' || !v.p) return;
+    const pid = k.slice('cperson:'.length);
+    if (ps[pid] || !leftOf(pid)) return;
+    const p = Object.assign({}, v.p), box = p.box || 'one';
+    if (p.slot == null || clientsIn(box).some(([, q]) => q.slot === p.slot)) p.slot = freeSlot(box);
+    Rec.set('cperson', null, pid, p);
+    out.clients.push(p.name || 'Client');
+  });
+  /* 3. lifts */
+  Object.keys(kept).forEach(k => {
+    const v = kept[k];
+    if (!v || v.t !== 'cex' || !v.p || !realName(v.p.name)) return;
+    const key = k.slice('cex:'.length), cur = live[key];
+    if (cur && realName(cur.name)) return;
+    if (cur) { Rec.set('cex', null, key, Object.assign({}, cur, v.p)); out.lifts++; return; }
+    const on = sets[key] || [];
+    if (!on.length) return;
+    const pid = key.slice(0, key.indexOf('|'));
+    const same = Object.keys(live).find(o => o !== key && o.indexOf(pid + '|') === 0 &&
+      realName(live[o].name) && normName(live[o].name) === normName(v.p.name));
+    if (same) {
+      const to = same.slice(pid.length + 1);
+      on.forEach(r => Rec.patch('cset', r.date, r.key, { ex: to }));
+      out.moved += on.length;
+      return;
+    }
+    Rec.set('cex', null, key, v.p); out.lifts++;
+  });
+  if (out.clients.length || out.lifts || out.moved) {
+    const bits = [];
+    if (out.clients.length) bits.push('<b>' + out.clients.map(esc).join(', ') + '</b> ' + (out.clients.length === 1 ? 'is' : 'are') + ' back');
+    if (out.lifts) bits.push(out.lifts + (out.lifts === 1 ? ' lift' : ' lifts') + ' back');
+    if (out.moved) bits.push(out.moved + (out.moved === 1 ? ' late set' : ' late sets') + ' onto the lift ' + (out.moved === 1 ? 'it was' : 'they were') + ' merged into');
+    UI.toast('Kept: ' + bits.join(', ') + '. Something deleted them on another device.');
+    console.warn('[coach] kept', out);
+  }
+  return out;
+}
+window.COACH_KEEP = keepAll;   /* for the checks */
 document.getElementById('open').onclick = () => {
   const inp = document.createElement('input');
   inp.type = 'file'; inp.accept = '.json,application/json'; inp.multiple = true;
@@ -2644,7 +2748,10 @@ function forgeOut() {
 }
 
 let rt = null;
-Rec.on(() => { clearTimeout(rt); rt = setTimeout(() => { draw(); forgeOut(); }, 60); });
+Rec.on(rows => {
+  clearTimeout(rt); rt = setTimeout(() => { draw(); forgeOut(); }, 60);
+  if ((rows || []).some(r => r && (r.type === 'cperson' || r.type === 'cex' || r.type === 'cset'))) keepSoon();
+});
 Rec.ready(() => { draw(); setTimeout(forgeOut, 2500); });
 draw();
 /* After the first paint, never before it: the shelf needs the network and a
