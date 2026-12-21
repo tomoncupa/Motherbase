@@ -144,6 +144,65 @@
   /* And a client's training block (2026-12-20, Tom: "Put Marc and Jay in a
      new block starting from when they were back in the PH"). */
   var FIX_TYPES = { exercise: 1, set: 1, excat: 1, cset: 1, csession: 1, cex: 1, cphase: 1 };
+  /* ── a merged lift, and sets that land after the merge (2026-12-21) ──
+     The 19 Dec merge ran while the iPad's COACH was signed out of live sync;
+     21 sets it held arrived two days later still naming the merged-away
+     lifts, so they belonged to nothing. Every merge is now remembered in one
+     setting, `coach.liftMoves` {v: {'<pid>|<from>': '<to>'}}, and every run of
+     this page moves any set, plan entry, goal, superset or day order still
+     naming a `from` onto its `to` while `to` is alive. A move finds only
+     rows still pointing at `from`, so a run with nothing late writes
+     nothing. */
+  var MOVES = 'coach.liftMoves';
+  function remember(pid, from, to) {
+    var was = Rec.get('setting', null, MOVES), map = Object.assign({}, was && was.v || {}), k = pid + '|' + from;
+    if (map[k] === to) return;
+    map[k] = to;
+    Rec.set('setting', null, MOVES, { v: map });
+  }
+  function moveLift(pid, fromId, toId, from, to) {
+    var pre = pid + '|', n = 0;
+    var mine = function (r) { return r && !r.deleted && String(r.key).indexOf(pre) === 0 && r.payload; };
+    var swap = function (list) {
+      var seen = {}, out = [];
+      list.forEach(function (e) { var id = e === fromId ? toId : e; if (!seen[id]) { seen[id] = 1; out.push(id); } });
+      return out;
+    };
+    Rec.all('cset').forEach(function (r) {
+      if (mine(r) && r.payload.ex === fromId) { Rec.patch('cset', r.date, r.key, { ex: toId }); n++; }
+    });
+    Rec.all('cprogex').forEach(function (r) {
+      if (mine(r) && r.payload.ex === fromId) { Rec.patch('cprogex', r.date, r.key, { ex: toId }); n++; }
+    });
+    Rec.all('cgoal').forEach(function (r) {
+      if (!mine(r) || r.payload.ex !== fromId) return;
+      var ch = { ex: toId };
+      if (from && r.payload.title === from.name) ch.title = to.name;
+      Rec.patch('cgoal', r.date, r.key, ch); n++;
+    });
+    Rec.all('csgroup').forEach(function (r) {
+      var ex = mine(r) && r.payload.ex;
+      if (Array.isArray(ex) && ex.indexOf(fromId) > -1) { Rec.patch('csgroup', r.date, r.key, { ex: swap(ex) }); n++; }
+    });
+    Rec.all('csession').forEach(function (r) {
+      var o = mine(r) && r.payload.order;
+      if (Array.isArray(o) && o.indexOf(fromId) > -1) { Rec.patch('csession', r.date, r.key, { order: swap(o) }); n++; }
+    });
+    return n;
+  }
+  function liftMoves() {
+    var was = Rec.get('setting', null, MOVES), map = was && was.v || {}, n = 0, pids = {};
+    Object.keys(map).forEach(function (k) {
+      var i = k.indexOf('|'), pid = k.slice(0, i), from = k.slice(i + 1), to = map[k];
+      if (!pid || !from || !to || from === to) return;
+      var toRow = Rec.get('cex', null, pid + '|' + to);
+      if (!toRow || Rec.get('cex', null, pid + '|' + from)) return;   /* `from` back alive: leave it */
+      var m = moveLift(pid, from, to, null, toRow);
+      if (m) { n += m; pids[pid] = 1; }
+    });
+    Object.keys(pids).forEach(function (pid) { Rec.set('setting', null, 'train.' + pid + '|prRule', { v: 4 }); });
+    return n;
+  }
   function inbox() {
     var files = window.MB_INBOX || [], put = 0, del = 0, bad = [];
     files.forEach(function (f) {
@@ -204,33 +263,15 @@
           if (!m || !m.pid || !m.from || !m.to || m.from === m.to) return;
           var pre = m.pid + '|', fromK = pre + m.from, toK = pre + m.to;
           var from = Rec.get('cex', null, fromK), to = Rec.get('cex', null, toK);
-          if (!from || !to) { B.mergeSkip = (B.mergeSkip || 0) + 1; return; }
-          var mine = function (r) { return r && !r.deleted && String(r.key).indexOf(pre) === 0 && r.payload; };
-          var swap = function (list) {
-            var seen = {}, out = [];
-            list.forEach(function (e) { var id = e === m.from ? m.to : e; if (!seen[id]) { seen[id] = 1; out.push(id); } });
-            return out;
-          };
-          Rec.all('cset').forEach(function (r) {
-            if (mine(r) && r.payload.ex === m.from) { Rec.patch('cset', r.date, r.key, { ex: m.to }); put++; }
-          });
-          Rec.all('cprogex').forEach(function (r) {
-            if (mine(r) && r.payload.ex === m.from) { Rec.patch('cprogex', r.date, r.key, { ex: m.to }); put++; }
-          });
-          Rec.all('cgoal').forEach(function (r) {
-            if (!mine(r) || r.payload.ex !== m.from) return;
-            var ch = { ex: m.to };
-            if (r.payload.title === from.name) ch.title = to.name;
-            Rec.patch('cgoal', r.date, r.key, ch); put++;
-          });
-          Rec.all('csgroup').forEach(function (r) {
-            var ex = mine(r) && r.payload.ex;
-            if (Array.isArray(ex) && ex.indexOf(m.from) > -1) { Rec.patch('csgroup', r.date, r.key, { ex: swap(ex) }); put++; }
-          });
-          Rec.all('csession').forEach(function (r) {
-            var o = mine(r) && r.payload.order;
-            if (Array.isArray(o) && o.indexOf(m.from) > -1) { Rec.patch('csession', r.date, r.key, { order: swap(o) }); put++; }
-          });
+          if (!to) { B.mergeSkip = (B.mergeSkip || 0) + 1; return; }
+          /* the move is remembered either way, so sets a device was still
+             holding come across when they land (liftMoves, below) */
+          remember(m.pid, m.from, m.to);
+          /* `from` already gone: an earlier merge, sent again so the sets
+             that arrived after it follow (2026-12-21) */
+          put += moveLift(m.pid, m.from, m.to, from, to);
+          mergedFor[m.pid] = 1;
+          if (!from) { B.mergeLate = (B.mergeLate || 0) + 1; return; }
           var carry = {};
           if (from.fav && !to.fav) carry.fav = from.fav;
           if (from.note && !to.note) carry.note = from.note;
@@ -239,7 +280,6 @@
           (from.setup || []).forEach(function (f) { if (!have[f.id]) { su.push(f); carry.setup = su; } });
           if (Object.keys(carry).length) { Rec.patch('cex', null, toK, carry); put++; }
           Rec.del('cex', null, fromK); del++;
-          mergedFor[m.pid] = 1;
           B.merged = (B.merged || 0) + 1;
         });
         Object.keys(mergedFor).forEach(function (pid) {
@@ -249,7 +289,7 @@
       B.took.push(f.name);
     });
     B.inbox = files.length ? files.length + ' inbox file' + (files.length === 1 ? '' : 's') + ': ' + put + ' rows in, ' + del + ' removed' +
-      (B.merged ? ', ' + B.merged + ' lifts merged' : '') + (B.mergeSkip ? ', ' + B.mergeSkip + ' merges skipped (a lift was not there)' : '') +
+      (B.merged ? ', ' + B.merged + ' lifts merged' : '') + (B.mergeLate ? ', ' + B.mergeLate + ' earlier merges sent again' : '') + (B.mergeSkip ? ', ' + B.mergeSkip + ' merges skipped (a lift was not there)' : '') +
       (bad.length ? ', not read: ' + bad.join(', ') : '') : '';
   }
 
@@ -280,6 +320,7 @@
       waited = Math.round((Date.now() - t0) / 1000);
       if (!w || !w.ok) return failWhole((w && w.why) || 'IndexedDB failed');
       try { inbox(); } catch (e) { B.inbox = 'the inbox could not be read: ' + (e && e.message); }
+      try { var late = liftMoves(); if (late) B.inbox = (B.inbox ? B.inbox + '; ' : '') + late + ' rows moved onto merged lifts'; } catch (e) {}
       /* a slow store is worth a line in backup.log, and the inbox line is the
          one Backup.exe already writes */
       if (waited >= 5) B.inbox = (B.inbox ? B.inbox + '; ' : '') + 'the store took ' + waited + ' s to load';
