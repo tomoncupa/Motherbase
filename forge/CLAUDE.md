@@ -293,7 +293,7 @@ of 238 at 1280. **Not watched:** TRAIN opening a file with both versions.
 - **SETS takes a range.** `n` is a number or text like `"3-4"` (`readSets`);
   counts read `nLo`/`nHi` and print a range ("11-16 sets"). Bands use the
   low end. Sent as `n` (the low end, the sets TRAIN lays out) plus `nr`
-  (the range); TRAIN and COACH read only `n` until they learn `nr`.
+  (the range); TRAIN (1.0.108) and COACH (1.0.36) print `nr` as "3-4 × 8-15" and still lay out `n` sets.
 - **Too much vertical space** (Tom, with a screenshot): the column names
   sit once over each lane (`.pcols`), not on every card, and the card head is
   drawn 32px with its menu button still catching 44 (`mb-tap`). A card went
