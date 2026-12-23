@@ -1,0 +1,45 @@
+# REVIEW's retraction list, kept fresh. On the 2nd of each month GitHub runs
+# review/retractions.py against Crossref's copy of Retraction Watch and
+# commits review/retractions.js to main, but only when a notice was added or
+# changed (the build date alone is not a change). REVIEW flags its studies
+# against whatever file it has, so a newer file flags older papers.
+name: REVIEW retractions
+on:
+  schedule:
+    - cron: '17 5 2 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: review-retractions
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the fingerprints
+        run: |
+          cp review/retractions.js /tmp/old.js
+          python review/retractions.py
+      - name: Commit if a notice changed
+        run: |
+          python - <<'PY'
+          import re, shutil, sys
+          body = lambda p: re.sub(r'made: "[^"]*"', '', re.sub(r'on \d{4}-\d{2}-\d{2}', '', open(p, encoding='utf-8').read()))
+          if body('/tmp/old.js') == body('review/retractions.js'):
+              shutil.copy('/tmp/old.js', 'review/retractions.js')
+              print('no notice changed')
+          PY
+          if git diff --quiet review/retractions.js; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898299+github-actions[bot]@users.noreply.github.com'
+          git add review/retractions.js
+          git commit -m "REVIEW: Retraction Watch list refreshed $(date -u +%Y-%m-%d)"
+          git push origin HEAD:main
