@@ -168,6 +168,60 @@ The session's network needed www.ebi.ac.uk and api.openalex.org allowed
 (Tom approved both on 2026-12-19); node's fetch reaches them with
 `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`.
 
+## Argument system (2026-12-23, 1.0.4)
+
+Tom: "This is meant to help me have a bulletproof argument system and for
+content also." Everything below serves one use: stand up in front of a
+hostile expert, or make a video, and say only what the evidence carries.
+
+- **Narrower claims.** A belief with `of` is split from a broader one and
+  drawn indented under it; the parent lists its children with their bars.
+  A broad claim ("proximity is the key driver") cannot be tested whole;
+  its parts can. More, Add a narrower claim.
+- **Counted once.** A meta-analysis's `inc` names the studies here it
+  pooled. A primary study inside a judged meta-analysis counts nothing
+  (`x.inside`, faded, "Counted inside X"); a meta-analysis inside an
+  overview is only badged. Without this the share for counted the same
+  trial twice.
+- **GRADE** (`cert`): High, Moderate, Low or Very low, where it started
+  (High for randomised trials, Low for observational, and always Low for
+  young-versus-old, since age is not randomised) and the five reasons to
+  rate down, each 0, 1 or 2 with a sentence. Shown as a card and a PRESENT
+  slide. Certainty is about the evidence, the bar is about direction; they
+  are different questions.
+- **Effect sizes** (`evid.es`, `belief.forest`): a forest plot per measure,
+  diamonds for meta-analyses, squares for trials, a log axis for ratios. No
+  pooled diamond: the meta-analyses share trials. Copied as printed, or
+  worked out from printed means with the label saying so.
+- **The case** (`case`): the position, the points that carry it, the
+  objections a critic will raise with the answer to each (conceding what is
+  true), and a 120 to 180 word script. `[[paper key]]` cites a study:
+  "(Surname Year)" on screen, numbered [n] with a reference list in a copy.
+  COPY offers the argument with references, the script, or the references.
+- **Funding and conflicts** (`fund`, `coi`) on the study card and slide.
+- **NEW studies.** Opening a belief (desktop, online, once a session) asks
+  Europe PMC for meta-analyses, reviews and trials from the last 120 days
+  that REVIEW does not hold, and offers them. Nothing is stored.
+- **Retractions refresh themselves.** `.github/workflows/review-retractions.yml`
+  runs `retractions.py` on the 2nd of each month and commits only when a
+  notice changed.
+- **Claude's paste** reads `CERTAINTY`, `POSITION`, `POINT`, `COUNTER`,
+  `SCRIPT` and `ES` lines, and funding and conflicts as verdict fields 8
+  and 9; one Undo for the lot.
+
+The bank's third pass: 90 more studies through Europe PMC, 132 in all, 232
+verdicts over 8 beliefs. Shares for: proximity 42 (38 studies, 15 counted
+inside meta-analyses), 1 to 3 RIR is enough 50 (Moderate), far from failure
+grows less 43 (Low), age decline negligible 30 against 42 (Low), older
+adults still grow 75 (Moderate), equal gains 28 against 60 (Low), protein
+57 (Moderate), creatine 77 (Moderate). Graded from full text where Europe
+PMC had it (`rob.src`), else the abstract. Not done: full texts of the
+paywalled trials (Pareja-Blanco 2017 and 2020, Lasevicius 2022, Kreider
+2025); `inc` for Wu 2026, Robinson 2024, Vieira 2021, Silva 2026, Remer
+2023. Watched in headless Chromium: t8 (23 checks), t4, t5 (updated for 31
+creatine studies), phone 390 with no sideways scroll or words under 12px,
+`_review.html`.
+
 ## Watched (2026-12-17, 1.0.2)
 
 t4 and t5 in headless Chromium (31 checks): the fingerprints agree with
