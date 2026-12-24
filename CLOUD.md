@@ -33,34 +33,138 @@ Until you have done this step, the config in step 5 comes out **without a
 `databaseURL` line in it**, and pasting it will say so rather than half working.
 
 **3. Paste the rules.**
-On the Realtime Database page, Rules tab. Replace everything with this and
-press Publish:
+COACH, Settings, COACH tab, Database rules, **COPY RULES**, signed in as the
+coach. That copies the block below with your account id already in it. Then the
+Realtime Database page, Rules tab: select all, paste over everything, Publish.
+Publishing replaces every rule there was, so it is always the whole block.
 
 ```json
 {
   "rules": {
+    ".read": false,
+    ".write": false,
     "u": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid",
-        "rows": { ".indexOn": ["updated_at"] }
+        "rows": {
+          ".indexOn": [
+            "updated_at"
+          ]
+        }
       }
     },
     "drop": {
       "coach": {
         ".read": "auth != null && auth.uid === 'PASTE_YOUR_UID_HERE'",
         "$from": {
+          ".validate": "newData.hasChildren(['kind','at','data'])",
           ".write": "auth != null && ($from === auth.uid || auth.uid === 'PASTE_YOUR_UID_HERE')",
-          ".validate": "newData.hasChildren(['kind','at','data']) && newData.child('data').isString() && newData.child('data').val().length < 2000000"
+          "kind": {
+            ".validate": "newData.isString() && newData.val().length < 40"
+          },
+          "at": {
+            ".validate": "newData.isString() && newData.val().length < 40"
+          },
+          "by": {
+            ".validate": "newData.isString() && newData.val().length < 320"
+          },
+          "grp": {
+            ".validate": "newData.isString() && newData.val().length < 200"
+          },
+          "n": {
+            ".validate": "newData.isNumber()"
+          },
+          "data": {
+            ".validate": "newData.isString() && newData.val().length < 2000001"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
+      },
+      "in": {
+        ".read": "auth != null && auth.uid === 'PASTE_YOUR_UID_HERE'",
+        "$from": {
+          ".write": "auth != null && ($from === auth.uid || auth.uid === 'PASTE_YOUR_UID_HERE')",
+          "$parcel": {
+            ".validate": "newData.hasChildren(['kind','at','data'])",
+            "kind": {
+              ".validate": "newData.isString() && newData.val().length < 40"
+            },
+            "at": {
+              ".validate": "newData.isString() && newData.val().length < 40"
+            },
+            "by": {
+              ".validate": "newData.isString() && newData.val().length < 320"
+            },
+            "grp": {
+              ".validate": "newData.isString() && newData.val().length < 200"
+            },
+            "n": {
+              ".validate": "newData.isNumber()"
+            },
+            "data": {
+              ".validate": "newData.isString() && newData.val().length < 2000001"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "client": {
+        "$to": {
+          ".read": "auth != null && auth.uid === $to",
+          "$parcel": {
+            ".validate": "newData.hasChildren(['kind','at','data'])",
+            ".write": "auth != null && (auth.uid === 'PASTE_YOUR_UID_HERE' || ($to === auth.uid && !newData.exists()))",
+            "kind": {
+              ".validate": "newData.isString() && newData.val().length < 40"
+            },
+            "at": {
+              ".validate": "newData.isString() && newData.val().length < 40"
+            },
+            "by": {
+              ".validate": "newData.isString() && newData.val().length < 320"
+            },
+            "grp": {
+              ".validate": "newData.isString() && newData.val().length < 200"
+            },
+            "n": {
+              ".validate": "newData.isNumber()"
+            },
+            "data": {
+              ".validate": "newData.isString() && newData.val().length < 2000001"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    },
+    "codes": {
+      "$code": {
+        ".write": "auth != null && $code.length >= 20 && (!data.exists() || data.val() === auth.uid)",
+        ".validate": "newData.val() === auth.uid"
       }
     },
     "phone": {
       "$code": {
-        ".read": "auth != null && root.child('u').child(auth.uid).child('phone').val() === $code",
-        ".write": "$code.length >= 20",
+        ".read": "auth != null && root.child('codes').child($code).val() === auth.uid",
         "$item": {
-          ".validate": "newData.hasChildren(['k','v']) && newData.child('k').isString() && newData.child('k').val().length < 20 && ((newData.child('v').isString() && newData.child('v').val().length < 20000) || newData.child('v').isNumber())"
+          ".write": "(!data.exists() && newData.exists() && root.child('codes').child($code).exists()) || (auth != null && root.child('codes').child($code).val() === auth.uid)",
+          ".validate": "newData.hasChildren(['k','v'])",
+          "k": {
+            ".validate": "newData.isString() && newData.val().length < 20"
+          },
+          "v": {
+            ".validate": "newData.isNumber() || (newData.isString() && newData.val().length < 20000)"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     }
@@ -68,27 +172,38 @@ press Publish:
 }
 ```
 
-The `phone` half (2026-11-16) is YOUR IPHONE, below: an inbox your iPhone's
-Shortcut posts into with no sign-in. Anyone holding the code may add to it,
-only the account that keeps that same code at `u/<uid>/phone` may read it.
+By hand instead: replace every `PASTE_YOUR_UID_HERE` with your own account id
+(COACH, Settings, "Your account id", or Firebase, Authentication, Users, the
+User UID column).
 
-Your rows sit under your own account and nobody else can read or write them.
-The `indexOn` line is what makes "what changed since last time" fast instead of
-downloading everything every time. Without it the app will say so.
+**Who can do what** (2026-12-24, one list since cloud.js 0.2.18; before that
+COPY RULES had no iPhone inbox and this page had no trays, so pasting either
+one shut the other):
 
-**Replace both `PASTE_YOUR_UID_HERE` with your own account id.** COACH,
-Settings, COACH tab, "Your account id" has a COPY button once you are signed
-in. Failing that: Firebase, Authentication, Users, the User UID column on your
-own row. Nothing breaks if you skip this — the shelf below simply never
-delivers anything, and everything else works.
+| Path | Who writes | Who reads |
+|---|---|---|
+| `u/<uid>` rows, push, phone code | that account | that account |
+| `drop/in/<uid>` a client's sends | that client, the coach | the coach |
+| `drop/client/<uid>` programs for a client | the coach; the client may only clear | that client |
+| `drop/coach/<uid>` the old shelf | that client, the coach | the coach |
+| `codes/<code>` whose an iPhone code is | the first account to claim it | nobody |
+| `phone/<code>` the iPhone's inbox | anyone holding a claimed code may add; its owner clears | its owner |
+| anything else | nobody | nobody |
 
-The `drop` half is the coach shelf, and it is the only place in the database
-two different people meet. It is written so the database itself, not the app,
-is what keeps it honest: a signed-in person may write to `drop/coach/<their
-own account>` and nowhere else, so nobody can overwrite or forge another
-person's parcel, and nobody but the coach can read a single one of them or
-clear the shelf. A parcel is capped at two million characters so nobody can
-fill the allowance.
+A parcel holds only its own seven fields, each with a size cap, so nothing
+large can ride along in a field nobody checks. The coach cannot read a client's
+own space. `.indexOn` is what makes "what changed since last time" quick.
+
+**What the rules do not stop.** Anyone with a Google account can sign in and
+fill their own space or send parcels, because clients sign themselves up. On
+the free plan that can use up the 1GB or the month's 10GB and stop sync until
+it is cleared; it cannot read anybody's rows and cannot cost money. The next
+step if it ever happens is a list of allowed accounts.
+
+**Tested** in Google's own database emulator, 34 attempts as a signed-out
+stranger, another client, the client and the coach: all 34 as wanted. A new
+path in the database is added to `rules()` in `shared/cloud.js`, here, and
+published, before the code that uses it ships.
 
 **4. Turn on Google sign-in.**
 Build, Authentication, Get started, Google, enable, Save.
@@ -167,7 +282,8 @@ for screen time in those apps. Apple's own Screen Time and Safari history
 cannot leave the phone by any route without a Mac.
 
 **How it travels.** Settings, DATA, LIVE SYNC, YOUR IPHONE, Connect your
-iPhone makes a private code (kept at `u/<uid>/phone`) and shows it. The
+iPhone makes a private code (kept at `u/<uid>/phone`, claimed at `codes/<code>`) and
+shows it. The
 Shortcut posts `{"k": ..., "v": ...}` to
 `<databaseURL>/phone/<code>.json`, one plain web request, no sign-in.
 `shared/phone.js`, in any signed-in page, claims each parcel and turns it

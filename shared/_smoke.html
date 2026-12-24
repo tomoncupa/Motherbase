@@ -4673,6 +4673,21 @@ async function run() {
     if (was) Rec.set('device', null, id, was); else Rec.del('device', null, id);
   }
 
+  /* ---- the database rules COACH copies (2026-12-24) ----
+     Publishing replaces every rule, so a path the suite uses and this block
+     leaves out is a path that pasting it shuts. */
+  {
+    let r = {};
+    try { r = JSON.parse(Cloud.rules("me'x")).rules; } catch (e) {}
+    const has = p => p.split('/').reduce((o, k) => o && o[k], r);
+    const gone = ['u/$uid/.read', 'u/$uid/rows/.indexOn', 'drop/coach/$from/.write', 'drop/in/$from/.write', 'drop/client/$to/$parcel/.write',
+      'codes/$code/.write', 'phone/$code/.read', 'phone/$code/$item/.write'].filter(p => !has(p));
+    ok('rules: COPY RULES covers every path the suite uses', !gone.length, gone.join(', '));
+    ok('rules: nothing is open at the top, and a parcel takes no field it does not know', r['.read'] === false && r['.write'] === false
+      && ['drop/coach/$from', 'drop/in/$from/$parcel', 'drop/client/$to/$parcel', 'phone/$code/$item'].every(p => (has(p + '/$other') || {})['.validate'] === false));
+    ok('rules: an account id cannot break out of its quotes', JSON.stringify(r).indexOf("'mex'") > 0);
+  }
+
   /* ---- phone: what the iPhone's Shortcut sends (2026-11-16) ----
      Parcels go straight into Phone._take, no database. Every row is dated
      1999 and deleted after, so a run on a real device leaves nothing but
