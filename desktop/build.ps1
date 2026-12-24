@@ -94,6 +94,10 @@ $backup = Join-Path $dir 'Backup.exe'
 
 if ($LASTEXITCODE -ne 0) { Write-Output "Backup build failed."; exit $LASTEXITCODE }
 
+# ── Store.exe, the PC's own copy of every row. Tom only, so not in Setup ──
+& (Join-Path $dir 'build-store.ps1')
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 # ── the package for someone else: one Setup.exe holding both programs ──
 # Tom, 2026-10-27. Everything it installs is built into it, so it is one file
 # to send. It installs a copy that opens the client address (Setup.cs).

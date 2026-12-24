@@ -57,8 +57,12 @@ Do not break these. Ask first if you think one needs to change.
    **One exception, and Tom approved it on 2026-09-16:** `desktop/` holds a
    compiled Windows launcher. It is not part of an app and no app depends on
    it. STATUS is still one HTML file that opens from a folder, and editing
-   STATUS never rebuilds anything. Nothing else in the repo may be compiled
-   without asking.
+   STATUS never rebuilds anything.
+   **And native programs for his PC:** Tom, 2026-12-24, chose "Everything,
+   apps included" to go native there. Those are compiled C# in `desktop/`,
+   built by the compiler inside Windows (`NATIVE.md`). The web apps stay as
+   they are for the phone and clients, and still have no build step. Nothing
+   else in the repo may be compiled without asking.
 2. **One HTML file per app**, plus the shared files it loads from `/shared`.
 3. **Plain `<script src>` for shared files, never ES modules.** Modules do not load
    from `file://`, and opening a file straight from a folder has to keep working.
