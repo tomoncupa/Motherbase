@@ -8,6 +8,13 @@ such a program keeps. The row format did not change for it, and must not.
 of them sets, in a Linux container, or against Google's database emulator.
 Nothing here has run on Windows or against the real database yet.
 
+**For ROOM (OUTER HEAVEN): do not build a second Firebase sync, and do not
+rewrite the grading or todo rules.** The plan is one program on the PC,
+Store.exe, holding a SQLite copy that ROOM reads. It is not built, and whether
+it is waits on Tom's choice of 2026-12-24. Until he picks, treat the parts
+below about that copy as the proposal, and the row format, sync and merge
+parts as how it works today.
+
 ## The four rules
 
 1. **A program never opens `desktop/data`.** That is a browser's private store,
