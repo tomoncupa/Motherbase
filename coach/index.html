@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.36, 2026-12-21">
+<meta name="mb-version" content="1.0.37, 2026-12-24">
 <title>COACH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -682,6 +682,25 @@ const MAP = { set: 'cset', exercise: 'cex', phase: 'cphase', session: 'csession'
    in either app puts it in the same place, and a row is only written when
    what arrived is newer than what is here — dots Tom has already checked are
    never undone by an old file. */
+/* Anyone with a Google account can put a parcel on the shelf, and what is in
+   it is drawn all over COACH and TRAIN. A set whose reps were a line of HTML
+   ran as code inside COACH, with Tom's sign-in in reach (found 2026-12-24).
+   So a parcel is made plain at the door, whatever the screens do with it: a
+   set's number fields hold numbers, and no text or field
+   name carries a `<` or a straight double quote, only the look-alikes. */
+const SETNUM = ['kg', 'r', 'dist', 'dur', 'ord', 'pr', 'prf', 'rir', 'q', 'sn', 'warm', 'done'];
+function plain(v) {
+  if (typeof v === 'string') return v.replace(/</g, '\u2039').replace(/"/g, '\u201d');
+  if (Array.isArray(v)) return v.map(plain);
+  if (!v || typeof v !== 'object') return v;
+  const o = {};
+  Object.keys(v).forEach(n => { if (n !== '__proto__') o[plain(n)] = plain(v[n]); });
+  if (o.type === 'set' && o.payload && typeof o.payload === 'object') SETNUM.forEach(n => {
+    const x = o.payload[n];
+    if (x != null && typeof x !== 'number' && typeof x !== 'boolean') o.payload[n] = typeof x === 'string' && isFinite(Number(x)) ? Number(x) : 0;
+  });
+  return o;
+}
 function takeCheckin(bag, to) {
   to = to || 'one';
   const pid = String(bag.pid || ('n-' + slugOf(bag.name || 'client')));
@@ -717,6 +736,7 @@ function takeCheckin(bag, to) {
    themselves (Tom, 2026-09-23: "My 1:1s don't track their own sets at ALL"). */
 function takeFile(bag, to) {
   to = to || 'one';
+  bag = plain(bag);
   if (bag && bag.kind === 'motherbase-checkin' && Array.isArray(bag.rows)) return takeCheckin(bag, to);
   if (!bag || bag.kind !== 'motherbase-train' || !bag.pid || !Array.isArray(bag.rows)) {
     throw new Error('That is not a file from TRAIN or CHECK IN. Ask for Send To Coach, in TRAIN’s Profile menu, or Send in CHECK IN.');

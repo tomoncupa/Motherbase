@@ -9,10 +9,13 @@
 
    THE PIPE. The Shortcut sends a small parcel, {k, v}, with one plain web
    request to `phone/<code>` in LIVE SYNC's database. No sign-in on the phone:
-   the code is the address. The database lets anyone holding the code ADD to
-   that inbox and only the signed-in owner READ it, because the owner keeps
-   the same code at `u/<uid>/phone` (the rules are in CLOUD.md). So a leaked
-   code lets someone post junk into an inbox, and never read a thing.
+   the code is the address. The owner keeps the code at `u/<uid>/phone` and
+   claims it at `codes/<code>` = their uid, first claim wins, and the database
+   lets anyone holding a CLAIMED code add to that inbox and only its claimer
+   read or clear it (the rules are in CLOUD.md). So a leaked code lets someone
+   post junk into an inbox, and never read a thing. Until 0.3.1 the rules
+   trusted `u/<uid>/phone` alone, which any account can write about itself, so
+   a leaked code could be read after all.
 
    THE READER is this file, in the top document of any signed-in page. It
    claims each parcel with a transaction that deletes it, so two devices open
@@ -39,7 +42,7 @@
 (function (g) {
   'use strict';
   if (g.Phone) return;
-  var VERSION = '0.3.0';
+  var VERSION = '0.3.1';
   var CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
   var KEYLEN = 24;
   var MAXSPAN = 4 * 3600 * 1000;   /* an app "open" for longer is a missed close */
@@ -202,16 +205,23 @@
     return g.Cloud.db();
   }
 
+  /** this code is this account's. Refused by rules older than 0.3.1, which
+      do not need it, so a refusal changes nothing. */
+  function claimCode(me, k) {
+    var done = function () { return k; };
+    return me.db.ref('codes/' + k).set(me.uid).then(done, done);
+  }
+
   /** the inbox code, made the first time anyone asks */
   function code(make) {
     return account().then(function (me) {
       var at = me.db.ref('u/' + me.uid + '/phone');
       return at.once('value').then(function (s) {
         var have = s.val();
-        if (typeof have === 'string' && have.length >= 20) return have;
+        if (typeof have === 'string' && have.length >= 20) return claimCode(me, have);
         if (!make) return '';
         var k = rand();
-        return at.set(k).then(function () { return k; });
+        return at.set(k).then(function () { return claimCode(me, k); });
       });
     });
   }

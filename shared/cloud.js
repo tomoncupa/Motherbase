@@ -951,22 +951,44 @@ function opened(id) {
   return account().then(function (me) { return me.db.ref(OUTTRAY + '/' + me.uid + '/' + enc(id)).remove(); });
 }
 
-/* The rules, with the coach's account written in. COACH's Settings copies
-   this, so Tom never edits a placeholder by hand. Kept word for word with
-   CLOUD.md step 3. */
+/* The whole database's rules, with the coach's account written in. COACH's
+   Settings copies this, so Tom never edits a placeholder by hand, and pasting
+   it replaces EVERYTHING published, so every path the suite uses is in here:
+   until 0.2.18 the iPhone's inbox was only in CLOUD.md and the two trays only
+   here, and pasting either one shut the other. Kept word for word with
+   CLOUD.md step 3. What each line stops is in CLOUD.md, Who can do what. */
 function rules(coach) {
   var C = "'" + String(coach || 'PASTE_YOUR_UID_HERE').replace(/[^A-Za-z0-9_-]/g, '') + "'";
-  var V = "newData.hasChildren(['kind','at','data']) && newData.child('data').isString() && newData.child('data').val().length < 2000000";
+  var IN = 'auth != null && ', ME = IN + 'auth.uid === ', OWNS = "root.child('codes').child($code).val() === auth.uid";
+  var str = function (n) { return { '.validate': 'newData.isString() && newData.val().length < ' + n }; };
+  /* one parcel: these fields, these sizes, and nothing else */
+  var parcel = function (write) {
+    var p = { '.validate': "newData.hasChildren(['kind','at','data'])" };
+    if (write) p['.write'] = write;
+    return Object.assign(p, { kind: str(40), at: str(40), by: str(320), grp: str(200), n: { '.validate': 'newData.isNumber()' },
+      data: str(PARCEL + 1), $other: { '.validate': false } });
+  };
+  var mine = IN + '($from === auth.uid || auth.uid === ' + C + ')';
   return JSON.stringify({ rules: {
-    u: { $uid: { '.read': 'auth != null && auth.uid === $uid', '.write': 'auth != null && auth.uid === $uid', rows: { '.indexOn': ['updated_at'] } } },
+    '.read': false, '.write': false,
+    u: { $uid: { '.read': ME + '$uid', '.write': ME + '$uid', rows: { '.indexOn': ['updated_at'] } } },
     drop: {
-      coach: { '.read': 'auth != null && auth.uid === ' + C,
-        $from: { '.write': 'auth != null && ($from === auth.uid || auth.uid === ' + C + ')', '.validate': V } },
-      in: { '.read': 'auth != null && auth.uid === ' + C,
-        $from: { '.write': 'auth != null && ($from === auth.uid || auth.uid === ' + C + ')', $parcel: { '.validate': V } } },
-      client: {
-        $to: { '.read': 'auth != null && auth.uid === $to', '.write': 'auth != null && ($to === auth.uid || auth.uid === ' + C + ')', $parcel: { '.validate': V } } },
+      coach: { '.read': ME + C, $from: parcel(mine) },
+      in: { '.read': ME + C, $from: { '.write': mine, $parcel: parcel() } },
+      client: { $to: { '.read': ME + '$to',
+        $parcel: parcel(IN + '(auth.uid === ' + C + ' || ($to === auth.uid && !newData.exists()))') } },
     },
+    codes: { $code: {
+      '.write': IN + '$code.length >= 20 && (!data.exists() || data.val() === auth.uid)',
+      '.validate': 'newData.val() === auth.uid' } },
+    phone: { $code: {
+      '.read': IN + OWNS,
+      $item: {
+        '.write': "(!data.exists() && newData.exists() && root.child('codes').child($code).exists()) || (" + IN + OWNS + ')',
+        '.validate': "newData.hasChildren(['k','v'])",
+        k: str(20),
+        v: { '.validate': 'newData.isNumber() || (newData.isString() && newData.val().length < 20000)' },
+        $other: { '.validate': false } } } },
   } }, null, 2);
 }
 
@@ -1603,7 +1625,7 @@ function topCloud() {
 
 /* ── the public face ────────────────────────────────────────────────────── */
 var Cloud = {
-  VERSION: '0.2.17',
+  VERSION: '0.2.18',
 
   /** everything a settings row needs, and nothing it can break */
   state: function () {

@@ -107,6 +107,11 @@ IN, TRAIN and `cloud.js` 0.2.0.
   `dl`. An edit in COACH's FIRST SETS never goes by itself; SEND sends it.
 - **Settings, COPY RULES** copies the whole database rules block with Tom's
   account already in it (`Cloud.rules`). Nothing is edited by hand.
+- **A parcel is a stranger's text until `plain` has been over it** (1.0.37,
+  2026-12-24). Anyone with a Google account can send one, and reps holding a
+  line of HTML ran as code here and in the client's TRAIN view. `takeFile`
+  makes a set's number fields numbers and swaps `<` and `"` for look-alikes in
+  every string and field name. Anything new that takes a parcel calls it too.
 
 Watched 2026-09-30 against a stand-in database (a Python server holding the
 rules written out by hand, `drop` paths only), with the client on one origin
