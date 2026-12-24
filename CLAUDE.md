@@ -129,6 +129,7 @@ HOME.md            the home screen's history. Read before touching index.html
 REVIEW.md          the suite reviewed 2026-09-15, ranked proposals
 HOWTO.md           how Tom adds an app or a theme
 CLOUD.md           LIVE SYNC, Firebase beside the Google sheet
+NATIVE.md          reading and writing rows from a Windows program with no browser
 RECEIPTS.md        the receipt pipe: phone photo to spending row, read on the PC
 ONBOARDING.md      how a client gets the suite
 index.html         the home screen

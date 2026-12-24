@@ -1,0 +1,148 @@
+# NATIVE: reading and writing Motherbase with no browser
+
+For any Windows program that shows or changes Motherbase data without a web
+page: ROOM's native wallpaper first. Written 2026-12-24. This is the contract
+such a program keeps. The row format did not change for it, and must not.
+
+**[TESTED]** means watched that day on a made-up store of 26,000 rows, 13,168
+of them sets, in a Linux container, or against Google's database emulator.
+Nothing here has run on Windows or against the real database yet.
+
+**For ROOM (OUTER HEAVEN): do not build a second Firebase sync, and do not
+rewrite the grading or todo rules.** The plan is one program on the PC,
+Store.exe, holding a SQLite copy that ROOM reads. It is not built, and whether
+it is waits on Tom's choice of 2026-12-24. Until he picks, treat the parts
+below about that copy as the proposal, and the row format, sync and merge
+parts as how it works today.
+
+## The four rules
+
+1. **A program never opens `desktop/data`.** That is a browser's private store,
+   its format is not ours, and it is locked while STATUS.exe or Main Menu.exe
+   runs. Get rows from live sync.
+2. **One program on the PC holds the copy and does the syncing.** Everything
+   else native reads that copy. A second syncer is a second download, a second
+   sign-in to lose and a second thing running.
+3. **The rules are run, never rewritten.** What letter a day is, what counts as
+   a dose, which todos show: each has one answer, in one file in `shared/`.
+   Those files run with no browser (below). A copy in another language drifts.
+4. **A push wakes it; nothing polls.** No timer asks for data. It must cost
+   nothing while a game is running.
+
+## A row
+
+```
+{ id, user_id: "local", type, date, key, payload, updated_at, deleted, by, ft, fb, gone }
+```
+
+- `id` is `local|<type>|<date or nothing>|<key>`, each part with `|` turned
+  into `-`. So `key` cannot be read back out of `id`: use `key`.
+- `updated_at` is UTC, `YYYY-MM-DDTHH:MM:SS.mmmZ`, compared as text.
+- `deleted: true` is a tombstone with no payload. Keep it, never show it.
+- `ft`, `fb` and `gone` are when each field changed (`shared/records.js`, FIELD
+  TIMES). Carry them untouched. Dropping them loses another device's edit.
+- `date` and "today" are the PC's local calendar day. `updated_at` is UTC.
+- The types and their payloads are the table in `CLAUDE.md`, The data model.
+
+## Live sync over plain web requests
+
+No Firebase library is needed. Cloud path: `u/<uid>/rows/<escaped id>`, where
+each of `. $ # [ ] / ~` and control characters is `~` and two hex digits. The
+address and the web key are in `shared/cloud.js`, `BUILT_IN`.
+
+- **Sign-in:** the refresh token OUTER HEAVEN already keeps on this PC
+  (`desktop/AutoSign.cs`), traded for a one-hour token at Google's token
+  address. Keep it in Windows' own protected storage. Never in a log or a row.
+- **Listen:** one request to `rows.json` with `Accept: text/event-stream`,
+  `orderBy="updated_at"` and `startAt="<two days before the newest row held>"`.
+  It gives every row since, then stays open and is sent each new one.
+  **[TESTED]** on the emulator, with the `u` rule in `CLOUD.md`: the first answer
+  held only rows inside the window, an old row edited now arrived, a row still
+  outside it did not, a request with no sign-in was refused.
+- **Events:** `put` at `/` is the whole window and is merged like any other
+  answer, never taken as "these are all the rows". `patch` is some rows. A null
+  is a row leaving the window, never a deletion. `auth_revoked` and `cancel`
+  mean a new token and a new request, waiting longer after each failure.
+- **Write:** a `PATCH` of `{"u/<uid>/rows/<k>": row, ...}`, 400 rows at most.
+  **[TESTED]** on the emulator. Every rule in `shared/cloud.js` still holds:
+  nothing goes up until the first answer is merged, nothing the cloud holds at
+  the same time or newer goes up, and nothing stamped over a day ahead.
+- **What comes back is not byte for byte what was sent.** The database drops
+  nulls, empty lists and empty objects. **[TESTED]** `payload: {v: []}` comes
+  back with no payload, `date: null` with no date. Read a missing payload on a
+  live row as `{}` and a missing date as none. Never treat such a row as
+  changed: that is how 461 Todoist rows once rewrote themselves all day.
+- **Never in the cloud:** any row over 64KB, so photos and SPEAK's recordings.
+- **Once a day,** compare the list of ids both ways (`cloud.js`, `check`).
+- **Console settings that would break it:** App Check enforced on the
+  database, or the web key limited to website addresses.
+
+## The copy on the PC
+
+SQLite, in `%LOCALAPPDATA%\Motherbase\`, never in this folder: the repo is
+public. WAL mode, one writer, any number of readers.
+
+```sql
+create table rows (id text primary key, type text, date text, key text,
+                   updated_at text, deleted int, row text) without rowid;
+create index rows_day on rows (type, date);
+create index rows_new on rows (updated_at);
+```
+
+`row` is the whole row as JSON. The other columns only find it. **[TESTED]**
+26,000 rows are 15.4 MB and written in 0.45 s. From a cold start a program has
+the store open and today's notes read within 0.1 s.
+
+**A change made in a native program** goes to the one writer, which stamps it
+as `Rec.set` or `Rec.patch` would and sends it. Merge into the payload, never
+rebuild it (`CLAUDE.md`, Many writers is fine).
+
+**COACH.** `cperson`, `cex`, `cset` and `ckeep` rows are never deleted,
+blanked or trimmed by a native program, whatever it thinks it found missing.
+
+## Running the suite's own rules
+
+These load and answer with no page, no document and no storage, unedited:
+`day records e1rm muscles muscle-key chapter measure nutrients dose grade
+journal tasks goals flow`. `journal.js` and `flow.js` also hold drawing code;
+only their rules are usable.
+
+**[TESTED]** in a C# program with Jint, a JavaScript interpreter that is one
+.NET library and not a browser: `Grade.day`, `Journal.notes`, `Goals.aims`,
+`E1RM.calc`, `Day.today` and `Day.label` answered. Host needs: `window`,
+`localStorage` answering null, `setTimeout`, `addEventListener`, `performance`,
+`location`, `console`.
+
+| | Time | Memory of the whole program |
+|---|---|---|
+| Store open, today read | 0.1 s | 41 MB |
+| The writer: `records.js` only, one row at a time | | 64 MB |
+| 14 rule files and 45 days of rows | 1.7 s | about 110 MB |
+| 14 rule files and all 26,000 rows | 3.0 s | 357 MB, 211 MB settled |
+
+So: draw from SQLite first, then the graded parts; and hand the rules only the
+days they need. All rows in memory is as heavy as the browser it replaces. A
+rule asked about "ever" (records, streaks) needs its own answer kept.
+
+**Not in a shared file yet:** what a HOME card shows. 69 cards live in
+`index.html`, `WIDGETS`, reading and drawing mixed. A card drawn natively needs
+its reading half moved to `shared/` first, with HOME reading the same file.
+
+## Settling two copies of a row
+
+Run `records.js` itself: `Rec.merge([held])`, `Rec.merge([arrived])`, then take
+`Rec._rows[id]`. To check any other way of doing it:
+
+```
+node tools/native-cases.js cases.json
+```
+
+2,000 pairs with the right answers, 416 of them joined from both sides.
+**[TESTED]** `records.js` inside Jint: 2,000 of 2,000.
+
+## A change here reaches native programs
+
+Since native programs read these, a change to any of them says so in its commit
+and is checked with `tools/native-cases.js`: the row's shape, `rowId`, `merge`
+and FIELD TIMES in `records.js`; `enc`, the cloud path and the 64KB line in
+`cloud.js`; the board rows `lifeos.board.tab`, `.std` and `.wide`.
