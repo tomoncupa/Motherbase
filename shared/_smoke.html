@@ -4132,6 +4132,12 @@ async function run() {
     const E = id => Cloud._enc(id);
     const CDB = {};
     let qs = [], wrote = [], gate = null, connFns = [];
+    /* the notes about rows sent late (0.2.19), by the key they were sent under */
+    let NOTES = {}, noteFns = [], gets = 0, pages = 0;
+    const noteQ = () => ({ from: '', startAt(x) { this.from = x; return this; }, endAt() { return this; }, limitToFirst() { return this; },
+      on(e, f) { noteFns.push(f); Object.keys(NOTES).sort().forEach(k => { if (k >= this.from) f(snap(k, NOTES[k])); }); },
+      off(e, f) { noteFns = noteFns.filter(x => x !== f); },
+      once: () => Promise.resolve({ forEach() {} }) });
     const inQ = (q, v) => !!v && (v.updated_at || '') >= q.from;
     const snap = (k, v) => ({ key: k, val: () => cp(v) });
     const fire = (q, e, k, v) => q.fns[e].slice().forEach(f => f(snap(k, v)));
@@ -4148,7 +4154,13 @@ async function run() {
     const query = from => {
       const q = { from: from, fns: { child_added: [], child_changed: [], child_removed: [] } };
       return {
-        startAt: x => query(x),
+        startAt: (x, k) => Object.assign(query(x), { key: k || '' }),
+        /* one page of a sweep: rows in time order, then key, from a place */
+        limitToFirst(n) { const me = this; return { once: () => { pages++; const l = Object.keys(CDB)
+          .map(k => ({ key: k, at: (CDB[k] && CDB[k].updated_at) || '' }))
+          .filter(x => x.at && (x.at > from || (x.at === from && x.key >= (me.key || ''))))
+          .sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : a.key < b.key ? -1 : 1).slice(0, n);
+          return Promise.resolve({ forEach: f => l.forEach(x => { f(snap(x.key, CDB[x.key])); }) }); } }; },
         on(e, f) {
           if (qs.indexOf(q) < 0) qs.push(q);
           q.fns[e].push(f);
@@ -4168,10 +4180,13 @@ async function run() {
           on: (e, f) => { connFns.push(f); f({ val: () => true }); },
           off: (e, f) => { connFns = connFns.filter(x => x !== f); } };
         if (!path) return { update(patch) {
-          Object.keys(patch).forEach(p => { const k = p.split('/').pop(); wrote.push(Cloud._dec(k)); put(k, patch[p]); });
+          Object.keys(patch).forEach(p => { const k = p.split('/').pop();
+            if (/\/late\/[^/]+$/.test(p)) { NOTES[k] = cp(patch[p]); noteFns.slice().forEach(f => f(snap(k, NOTES[k]))); return; }
+            wrote.push(Cloud._dec(k)); put(k, patch[p]); });
           return Promise.resolve();
         } };
-        return { orderByChild: () => query(''), child: k => ({ once: () => Promise.resolve(snap(k, CDB[k])) }) };
+        if (/\/late$/.test(path)) return { orderByKey: () => noteQ() };
+        return { orderByChild: () => query(''), child: k => ({ once: () => { gets++; return Promise.resolve(snap(k, CDB[k])); } }) };
       },
     };
     const mkStore = list => {
@@ -4193,7 +4208,7 @@ async function run() {
         keys: () => { const o = {}; Object.keys(CDB).forEach(k => { o[k] = true; }); return o; } }, b));
       return Cloud.start();
     };
-    const wipe = () => { Cloud._probe(null); Object.keys(CDB).forEach(k => delete CDB[k]); qs = []; wrote = []; gate = null; connFns = []; };
+    const wipe = () => { Cloud._probe(null); Object.keys(CDB).forEach(k => delete CDB[k]); qs = []; wrote = []; gate = null; connFns = []; NOTES = {}; noteFns = []; gets = 0; pages = 0; };
     const L = {};
     try {
       /* A browser away for two days signs in. The cloud has a newer copy of
@@ -4282,6 +4297,60 @@ async function run() {
       L.reset = Cloud._look().from === '' && many.every(r => !!S4._rows[r.id]);
       wipe();
 
+      /* 2026-12-25: a device signed out nine days sends its old edits, and
+         no other device was ever told, because the window is by when a row
+         was written. First the sender: does it leave a note naming exactly
+         the old row. */
+      const now = new Date().toISOString();
+      const OLDED = mk('o', ago(300), 'before');
+      CDB[E(OLDED.id)] = OLDED;
+      const SA = mkStore([mk('o', ago(200), 'edited while signed out'), mk('n', ago(1), 'today')]);
+      await run(SA, { pushed: ago(250), seen: ago(250), checked: now, swept: now });
+      await settle();
+      const kept = Object.keys(NOTES), note1 = NOTES[kept[0]] || {};
+      L.noted = kept.length === 1 && Object.keys(note1).join() === E(OLDED.id) && note1[E(OLDED.id)] === CDB[E(OLDED.id)].updated_at
+        && Math.abs(parseInt(kept[0], 10) - Date.now()) < 60000;
+      /* Then another device, opened after: its window starts far above that
+         row, and it holds the older copy, and an unsent edit of its own. */
+      Cloud._probe(null);
+      const SB = mkStore([OLDED, mk('z', ago(1), 'mine')]);
+      gets = 0;
+      await run(SB, { pushed: ago(2), seen: ago(2), checked: now, swept: now });
+      await settle();
+      L.told = SB._rows[OLDED.id].payload.v === 'edited while signed out' && gets === 1 && Cloud._look().late > 0
+        && CDB[E('local|x||z')].payload.v === 'mine';
+      /* and one already open when it lands: a deletion, sent late */
+      put(E('local|x||o'), mk('o', ago(150), '', true));
+      L.deaf = !SB._rows[OLDED.id].deleted;
+      { const one = {}; one[E('local|x||o')] = CDB[E('local|x||o')].updated_at;
+        const k = (Date.now() + 5) + '-zz'; NOTES[k] = one; noteFns.slice().forEach(f => f(snap(k, one))); }
+      await new Promise(r => setTimeout(r, 400));
+      L.live = SB._rows[OLDED.id].deleted === true;
+      /* a note about a row held NEWER here changes nothing */
+      gets = 0;
+      { const one = {}; one[E('local|x||z')] = ago(500); const k = (Date.now() + 9) + '-zy'; NOTES[k] = one; noteFns.slice().forEach(f => f(snap(k, one))); }
+      await new Promise(r => setTimeout(r, 400));
+      L.older = gets === 0 && SB._rows['local|x||z'].payload.v === 'mine';
+      wipe();
+
+      /* What was missed before there were notes: the sweep. Pages of 3 over
+         rows below the window: one newer in the cloud, one deleted there, one
+         newer HERE, a purged tick, and equal ones never merged again. */
+      const eq = [1, 2, 3, 4, 5, 6].map(n => mk('e' + n, ago(600 + n), 'same ' + n));
+      eq.concat([mk('u', ago(400), 'cloud newer'), mk('d', ago(410), '', true), mk('w', ago(900), 'cloud older'), TK])
+        .forEach(r => { CDB[E(r.id)] = r; });
+      const SC = mkStore(eq.concat([mk('u', ago(700), 'stale'), mk('d', ago(710), 'still here'), mk('w', ago(500), 'mine newer')]));
+      await run(SC, { pushed: ago(1), seen: ago(1), checked: now });
+      await settle();
+      { const m0 = SC.merge, passed = []; SC.merge = l => { l.forEach(r => passed.push(r.key)); return m0(l); };
+        const res = await Cloud._sweep(3); await Cloud._push(); await settle();
+        L.swept = SC._rows['local|x||u'].payload.v === 'cloud newer' && SC._rows['local|x||d'].deleted === true;
+        L.keep = SC._rows['local|x||w'].payload.v === 'mine newer' && CDB[E('local|x||w')].payload.v === 'mine newer';
+        L.quiet = passed.slice().sort().join() === 'd,u,w' && !SC._rows[TK.id];
+        L.paged = pages > 3 && !!res && !!Cloud._look().swept && !Cloud._look().sweepAt;
+        L.once = (await Cloud._sweep(3)) === null; }
+      wipe();
+
       /* The rule underneath, on its own: a row the cloud holds at the same
          time or newer is not sent, and the boundary still passes it. */
       const t = n => '2026-01-0' + n + 'T00:00:00.000Z';
@@ -4310,6 +4379,14 @@ async function run() {
     ok('live sync: the daily check says when it ran and what it brought back', !!L.checked, say);
     ok('live sync: too much lacking to fetch one by one reads the whole cloud again', !!L.reset, say);
     ok('live sync: a row the cloud holds at the same time or newer is never sent', !!L.plan, say);
+    ok('live sync: a row sent over a day late leaves a note, and one sent on time does not', !!L.noted, say);
+    ok('live sync: a device opened later fetches a row sent late, and nothing else', !!L.told, say);
+    ok('live sync: an open device hears a late deletion from its note alone', !!(L.deaf && L.live), say);
+    ok('live sync: a note about a row held newer here fetches nothing', !!L.older, say);
+    ok('live sync: the sweep takes the cloud\'s newer copy and its deletions', !!L.swept, say);
+    ok('live sync: the sweep never replaces a newer row here, and sends it up', !!L.keep, say);
+    ok('live sync: the sweep merges only rows that differ, and leaves purged ticks alone', !!L.quiet, say);
+    ok('live sync: the sweep goes in pages, says when it finished, and is not run again', !!(L.paged && L.once), say);
   }
 
   /* ── a row that reaches neither half ──

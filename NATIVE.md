@@ -69,6 +69,14 @@ address and the web key are in `shared/cloud.js`, `BUILT_IN`.
   **[TESTED]** on the emulator. Every rule in `shared/cloud.js` still holds:
   nothing goes up until the first answer is merged, nothing the cloud holds at
   the same time or newer goes up, and nothing stamped over a day ahead.
+- **Rows sent late:** the window above never shows a row stamped before it, so
+  `u/<uid>/late/<ms sent>-<random>` = `{<escaped id>: updated_at, ...}` names
+  every row sent over a day after it was written (`shared/cloud.js`, 0.2.19).
+  Listen with `orderBy="$key"` and `startAt="<ms of the last one dealt with,
+  less two days>"` (the first time, now less two days), and fetch each row held
+  older or not at all. A program that WRITES rows leaves the same note in the
+  same `PATCH`. Notes are cleared after 60 days, so also read everything at
+  least every 30.
 - **What comes back is not byte for byte what was sent.** The database drops
   nulls, empty lists and empty objects. **[TESTED]** `payload: {v: []}` comes
   back with no payload, `date: null` with no date. Read a missing payload on a

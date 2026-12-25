@@ -1,4 +1,4 @@
-/* shared/cloud.js — 0.2.17 — Firebase as a SECOND sync, beside the Google Sheet,
+/* shared/cloud.js — 0.2.19 — Firebase as a SECOND sync, beside the Google Sheet,
    and since 0.2.0 the trays a client and the coach send each other things by.
 
    Tom, 2026-09-20: "Keep the google sheet sync, I like it". So this is not a
@@ -535,7 +535,8 @@ function calConnect() {
 function signOut() {
   dropSignIn();
   stop();
-  cfg.on = 0; cfg.uid = ''; cfg.email = ''; cfg.seen = ''; cfg.pushed = ''; cfg.lost = ''; csave();
+  cfg.on = 0; cfg.uid = ''; cfg.email = ''; cfg.seen = ''; cfg.pushed = ''; cfg.lost = '';
+  cfg.late = 0; cfg.swept = ''; cfg.sweepAt = null; cfg.sweepAll = 0; csave();
   var done = Promise.resolve();
   try { if (g.firebase && fb) done = g.firebase.auth(fb).signOut(); } catch (e) {}
   return done.catch(function () {}).then(function () { note('', 0); });
@@ -1028,6 +1029,9 @@ var rowsIn = [], inboxT = 0;
 function onRow(snap) {
   var v = null;
   try { v = snap.val(); } catch (e) {}
+  hear(v);
+}
+function hear(v) {
   if (!v || !v.id || !v.type) return;
   /* The database stores no empty list, empty object or null, so a row whose
      payload was only those, such as BLOCK's `{v: []}`, comes down with no
@@ -1081,6 +1085,7 @@ function listen() {
   winFrom = back(cfg.seen);
   var q = winFrom ? ref.orderByChild('updated_at').startAt(winFrom) : ref.orderByChild('updated_at');
   query = q;
+  var late = hearLate();
   q.on('child_added', onRow, onErr);
   q.on('child_changed', onRow, onErr);
   q.on('child_removed', onGone, onErr);
@@ -1088,8 +1093,14 @@ function listen() {
      now each row the cloud holds in the window has been merged. */
   q.once('value').then(function () {
     flushRows();
+    /* and rows sent late, before anything here goes up (0.2.19) */
+    return late;
+  }).then(function () {
     if (q !== query || !started) return;
     loaded = true; say();
+    /* that was the whole cloud, so there is nothing left to read again */
+    if (!winFrom && !unkeptNow()) { cfg.swept = new Date().toISOString(); cfg.sweepAt = null; csave(); }
+    if (!probe) sweepSoon(SWEEP_WAIT);
     mark('first');
     /* Anything written while this device was away goes up now. */
     push('open').then(function () { mark('sent', 1); if (due()) check(); });
@@ -1099,6 +1110,166 @@ function unlisten() {
   flushRows();
   try { if (query) { query.off('child_added', onRow); query.off('child_changed', onRow); query.off('child_removed', onGone); } } catch (e) {}
   query = null;
+  try { if (lateQ) lateQ.off('child_added', onLate); } catch (e) {}
+  lateQ = null;
+}
+
+/* ── rows sent late (0.2.19, 2026-12-25) ──
+
+   The window above is by when a row was WRITTEN, and starts two days before
+   the newest one heard. A device that could not send for longer than that
+   (the iPad's COACH, signed out 11 to 20 December) sends rows stamped before
+   every other device's window, so none of them was ever told, and the daily
+   check compares ids, not times. On 2026-12-25 the desktop programs held 198
+   rows older than the cloud's, 14 deleted ticks still live among them.
+
+   So a write carrying any row stamped over a day ago also writes one note,
+   `late/<when it was sent>-<random>` beside `rows` in the same account's
+   space, holding each such row's id and time. A write that sat unanswered
+   over an hour, on a phone put to sleep mid-send, gets its note when it
+   lands. Every device listens to the notes by when they were SENT, from two
+   days before the last one it dealt with, and fetches exactly the rows it
+   holds older or not at all. Over FETCH of them, it reads that stretch of the
+   cloud again in pages instead (`sweep`).
+
+   `cfg.late` moves only once the rows are in. A note's times also go in
+   `cloudAt`, so an edit here older than a row not fetched yet can not go up
+   over it. An account with nothing in the cloud yet writes no notes: there is
+   no other device to tell. Notes over KEEP old are cleared; a device away
+   that long is due a full sweep anyway. */
+var LATE = 864e5, KEEP = 60 * 864e5, LATE_WAIT = 10000;
+var lateQ = null, lateWant = Object.create(null), lateTop = 0, lateT = 0;
+function lateNote(patch) {
+  var cut = new Date(Date.now() - LATE).toISOString(), ids = {}, n = 0, base = 'u/' + uid + '/';
+  Object.keys(patch).forEach(function (k) {
+    var r = patch[k];
+    if (r && r.id && r.updated_at < cut) { ids[enc(r.id)] = r.updated_at; n++; }
+  });
+  if (!n) return null;
+  var one = {};
+  one[base + 'late/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8)] = ids;
+  return one;
+}
+function onLate(snap) {
+  var v = null;
+  try { v = snap.val(); } catch (e) {}
+  var ms = parseInt(snap.key, 10) || 0;
+  if (ms > lateTop && ms < Date.now() + 864e5) lateTop = ms;
+  if (v && typeof v === 'object') Object.keys(v).forEach(function (k) {
+    var id = dec(k), at = String(v[k] || ''), mine = mineOf(id);
+    if (!at || at > soon()) return;
+    if ((cloudAt[id] || '') < at) cloudAt[id] = at;
+    if (mine ? (mine.updated_at || '') < at : !leave(id)) lateWant[k] = at;
+  });
+  clearTimeout(lateT);
+  lateT = setTimeout(fetchLate, 300);
+}
+function hearLate() {
+  var q;
+  try { q = db.ref('u/' + uid + '/late').orderByKey().startAt(String((cfg.late || Date.now()) - LOOK)); }
+  catch (e) { return Promise.resolve(); }
+  lateQ = q;
+  /* Refused or slow, the rows still sync; only the notes wait. */
+  q.on('child_added', onLate, function () {});
+  return Promise.race([
+    q.once('value').then(fetchLate).catch(function () {}),
+    new Promise(function (res) { setTimeout(res, LATE_WAIT); }),
+  ]);
+}
+function fetchLate() {
+  clearTimeout(lateT); lateT = 0;
+  var want = lateWant, keys = Object.keys(want), top = lateTop, from = ref;
+  lateWant = Object.create(null);
+  function dealt() { if (top > (cfg.late || 0)) { cfg.late = top; csave(); } }
+  if (!from) return Promise.resolve();
+  if (!keys.length) { dealt(); return Promise.resolve(); }
+  if (keys.length > FETCH) {
+    var low = keys.reduce(function (a, k) { return want[k] < a ? want[k] : a; }, want[keys[0]]);
+    if (!cfg.sweepAt || low < cfg.sweepAt[0]) cfg.sweepAt = [low, ''];
+    dealt(); csave();
+    sweepSoon(1000);
+    return Promise.resolve();
+  }
+  return Promise.all(keys.map(function (k) {
+    return from.child(k).once('value').then(function (s) { return s.val(); });
+  })).then(function (vals) {
+    if (ref !== from) return;
+    vals.forEach(hear);
+    flushRows();
+    if (!unkeptNow()) dealt();
+  }).catch(function () {});   /* the position stays, so the next open asks again */
+}
+
+/* ── the monthly sweep (0.2.19) ──
+
+   Everything below the window read once, a page at a time, and each row held
+   at a different time here merged. It heals what was missed before the notes
+   above existed, and what a device still on older code sends late. PAGE rows,
+   a pause, the next: nothing stays in memory and no page of it is long. Where
+   it got to is kept, so an app closed halfway carries on at the next open.
+   Two programs sharing one store take turns by `sweepBy`. About 25 MB for
+   Tom's 31,000 rows, once per device per SWEEP_GAP.
+
+   A row at the same time is left alone and never merged: the database drops
+   empty lists and nulls, so its copy of an equal row can look different. */
+var SWEEP_GAP = 30 * 864e5, SWEEP_WAIT = 20000, PAGE = 1000, PAUSE = 400;
+var sweeping = false, sweepGen = 0, sweepT = 0;
+function sweepDue() {
+  var t = Date.parse(cfg.swept || '');
+  return !!cfg.sweepAt || !isFinite(t) || Math.abs(Date.now() - t) > SWEEP_GAP;
+}
+function sweepSoon(ms) {
+  clearTimeout(sweepT);
+  sweepT = setTimeout(function () { sweep(); }, ms);
+}
+function sweep(size) {
+  if (!started || !loaded || !conn || sweeping || !sweepDue() || unkeptNow()) return Promise.resolve(null);
+  if (!probe && Date.now() - (cfg.sweepBy || 0) < 60000) { sweepSoon(65000); return Promise.resolve(null); }
+  var gen = ++sweepGen, from = ref, end = winFrom, n = size || PAGE, read = 0, got = 0;
+  sweeping = true;
+  if (!cfg.sweepAt) { cfg.sweepAt = ['', '']; cfg.sweepAll = 1; }
+  function page() {
+    if (gen !== sweepGen || ref !== from) return null;
+    var at = cfg.sweepAt || ['', ''], q = from.orderByChild('updated_at');
+    cfg.sweepBy = Date.now(); csave();
+    q = at[1] ? q.startAt(at[0], at[1]) : q.startAt(at[0]);
+    return q.limitToFirst(n).once('value').then(function (s) {
+      if (gen !== sweepGen || ref !== from) return null;
+      var c = 0, to = at;
+      s.forEach(function (x) {
+        var v = x.val(), mine = v && v.id ? mineOf(v.id) : null;
+        c++; to = [String(v && v.updated_at || ''), x.key];
+        if (!v || !v.id || to[0] > soon()) return;
+        if (mine ? (mine.updated_at || '') === to[0] : leave(v.id)) return;
+        got++; hear(v);
+      });
+      flushRows();
+      if (unkeptNow()) return null;
+      read += c;
+      /* notes heard meanwhile may have asked for an earlier start */
+      if (!cfg.sweepAt || cfg.sweepAt[0] >= at[0]) cfg.sweepAt = to;
+      if (c < n || cfg.sweepAt[0] >= end) {
+        cfg.sweepAt = null; cfg.sweepBy = 0;
+        if (cfg.sweepAll) { cfg.swept = new Date().toISOString(); cfg.sweepAll = 0; clearNotes(); }
+        csave();
+        return { read: read, got: got };
+      }
+      return new Promise(function (res) { setTimeout(res, probe ? 0 : PAUSE); }).then(page);
+    });
+  }
+  return Promise.resolve().then(page).then(
+    function (r) { if (gen === sweepGen) sweeping = false; return r; },
+    function () { if (gen === sweepGen) sweeping = false; return null; });
+}
+function clearNotes() {
+  try {
+    var at = db.ref('u/' + uid + '/late');
+    at.orderByKey().endAt(String(Date.now() - KEEP)).limitToFirst(50).once('value').then(function (s) {
+      var gone = {}, k = 0;
+      s.forEach(function (x) { gone[x.key] = null; k++; });
+      if (k) return at.update(gone);
+    }).catch(function () {});
+  } catch (e) {}
 }
 
 var starting = null;   /* a start on its way: a second caller waits on it (0.2.15) */
@@ -1155,6 +1326,7 @@ function start1() {
       probed = { cfg: JSON.stringify(cfg), last: JSON.stringify(last), healed: healed, lacked: lacked };
       rs = me.store || null;
       cfg.pushed = me.pushed || ''; cfg.seen = me.seen || ''; cfg.checked = me.checked || '';
+      cfg.late = me.late || 0; cfg.swept = me.swept || ''; cfg.sweepAt = null; cfg.sweepAll = 0; cfg.sweepBy = 0;
     }
     acct = me; uid = me.uid; db = me.db;
     cfg.uid = uid; cfg.email = me.email || ''; backIn(); cfg.lost = '';
@@ -1175,7 +1347,7 @@ function start1() {
       watch();
       wire();
       wake();
-      if (!hourly) hourly = setInterval(function () { if (started && due()) check(); }, 36e5);
+      if (!hourly) hourly = setInterval(function () { if (started && due()) check(); if (started && sweepDue()) sweep(); }, 36e5);
     }
     note('', 1);
     return true;
@@ -1294,6 +1466,8 @@ function stop() {
   ref = null; db = null; connRef = null; started = false; uid = ''; conn = false; broken = false;
   /* a send on the connection just stopped can never be answered now */
   pushGen++; pushing = false; pushAgain = false; pushAt = 0;
+  sweepGen++; sweeping = false; clearTimeout(sweepT); clearTimeout(lateT);
+  lateWant = Object.create(null); lateTop = 0;
   loaded = false; owed = false; dropped = false; winFrom = ''; acct = null;
   cloudAt = Object.create(null); redo = Object.create(null);
 }
@@ -1402,6 +1576,8 @@ function push(why) {
   pushing = true; pushAt = Date.now();
   var gen = ++pushGen;
   var sent = 0, skipped = 0, ahead = 0, at = 0, edge = since;
+  /* nothing in the cloud yet, so nobody to leave a note for (hearLate) */
+  var alone = !since && !winFrom && !Object.keys(cloudAt).length;
 
   function chunk() {
     /* a send given up on by `stuck` leaves everything to the one after it */
@@ -1412,11 +1588,18 @@ function push(why) {
     var p = plan(todo.slice(at, at + CHUNK), edge, 'u/' + uid + '/rows/', cloudAt);
     at += CHUNK;
     skipped += p.skipped; ahead += p.ahead;
+    /* The note goes last: a chunk that throws is written a key at a time. */
+    if (!alone) Object.assign(p.patch, lateNote(p.patch));
+    var t0 = Date.now(), to = db;
     var step = p.sent ? write(p.patch) : Promise.resolve(0);
     return step.then(function (bad) {
+      if (Date.now() - t0 > 36e5 && db === to) {
+        var note1 = lateNote(p.patch);
+        if (note1) db.ref().update(note1).catch(function () {});
+      }
       if (gen !== pushGen) throw new Error('given up');
       sent += p.sent - bad;
-      Object.keys(p.patch).forEach(function (k) { var r = p.patch[k]; if (r) cloudAt[r.id] = r.updated_at; });
+      Object.keys(p.patch).forEach(function (k) { var r = p.patch[k]; if (r && r.id) cloudAt[r.id] = r.updated_at; });
       edge = p.edge;
       cfg.pushed = p.edge; csave();
       return chunk();
@@ -1625,7 +1808,7 @@ function topCloud() {
 
 /* ── the public face ────────────────────────────────────────────────────── */
 var Cloud = {
-  VERSION: '0.2.18',
+  VERSION: '0.2.19',
 
   /** everything a settings row needs, and nothing it can break */
   state: function () {
@@ -1666,6 +1849,8 @@ var Cloud = {
       /* the daily check: when it last ran, rows it brought back this session,
          and rows here the cloud lacked */
       checked: cfg.checked || '', healed: healed, lacked: lacked,
+      /* 0.2.19: when this device last read the whole cloud against its rows */
+      swept: cfg.swept || '',
       file: isFile(),
       frame: g.top !== g,
     };
@@ -1681,7 +1866,7 @@ var Cloud = {
        the old one would skip everything written before the switch. */
     var changed = !cfg.cfg || cfg.cfg.projectId !== c.projectId || cfg.cfg.databaseURL !== c.databaseURL;
     cfg.cfg = c;
-    if (changed) { cfg.pushed = ''; cfg.seen = ''; cfg.uid = ''; cfg.email = ''; stop(); fb = null; }
+    if (changed) { cfg.pushed = ''; cfg.seen = ''; cfg.late = 0; cfg.swept = ''; cfg.sweepAt = null; cfg.sweepAll = 0; cfg.uid = ''; cfg.email = ''; stop(); fb = null; }
     csave(); say();
     return '';
   },
@@ -1790,9 +1975,11 @@ var Cloud = {
   _stuck: stuck,
   _revive: revive,
   _check: check,
+  _sweep: sweep,
   _look: function () {
     return { started: started, loaded: loaded, conn: conn, pushed: cfg.pushed, seen: cfg.seen, from: winFrom,
-      redo: Object.keys(redo), healed: healed, lacked: lacked, checked: cfg.checked };
+      redo: Object.keys(redo), healed: healed, lacked: lacked, checked: cfg.checked,
+      late: cfg.late || 0, swept: cfg.swept || '', sweepAt: cfg.sweepAt };
   },
 };
 

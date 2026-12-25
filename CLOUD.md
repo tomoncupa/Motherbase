@@ -385,6 +385,15 @@ cloud with its own, fetches any it is missing and sends any the cloud is
 missing. The list is about a megabyte for a full history. The settings row
 says when it brought rows back.
 
+**A row sent late still reaches every device** (since 2026-12-25). A device
+back after days signed out, or with no signal, sends edits stamped long
+before the point the other devices listen from. It now also leaves a note of
+them at `u/<uid>/late`, inside the account's own space, so the rules did not
+change. The others read the notes and fetch exactly those rows. Once every 30
+days each device also reads the whole cloud once, slowly, and takes anything
+it holds older: about 25 MB for Tom's 31,000 rows, of the 10 GB a month the
+free plan allows.
+
 **It is off until you set it up.** An app with no config pasted makes no
 network request from this at all. Clients get the file and never notice it.
 

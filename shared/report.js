@@ -92,6 +92,8 @@
         : s.on ? 'starting' : s.has ? 'not signed in' : 'not set up',
       syncedAt: at,
       revived: s.revived || '',
+      /* cloud.js 0.2.19: when this device last read the whole cloud again */
+      swept: s.swept || '',
       /* Where the sign-in is kept and when it last went (cloud.js 0.2.4).
          Error codes and storage names only, never a token. */
       auth: s.kept || s.lost || s.authErr || (s.outs && s.outs.length)
@@ -137,6 +139,7 @@
     if (was.sync !== s.sync) ch.sync = s.sync;
     if (s.syncedAt && was.syncedAt !== s.syncedAt) ch.syncedAt = s.syncedAt;
     if (s.revived && was.revived !== s.revived) ch.revived = s.revived;
+    if (s.swept && was.swept !== s.swept) ch.swept = s.swept;
     if (s.auth && JSON.stringify(was.auth || null) !== JSON.stringify(s.auth)) ch.auth = s.auth;
     if (disk && was.disk !== disk) ch.disk = disk;
     /* How long this open took, per app, from the page Tom actually opened
