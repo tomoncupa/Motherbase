@@ -19,11 +19,12 @@
 
        Store.exe                    run, one at a time, unseen
        Store.exe --quit             close the one that is running
-       Store.exe --install          start with Windows (--remove undoes it)
        Store.exe --compare <file>   this copy against a nightly backup file;
                                     the answer goes to compare.txt beside
                                     rows.db, counts and row ids, no contents
        Store.exe --cases <file>     the merge cases of tools/native-cases.js
+
+   Windows starts it at sign-in: install-store-task.ps1.
 
    For tests: --dir, --db, --token, --handoff, --shared point it elsewhere.
 
@@ -46,7 +47,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using Jint;
-using Microsoft.Win32;
 
 static class Store
 {
@@ -61,6 +61,11 @@ static class Store
     const int QUIET = 90 * 1000;          /* the database speaks every 30 s; past this the line is dead */
     const int LOOK_DAYS = 2;              /* shared/cloud.js, LOOK: a phone with no signal sends late */
     const double CHECK_HOURS = 20;        /* shared/cloud.js, CHECK_GAP */
+    /* A device signed out for days sends its old edits when it is back, stamped
+       before the two-day window, and the daily check sees ids, not times. On
+       2026-12-25 the desktop programs' store held 198 rows older than the cloud
+       for that reason or one like it. Everything, about 25 MB, once a week. */
+    const double WHOLE_DAYS = 7;
     const int FETCH = 300;                /* shared/cloud.js, FETCH */
     const int OLD_TICK_DAYS = 795;        /* shared/cloud.js, OLD */
     static readonly int[] WAITS = { 5, 15, 30, 60, 120, 300, 900, 1800 };   /* seconds, after each failure in a row */
@@ -75,13 +80,11 @@ static class Store
     {
         AppDomain.CurrentDomain.AssemblyResolve += Inside;
         string compare = null, cases = null;
-        bool quit = false, install = false, remove = false;
+        bool quit = false;
         for (int i = 0; i < args.Length; i++)
         {
             string a = args[i], v = i + 1 < args.Length ? args[i + 1] : null;
             if (a == "--quit") quit = true;
-            else if (a == "--install") install = true;
-            else if (a == "--remove") remove = true;
             else if (v == null) continue;
             else if (a == "--compare") { compare = v; i++; }
             else if (a == "--cases") { cases = v; i++; }
@@ -93,7 +96,6 @@ static class Store
         }
         try { Directory.CreateDirectory(Dir); } catch { }
 
-        if (install || remove) return AutoStart(install);
         if (cases != null) return Merge.Cases(cases);
         if (compare != null) return Compare.Run(compare);
 
@@ -137,21 +139,6 @@ static class Store
             while (at < b.Length && (n = s.Read(b, at, b.Length - at)) > 0) at += n;
             return Assembly.Load(b);
         }
-    }
-
-    static int AutoStart(bool on)
-    {
-        try
-        {
-            using (RegistryKey k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
-            {
-                if (on) k.SetValue("Motherbase Store", "\"" + Assembly.GetExecutingAssembly().Location + "\"");
-                else k.DeleteValue("Motherbase Store", false);
-            }
-            Log(on ? "starts with Windows" : "no longer starts with Windows");
-            return 0;
-        }
-        catch (Exception ex) { Log("could not change starting with Windows: " + ex.Message); return 1; }
     }
 
     /* ── the loop: listen until the line ends, wait longer after each failure ── */
@@ -284,7 +271,7 @@ static class Store
         lock (Db.Gate)
         {
             full = db.Meta("full") == "1";
-            if (full)
+            if (full && !Past("whole", WHOLE_DAYS * 24))
             {
                 string top = db.One("select max(updated_at) from rows where updated_at <= ?", Iso(DateTime.UtcNow.AddDays(1)));
                 DateTime t;
@@ -318,12 +305,12 @@ static class Store
                         if (first)
                         {
                             first = false; heard = true;
-                            lock (Db.Gate) { db.Meta("full", "1"); db.Meta("first", Now()); }
-                            if (!full) { db.Tidy(); Log("first copy: " + got.Took + " rows"); }
+                            lock (Db.Gate) { db.Meta("full", "1"); if (from == "") db.Meta("whole", Now()); }
+                            if (from == "") { db.Tidy(); Log((full ? "weekly read of everything, changed here: " : "first copy: ") + got.Took + " rows"); }
                             State("live", "");
                             got.Tell(true);
                             GC.Collect();
-                            if (Due()) DailyCheck();
+                            if (Past("checked", CHECK_HOURS)) DailyCheck();
                         }
                         else got.Tell(false);
                         /* a write inside a row, not a whole one: read the window again */
@@ -401,13 +388,6 @@ static class Store
 
     /* ── once a day: any row the cloud has and this copy lacks ──
        shared/cloud.js `check`, the half that brings rows down. */
-    static bool Due()
-    {
-        string at = db.Meta("checked");
-        DateTime t;
-        return !DateTime.TryParse(at, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out t)
-            || (DateTime.UtcNow - t).TotalHours > CHECK_HOURS;
-    }
     static void DailyCheck()
     {
         try
@@ -496,6 +476,13 @@ static class Store
     }
 
     /* ── small things ── */
+    /* is the time kept under `k` more than so many hours ago, or not there */
+    static bool Past(string k, double hours)
+    {
+        DateTime t;
+        return !DateTime.TryParse(db.Meta(k), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out t)
+            || (DateTime.UtcNow - t).TotalHours > hours;
+    }
     static string Rows(string query) { return dbUrl + "/u/" + uid + "/rows.json?" + query + "&auth=" + idToken; }
     static HttpWebRequest Ask(string url, int ms)
     {

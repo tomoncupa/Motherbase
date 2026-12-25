@@ -6,14 +6,15 @@ such a program keeps. The row format did not change for it, and must not.
 
 **[TESTED]** means watched that day on a made-up store of 26,000 rows, 13,168
 of them sets, in a Linux container, or against Google's database emulator.
-Nothing here has run on Windows or against the real database yet.
+Store.exe has since run on his PC (below).
 
 **For ROOM (OUTER HEAVEN): do not build a second Firebase sync, and do not
 rewrite the grading or todo rules.** One program on the PC, Store.exe
 (`desktop/Store.cs`), holds a SQLite copy that ROOM reads. Tom chose on
 2026-12-24 that everything on his PC goes native, apps included. Store.exe is
-written and passes against Google's emulator; its first run on his PC, checked
-against a nightly backup, is still to come. It only reads from the cloud so
+written and ran on his PC on 2026-12-25: 31,574 rows in 7 s, none missing or
+older than a backup made the same hour, live through the hourly sign-in, about
+35 MB private. It only reads from the cloud so
 far, so a native program shows rows and cannot change them yet.
 
 ## The four rules
