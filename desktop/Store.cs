@@ -311,6 +311,7 @@ static class Store
                             got.Tell(true);
                             GC.Collect();
                             if (Past("checked", CHECK_HOURS)) DailyCheck();
+                            if (!Late()) return "again";
                         }
                         else got.Tell(false);
                         /* a write inside a row, not a whole one: read the window again */
@@ -408,17 +409,8 @@ static class Store
                         lock (Db.Gate) if (db.One("select 1 from rows where id = ?", id) == "") want.Add(k);
                     });
             }
-            var got = new Batch(false);
-            int live = 0, n = 0;
-            foreach (string k in want)
-            {
-                if (++n > FETCH) break;
-                string raw = Text(Ask(dbUrl + "/u/" + uid + "/rows/" + Uri.EscapeDataString(k) + ".json?auth=" + idToken, 30000)).Trim();
-                if (raw.StartsWith("{") && raw.IndexOf("\"deleted\":true", StringComparison.Ordinal) < 0) live++;
-                got.Add(raw);
-            }
-            got.Flush();
-            got.Tell(false);
+            int live;
+            Batch got = Fetch(want, out live);
             lock (Db.Gate)
             {
                 db.Meta("checked", Now());
@@ -430,6 +422,68 @@ static class Store
         catch (WebException ex) { Log("daily check did not finish: " + Said(ex)); }
         catch (IOException ex) { Log("daily check did not finish: " + ex.Message); }
     }
+    /* The first FETCH of these rows, one by one. `live` is how many are not deletions. */
+    static Batch Fetch(List<string> keys, out int live)
+    {
+        var got = new Batch(false);
+        live = 0;
+        for (int i = 0; i < keys.Count && i < FETCH; i++)
+        {
+            string raw = Text(Ask(dbUrl + "/u/" + uid + "/rows/" + Uri.EscapeDataString(keys[i]) + ".json?auth=" + idToken, 30000)).Trim();
+            if (raw.StartsWith("{") && raw.IndexOf("\"deleted\":true", StringComparison.Ordinal) < 0) live++;
+            got.Add(raw);
+        }
+        got.Flush();
+        got.Tell(false);
+        return got;
+    }
+
+    /* ── rows sent late (NATIVE.md) ──
+       A device back after days leaves a note naming the old rows it just sent,
+       which the two-day window never shows. Read on every listen, so within the
+       hour. False when there are too many to fetch: everything is read again. */
+    static bool Late()
+    {
+        try
+        {
+            long now = Ms(DateTime.UtcNow), done;
+            if (!long.TryParse(db.Meta("late"), out done) || done > now + 86400000L) done = now;
+            long top = done;
+            var want = new HashSet<string>(StringComparer.Ordinal);
+            string url = dbUrl + "/u/" + uid + "/late.json?orderBy=%22$key%22&startAt=%22" + (done - LOOK_DAYS * 86400000L) + "%22&auth=" + idToken;
+            using (var r = (HttpWebResponse)Ask(url, QUIET).GetResponse())
+            using (var rd = new StreamReader(r.GetResponseStream(), Encoding.UTF8))
+            {
+                var s = new Json(rd);
+                if (s.Peek() == '{')
+                    s.Object(note =>
+                    {
+                        long t;
+                        if (long.TryParse(note.Split('-')[0], out t) && t > top && t <= now + 86400000L) top = t;
+                        if (s.Peek() != '{') { s.Raw(); return; }
+                        s.Object(k =>
+                        {
+                            string at = s.String(), id = Unescape(k);
+                            string have; lock (Db.Gate) have = db.One("select updated_at from rows where id = ?", id);
+                            if (have == "" ? !Leave(id) : string.CompareOrdinal(have, at) < 0) want.Add(k);
+                        });
+                    });
+            }
+            if (want.Count > FETCH)
+            {
+                db.Meta("late", top.ToString()); db.Meta("whole", "");
+                Log("sent late by another device: " + want.Count + " rows, reading everything");
+                return false;
+            }
+            int live;
+            if (want.Count > 0) Log("sent late by another device: " + want.Count + " rows, changed here " + Fetch(new List<string>(want), out live).Took);
+            db.Meta("late", top.ToString());
+        }
+        catch (WebException ex) { Log("late rows were not read: " + Said(ex)); }
+        catch (IOException ex) { Log("late rows were not read: " + ex.Message); }
+        return true;
+    }
+    static long Ms(DateTime utc) { return (utc.Ticks - 621355968000000000L) / 10000; }
     static bool Leave(string id)
     {
         string[] p = id.Split('|');
