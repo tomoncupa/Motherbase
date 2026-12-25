@@ -546,6 +546,27 @@ had answered, and a write replaces. Unproven that it happened; it cannot now.
   and `checked` too, writes no setting, and puts everything back on
   `_probe(null)`. Each was watched failing. Not watched on a real database.
 
+## A row sent late reaches every device (2026-12-25, `cloud.js` 0.2.19)
+
+The desktop programs held 199 rows older than the cloud's, 14 deleted ticks
+still live among them. 190 were written in one minute on 11 Dec, just after
+the iPad's last recorded open; it was signed out until 21 Dec. The window is
+by when a row was WRITTEN, and the daily check compares ids, not times, so
+nobody was told. Reproduced on Google's emulator with the old file: 0 of 204.
+
+- **Notes:** a write holding rows stamped over `LATE` (a day) ago also writes
+  `u/<uid>/late/<ms sent>-<random>` = `{<escaped id>: updated_at}`. A write
+  unanswered over an hour (a phone asleep mid-send) gets its note on landing.
+  `hearLate` reads the notes from two days before `cfg.late`, before `loaded`,
+  and fetches only rows held older or not at all; over 300, it sweeps from
+  the oldest. An empty account writes none. No rules change: it sits in `u/$uid`.
+- **The sweep:** every row below the window, 1,000 at a time with a pause,
+  once per device per 30 days, resumed from `cfg.sweepAt`. It covers what was
+  missed before, and devices still sending on older code. Rows at the same
+  time are never merged: the cloud's copy has lost its empty lists.
+- **`swept`** on the `device` row says when each device last finished one.
+- **Any new writer to `u/<uid>/rows`** must leave the note too (`NATIVE.md`).
+
 ## One bad row never stops a device (2026-10-05, `cloud.js` 0.2.5)
 
 The 2026-10-05 nightly backup: the iPhone STATUS app's push threw "values
