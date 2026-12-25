@@ -242,6 +242,9 @@ three Microsoft WebView2 files in `lib\`.
 | `StatusDesktop.cs` | the old Chrome launcher, kept until the new one has earned its place |
 | `Backup.exe` `Backup.cs` | the nightly backup and its source; reads `tools/backup.html` |
 | `install-backup-task.ps1` | sets up (or `-Remove`s) the 4am task that starts it |
+| `Store.exe` `Store.cs` | keeps a copy of every row on this PC, live, with no browser; what native programs read (`NATIVE.md`) |
+| `install-store-task.ps1` | has Windows start Store.exe at sign-in (or `-Remove`s it) |
+| `build-store.ps1` `lib\store\` | rebuilds only Store.exe, and the libraries that go inside it |
 | `Motherbase Setup <date>.exe` `Setup.cs` | the package for someone else, and its source |
 | `setup.html` `SetupPage.cs` | the first-run setup page, and how the Main Menu serves it |
 | `Hosted.cs` | which address both programs open (`address.txt`) |

@@ -6,14 +6,16 @@ such a program keeps. The row format did not change for it, and must not.
 
 **[TESTED]** means watched that day on a made-up store of 26,000 rows, 13,168
 of them sets, in a Linux container, or against Google's database emulator.
-Nothing here has run on Windows or against the real database yet.
+Store.exe has since run on his PC (below).
 
 **For ROOM (OUTER HEAVEN): do not build a second Firebase sync, and do not
-rewrite the grading or todo rules.** The plan is one program on the PC,
-Store.exe, holding a SQLite copy that ROOM reads. It is not built, and whether
-it is waits on Tom's choice of 2026-12-24. Until he picks, treat the parts
-below about that copy as the proposal, and the row format, sync and merge
-parts as how it works today.
+rewrite the grading or todo rules.** One program on the PC, Store.exe
+(`desktop/Store.cs`), holds a SQLite copy that ROOM reads. Tom chose on
+2026-12-24 that everything on his PC goes native, apps included. Store.exe is
+written and ran on his PC on 2026-12-25: 31,574 rows in 7 s, none missing or
+older than a backup made the same hour, live through the hourly sign-in, about
+35 MB private. It only reads from the cloud so
+far, so a native program shows rows and cannot change them yet.
 
 ## The four rules
 
@@ -84,14 +86,26 @@ public. WAL mode, one writer, any number of readers.
 
 ```sql
 create table rows (id text primary key, type text, date text, key text,
-                   updated_at text, deleted int, row text) without rowid;
+                   updated_at text, deleted int, heard int, row text) without rowid;
 create index rows_day on rows (type, date);
 create index rows_new on rows (updated_at);
+create table meta (k text primary key, v text) without rowid;
 ```
 
-`row` is the whole row as JSON. The other columns only find it. **[TESTED]**
-26,000 rows are 15.4 MB and written in 0.45 s. From a cold start a program has
-the store open and today's notes read within 0.1 s.
+**What a reader does.** Open `rows.db` read-only. `meta` `full` is `1` once the
+first copy is complete; before that, rows are missing. `meta` `state` is
+`live`, `offline` or `signed out`, with `why` and `at`. To hear a change,
+watch the file `changed.json` in the same folder (a FileSystemWatcher, no
+timer): `{n, types}`, `n` only goes up, `types` is what changed, null for
+everything. `heard` is Store.exe's own; leave it. A missing date is `''` in
+the column.
+
+`row` is the whole row as JSON. The other columns only find it.
+**[TESTED]** Store.exe under Mono against the emulator: 26,000 made-up rows
+down and written in 1.6 s at 56 MB, then 43 MB and no measurable CPU over 20 s;
+a new row in 65 ms; a row changed on two devices in 0.6 s, the interpreter
+loaded for it and let go after two minutes. The file is 15.4 MB. From a cold
+start a program has the store open and today's notes read within 0.1 s.
 
 **A change made in a native program** goes to the one writer, which stamps it
 as `Rec.set` or `Rec.patch` would and sends it. Merge into the payload, never
