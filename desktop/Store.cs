@@ -19,6 +19,9 @@
 
        Store.exe                    run, one at a time, unseen
        Store.exe --quit             close the one that is running
+       Store.exe --export <file>    every row held, as a backup file any app
+                                    can restore. No sign-in and no waiting:
+                                    it reads rows.db
        Store.exe --compare <file>   this copy against a nightly backup file;
                                     the answer goes to compare.txt beside
                                     rows.db, counts and row ids, no contents
@@ -26,7 +29,19 @@
 
    Windows starts it at sign-in: install-store-task.ps1.
 
-   For tests: --dir, --db, --token, --handoff, --shared point it elsewhere.
+   It runs from a copy of itself, bin\Store.exe beside rows.db, because
+   Windows locks a program that is running and a git pull could then never
+   replace this one. The copy watches the file it came from: a new build
+   there is started, closes the old one and takes its place. Tom, 2026-12-26:
+   "Moving forward I dont want to have to manually do this step".
+
+   Once a day after 4am it saves every row to Documents\Backups\Motherbase
+   store, the last 14 kept, in the nightly backup's own format. Rows over
+   64 KB (photos, recordings) are never in the cloud, so they are not in it:
+   Backup.exe stays the copy that has those.
+
+   For tests: --dir, --db, --token, --handoff, --shared, --backups point it
+   elsewhere, and --here runs it where it stands.
 
    Sign-in: OUTER HEAVEN's record, the same hand-off AutoSign.cs uses. Its
    refresh token is kept with Windows' own protection (DPAPI) in signin.bin
@@ -58,6 +73,19 @@ static class Store
     public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Motherbase");
     public static string Shared = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "shared"));
 
+    static string backups;
+    /* a test copy keeps its backups to itself */
+    public static string Backups
+    {
+        get
+        {
+            if (backups != null) return backups;
+            string real = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Motherbase");
+            return Dir != real ? Path.Combine(Dir, "backups")
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Backups", "Motherbase store");
+        }
+    }
+
     const int QUIET = 90 * 1000;          /* the database speaks every 30 s; past this the line is dead */
     const int LOOK_DAYS = 2;              /* shared/cloud.js, LOOK: a phone with no signal sends late */
     const double CHECK_HOURS = 20;        /* shared/cloud.js, CHECK_GAP */
@@ -79,15 +107,19 @@ static class Store
     static int Main(string[] args)
     {
         AppDomain.CurrentDomain.AssemblyResolve += Inside;
-        string compare = null, cases = null;
-        bool quit = false;
+        string compare = null, cases = null, export = null, from = null;
+        bool quit = false, here = false;
         for (int i = 0; i < args.Length; i++)
         {
             string a = args[i], v = i + 1 < args.Length ? args[i + 1] : null;
             if (a == "--quit") quit = true;
+            else if (a == "--here") here = true;
             else if (v == null) continue;
             else if (a == "--compare") { compare = v; i++; }
             else if (a == "--cases") { cases = v; i++; }
+            else if (a == "--export") { export = v; i++; }
+            else if (a == "--from") { from = v; i++; }
+            else if (a == "--backups") { backups = v; i++; }
             else if (a == "--dir") { Dir = v; i++; }
             else if (a == "--db") { dbUrl = v.TrimEnd('/'); i++; }
             else if (a == "--token") { tokenUrl = v; i++; }
@@ -99,14 +131,17 @@ static class Store
         if (cases != null) return Merge.Cases(cases);
         if (compare != null) return Compare.Run(compare);
 
+        if (export != null) return Save.Export(export);
+
         /* one per folder, so a test copy never stops his real one */
         string name = "Motherbase.Store." + Hash(Dir.ToLowerInvariant()).ToString("x16");
-        bool fresh;
-        using (var stop = new EventWaitHandle(false, EventResetMode.ManualReset, name + ".quit"))
-        using (new Mutex(true, name, out fresh))
+        if (quit) { using (var stop = Stop(name)) stop.Set(); return 0; }
+        if (from == null && !here) return MoveIn(name, args);
+
+        using (var one = new Mutex(false, name))
+        using (var stop = Stop(name))
         {
-            if (quit) { if (!fresh) stop.Set(); return 0; }
-            if (!fresh) return 0;
+            if (!Mine(one, 5000)) return 0;
             /* a game always comes first */
             try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
             /* the compiler inside Windows marks no target version, and without one .NET still offers old TLS */
@@ -117,12 +152,109 @@ static class Store
             var t = new Thread(Loop);
             t.IsBackground = true;
             t.Start();
-            stop.WaitOne();
+            using (from == null ? null : WatchFor(from))
+                stop.WaitOne();
             lock (Db.Gate) { if (db != null) db.Close(); }
             Log("closed");
+            one.ReleaseMutex();
         }
         return 0;
     }
+
+    static EventWaitHandle Stop(string name) { return new EventWaitHandle(false, EventResetMode.ManualReset, name + ".quit"); }
+    /* a Store that was ended rather than closed leaves its claim behind, and that is not a claim */
+    static bool Mine(Mutex m, int ms) { try { return m.WaitOne(ms); } catch (AbandonedMutexException) { return true; } }
+
+    /* ── living in bin\ ── */
+    static int MoveIn(string name, string[] args)
+    {
+        string me = Assembly.GetExecutingAssembly().Location, home = Path.Combine(Dir, "bin", "Store.exe");
+        try
+        {
+            using (var one = new Mutex(false, name))
+            using (var stop = Stop(name))
+            {
+                bool free = Mine(one, 0);
+                if (!free)
+                {
+                    if (SameFile(me, home)) return 0;   /* this very build is running */
+                    stop.Set();
+                    if (!Mine(one, 20000)) { Log("the running copy did not close, so it stays"); return 1; }
+                }
+                stop.Reset();
+                Directory.CreateDirectory(Path.GetDirectoryName(home));
+                /* the old process lets go of its file a moment after its claim */
+                for (int i = 0; !SameFile(me, home); i++)
+                {
+                    try { File.Copy(me, home, true); }
+                    catch (IOException) { if (i == 20) throw; Thread.Sleep(250); }
+                    catch (UnauthorizedAccessException) { if (i == 20) throw; Thread.Sleep(250); }
+                }
+                one.ReleaseMutex();
+            }
+        }
+        catch (Exception ex)
+        {
+            /* whatever is in bin\ is still a working Store, so it is started all the same */
+            Log("could not move in: " + ex.GetType().Name + ": " + ex.Message);
+            if (!File.Exists(home)) return 1;
+        }
+        var b = new StringBuilder();
+        foreach (string a in args) b.Append(Arg(a)).Append(' ');
+        b.Append("--from ").Append(Arg(me));
+        if (System.Array.IndexOf(args, "--shared") < 0) b.Append(" --shared ").Append(Arg(Shared));
+        Process.Start(new ProcessStartInfo(home, b.ToString()) { UseShellExecute = false, WorkingDirectory = Dir });
+        return 0;
+    }
+    static string Arg(string a) { return "\"" + a.TrimEnd('\\') + "\""; }
+
+    static bool SameFile(string a, string b)
+    {
+        try
+        {
+            var x = new FileInfo(a); var y = new FileInfo(b);
+            if (!x.Exists || !y.Exists || x.Length != y.Length) return false;
+            byte[] p = File.ReadAllBytes(a), q = File.ReadAllBytes(b);
+            for (int i = 0; i < p.Length; i++) if (p[i] != q[i]) return false;
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /* A new build where this one came from. Windows says when the file
+       changes; it is looked at once it has been still for 20 seconds. */
+    static FileSystemWatcher WatchFor(string from)
+    {
+        try
+        {
+            string me = Assembly.GetExecutingAssembly().Location;
+            var settle = new Timer(_ =>
+            {
+                if (!File.Exists(from) || SameFile(from, me)) return;
+                try
+                {
+                    Log("a new build is here");
+                    var a = new List<string>(Environment.GetCommandLineArgs());
+                    a.RemoveAt(0);
+                    int i = a.IndexOf("--from"); if (i >= 0) a.RemoveRange(i, 2);
+                    var b = new StringBuilder();
+                    foreach (string x in a) b.Append(Arg(x)).Append(' ');
+                    Process.Start(new ProcessStartInfo(from, b.ToString()) { UseShellExecute = false, WorkingDirectory = Dir });
+                }
+                /* half a file, or one that is not a program: the next change tries again */
+                catch (Exception ex) { Log("the new build would not start: " + ex.Message); }
+            });
+            var w = new FileSystemWatcher(Path.GetDirectoryName(from), Path.GetFileName(from));
+            FileSystemEventHandler say = (s, e) => settle.Change(20000, Timeout.Infinite);
+            w.Changed += say; w.Created += say;
+            w.Renamed += (s, e) => settle.Change(20000, Timeout.Infinite);
+            w.EnableRaisingEvents = true;
+            settleHeld = settle;
+            return w;
+        }
+        catch (Exception ex) { Log("will not see new builds: " + ex.Message); return null; }
+    }
+    public static Timer settleHeld;   /* a timer nobody holds is collected */
 
     /* Jint and what it needs are inside the exe. Asked for by name alone,
        because the pieces name each other at versions a few numbers apart. */
@@ -312,6 +444,7 @@ static class Store
                             GC.Collect();
                             if (Past("checked", CHECK_HOURS)) DailyCheck();
                             if (!Late()) return "again";
+                            Save.Daily();
                         }
                         else got.Tell(false);
                         /* a write inside a row, not a whole one: read the window again */
@@ -590,6 +723,68 @@ static class Store
             catch (Exception ex) { Log("could not keep the sign-in: " + ex.GetType().Name); }
         }
         public static void Drop() { try { File.Delete(F); } catch { } }
+    }
+}
+
+/* ══ every row held, as the backup file any app's DATA, Restore reads ══ */
+static class Save
+{
+    const int KEEP = 14, FROM_HOUR = 4;
+    const long FLOOR = 2L * 1024 * 1024 * 1024;   /* Backup.cs, FLOOR */
+
+    static int Write(Db db, string file)
+    {
+        string part = file + ".part";
+        int n = 0;
+        using (var w = new StreamWriter(part, false, new UTF8Encoding(false)))
+        {
+            w.Write("{\"kind\":\"motherbase-backup\",\"app\":\"*\",\"from\":\"Store.exe\",\"at\":" +
+                Json.Quote(DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture)) + ",\"rows\":[");
+            db.Each("select row from rows order by id", row => { if (n++ > 0) w.Write(",\n"); w.Write(row); });
+            w.Write("]}");
+        }
+        if (File.Exists(file)) File.Delete(file);
+        File.Move(part, file);
+        return n;
+    }
+
+    public static int Export(string file)
+    {
+        try
+        {
+            var db = new Db(Path.Combine(Store.Dir, "rows.db"), false);
+            try
+            {
+                if (db.Meta("full") != "1") { Console.WriteLine("the first copy is not finished"); return 1; }
+                db.Run("begin");   /* one moment in time, whatever is written meanwhile */
+                Console.WriteLine(Write(db, file) + " rows, state " + db.Meta("state"));
+                return 0;
+            }
+            finally { db.Close(); }
+        }
+        catch (Exception ex) { Console.WriteLine(ex.Message); Store.Log("export failed: " + ex.Message); return 1; }
+    }
+
+    /* Asked on every listen, which is about hourly, right after the rows were brought up to date. */
+    public static void Daily()
+    {
+        try
+        {
+            DateTime now = DateTime.Now;
+            string dir = Store.Backups, file = Path.Combine(dir, "motherbase-all-" + now.ToString("yyyy-MM-dd") + ".json");
+            if (now.Hour < FROM_HOUR || File.Exists(file)) return;
+            Directory.CreateDirectory(dir);
+            if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(dir))).AvailableFreeSpace < FLOOR) { Store.Log("no backup: under 2 GB free on the disk"); return; }
+            /* its own reader, so rows keep arriving while it writes */
+            var db = new Db(Path.Combine(Store.Dir, "rows.db"), false);
+            int n;
+            try { db.Run("begin"); n = Write(db, file); } finally { db.Close(); }
+            Store.Log("backup: " + n + " rows, " + (new FileInfo(file).Length >> 20) + " MB");
+            var all = new List<string>(Directory.GetFiles(dir, "motherbase-all-????-??-??.json"));
+            all.Sort(StringComparer.Ordinal);
+            for (int i = 0; i < all.Count - KEEP; i++) File.Delete(all[i]);
+        }
+        catch (Exception ex) { Store.Log("no backup: " + ex.Message); }
     }
 }
 
@@ -1031,6 +1226,13 @@ class Db
         int rc = Step(st);
         sqlite3_reset(st);
         if (rc != DONE && rc != ROW) Fail(rc);
+    }
+    /* the first column of every row, one at a time */
+    public void Each(string sql, Action<string> take)
+    {
+        IntPtr st = Bind(sql);
+        try { while (Step(st) == ROW) take(Col(st, 0)); }
+        finally { sqlite3_reset(st); }
     }
     /* the first column of the first row, "" for none */
     public string One(string sql, params object[] v)
