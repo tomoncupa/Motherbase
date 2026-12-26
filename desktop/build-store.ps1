@@ -11,14 +11,8 @@ $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $lib = Join-Path $dir 'lib\store'
 $out = Join-Path $dir 'Store.exe'
 
-# a running copy is asked to close; Windows lets a running exe be renamed but not replaced
-if (Test-Path $out) {
-  Start-Process $out '--quit' -Wait
-  Start-Sleep -Seconds 1
-  if (Test-Path "$out.old") { Remove-Item "$out.old" -Force -ErrorAction SilentlyContinue }
-  try { Remove-Item $out -Force -ErrorAction Stop } catch { Rename-Item $out 'Store.exe.old' }
-}
-
+# The Store that is running runs from its own copy (Store.cs, MoveIn), so this
+# file is free. It sees the new build within half a minute and takes it.
 # Everything in lib\store goes inside the exe, so it is one file
 $res = Get-ChildItem $lib -Filter *.dll | ForEach-Object { "-resource:$($_.FullName),$($_.Name)" }
 & $csc -nologo -target:winexe -platform:x64 -out:"$out" -win32icon:"$dir\menu.ico" `

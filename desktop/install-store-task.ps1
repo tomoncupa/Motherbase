@@ -15,7 +15,7 @@ $name = 'Motherbase Store'
 $exe  = Join-Path $PSScriptRoot 'Store.exe'
 
 if ($Remove) {
-    Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+    if (Test-Path $exe) { Start-Process $exe '--quit' -Wait }
     Unregister-ScheduledTask -TaskName $name -Confirm:$false
     Write-Host "Removed the task. Store.exe no longer starts with Windows."
     return
@@ -28,12 +28,15 @@ $action = New-ScheduledTaskAction -Execute $exe -WorkingDirectory $PSScriptRoot
 $principal = New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited
 $logon = New-ScheduledTaskTrigger -AtLogOn -User $me
 
-# It runs all day, so no time limit, and it comes back if it ever fails.
+# Store.exe starts its own copy (Store.cs, MoveIn) and ends, so what Windows
+# starts is only a check. Once an hour it is asked again: nothing happens if
+# the program is running and current, and it comes back if it ever stopped.
+$hourly = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Hours 1)
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
     -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 5)
 
-Register-ScheduledTask -TaskName $name -Action $action -Trigger $logon -Principal $principal `
+Register-ScheduledTask -TaskName $name -Action $action -Trigger @($logon, $hourly) -Principal $principal `
     -Settings $settings -Description 'Keeps this PC''s own copy of every Motherbase row' -Force | Out-Null
 Start-ScheduledTask -TaskName $name
 

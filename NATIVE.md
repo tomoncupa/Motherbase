@@ -115,6 +115,15 @@ a new row in 65 ms; a row changed on two devices in 0.6 s, the interpreter
 loaded for it and let go after two minutes. The file is 15.4 MB. From a cold
 start a program has the store open and today's notes read within 0.1 s.
 
+**Every row in one file, with no browser:** `Store.exe --export <file>` writes
+the nightly backup's format from `rows.db`, any time, and exits 0; 1 means the
+first copy is not finished. It is what a program that starts Backup.exe only
+to get a fresh copy should call instead. Rows over 64 KB are not in it.
+
+**A new build puts itself in place.** The running program is a copy in `bin\`
+beside `rows.db`; when `desktop/Store.exe` changes, after a pull say, it is
+started within half a minute and takes over. Nobody installs an update.
+
 **A change made in a native program** goes to the one writer, which stamps it
 as `Rec.set` or `Rec.patch` would and sends it. Merge into the payload, never
 rebuild it (`CLAUDE.md`, Many writers is fine).
