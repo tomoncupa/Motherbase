@@ -154,7 +154,14 @@ static class Store
             t.Start();
             using (from == null ? null : WatchFor(from))
                 stop.WaitOne();
-            lock (Db.Gate) { if (db != null) db.Close(); }
+            lock (Db.Gate)
+            {
+                if (db != null)
+                {
+                    try { State("closed", ""); } catch (Exception ex) { Log("closing: " + ex.Message); }
+                    db.Close();
+                }
+            }
             Log("closed");
             one.ReleaseMutex();
         }
@@ -279,6 +286,7 @@ static class Store
         try { db = new Db(Path.Combine(Dir, "rows.db"), true); }
         catch (Exception ex) { Log("the store would not open: " + ex.Message); Environment.Exit(1); }
         merge = new Merge();
+        State("offline", "starting");   /* and so "at" is always this run's, even after a kill */
         Log("started, " + db.One("select count(*) from rows") + " rows held");
         int bad = 0;
         while (true)

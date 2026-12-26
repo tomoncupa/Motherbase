@@ -102,7 +102,10 @@ create table meta (k text primary key, v text) without rowid;
 
 **What a reader does.** Open `rows.db` read-only. `meta` `full` is `1` once the
 first copy is complete; before that, rows are missing. `meta` `state` is
-`live`, `offline` or `signed out`, with `why` and `at`. To hear a change,
+`live`, `offline`, `signed out` or `closed`, with `why` and `at`, when that
+began. If the program was killed, not closed, it still says what it said last
+until Windows' hourly check starts it again; a reader that must know looks
+for a running process named `Store`. To hear a change,
 watch the file `changed.json` in the same folder (a FileSystemWatcher, no
 timer): `{n, types}`, `n` only goes up, `types` is what changed, null for
 everything. `heard` is Store.exe's own; leave it. A missing date is `''` in
