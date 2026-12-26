@@ -10,10 +10,12 @@
    SQLite that is part of Windows. After each write it rewrites changed.json
    beside it, which is what a reader watches.
 
-   READ-ONLY toward the cloud. It never sends, changes or deletes a row up
-   there; nothing in this file writes to the database at all.
+   It is also the one writer. A native program drops a small file in writes\
+   (NATIVE.md, Changing a row); the change is made here by records.js, kept,
+   and sent up as shared/cloud.js would: never before the cloud has answered,
+   never over a copy the same age or newer. Nothing else is ever sent.
 
-   Two copies of one row are settled by shared/records.js itself, run in Jint,
+   Two copies of one row are settled, and a change is made, by shared/records.js itself, run in Jint,
    a JavaScript interpreter. It is loaded only when a row that is already here
    arrives changed, and let go two minutes later.
 
@@ -286,6 +288,7 @@ static class Store
         try { db = new Db(Path.Combine(Dir, "rows.db"), true); }
         catch (Exception ex) { Log("the store would not open: " + ex.Message); Environment.Exit(1); }
         merge = new Merge();
+        Writes.Start();   /* before the cloud is heard, so a change that waited keeps its own time */
         State("offline", "starting");   /* and so "at" is always this run's, even after a kill */
         Log("started, " + db.One("select count(*) from rows") + " rows held");
         int bad = 0;
@@ -447,8 +450,10 @@ static class Store
                             first = false; heard = true;
                             lock (Db.Gate) { db.Meta("full", "1"); if (from == "") db.Meta("whole", Now()); }
                             if (from == "") { db.Tidy(); Log((full ? "weekly read of everything, changed here: " : "first copy: ") + got.Took + " rows"); }
+                            live = true;
                             State("live", "");
                             got.Tell(true);
+                            Writes.Ring();
                             GC.Collect();
                             if (Past("checked", CHECK_HOURS)) DailyCheck();
                             if (!Late()) return "again";
@@ -465,8 +470,10 @@ static class Store
                 }
             }
         }
-        finally { try { q.Abort(); } catch { } }
+        finally { live = false; try { q.Abort(); } catch { } }
     }
+    /* the cloud has answered and is being heard: only then does anything go up */
+    static volatile bool live;
 
     /* One event's {"path": ..., "data": ...}, read as it comes so that the
        first copy, tens of megabytes on one line, is never held whole. */
@@ -523,6 +530,7 @@ static class Store
         }
         public void Tell(bool always)
         {
+            if (db.Owed) { db.Owed = false; Writes.Ring(); }
             if (Took == 0 && !always) return;
             Changed(quiet ? null : types);
         }
@@ -650,10 +658,11 @@ static class Store
        changed.json: a number that only goes up, and the types that changed
        (null: take everything as changed). Written whole, then moved into
        place, so a reader never sees half of it. */
+    static readonly object seqGate = new object();
     static long seq = DateTime.UtcNow.Ticks / 10000;
     static void Changed(HashSet<string> types)
     {
-        try
+        lock (seqGate) try
         {
             var b = new StringBuilder("{\"n\":").Append(++seq).Append(",\"types\":");
             if (types == null) b.Append("null");
@@ -668,6 +677,243 @@ static class Store
             if (File.Exists(f)) File.Replace(tmp, f, null); else File.Move(tmp, f);
         }
         catch { }
+    }
+
+    /* ══ changes made by native programs ══
+       One thread, asleep until a file lands in writes\, the cloud answers, or
+       a send that failed is due again. `outbox` is every row changed here
+       that the cloud has not yet been HEARD to hold, so a change survives a
+       restart, a dead line, and another device writing over it. */
+    static class Writes
+    {
+        static readonly AutoResetEvent bell = new AutoResetEvent(false);
+        static FileSystemWatcher eye;
+        static string In { get { return Path.Combine(Dir, "writes"); } }
+        const int MOST = 400, BIG = 64 * 1024, HEAVY = 4 * 1024 * 1024;   /* shared/cloud.js, CHUNK and BIG */
+        const long DAY = 86400000L;
+        /* a client, their lifts and their training are never lost: Tom, 2026-12-21 */
+        static readonly HashSet<string> KEEP = new HashSet<string> { "cperson", "cex", "cset", "ckeep" };
+
+        public static void Ring() { bell.Set(); }
+
+        public static void Start()
+        {
+            Directory.CreateDirectory(In);
+            eye = new FileSystemWatcher(In, "*.json");
+            eye.Created += (s, e) => Ring();
+            eye.Renamed += (s, e) => Ring();
+            eye.Error += (s, e) => Ring();
+            eye.EnableRaisingEvents = true;
+            Drain();
+            var t = new Thread(() =>
+            {
+                while (true)
+                {
+                    bool again = false;
+                    try { again = Drain(); }
+                    catch (Exception ex) { Log("changes could not be kept: " + ex.GetType().Name + ": " + ex.Message); again = true; }
+                    try { if (live) Send(); }
+                    catch (WebException ex) { Log("changes not sent yet: " + Said(ex)); again = true; }
+                    catch (Exception ex) { Log("changes not sent yet: " + ex.GetType().Name + ": " + ex.Message); again = true; }
+                    merge.DropLater();
+                    bell.WaitOne(again ? 30000 : Timeout.Infinite);
+                }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        /* Every file waiting, oldest name first. True when one could not be read yet. */
+        static bool Drain()
+        {
+            /* Before the first copy is whole, a row that seems new may be one
+               not here yet, and the change would replace it. The files wait. */
+            if (db.Meta("full") != "1") return false;
+            string[] files = Directory.GetFiles(In, "*.json");
+            System.Array.Sort(files, StringComparer.Ordinal);
+            var types = new HashSet<string>();
+            bool again = false;
+            foreach (string f in files)
+            {
+                string text;
+                try { text = File.ReadAllText(f, Encoding.UTF8); }
+                catch (IOException) { again = true; continue; }
+                catch (UnauthorizedAccessException) { again = true; continue; }
+                string no = null;
+                lock (Db.Gate)
+                {
+                    db.Run("begin immediate");
+                    try { Make(text, types); db.Run("commit"); }
+                    catch (FormatException ex) { db.Run("rollback"); db.LoadOutbox(); no = ex.Message; }
+                    catch (Jint.Runtime.JavaScriptException ex) { db.Run("rollback"); db.LoadOutbox(); no = ex.Message; }
+                    catch { try { db.Run("rollback"); db.LoadOutbox(); } catch { } throw; }
+                }
+                if (no == null) { File.Delete(f); continue; }
+                /* all of a file or none of it, and one refused is kept to be looked at */
+                Log("a change was refused: " + no);
+                string dir = Path.Combine(In, "refused"), to = Path.Combine(dir, Path.GetFileName(f));
+                Directory.CreateDirectory(dir);
+                if (File.Exists(to)) File.Delete(to);
+                File.Move(f, to);
+            }
+            if (types.Count > 0) Changed(types);
+            return again;
+        }
+
+        static void Make(string text, HashSet<string> types)
+        {
+            Dictionary<string, string> top;
+            try { top = Json.Members(text); }
+            catch (IOException) { throw new FormatException("the file stops halfway"); }
+            string by = Json.Str(top, "by"), ops;
+            if (Json.Str(top, "kind") != "motherbase-write" || string.IsNullOrEmpty(by) || !top.TryGetValue("ops", out ops)) throw new FormatException("not a motherbase-write file with a by and ops");
+            long now = Ms(DateTime.UtcNow), at = now;
+            DateTime t;
+            if (DateTime.TryParse(Json.Str(top, "t"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out t)) at = Math.Min(now, Ms(t));
+            var j = new Json(new StringReader(ops));
+            j.Array(() =>
+            {
+                string op = j.Raw();
+                var m = Json.Members(op);
+                string act = Json.Str(m, "do"), type = Json.Str(m, "type") ?? "", date = Json.Str(m, "date") ?? "", key = Json.Str(m, "key"), v;
+                if (type == "" || type.IndexOf('|') >= 0) throw new FormatException("a change with no type");
+                if (key == null) throw new FormatException(type + ": no key");
+                DateTime d;
+                if (date != "" && !DateTime.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d)) throw new FormatException(type + ": a date is YYYY-MM-DD");
+                string need = act == "set" ? "payload" : act == "patch" ? "changes" : null;
+                if (need == null && act != "del") throw new FormatException(type + ": do is set, patch or del");
+                if (need != null && (!m.TryGetValue(need, out v) || v[0] != '{')) throw new FormatException(type + ": no " + need);
+                if (KEEP.Contains(type) && (act != "patch" || m.ContainsKey("drop"))) throw new FormatException(type + " is only ever patched here, never replaced, trimmed or deleted");
+                string id = ("local|" + type + "|" + date + "|" + key.Replace('|', '-'));
+                string held = db.One("select row from rows where id = ?", id);
+                string made = merge.Make(held, op, by, at, false);
+                if (made == "" || made == held) return;
+                Row r = Row.Read(made);
+                if (r == null || r.Id != id) throw new FormatException(type + ": records.js made another row");
+                if (made.Length > BIG) throw new FormatException(type + ": over 64 KB, which live sync never carries");
+                if (string.CompareOrdinal(r.At, Iso(DateTime.UtcNow.AddDays(1))) > 0) throw new FormatException(type + ": the row held is stamped in the future");
+                /* A patch of a row not here: if the cloud turns out to have it,
+                   the patch is made again on that one, or its other fields go. */
+                string redo = db.One("select redo from outbox where id = ?", id);
+                if (redo != "" || (held == "" && act == "patch"))
+                    redo += (redo == "" ? "" : "\n") + "{\"at\":" + at + ",\"by\":" + Json.Quote(by) + ",\"op\":" + op.Replace("\r", "").Replace("\n", "") + "}";
+                db.Keep(r, null);
+                db.Owe(id, redo);
+                types.Add(type);
+            });
+        }
+
+        static string Row1(string id) { return dbUrl + "/u/" + uid + "/rows/" + Uri.EscapeDataString(Escape(id)) + ".json?auth=" + idToken; }
+
+        static void Send()
+        {
+            while (live)
+            {
+                List<string> ids = db.Owing(MOST);
+                if (ids.Count == 0) return;
+                var came = new Batch(false);
+                var there = new Dictionary<string, string>();   /* id -> the time of the cloud's copy */
+                foreach (string id in ids)
+                {
+                    string raw = Text(Ask(Row1(id), 30000)).Trim();
+                    Row c = raw.StartsWith("{") ? Row.Read(raw) : null;
+                    there[id] = c == null ? "" : c.At;
+                    lock (Db.Gate)
+                    {
+                        string redo = db.One("select redo from outbox where id = ?", id);
+                        if (redo != "")
+                        {
+                            if (c != null && !c.Deleted)
+                            {
+                                string row = c.Raw;
+                                foreach (string one in redo.Split('\n'))
+                                {
+                                    var m = Json.Members(one);
+                                    string next = merge.Make(row, m["op"], Json.Str(m, "by"), long.Parse(m["at"]), true);
+                                    if (next != "") row = next;
+                                }
+                                Row r = Row.Read(row);
+                                if (r.Raw.Length <= BIG) db.Keep(r, c.Heard.ToString(CultureInfo.InvariantCulture));
+                                Changed(new HashSet<string> { r.Type });
+                            }
+                            db.Owe(id, "");
+                        }
+                    }
+                    if (c != null) came.Add(raw);
+                }
+                came.Flush();
+                came.Tell(false);
+
+                /* what is still newer here goes up, in one write */
+                var go = new Dictionary<string, Row>();
+                int size = 0;
+                foreach (string id in ids)
+                {
+                    Row r;
+                    lock (Db.Gate) r = Row.Read(db.One("select row from rows where id = ?", id));
+                    if (string.CompareOrdinal(r.At, there[id]) <= 0) { db.Paid(id); continue; }
+                    if (size > 0 && size + r.Raw.Length > HEAVY) break;
+                    size += r.Raw.Length;
+                    go[id] = r;
+                }
+                if (go.Count == 0) continue;
+                if (!Up(go))
+                {
+                    /* the database will not store one of them: find it, and let the rest through */
+                    foreach (var kv in go)
+                        if (!Up(new Dictionary<string, Row> { { kv.Key, kv.Value } }))
+                        {
+                            Log("the database would not store a " + kv.Value.Type + " row, so it stays on this PC");
+                            db.Sent(kv.Key, kv.Value.At, 2);
+                        }
+                }
+                Log("sent " + go.Count + (go.Count == 1 ? " change" : " changes"));
+            }
+        }
+
+        /* False when the database refused the contents (400). */
+        static bool Up(Dictionary<string, Row> go)
+        {
+            var b = new StringBuilder("{");
+            var late = new StringBuilder();
+            string cut = Iso(DateTime.UtcNow.AddDays(-1));
+            foreach (var kv in go)
+            {
+                if (b.Length > 1) b.Append(',');
+                b.Append(Json.Quote("rows/" + Escape(kv.Key))).Append(':').Append(kv.Value.Raw);
+                if (string.CompareOrdinal(kv.Value.At, cut) < 0) late.Append(late.Length > 0 ? "," : "").Append(Json.Quote(Escape(kv.Key))).Append(':').Append(Json.Quote(kv.Value.At));
+            }
+            /* shared/cloud.js, lateNote */
+            if (late.Length > 0) b.Append(",\"late/").Append(Ms(DateTime.UtcNow)).Append('-').Append(Guid.NewGuid().ToString("N").Substring(0, 6)).Append("\":{").Append(late).Append('}');
+            HttpWebRequest q = Ask(dbUrl + "/u/" + uid + ".json?print=silent&auth=" + idToken, 60000);
+            q.Method = "PATCH";
+            q.ContentType = "application/json; charset=utf-8";
+            byte[] body = new UTF8Encoding(false).GetBytes(b.Append('}').ToString());
+            /* before it goes: the line can hear a row back before the answer to the write is in */
+            foreach (var kv in go) db.Sent(kv.Key, kv.Value.At, 1);
+            try
+            {
+                using (Stream w = q.GetRequestStream()) w.Write(body, 0, body.Length);
+                Text(q);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                foreach (var kv in go) db.Sent(kv.Key, kv.Value.At, 0);
+                var we = ex as WebException;
+                if (we != null && Status(we) == 400) return false;
+                throw;
+            }
+        }
+    }
+    /* shared/cloud.js `enc` */
+    static string Escape(string id)
+    {
+        var b = new StringBuilder(id.Length);
+        foreach (char c in id)
+            if (c < 32 || c == 127 || ".$#[]/~".IndexOf(c) >= 0) b.Append('~').Append(((int)c).ToString("x2"));
+            else b.Append(c);
+        return b.ToString();
     }
 
     /* ── small things ── */
@@ -844,6 +1090,17 @@ class Merge
             return run.Settle(id, held, came);
         }
     }
+    /* One change, by Rec.set, Rec.patch or Rec.del, stamped `at`. `held` is ""
+       for a row not here. `alone` when the interpreter may already hold a
+       copy this must not be joined with. */
+    public string Make(string held, string op, string by, long at, bool alone)
+    {
+        lock (this)
+        {
+            if (run == null || alone || run.Used > 2000) run = new Runner();
+            return run.Make(held, op, by, at);
+        }
+    }
     public void Drop() { lock (this) { if (run != null) { run = null; GC.Collect(); } } }
     /* two quiet minutes and the interpreter goes; one shot, not a tick */
     public void DropLater()
@@ -868,7 +1125,13 @@ class Merge
             "function setTimeout(f){_t.push(f);return _t.length}function clearTimeout(){}function setInterval(){return 0}function clearInterval(){}" +
             "function addEventListener(){}var performance={now:function(){return Date.now()}};var location={protocol:'app:',pathname:'/',search:''};" +
             "function _run(){for(var i=0;i<5&&_t.length;i++)_t.splice(0).forEach(function(f){f()})}" +
-            "function _settle(id,a,b){Rec.merge([JSON.parse(a)]);Rec.merge([JSON.parse(b)]);_t=[];return JSON.stringify(Rec._rows[id])}";
+            "function _settle(id,a,b){Rec.merge([JSON.parse(a)]);Rec.merge([JSON.parse(b)]);_t=[];return JSON.stringify(Rec._rows[id])}" +
+            /* a change made while this program was closed is stamped when it was made */
+            "var _at=0,_D=Date;Date=class extends _D{constructor(){if(arguments.length)super(...arguments);else super(_at||_D.now())}static now(){return _at||_D.now()}};" +
+            "function _make(held,op,by,at){if(held)Rec.merge([JSON.parse(held)]);Rec.declare(by,[]);var o=JSON.parse(op),d=o.date||null,k=String(o.key);_at=at;" +
+            "try{if(o.do=='del')Rec.del(o.type,d,k);else if(o.do=='set')Rec.set(o.type,d,k,o.payload);" +
+            "else{var c=o.changes;(o.drop||[]).forEach(function(f){c[f]=undefined});Rec.patch(o.type,d,k,c)}}finally{_at=0;_t=[]}" +
+            "return JSON.stringify(Rec._rows[Rec.idOf(o.type,d,k)])||''}";
         public Runner()
         {
             e = new Engine(o => o.LocalTimeZone(TimeZoneInfo.Local));
@@ -876,6 +1139,11 @@ class Merge
             foreach (string f in new[] { "day.js", "records.js" }) e.Execute(File.ReadAllText(Path.Combine(Store.Shared, f), Encoding.UTF8));
             /* sets are read late (records.js, KEPT OUT): ask, or merging one only queues it */
             e.Execute("_run();Rec.need();_run()");
+        }
+        public string Make(string held, string op, string by, long at)
+        {
+            Used++;
+            return e.Invoke("_make", held, op, by, (double)at).ToString();
         }
         public string Settle(string id, string held, string came)
         {
@@ -1193,7 +1461,38 @@ class Db
         Run("create index if not exists rows_day on rows (type, date)");
         Run("create index if not exists rows_new on rows (updated_at)");
         Run("create table if not exists meta (k text primary key, v text) without rowid");
+        /* at: the time of the copy sent. state: 0 to send, 1 sent and not yet heard back, 2 refused */
+        Run("create table if not exists outbox (id text primary key, at text, state int, redo text) without rowid");
+        Run("update outbox set state = 0 where state = 1");
         Run("pragma user_version=1");
+        LoadOutbox();
+    }
+
+    /* ── the outbox ── its ids are also held here, so the thousands of rows
+       heard on every listen cost no look-up */
+    readonly HashSet<string> owed = new HashSet<string>(StringComparer.Ordinal);
+    public bool Owed;   /* a row heard needs sending again */
+    public void LoadOutbox() { lock (Gate) { owed.Clear(); Each("select id from outbox", id => owed.Add(id)); } }
+    public void Owe(string id, string redo) { lock (Gate) { Do("insert or replace into outbox (id, at, state, redo) values (?, '', 0, ?)", id, redo); owed.Add(id); } }
+    public void Paid(string id) { lock (Gate) { Do("delete from outbox where id = ?", id); owed.Remove(id); } }
+    /* only the copy that was sent: a change made since still has to go */
+    public void Sent(string id, string at, long state) { lock (Gate) Do("update outbox set state = ?, at = ? where id = ? and (select updated_at from rows where rows.id = outbox.id) = ?", state, at, id, at); }
+    public List<string> Owing(int most)
+    {
+        var a = new List<string>();
+        lock (Gate) Each("select id from outbox where state = 0 limit " + most, id => a.Add(id));
+        return a;
+    }
+    /* A row made here. `heard` null keeps what is known of the cloud's copy. */
+    public void Keep(Row r, string heard)
+    {
+        if (heard == null) heard = One("select heard from rows where id = ?", r.Id);
+        Put(r, heard == "" ? 0L : long.Parse(heard, CultureInfo.InvariantCulture));
+    }
+    void Put(Row r, long heard)
+    {
+        Do("insert or replace into rows (id, type, date, key, updated_at, deleted, heard, row) values (?, ?, ?, ?, ?, ?, ?, ?)",
+            r.Id, r.Type, r.Date, r.Key, r.At, r.Deleted ? 1L : 0L, heard, r.Raw);
     }
 
     /* Takes one row from the cloud. True when what is held changed. */
@@ -1211,14 +1510,20 @@ class Db
             string won = merge.Settle(r.Id, held, r.Raw);
             keep = Row.Read(won);
             if (keep == null) throw new FormatException("records.js gave back no row for " + r.Type);
+            if (owed.Contains(r.Id))
+            {
+                /* the cloud holds it, or something newer still. Otherwise another
+                   device wrote over it, or both edits were joined: it goes again */
+                if (string.CompareOrdinal(keep.At, r.At) <= 0) Paid(r.Id);
+                else if (One("select state from outbox where id = ?", r.Id) != "0") { Do("update outbox set state = 0 where id = ?", r.Id); Owed = true; }
+            }
             if (Json.Canon(won, false) == Json.Canon(held, false))
             {
                 Do("update rows set heard = ? where id = ?", r.Heard, r.Id);
                 return false;
             }
         }
-        Do("insert or replace into rows (id, type, date, key, updated_at, deleted, heard, row) values (?, ?, ?, ?, ?, ?, ?, ?)",
-            keep.Id, keep.Type, keep.Date, keep.Key, keep.At, keep.Deleted ? 1L : 0L, r.Heard, keep.Raw);
+        Put(keep, r.Heard);
         return true;
     }
 
