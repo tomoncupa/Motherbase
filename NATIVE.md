@@ -127,12 +127,37 @@ to get a fresh copy should call instead. Rows over 64 KB are not in it.
 beside `rows.db`; when `desktop/Store.exe` changes, after a pull say, it is
 started within half a minute and takes over. Nobody installs an update.
 
-**A change made in a native program** goes to the one writer, which stamps it
-as `Rec.set` or `Rec.patch` would and sends it. Merge into the payload, never
-rebuild it (`CLAUDE.md`, Many writers is fine).
+### Changing a row
+
+**[TESTED]** on the emulator, 24 checks. Write one file into
+`%LOCALAPPDATA%\Motherbase\writes\`, under any other ending first, then rename
+it to `<milliseconds>-<anything>.json`, so it is never read half written:
+
+```
+{ "kind": "motherbase-write", "by": "status", "t": "<UTC, when he did it>",
+  "ops": [ { "do": "patch", "type": "note", "date": "2026-12-26", "key": "...",
+             "changes": { "done": 1, "base.ca": 120 }, "drop": ["pri"] },
+           { "do": "set",   "type": "...", "date": null, "key": "...", "payload": {} },
+           { "do": "del",   "type": "...", "date": null, "key": "..." } ] }
+```
+
+- They are `Rec.patch`, `Rec.set` and `Rec.del`, run by `records.js`. **Patch,
+  unless the whole row is yours** (`CLAUDE.md`, Many writers is fine). `by` is
+  the app's id, `drop` the fields to take out.
+- The row is in `rows.db`, and `changed.json` has moved, within about 0.1 s,
+  1 s when the interpreter has to load first. Draw his tap at once and let the
+  row confirm it. The file going away is the receipt.
+- All of a file goes in or none of it. One refused goes to `writes\refused\`
+  with the reason in `store.log`: no key, a date that is not `YYYY-MM-DD`, a
+  row over 64KB, or the COACH rule below.
+- Store.exe closed, or no internet: nothing is lost. The file waits, keeps the
+  time in `t`, and goes in when Store.exe is next up. A row the cloud has not
+  been heard to hold stays in the table `outbox` and is sent again.
+- Never write `rows.db` yourself.
 
 **COACH.** `cperson`, `cex`, `cset` and `ckeep` rows are never deleted,
 blanked or trimmed by a native program, whatever it thinks it found missing.
+Store.exe refuses anything on them but a `patch` with no `drop`.
 
 ## Running the suite's own rules
 
