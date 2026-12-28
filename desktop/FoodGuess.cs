@@ -37,8 +37,9 @@ static class FoodGuess
         if (id == "" || prompt.Trim() == "") return;
         /* photos come as {name, data} with the JPEG in base64 */
         var images = new List<KeyValuePair<string, byte[]>>();
-        if (m.ContainsKey("images") && m["images"] is ArrayList)
-            foreach (object o in (ArrayList)m["images"])
+        /* an array comes out of DeserializeObject as object[], so ask only for a list */
+        if (m.ContainsKey("images") && m["images"] is IList)
+            foreach (object o in (IList)m["images"])
             {
                 var im = o as Dictionary<string, object>;
                 if (im == null) continue;

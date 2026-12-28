@@ -208,10 +208,27 @@ built by `desktop/build-native.ps1`.
 - `--dir <folder>` runs a window on a folder of made-up rows. Test there. Such
   a copy never takes the screen, Ctrl+B or the overlay's place, so it is safe on
   Tom's PC; `--whole` lets it, for a screen nobody is using.
-- `STATUS strip.exe --desk` also does STATUS.exe's desk half: the status check
-  and look-back (`Check.cs`), Ctrl+B, the overlay and desk time (`Desk.cs`),
-  every rule from `shared/check.js` and `shared/grade.js`. It stands aside while
-  a STATUS.exe is open, so the time is never counted twice.
+- `STATUS strip.exe` is all of STATUS that is there all day: the strip
+  (`Widget.cs`), the check and look-back (`Check.cs`), Ctrl+B, the overlay and
+  desk time (`Desk.cs`), and, each on a thread that sleeps until it has work,
+  Todoist, the meal guesses and the quests his data ticks (`Chores.cs`, which
+  runs `shared/todoist.js`, `food.js` and `tasks.js` as they are). It stands
+  aside while a STATUS.exe that does the same is open. `--plain` is the strip
+  alone.
+- STATUS.exe hands over when `STATUS strip.exe` sits beside it: it starts the
+  strip and ends, or, with the strip up, is only the whole app
+  (`StatusApp.cs`, `lite`; the page has `native=1`). `use-web-widget.txt`
+  beside it puts the old way back. A client's copy has no strip, so nothing
+  changes there.
+- A window runs from `%LOCALAPPDATA%\Motherbase\bin`, never the folder, and
+  takes a new build from the folder by itself 20 s after it lands, never while
+  he is typing (`Home` in `Native.cs`). Give each window one `Home.In` name.
+- Todoist's and the guesses' engines are made for one run and dropped. A
+  promise in Jint is only settled when a script ends: `Run("0")` after calling
+  an async function. A rule that counts a whole day (`Journal.publishNotes`,
+  `Journal.tick`) must have that whole day fed first, or it writes a wrong count.
+- `--chores <address>` stands in for Todoist in a test. Without it a `--dir`
+  copy never runs them, because the copied rows hold the real key.
 - A native window can be built, run, clicked and photographed in a Linux
   container: Ubuntu's `wine64`, Wine Mono 9.4 (its WPF is Microsoft's), and a
   SQLite `.dll` named `winsqlite3.dll` in system32. Start `wine64` with

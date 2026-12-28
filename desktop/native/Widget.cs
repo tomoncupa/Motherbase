@@ -3,9 +3,11 @@
    web page. What it says and does is shared/strip.js, which STATUS asks too;
    this file only draws it. Rows and writes go through Store.exe (NATIVE.md).
 
-   While it is being proved it runs BESIDE STATUS.exe. With `--desk` it also
-   does what STATUS.exe does from the desk: the status check, Ctrl+B, the
-   overlay and the desk time (Desk.cs, Check.cs).
+   It also does what STATUS.exe did from the desk: the status check, Ctrl+B,
+   the overlay and the desk time (Desk.cs, Check.cs), and Todoist, the meal
+   guesses and the quests that tick themselves (Chores.cs). STATUS.exe starts
+   it, and is then only the whole app (StatusApp.cs, `lite`). `--plain` is the
+   strip alone.
 
    Nothing here runs while nothing happens: the clock ticks only while a line
    is being timed, and no graphics card is asked for anything.             */
@@ -36,20 +38,52 @@ static class Program
     static void Main(string[] args)
     {
         Native.Start(args);
-        /* one strip a person; a test copy counts apart */
-        bool mine;
-        using (new Mutex(true, "Motherbase.StatusWidget" + (Array.IndexOf(args, "--dir") > -1 ? "." + Native.Dir.GetHashCode() : ""), out mine))
-        {
-            if (!mine) return;
-            Go(Array.IndexOf(args, "--desk") > -1);
-        }
+        /* one strip a person; a test copy counts apart, and stays where it is */
+        bool test = Array.IndexOf(args, "--dir") > -1;
+        using (Home home = Home.In("Motherbase.StatusWidget" + (test ? "." + Native.Dir.GetHashCode() : ""), args, test && Array.IndexOf(args, "--move") < 0))
+            if (home != null) Go(Array.IndexOf(args, "--plain") < 0, home, args);
     }
-    static void Go(bool desk)
+    static void Go(bool desk, Home home, string[] args)
     {
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         var app = new Application();
         app.DispatcherUnhandledException += (o, e) => { Native.Log(e.Exception.ToString()); e.Handled = true; };
-        app.Run(new Strip(desk));
+        var s = new Strip(desk);
+        home.Watch(args, () => (bool)s.Dispatcher.Invoke(new Func<bool>(() => s.Busy)), () => s.Dispatcher.BeginInvoke(new Action(s.Close)));
+        app.Run(s);
+    }
+}
+
+/* ── status-app.txt ── what STATUS's Settings, DESKTOP, THE PROGRAM chooses:
+   the shortcut and always on top. STATUS.exe writes it, and so does the
+   strip's own right click; every other line in it is left as it is. */
+static class Prefs
+{
+    static string At { get { return Path.Combine(Native.Here, "status-app.txt"); } }
+    static string[] Lines() { try { return File.Exists(At) ? File.ReadAllLines(At) : new string[0]; } catch (IOException) { return new string[0]; } }
+    public static string Get(string k, string or)
+    {
+        foreach (string l in Lines()) if (l.StartsWith(k + "=", StringComparison.OrdinalIgnoreCase)) return l.Substring(k.Length + 1).Trim();
+        return or;
+    }
+    public static void Set(string k, string v)
+    {
+        if (Native.Trial) return;
+        var all = new List<string>(Lines());
+        int i = all.FindIndex(l => l.StartsWith(k + "=", StringComparison.OrdinalIgnoreCase));
+        if (i < 0) all.Add(k + "=" + v); else all[i] = k + "=" + v;
+        try { File.WriteAllLines(At, all.ToArray()); } catch (IOException x) { Native.Log(x.Message); }
+    }
+    public static IDisposable Watch(Action changed)
+    {
+        try
+        {
+            var w = new FileSystemWatcher(Native.Here, "status-app.txt");
+            w.Changed += (s, e) => changed(); w.Created += (s, e) => changed(); w.Deleted += (s, e) => changed();
+            w.EnableRaisingEvents = true;
+            return w;
+        }
+        catch (ArgumentException) { return null; }
     }
 }
 
@@ -82,6 +116,7 @@ class Strip : Window
     string typed = "", does = "";
     long clockFrom;
     ObjectInstance flow;
+    readonly IDisposable prefs;
 
     public Strip(bool d)
     {
@@ -102,10 +137,16 @@ class Strip : Window
         second.Interval = TimeSpan.FromSeconds(1);
         second.Tick += (o, e) => Tick();
         SourceInitialized += (o, e) => { Corners(); Place(); };
+        prefs = Prefs.Watch(() => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            bool t = Prefs.Get("ontop", "1") != "0";
+            if (t != onTop) { onTop = t; Pin(); }
+            if (desk != null) desk.Keys();
+        })));
         /* the top right corner is what stays still when the height changes, and
            a window grows down from its top, so only the width would move it */
         MouseLeftButtonDown += (o, e) => { if (e.ButtonState == MouseButtonState.Pressed) { DragMove(); Keep(); if (desk != null) desk.Lay(); } };
-        Closed += (o, e) => { if (desk != null) desk.Stop(); Keep(); rows.Dispose(); };
+        Closed += (o, e) => { if (desk != null) desk.Stop(); Keep(); rows.Dispose(); if (prefs != null) prefs.Dispose(); };
         ContentRendered += Begin;
     }
 
@@ -150,7 +191,7 @@ class Strip : Window
         if (some || types == null) Say();
         if (!atDesk) return;
         if (desk == null) { desk = new Desk(this, rules, rows); HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(Heard); }
-        else if (some) desk.Changed(types);
+        else desk.Changed(types, some);
     }
     IntPtr Heard(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool done)
     {
@@ -159,6 +200,7 @@ class Strip : Window
     }
 
     /* ── what the desk half asks of the strip ── */
+    public bool Busy { get { return typed.Trim() != "" || (desk != null && desk.Asking); } }
     public bool Writing { get { return box.IsKeyboardFocused && typed.Trim() != ""; } }
     public void NewDay() { if (open) Say(); }
     public void Dot(bool on) { dotBtn.Visibility = on ? Visibility.Visible : Visibility.Collapsed; }
@@ -289,7 +331,7 @@ class Strip : Window
         var menu = new ContextMenu();
         var top2 = new MenuItem { Header = "Always on top", IsCheckable = true };
         menu.Opened += (o, e) => top2.IsChecked = Topmost;
-        top2.Click += (o, e) => { onTop = top2.IsChecked; Pin(); Keep(); };
+        top2.Click += (o, e) => { onTop = top2.IsChecked; Pin(); Prefs.Set("ontop", onTop ? "1" : "0"); };
         if (atDesk) { var ask = new MenuItem { Header = "Status check now" }; ask.Click += (o, e) => { if (desk != null) desk.Open(); }; menu.Items.Add(ask); }
         var close = new MenuItem { Header = "Close" }; close.Click += (o, e) => Close();
         menu.Items.Add(top2); menu.Items.Add(close);
@@ -482,11 +524,14 @@ class Strip : Window
         return b;
     }
 
-    /* the whole app is still STATUS.exe */
+    /* the whole app is still STATUS.exe, in a browser until its turn comes */
     void Open()
     {
         string f = Path.Combine(Native.Here, "STATUS.exe");
-        if (File.Exists(f)) Process.Start(new ProcessStartInfo(f) { UseShellExecute = false, WorkingDirectory = Native.Here });
+        if (!File.Exists(f)) return;
+        /* the app grows from the strip's own corner */
+        string at = string.Format(CultureInfo.InvariantCulture, "--at {0} {1}", Math.Round(Left + WIDE), Math.Round(Top));
+        Process.Start(new ProcessStartInfo(f, at) { UseShellExecute = false, WorkingDirectory = Native.Here }).Dispose();
     }
 
     /* ── its place on the screen ── */
@@ -499,22 +544,22 @@ class Strip : Window
         try
         {
             string[] a = File.Exists(Spot) ? File.ReadAllText(Spot).Trim().Split(' ') : new string[0];
-            if (a.Length == 3)
+            if (a.Length > 1)
             {
                 double r = double.Parse(a[0], CultureInfo.InvariantCulture), t = double.Parse(a[1], CultureInfo.InvariantCulture);
                 /* only where some screen still is */
                 double l = SystemParameters.VirtualScreenLeft, u = SystemParameters.VirtualScreenTop;
                 if (r > l + 60 && r <= l + SystemParameters.VirtualScreenWidth + 60 && t >= u - 10 && t < u + SystemParameters.VirtualScreenHeight - 40) { right = r; y = t; }
-                onTop = a[2] == "1";
             }
         }
         catch (IOException) { }
         catch (FormatException) { }
         Left = right - WIDE; Top = y;
+        onTop = Prefs.Get("ontop", "1") != "0";
     }
     void Keep()
     {
-        try { File.WriteAllText(Spot, string.Format(CultureInfo.InvariantCulture, "{0} {1} {2}", Math.Round(Left + WIDE), Math.Round(Top), onTop ? 1 : 0)); }
+        try { File.WriteAllText(Spot, string.Format(CultureInfo.InvariantCulture, "{0} {1}", Math.Round(Left + WIDE), Math.Round(Top))); }
         catch (IOException) { }
     }
     void Corners()

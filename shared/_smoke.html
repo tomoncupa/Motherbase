@@ -19,6 +19,7 @@
 <script src="flow.js"></script>
 <script src="strip.js"></script>
 <script src="check.js"></script>
+<script src="food.js"></script>
 <script src="muscles.js"></script>
 <script src="muscle-key.js"></script>
 <script src="mobile.js"></script>
@@ -4983,6 +4984,22 @@ async function run() {
     kept.forEach(k => Rec.patch('note', k[0], k[1], { run: k[2].run }));
     Rec.setting('status', 'desk.autoclock', wasAuto == null ? 0 : wasAuto);
     Journal.publishNotes(D0, 'status');
+  }
+
+  /* ---- a food's servings and the guess (shared/food.js, 2026-12-29) ---- on a day two years back ---- */
+  {
+    const G = window.Food, d = Day.shift(Day.today(), -730), get = k => Rec.get('meal', d, k);
+    ok('food: loaded', !!G && typeof G.guess.ask === 'function');
+    const fd = { name: 'Smokebar', base: { amt: 50, unit: 'g', kcal: 200, p: 10 }, serves: [{ label: 'half', mult: .5 }], def: { sv: 'half' } };
+    ok('food: the star is the serving it opens on, and grams scale', G.dflt(fd).mult === .5 && G.dflt(Object.assign({}, fd, { def: { g: 75 } })).mult === 1.5 && G.scale(fd, 1.5).kcal === 300);
+    Rec.set('meal', d, 'smoke-g1', { name: 'Smokeburger zz', gs: 'wait', t: 9e15 });
+    Rec.set('meal', d, 'smoke-g2', { name: '', gs: 'wait', shot: 'smoke-none', t: 9e15 });
+    const a = G.guess.ask();
+    ok('food: a typed name is asked, a photo not here yet waits', !!a && a.keys.indexOf(d + '|smoke-g1') >= 0 && a.keys.indexOf(d + '|smoke-g2') < 0);
+    const n = G.guess.back('Here: [{"key":"' + d + '|smoke-g1","kcal":500,"lo":400,"hi":600,"p":20},{"key":"' + d + '|smoke-no","kcal":9}]'), m = get('smoke-g1');
+    ok('food: the answer fills the meal once, and only a waiting one', n === 1 && m.gs === 'claude' && m.kcal === 500 && m.lo === 400 && m.err === .2 && m.name === 'Smokeburger zz' && G.guess.back('[{"key":"' + d + '|smoke-g1","kcal":9}]') === 0);
+    ok('food: an answer that is not a list writes nothing', G.guess.back('sorry') === 0);
+    ['smoke-g1', 'smoke-g2'].forEach(k => Rec.del('meal', d, k));
   }
 
   /* ---- STATUS's check, desk time and week look-back (shared/check.js, 2026-12-29) ----

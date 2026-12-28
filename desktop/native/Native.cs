@@ -38,7 +38,9 @@ static class Native
     public static void Start(string[] args)
     {
         AppDomain.CurrentDomain.AssemblyResolve += Inside;
-        int i = Array.IndexOf(args, "--dir");
+        int i = Array.IndexOf(args, "--from");
+        if (i > -1 && i + 1 < args.Length) Here = Path.GetDirectoryName(args[i + 1]) + Path.DirectorySeparatorChar;
+        i = Array.IndexOf(args, "--dir");
         if (i > -1 && i + 1 < args.Length) Dir = Path.GetFullPath(args[i + 1]);
         /* a copy on trial never takes the screen, the shortcut or the overlay's place */
         Trial = i > -1 && Array.IndexOf(args, "--whole") < 0;
@@ -72,6 +74,118 @@ static class Native
                 File.AppendAllText(f, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ", CultureInfo.InvariantCulture) + s + "\r\n");
             }
             catch { }
+    }
+}
+
+/* ══ where a window lives ══
+   Never in the Motherbase folder: Windows will not let a running program be
+   replaced, so an update would stop at it. Started from there, it copies
+   itself to %LOCALAPPDATA%\Motherbase\bin and runs that copy, with `--from`
+   saying where it came from, which is where shared/ and its fonts still are.
+   When a new build lands there it starts it, and the new one takes over.
+   Store.exe does the same (Store.cs, living in bin\).                     */
+class Home : IDisposable
+{
+    readonly Mutex one;
+    readonly EventWaitHandle quit;
+    FileSystemWatcher watch;
+    Timer settle;
+    Home(string name) { one = new Mutex(false, name); quit = new EventWaitHandle(false, EventResetMode.AutoReset, name + ".quit"); }
+
+    static string Me { get { return Assembly.GetExecutingAssembly().Location; } }
+    static bool Claim(Mutex m, int ms) { try { return m.WaitOne(ms); } catch (AbandonedMutexException) { return true; } }
+    static string From(string[] a) { int i = Array.IndexOf(a, "--from"); return i > -1 && i + 1 < a.Length ? a[i + 1] : null; }
+
+    /* null when this start is over: another copy runs, or bin\'s was started */
+    public static Home In(string name, string[] args, bool stay)
+    {
+        var h = new Home(name);
+        if (stay || From(args) != null)
+        {
+            if (Claim(h.one, stay ? 0 : 5000)) return h;
+            h.Dispose(); return null;
+        }
+        string me = Me, home = Path.Combine(Native.Dir, "bin", Path.GetFileName(me));
+        try
+        {
+            if (!Claim(h.one, 0))
+            {
+                if (Same(me, home)) return null;
+                h.quit.Set();
+                if (!Claim(h.one, 20000)) { Native.Log("the running copy did not close, so it stays"); return null; }
+            }
+            h.quit.Reset();
+            Directory.CreateDirectory(Path.GetDirectoryName(home));
+            /* the old one lets go of its file a moment after its claim */
+            for (int i = 0; !Same(me, home); i++)
+            {
+                try { File.Copy(me, home, true); }
+                catch (IOException) { if (i == 20) throw; Thread.Sleep(250); }
+                catch (UnauthorizedAccessException) { if (i == 20) throw; Thread.Sleep(250); }
+            }
+            h.one.ReleaseMutex();
+        }
+        catch (Exception x) { Native.Log("could not move in: " + x.Message); return h; }   /* run from here, then */
+        h.Dispose();
+        Start(home, args, me);
+        return null;
+    }
+    static void Start(string exe, string[] args, string from)
+    {
+        var b = new StringBuilder();
+        for (int i = 0; i < args.Length; i++) { if (args[i] == "--from") { i++; continue; } b.Append('"').Append(args[i].TrimEnd('\\')).Append("\" "); }
+        if (from != null) b.Append("--from \"").Append(from).Append('"');
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, b.ToString()) { UseShellExecute = false, WorkingDirectory = Native.Dir }).Dispose();
+    }
+    static bool Same(string a, string b)
+    {
+        try
+        {
+            var x = new FileInfo(a); var y = new FileInfo(b);
+            if (!x.Exists || !y.Exists || x.Length != y.Length) return false;
+            byte[] p = File.ReadAllBytes(a), q = File.ReadAllBytes(b);
+            for (int i = 0; i < p.Length; i++) if (p[i] != q[i]) return false;
+            return true;
+        }
+        catch (IOException) { return false; }
+    }
+
+    /* `busy` is asked before anything is closed: never while he is typing.
+       Windows says when the file changes; it is read once still for 20 s. */
+    public void Watch(string[] args, Func<bool> busy, Action close)
+    {
+        ThreadPool.RegisterWaitForSingleObject(quit, (s, t) => { if (!busy()) close(); }, null, Timeout.Infinite, false);
+        string from = From(args), me = Me;
+        if (from == null) return;
+        settle = new Timer(_ =>
+        {
+            try
+            {
+                if (!File.Exists(from) || Same(from, me)) return;
+                if (busy()) { settle.Change(60000, Timeout.Infinite); return; }
+                Native.Log("a new build is here");
+                Start(from, args, null);
+            }
+            /* half a file, or not a program: the next change tries again */
+            catch (Exception x) { Native.Log("the new build would not start: " + x.Message); }
+        });
+        try
+        {
+            watch = new FileSystemWatcher(Path.GetDirectoryName(from), Path.GetFileName(from));
+            FileSystemEventHandler say = (s, e) => settle.Change(20000, Timeout.Infinite);
+            watch.Changed += say; watch.Created += say;
+            watch.Renamed += (s, e) => settle.Change(20000, Timeout.Infinite);
+            watch.EnableRaisingEvents = true;
+        }
+        catch (Exception x) { Native.Log("not watching for new builds: " + x.Message); }
+        settle.Change(20000, Timeout.Infinite);   /* one that landed while it was closed */
+    }
+    public void Dispose()
+    {
+        if (watch != null) watch.Dispose();
+        if (settle != null) settle.Dispose();
+        try { one.ReleaseMutex(); } catch (ApplicationException) { }
+        one.Dispose(); quit.Dispose();
     }
 }
 
@@ -109,6 +223,15 @@ class Rows : IDisposable
         sqlite3_busy_timeout(d, 2000);
         db = d;
         return true;
+    }
+
+    /* the one answer to a question that has one */
+    public string One(string sql)
+    {
+        IntPtr st;
+        if (sqlite3_prepare_v2(db, Encoding.UTF8.GetBytes(sql + "\0"), -1, out st, IntPtr.Zero) != 0) throw new IOException("SQLite: " + Marshal.PtrToStringAnsi(sqlite3_errmsg(db)));
+        try { return sqlite3_step(st) == 100 ? Col(st, 0) : ""; }
+        finally { sqlite3_finalize(st); }
     }
 
     /* two columns of every row the question finds: id and the row itself */
@@ -227,6 +350,13 @@ class Rules
        True when there were any. */
     public bool Feed(Rows rows, IEnumerable<string[]> questions)
     {
+        string s = Fresh(rows, questions);
+        if (s == "[]") return false;
+        e.Invoke("_merge", s);
+        return true;
+    }
+    public string Fresh(Rows rows, IEnumerable<string[]> questions)
+    {
         var fresh = new StringBuilder("[");
         foreach (string[] q in questions)
         {
@@ -241,10 +371,11 @@ class Rules
                 fresh.Append(row);
             }, v);
         }
-        if (fresh.Length == 1) return false;
-        e.Invoke("_merge", fresh.Append(']').ToString());
-        return true;
+        return fresh.Append(']').ToString();
     }
+
+    /* Lends the rules something of this program's */
+    public void Give(string name, Delegate f) { e.SetValue(name, f); }
 
     /* Runs one by name; for the ones that write nothing */
     public JsValue Call(string fn, params object[] args) { return e.Invoke(fn, args); }
@@ -259,13 +390,13 @@ class Rules
         return o.Get("r").AsString();
     }
     /* written under another name first, so it is never read half done */
-    static void Send(string text)
+    public static void Send(string text)
     {
         string dir = Path.Combine(Native.Dir, "writes");
         Directory.CreateDirectory(dir);
         long ms = (DateTime.UtcNow.Ticks - 621355968000000000L) / 10000;
         string name = Path.Combine(dir, ms.ToString("D13", CultureInfo.InvariantCulture) + "-" +
-            System.Diagnostics.Process.GetCurrentProcess().Id + "-" + (++count).ToString("D4", CultureInfo.InvariantCulture));
+            System.Diagnostics.Process.GetCurrentProcess().Id + "-" + Interlocked.Increment(ref count).ToString("D4", CultureInfo.InvariantCulture));
         File.WriteAllText(name + ".part", text, new UTF8Encoding(false));
         File.Move(name + ".part", name + ".json");
     }

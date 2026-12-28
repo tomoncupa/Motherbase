@@ -142,12 +142,53 @@ class App : Form
 
     static Mutex only;
 
+    /* ── handing over to the native strip ──
+       Tom, 2026-12-28: "I want it to be running like an actual EXE program
+       ... Not just as a web service browser". With `STATUS strip.exe` beside
+       this program, everything that is there all day is that one's: the strip,
+       the status check, Ctrl+B, the overlay, the desk time, Todoist, the
+       guesses. Starting this program starts the strip, so his shortcut and
+       Start with Windows go on working, and once the strip is there it opens
+       the whole app and nothing more (`lite`): no strip, no check, no
+       shortcut. A file named use-web-widget.txt beside it puts it all back.
+       A client's copy has no strip beside it, and is as it always was. */
+    const string STRIP = "STATUS strip.exe";
+    static bool lite;
+    static bool Handed()
+    {
+        string dir = AppDomain.CurrentDomain.BaseDirectory;
+        return !Hosted.Client && File.Exists(Path.Combine(dir, STRIP)) && !File.Exists(Path.Combine(dir, "use-web-widget.txt"));
+    }
+    static bool StripUp()
+    {
+        Mutex m;
+        if (!Mutex.TryOpenExisting("Motherbase.StatusWidget", out m)) return false;
+        m.Dispose();
+        return true;
+    }
+    static EventWaitHandle show;     /* set by a second start: come to the front */
+
     [STAThread]
     static void Main()
     {
         bool fresh;
-        only = new Mutex(true, "Motherbase.STATUS.App" + (Hosted.Client ? ".client" : ""), out fresh);
-        if (!fresh) return;          /* one copy; the running one is the app */
+        lite = Handed();
+        if (lite)
+        {
+            if (!StripUp())
+            {
+                try
+                {
+                    string dir = AppDomain.CurrentDomain.BaseDirectory;
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(dir, STRIP)) { UseShellExecute = false, WorkingDirectory = dir });
+                    return;
+                }
+                catch (Exception) { lite = false; }   /* it would not start: be the whole program, as before */
+            }
+        }
+        if (lite) show = new EventWaitHandle(false, EventResetMode.AutoReset, "Motherbase.STATUS.Show");
+        only = new Mutex(true, lite ? "Motherbase.STATUS.Window" : "Motherbase.STATUS.App" + (Hosted.Client ? ".client" : ""), out fresh);
+        if (!fresh) { if (lite) show.Set(); return; }          /* one copy; the running one is the app */
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.Run(new App());
@@ -184,10 +225,10 @@ class App : Form
                                                       the first paint is not white */
         ClientSize = new Size(320, 170);
         PlaceWidget();
+        if (lite) StartLite();
 
         BuildMenu();
-        Tray(trayOn);
-        RegisterTheHotkey();
+        if (!lite) { Tray(trayOn); RegisterTheHotkey(); }
 
         dragT = new Timer();
         dragT.Interval = 12;
@@ -196,13 +237,16 @@ class App : Form
         senseT = new Timer();
         senseT.Interval = 5000;
         senseT.Tick += (s, e) => Sense();
-        senseT.Start();
+        if (!lite)
+        {
+            senseT.Start();
 
-        ov = new Overlay();
-        ovT = new Timer();
-        ovT.Interval = 1000;
-        ovT.Tick += (s, e) => OvTick();
-        ovT.Start();
+            ov = new Overlay();
+            ovT = new Timer();
+            ovT.Interval = 1000;
+            ovT.Tick += (s, e) => OvTick();
+            ovT.Start();
+        }
 
         web = new WebView2();
         web.Dock = DockStyle.Fill;
@@ -220,6 +264,7 @@ class App : Form
            when idle (its desktop block), so a push still arrives. */
         pageUrl = UseFolder() ? new Uri(page).AbsoluteUri + "?desktop=1&host=app"
                               : HOSTED + "status/index.html?desktop=1&host=app";
+        if (lite) pageUrl += "&native=1";
         web.CoreWebView2InitializationCompleted += Started;
         Controls.Add(web);
         /* Navigating after the engine is up, rather than setting Source
@@ -275,6 +320,7 @@ class App : Form
         {
             Log("page loaded: " + (e2.IsSuccess ? "yes" : "NO, " + e2.WebErrorStatus));
             if (!e2.IsSuccess) return;
+            if (lite) Sense();      /* once, for Settings; the desk is the strip's */
             foreach (string a in Environment.GetCommandLineArgs())
                 if (a == "--checkin") { var t2 = new Timer(); t2.Interval = 1500;
                     t2.Tick += (s3, e3) => { t2.Stop(); AskNow(); }; t2.Start(); }
@@ -341,7 +387,7 @@ class App : Form
             dragT.Start();
             return;
         }
-        if (verb == "quit") { Quit(); return; }
+        if (verb == "quit") { if (lite) Away(); else Quit(); return; }
         /* Tom, 2026-11-13: the status check can come as a red dot rather
            than the whole screen (STATUS Settings, DESKTOP, How it comes).
            `due|1` puts a red dot on the taskbar button,
@@ -400,6 +446,7 @@ class App : Form
            other verb is a size and a size under this is a misread message. */
         if (verb != "takeover" && (w < 120 || h < 60)) return;
 
+        if (verb == "widget" && lite) return;   /* the strip is that */
         if (verb == "widget")
         {
             /* Tom, 2026-10-18: "it repositions itself if I move the big view
@@ -851,6 +898,44 @@ class App : Form
     }
 
     /* â”€â”€ settings, one line each, beside the program â”€â”€ */
+    /* ── the whole app and nothing more ──
+       It grows from where the strip is (`--at <right> <top>`), and closing it
+       only puts it away for ten minutes, so opening it again is at once; then
+       it ends, and no browser is left running. */
+    const int KEEP = 10 * 60 * 1000;
+    Timer gone;
+    void StartLite()
+    {
+        mode = "app";
+        ZoomPlain();
+        ClientSize = AppSize();
+        string[] a = Environment.GetCommandLineArgs();
+        int i = Array.IndexOf(a, "--at"), right, top;
+        if (i < 0 || i + 2 >= a.Length || !int.TryParse(a[i + 1], out right) || !int.TryParse(a[i + 2], out top))
+        {
+            var wa = Screen.PrimaryScreen.WorkingArea;
+            right = wa.Right - 24; top = wa.Top + 24;
+        }
+        KeepCorner(right, top);
+        appPlaced = Location;
+        gone = new Timer();
+        gone.Interval = KEEP;
+        gone.Tick += (s, e) => Quit();
+        ThreadPool.RegisterWaitForSingleObject(show, (s, t) => { try { BeginInvoke((Action)Back); } catch (InvalidOperationException) { } }, null, Timeout.Infinite, false);
+    }
+    void ZoomPlain() { zoom = Math.Max(1, Math.Min(ZoomMax(), zoom)); Padding = new Padding(GRIP); }
+    void Away()
+    {
+        if (mode == "checkin") return;
+        Hide();
+        gone.Stop(); gone.Start();
+    }
+    void Back()
+    {
+        gone.Stop();
+        Front();
+    }
+
     void LoadCfg()
     {
         try
@@ -1161,6 +1246,7 @@ class App : Form
 
     void RegisterTheHotkey()
     {
+        if (lite) return;    /* the strip's, which reads the choice from status-app.txt */
         UnregisterHotKey(Handle, HOTKEY_ID);
         uint mod, vk;
         if (!ParseHotkey(hotkey, out mod, out vk)) { hotkey = "ctrl+b"; ParseHotkey(hotkey, out mod, out vk); }
@@ -1236,6 +1322,7 @@ class App : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         base.OnFormClosing(e);
+        if (lite && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Away(); return; }
         SaveCfg();
         try { UnregisterHotKey(Handle, HOTKEY_ID); } catch { }
         NoteGone();

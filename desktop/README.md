@@ -243,7 +243,8 @@ three Microsoft WebView2 files in `lib\`.
 | `Backup.exe` `Backup.cs` | the nightly backup and its source; reads `tools/backup.html` |
 | `install-backup-task.ps1` | sets up (or `-Remove`s) the 4am task that starts it |
 | `Store.exe` `Store.cs` | keeps a copy of every row on this PC, live, with no browser; what native programs read (`NATIVE.md`). Takes its own new builds, and saves every row to `Documents\Backups\Motherbase store` once a day |
-| `STATUS strip.exe` `native\` | STATUS's small strip as a real Windows window, no browser (`NATIVE.md`, Building a window). Being proved beside STATUS.exe. With `--desk` it also does the status check, Ctrl+B, the overlay and the desk time, whenever STATUS.exe is closed |
+| `STATUS strip.exe` `native\` | STATUS on the desktop as a real Windows program, no browser (`NATIVE.md`, Building a window): the strip, the status check, Ctrl+B, the overlay, desk time, Todoist, meal guesses and self-ticking quests. STATUS.exe starts it, and is then only the whole app, put away ten minutes after it is closed |
+| `use-web-widget.txt` | make this empty file to have STATUS.exe do all of that itself again, in its browser |
 | `build-native.ps1` | rebuilds only the native windows |
 | `install-store-task.ps1` | has Windows start Store.exe at sign-in and look hourly that it is running (or `-Remove`s it) |
 | `build-store.ps1` `lib\store\` | rebuilds only Store.exe, and the libraries that go inside it |
