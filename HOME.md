@@ -875,3 +875,22 @@ Tom: "I expect this to actually resize the actual window". Picking Small, 1920 o
 1.0.150, 2026-12-04: MERALCO card. Prepaid KLoad has no due date, so it counts down to when the load runs out: top-ups are WEALTH's spend rows naming Meralco (`bill-` ticks left out) plus TOPPED UP ones typed on the card (`lifeos.meralco`), the rate the last three loads over the days they covered. Tom tops up at power-out from now, so two typed top-ups in a row are a measured reading. [TESTED] demo store: rate, run-out date, a typed top-up saved and redrawn, the button kept when the card is full.
 1.0.151, 2026-12-04: MERALCO top-ups carry a time (typed ones; a statement line reads as noon), the countdown is in days and hours, a `bill-` row counts when a `recon` names it (five real loads were skipped), and a Meralco refund (`paid`) takes away the load it returned. Tom: "there should be a time for the entries".
 1.0.155, 2026-12-27: ELEMENT DOSES is one table: every drink's doses sit in the same columns (`--cols`, the most doses any drink has), the name column fits "PRE 6:38 AM" on one line, and the grams box no longer covers the mg. A tile too narrow for its mg leaves the mg and the g off, never the dose. Tom: "we need to fix this as well". [TESTED] headless Chromium, 6, 8 and 12 units wide and a phone, all 25 themes at 8 x 8; in Dragon Quest, Minecraft and Pop the taller type still leaves NIGHT off at that height, as before.
+
+## 1.0.156, 2026-12-28: NEXT 3 TASKS is his three, picked here
+
+Tom, 2026-12-28, after "I don't want status to really be touched": "Build it
+there". The picks built into QUESTS and BLOCK on 2026-12-19 were never used,
+because he opens neither; the PC opens HOME every day.
+
+- The card draws `Tasks.three(day)` (shared/tasks.js): picked tasks to tick,
+  then offers, each with a swap and PICK. Daily quests sit under them, a done
+  one kept in its place (the ticked copy whose `of` is the quest).
+- From 6pm, or once today's three are done, it asks for tomorrow's three, and
+  stops offering for today. After midnight tomorrow's picks are today's.
+- The QUESTS filter hides an offer or a daily quest, never a task he picked.
+- Too short for all of it, it says "N more in QUESTS" (`data-cut-order` set
+  to `count`). An old NEXT card with `cfg.n` 1 still shows one task.
+- Put on his 1920 board under ELEMENT DOSES. The Wide board has no free spot
+  above the bottom of the window, so it was left alone.
+- If it is still unused on 2027-01-11, the place was never the problem: stop
+  building on it.
