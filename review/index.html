@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.8, 2026-12-28">
+<meta name="mb-version" content="1.0.9, 2026-12-29">
 <title>REVIEW</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#080B10">
@@ -447,6 +447,9 @@ const DIRN = { '1': 'For', '0': 'Mixed', '-1': 'Against' };
 const DIRC = { '1': 'f', '0': 'm', '-1': 'a' };
 const GRADE = { strong: 'Strong support', moderate: 'Moderate support', mixed: 'Mixed evidence', weak: 'Weak evidence', against: 'Contradicted' };
 const judged = e => e && (e.dir === 1 || e.dir === 0 || e.dir === -1);
+/* `off: 1`: read, and it does not test this claim (it never measured muscle,
+   say). It is not Mixed evidence, so it weighs nothing (2026-12-29). */
+const dirName = e => e.off ? 'Not tested' : DIRN[String(e.dir)], dirDot = e => !judged(e) || e.off ? 't' : DIRC[String(e.dir)];
 
 /* ══════════ risk of bias ══════════
    The published tools, one per design, as robvis draws them: each domain
@@ -564,6 +567,7 @@ function weight(e, p, pk) {
   const r = pk ? retrOf(pk) : null;
   if (r && r.s === 'retracted') return 0;
   const rb = robOf(p);
+  if (e.off) return 0;
   return (WEIGHT[(p && p.kind) || 'study'] || 1) * (e.ind ? 0.5 : 1) * (rb && rb.all === 'H' ? 0.5 : 1) * (r && r.s === 'concern' ? 0.5 : 1);
 }
 
@@ -671,6 +675,7 @@ function verdictOf(bk) {
   const v = !s.total || !c ? 'none' : net >= LEAN ? (good ? 'yes' : 'weakyes') : net <= -LEAN ? (good ? 'no' : 'weakno') : 'mixed';
   return { v: v, net: net, c: c, s: s };
 }
+const noDot = t => String(t || '').replace(/\.$/, '');
 const nameOf = b => (b.common && b.common.t) || b.claim || 'Untitled';
 /* the heaviest study on the side the evidence leans to */
 function keyStudy(bk, net) {
@@ -852,7 +857,7 @@ function drawView() {
 
   h += '<div class="card"><h3 class="sec">Direction of evidence</h3><div class="two"><div>' +
     (s.total ? legendHTML(s) + barHTML(s, true) : '<p class="muted">No study judged yet.</p>') +
-    '<p class="muted">Weighted by design: meta-analysis 4, RCT 3, other trial or cohort 2, review 1. Half for indirect evidence, a high risk of bias or an expression of concern. A retracted study counts nothing.' +
+    '<p class="muted">Weighted by design: meta-analysis 4, RCT 3, other trial or cohort 2, review 1. Half for indirect evidence, a high risk of bias or an expression of concern. A retracted study, or one that does not test the claim, counts nothing.' +
     (s.inside ? ' ' + s.inside + (s.inside === 1 ? ' trial is' : ' trials are') + ' counted once, inside the meta-analysis that pooled ' + (s.inside === 1 ? 'it' : 'them') + '.' : '') + '</p>' +
     robSumHTML(s) + (() => { const j = list.filter(x => judged(x.e)), n = j.filter(x => isFull(x.p)).length; return j.length ? '<p class="muted">' + n + ' of ' + j.length + ' graded from the full paper, the rest from the abstract.' + (n < j.length ? ' <button class="linkb desk" id="needB">See which</button>' : '') + '</p>' : ''; })() + rwLine(s) + '</div>' +
     '<div class="conf' + (conf ? '' : ' unset') + '"><div class="cap">Your confidence in the claim</div>' +
@@ -868,7 +873,7 @@ function drawView() {
   h += forestHTML(sel, list) + caseHTML(sel, list);
   h += '<div class="card" id="studs"><h3 class="sec">Included studies</h3><div id="watch"></div>';
   const cnt = { all: list.length, f: 0, m: 0, a: 0, t: 0 };
-  list.forEach(x => { cnt[judged(x.e) ? DIRC[String(x.e.dir)] : 't']++; });
+  list.forEach(x => { if (!x.e.off) cnt[judged(x.e) ? DIRC[String(x.e.dir)] : 't']++; });
   const segs = [['all', 'ALL'], ['f', 'FOR'], ['m', 'MIXED'], ['a', 'AGAINST']].concat(cnt.t ? [['t', 'TO JUDGE']] : []);
   if (!cnt[filter] && filter !== 'all') filter = 'all';
   h += '<div class="tools"><div class="seg">' + segs.map(g => '<button class="mb-btn mb-press mb-tap' + (filter === g[0] ? ' on' : '') + '" data-f="' + g[0] + '">' + g[1] + ' ' + cnt[g[0]] + '</button>').join('') + '</div>' +
@@ -877,7 +882,7 @@ function drawView() {
     '<button class="mb-btn mb-press mb-tap desk" id="askB">CHECK WITH CLAUDE</button>' +
     '<button class="mb-btn mb-press mb-tap desk" id="pasteB">PASTE VERDICTS</button></div>';
 
-  const shown = list.filter(x => filter === 'all' || (filter === 't' ? !judged(x.e) : judged(x.e) && DIRC[String(x.e.dir)] === filter));
+  const shown = list.filter(x => filter === 'all' || (filter === 't' ? !judged(x.e) : judged(x.e) && !x.e.off && DIRC[String(x.e.dir)] === filter));
   if (!list.length) h += '<p class="empty">' + (narrow() ? 'No studies yet: add them on the PC.' : 'No studies yet: press FIND STUDIES, then CHECK WITH CLAUDE.') + '</p>';
   if (shown.length) h += '<div class="stlist"><div class="sthead" aria-hidden="true"><span>Study</span><span>Design</span><span>Sample</span><span>Risk of bias</span><span>Direction</span><span>Key finding</span></div>' +
     shown.map(x => stRow(x) + studyHTML(x)).join('') + '</div>';
@@ -1047,11 +1052,11 @@ function stRow(x) {
     '<span><b>' + esc(short(p)) + '</b>' + (gone ? ' (' + (sure(x.r) ? '' : 'possibly ') + 'retracted)' : '') + '</span><span class="hd2">' + (KINDT[p.kind] || 'Study') + '</span>' +
     '<span class="hd2">' + esc(p.n ? (typeof p.n === 'number' ? 'n = ' + p.n.toLocaleString('en') : p.n) : 'Not stated') + (p.weeks ? ', ' + esc(p.weeks) + ' wk' : '') + '</span>' +
     '<span class="hd2">' + (rb ? '<i class="dot ' + LEVC[rb.all] + '"></i>' + LEVEL[rb.all] : 'Not graded') + '</span>' +
-    '<span><i class="dot ' + (judged(e) ? DIRC[String(e.dir)] : 't') + '"></i>' + (judged(e) ? DIRN[String(e.dir)] : 'To judge') + '</span>' +
+    '<span><i class="dot ' + dirDot(e) + '"></i>' + (judged(e) ? dirName(e) : 'To judge') + '</span>' +
     '<span class="fd">' + esc(p.find || p.title) + '</span></button>';
 }
 function studyHTML(x) {
-  const p = x.p, e = x.e, c = judged(e) ? DIRC[String(e.dir)] : '';
+  const p = x.p, e = x.e, c = judged(e) && !e.off ? DIRC[String(e.dir)] : '';
   const lim = p.limits || [];
   const who = e.by === 'tom' ? 'You' : 'Claude';
   const rb = robOf(p), gone = x.r && x.r.s === 'retracted';
@@ -1070,9 +1075,9 @@ function studyHTML(x) {
         ROB[rb.t].d.map((d, i) => '<li class="robrow"><i class="dot ' + LEVC[rb.v[i]] + '"></i>' + esc(d[0]) + ': ' + LEVEL[rb.v[i]] + '</li>').join('') +
         '</ul>' + (rb.why ? '<p class="why">' + esc(rb.why) + '</p>' : '') + '<p class="muted">' + ROB[rb.t].name + ', graded by ' + (rb.by === 'tom' ? 'you' : 'Claude') + (rb.src === 'full' ? ' from the full paper' : rb.by === 'tom' ? '' : ' from the abstract') + '.</p></details>'
       : '<div class="cap muted">Risk of bias not graded</div>') +
-    (judged(e) ? '<div class="why"><b>' + who + ', ' + DIRN[String(e.dir)].toLowerCase() + ':</b> ' + esc(e.why || '') + '</div>' : '<div class="why">Not judged yet.</div>') +
+    (judged(e) ? '<div class="why"><b>' + who + ', ' + dirName(e).toLowerCase() + ':</b> ' + esc(e.why || '') + '</div>' : '<div class="why">Not judged yet.</div>') +
     '<div class="acts desk">' +
-      [[1, 'FOR'], [0, 'MIXED'], [-1, 'AGAINST']].map(d => '<button class="mb-btn mb-press mb-tap dirb' + (judged(e) && e.dir === d[0] ? ' on' : '') + '" data-dir="' + d[0] + '">' + d[1] + '</button>').join('') +
+      [[1, 'FOR'], [0, 'MIXED'], [-1, 'AGAINST']].map(d => '<button class="mb-btn mb-press mb-tap dirb' + (judged(e) && !e.off && e.dir === d[0] ? ' on' : '') + '" data-dir="' + d[0] + '">' + d[1] + '</button>').join('') +
       '<span class="spacer"></span><button class="mb-btn mb-press mb-tap" data-more="1" aria-label="More" data-icon="more"></button></div></div>';
 }
 function wireView(b, list) {
@@ -1118,7 +1123,7 @@ function wireView(b, list) {
     const k = card.dataset.k;
     card.querySelectorAll('[data-dir]').forEach(btn => btn.onclick = () => {
       const was = D.evid[k];
-      put('evid', k, { dir: +btn.dataset.dir, by: 'tom', t: Date.now() });
+      put('evid', k, { dir: +btn.dataset.dir, off: undefined, by: 'tom', t: Date.now() });
       Mobile.feedback('success');
       UI.undo('marked <b>' + DIRN[btn.dataset.dir] + '</b>', () => restore('evid', k, was));
     });
@@ -1295,13 +1300,24 @@ function fromEPMC(r) {
     pmid: pmid || undefined, doi: doi || undefined, epmcRetr: epmcRetr(r, types),
   } };
 }
+/* Europe PMC searches whole papers unless told not to, so "high protein diet
+   kidney function" led with sarcopenia in the Middle East (2026-12-29). The
+   title and abstract are asked first; whole papers only fill a short list,
+   and never the new studies, which are offered unasked. A field he types
+   himself (AUTH:, TITLE:) is left as typed. */
 async function search(q, mode) {
-  const add = MODES[mode].add, query = '(' + q + ')' + (typeof add === 'function' ? add() : add);
-  const u = EPMC + '?format=json&resultType=core&pageSize=25&synonym=true&query=' + encodeURIComponent(query);
-  const r = await fetch(u);
-  if (!r.ok) throw new Error('Europe PMC answered ' + r.status);
-  const j = await r.json();
-  return ((j.resultList && j.resultList.result) || []).map(fromEPMC);
+  const add = MODES[mode].add, tail = typeof add === 'function' ? add() : add;
+  const ask = async query => {
+    const r = await fetch(EPMC + '?format=json&resultType=core&pageSize=25&synonym=true&query=' + encodeURIComponent(query + tail));
+    if (!r.ok) throw new Error('Europe PMC answered ' + r.status);
+    const j = await r.json();
+    return ((j.resultList && j.resultList.result) || []).map(fromEPMC);
+  };
+  if (/\b[A-Z_]{3,}:/.test(q)) return ask('(' + q + ')');
+  const near = await ask('TITLE_ABS:(' + q + ')');
+  if (near.length >= 10 || mode === 'recent') return near;
+  const has = new Set(near.map(f => f.key));
+  return near.concat((await ask('(' + q + ')').catch(e => { if (near.length) return []; throw e; })).filter(f => !has.has(f.key)).map(f => Object.assign(f, { far: 1 }))).slice(0, 25);
 }
 /* new studies: once a session for the claim on screen, Europe PMC is asked
    for meta-analyses and trials on its search terms published in the last
@@ -1329,7 +1345,7 @@ async function watch(bk) {
 const HAVE = () => new Set(Object.keys(D.paper).map(k => ntitle(D.paper[k].title)));
 function findStudies(bk, start) {
   const b = D.belief[bk];
-  let mode = start || 'best', found = [];
+  let mode = start || 'best', found = [], asked = 0;
   UI.dialog({ title: 'FIND STUDIES', width: 820, focus: true,
     body: (bd, h) => {
       bd.innerHTML = '<p class="muted">Europe PMC, which covers PubMed. Add what bears on the claim; CHECK WITH CLAUDE then judges it and lists its limitations.</p>';
@@ -1345,16 +1361,19 @@ function findStudies(bk, start) {
       async function go() {
         const text = q.value.trim(); if (!text) { q.focus(); return; }
         if (text !== b.q) put('belief', bk, { q: text });
+        /* an answer to an earlier press must not land under a later one */
+        const mine = ++asked;
         res.innerHTML = '<p class="muted">Searching…</p>';
-        try { found = await search(text, mode); }
-        catch (e) { res.innerHTML = '<p class="muted">' + (navigator.onLine === false ? 'Searching needs a connection. Everything already in REVIEW works offline.' : 'The search failed: ' + esc(e.message) + '.') + '</p>'; return; }
+        try { const l = await search(text, mode); if (mine !== asked) return; found = l; }
+        catch (e) { if (mine !== asked) return; res.innerHTML = '<p class="muted">' + (navigator.onLine === false ? 'Searching needs a connection. Everything already in REVIEW works offline.' : 'The search failed: ' + esc(e.message) + '.') + '</p>'; return; }
         drawRes();
       }
       function drawRes() {
         if (!found.length) { res.innerHTML = '<p class="muted">Nothing found: try fewer words, or ANYTHING.</p>'; return; }
+        const far = found.findIndex(f => f.far);
         res.innerHTML = found.map((f, i) => {
           const have = D.evid[bk + '|' + f.key];
-          return '<div class="r">' + retrHTML(retrCheck(f.p, f.key)) + '<div class="src">' + srcLine(f.p) + (f.p.cites != null ? ' · cited ' + f.p.cites : '') + '</div>' +
+          return (i === far ? '<p class="muted">' + (i ? 'The rest have' : 'No title or abstract has all these words. These have') + ' the words somewhere in the paper, so many are off the subject.</p>' : '') + '<div class="r">' + retrHTML(retrCheck(f.p, f.key)) + '<div class="src">' + srcLine(f.p) + (f.p.cites != null ? ' · cited ' + f.p.cites : '') + '</div>' +
             '<b>' + esc(f.p.title) + '</b>' +
             (f.p.abstract ? '<div class="ab">' + esc(f.p.abstract.slice(0, 360)) + (f.p.abstract.length > 360 ? '…' : '') + '</div>' : '') +
             '<div class="acts">' + (have ? '<span class="muted">Added</span>' :
@@ -1401,10 +1420,12 @@ async function copyText(t) {
   catch (e) { UI.dialog({ title: 'COPY THIS', width: 820, body: bd => { const a = UI.field('note', { rows: 14, value: t }); a.className += ' paste'; bd.appendChild(a); setTimeout(() => a.select(), 50); }, actions: [{ label: 'DONE', kind: 'go' }] }); }
 }
 const semis = s => String(s || '').split(';').map(x => x.trim()).filter(Boolean);
+/* Claude sometimes writes its caveats as sentences, not with semicolons */
+const cavs = s => { const l = semis(s); return l.length > 1 ? l : semis(String(s || '').replace(/([.!?])\s+(?=[A-Z])/g, '$1;')); };
 /* PLAIN :: KEY :: did :: found :: means :: caveat; caveat */
 function parsePlain(bits) {
   if (!D.paper[bits[1]] || !bits[2] || !bits[3]) return null;
-  return { pk: bits[1], lay: { did: bits[2], found: bits[3], means: bits[4] || '', cav: semis(bits[5]), by: 'claude', at: Day.today() } };
+  return { pk: bits[1], lay: { did: bits[2], found: bits[3], means: bits[4] || '', cav: cavs(bits[5]), by: 'claude', at: Day.today() } };
 }
 const PLAINASK = 'PLAIN :: KEY :: what they did :: what they found, with the main number :: what it means for someone who lifts :: caveat; caveat; caveat\n' +
   'Write PLAIN for someone who has never read a study: short sentences, everyday words, no jargon, no statistics beyond one or two plain numbers, nothing the paper does not carry. Caveats are what a careful friend would warn them about, two to four, none containing a semicolon.\n';
@@ -1431,7 +1452,7 @@ function studyPrompt(pk) {
     paperBlock(pk) + (full ? '\nTHE FULL PAPER\n"""\n' + full + '\n"""\n' : '') + '\nCLAIMS\n' + claimsOf(pk).map(k => k + ' = ' + D.belief[k].claim).join('\n') + '\n' +
     (post ? '\nA POST SAID: "' + post.text + '"\n' : '') +
     '\nReply with these lines and nothing else, in exactly this shape:\n' +
-    'VERDICT :: claim key :: +1 supports or 0 mixed or -1 contradicts :: direct or indirect :: one sentence why (one line for each claim above)\n' +
+    'VERDICT :: claim key :: +1 supports or 0 mixed or -1 contradicts or none :: direct or indirect :: one sentence why (one line for each claim above; none means the study does not test that claim at all, 0 means it does and the answer is mixed or no difference either way)\n' +
     'STUDY :: meta or rct or trial or cohort or review or study :: number of people, digits only :: weeks, digits only :: who they were :: the finding, one or two sentences with its numbers\n' +
     'LIMITS :: limitation; limitation; limitation\n' +
     'BIAS :: letters, one a domain: L low, S some concerns, H high, ? not said :: one sentence on the domains not Low. Never guess Low. Domains: ' +
@@ -1439,7 +1460,9 @@ function studyPrompt(pk) {
     'MONEY :: funding :: conflicts of interest\n' + PLAINASK.replace('KEY', pk) +
     (post ? 'POST :: matches or overreaches or contradicts :: what the post leaves out or gets wrong, one or two sentences\n' : '');
 }
-function applyStudy(text, pk) {
+/* what a reply left out is kept in `studyGaps`, so the box can say it */
+let studyGaps = [];
+function applyStudy(text, pk, undone) {
   const p = D.paper[pk], pc = {}, ev = [];
   let bias = null;
   String(text || '').split(/\r?\n/).forEach(line => {
@@ -1447,8 +1470,10 @@ function applyStudy(text, pk) {
     if (b.length < 2) return;
     if (h === 'VERDICT') {
       const k = b[1] + '|' + pk, d = (b[2] || '').replace(/\s|\+/g, '').replace(/[−–]/, '-');
-      if (D.evid[k] && /^(1|0|-1)$/.test(d)) ev.push([k, { dir: +d, ind: /^indirect/i.test(b[3] || '') ? 1 : undefined, why: b[4] || '', by: 'claude', t: Date.now() }]);
+      if (D.evid[k] && /^(1|0|-1|none)$/i.test(d)) ev.push([k, { dir: /none/i.test(d) ? 0 : +d, off: /none/i.test(d) ? 1 : undefined, ind: /^indirect/i.test(b[3] || '') ? 1 : undefined, why: b[4] || '', by: 'claude', t: Date.now() }]);
     } else if (h === 'STUDY') {
+      /* seen with the real Claude: "who they were | the finding" as one field */
+      if (!b[5] && / \| /.test(b[4] || '')) { const t = b[4].split(' | '); b[4] = t.shift(); b[5] = t.join(' | '); }
       if (KIND[(b[1] || '').toLowerCase()]) pc.kind = b[1].toLowerCase();
       if (/^[\d,]+$/.test(b[2] || '')) pc.n = +b[2].replace(/,/g, '');
       if (/^\d+(\.\d+)?$/.test(b[3] || '')) pc.weeks = +b[3];
@@ -1465,12 +1490,13 @@ function applyStudy(text, pk) {
   });
   if (bias) { const t = toolOf(pc.kind || p.kind); if (bias[0].length === ROB[t].d.length) pc.rob = Object.assign({ t: t, v: bias[0], why: bias[1], by: 'claude', at: Day.today() }, FULL[pk] ? { src: 'full' } : {}); }
   const n = ev.length + Object.keys(pc).length;
+  studyGaps = [ev.length < claimsOf(pk).length && 'a verdict', !pc.find && 'the finding', !(pc.limits || []).length && 'the limitations', !pc.rob && 'the risk of bias', !pc.lay && 'the plain words'].filter(Boolean);
   if (!n) return 0;
   const was = [['paper', pk, p]].concat(ev.map(e => ['evid', e[0], D.evid[e[0]]]));
   if (Object.keys(pc).length) put('paper', pk, pc);
   ev.forEach(e => put('evid', e[0], e[1]));
   draw();
-  UI.undo('Claude\'s reply applied: ' + ev.length + (ev.length === 1 ? ' verdict' : ' verdicts') + (pc.lay ? ', plain words' : '') + (pc.rob ? ', risk of bias' : ''), () => was.forEach(w => restore(w[0], w[1], w[2])));
+  UI.undo('Claude\'s reply applied: ' + ev.length + (ev.length === 1 ? ' verdict' : ' verdicts') + (pc.lay ? ', plain words' : '') + (pc.rob ? ', risk of bias' : ''), () => { was.forEach(w => restore(w[0], w[1], w[2])); if (undone) undone(); });
   return n;
 }
 function checkStudy(pk) {
@@ -1485,10 +1511,10 @@ function claudeBox(el, pk, done, auto) {
       w.say(full ? 'Claude is reading the full paper.' : 'Claude is reading the abstract.');
       try {
         if (w.stopped()) throw new Error('Stopped.');
-        const n = applyStudy(await runClaude('check ' + short(D.paper[pk]), studyPrompt(pk)), pk);
+        const n = applyStudy(await runClaude('check ' + short(D.paper[pk]), studyPrompt(pk)), pk, () => { el.innerHTML = '<p>Undone. Nothing from Claude is kept.</p>' + again; el.querySelector('[data-again]').onclick = go; });
         w.end();
         const l = (D.paper[pk].lay || {});
-        el.innerHTML = n ? '<div><b>Judged from the ' + (full ? 'full paper' : 'abstract') + '.</b></div>' + claimsOf(pk).filter(k => judged(D.evid[k + '|' + pk])).map(k => { const e = D.evid[k + '|' + pk]; return '<div><i class="dot ' + DIRC[String(e.dir)] + '"></i><b>' + DIRN[String(e.dir)] + ', ' + esc(nameOf(D.belief[k])) + ':</b> ' + esc(e.why || '') + '</div>'; }).join('') + (l.found ? '<p>' + esc(l.found) + '</p>' : '')
+        el.innerHTML = n ? '<div><b>Judged from the ' + (full ? 'full paper' : 'abstract') + '.</b></div>' + claimsOf(pk).filter(k => judged(D.evid[k + '|' + pk])).map(k => { const e = D.evid[k + '|' + pk]; return '<div><i class="dot ' + dirDot(e) + '"></i><b>' + dirName(e) + ', ' + esc(noDot(nameOf(D.belief[k]))) + ':</b> ' + esc(e.why || '') + '</div>'; }).join('') + (l.found ? '<p>' + esc(l.found) + '</p>' : '') + (studyGaps.length ? '<p>Claude left out ' + studyGaps.join(', ') + '. What was there before is unchanged.</p>' + again : '')
           : '<p>Claude answered, but not in a shape REVIEW could read.</p>' + again;
         if (n && !auto) done();
       } catch (e) { w.end(); el.innerHTML = '<p>' + esc(e.message) + '</p>' + again; }
@@ -1745,7 +1771,7 @@ function missed(mine, model) {
 function sparPrompt(bk, r, mine) {
   const b = D.belief[bk];
   return 'You are a hostile but fair exercise scientist debating a coach. Judge his answer to your objection using only the evidence below.\n\nCLAIM: ' + b.claim + '\nHIS POSITION: ' + bare((b.case || {}).pos || b.claim) + '\nYOUR OBJECTION: ' + r.q + '\nHIS ANSWER: ' + mine + '\nTHE ANSWER ON FILE: ' + cites(r.a) + '\n\nEVIDENCE\n' +
-    studiesOf(bk).filter(x => judged(x.e) && x.w > 0).slice(0, 25).map(x => '- ' + short(x.p) + ' (' + (KINDT[x.p.kind] || 'study') + ', ' + DIRN[String(x.e.dir)].toLowerCase() + '): ' + (x.p.find || '') + ' Limitations: ' + (x.p.limits || []).slice(0, 3).join('; ')).join('\n') +
+    studiesOf(bk).filter(x => judged(x.e) && x.w > 0).slice(0, 25).map(x => '- ' + short(x.p) + ' (' + (KINDT[x.p.kind] || 'study') + ', ' + dirName(x.e).toLowerCase() + '): ' + (x.p.find || '') + ' Limitations: ' + (x.p.limits || []).slice(0, 3).join('; ')).join('\n') +
     '\n\nReply with these lines and nothing else, each one or two plain sentences:\nHOLDS :: what in his answer is right and would stand\nMISSED :: the strongest thing he left out, naming the study\nWRONG :: anything he said that the evidence does not carry, or "nothing"\nNEXT :: your sharpest follow-up question, answerable from the evidence above\n';
 }
 function practise(bk) {
@@ -1985,7 +2011,7 @@ function drawSearch() {
     const w = Object.keys(x.where).filter(f => ['title', 'authors', 'year', 'journal'].indexOf(f) < 0).sort((a, c) => x.where[c] - x.where[a])[0] || (p.find ? 'find' : '');
     h += '<div class="hit"><button class="hs mb-press" data-hs="' + esc(k) + '"><span class="hd">' + (KINDT[p.kind] || 'Study') + ' · <span>' + mark(short(p), new Set([...(x.marks.authors || []), ...(x.marks.year || [])])) + '</span>' + (p.n ? ' · ' + esc(typeof p.n === 'number' ? 'n = ' + p.n.toLocaleString('en') : p.n) : '') + (rb ? ' · Risk of bias: ' + LEVEL[rb.all].toLowerCase() : '') + (r ? ' · ' + (sure(r) ? '' : 'possibly ') + (r.s === 'concern' ? 'expression of concern' : 'retracted') : '') + '</span>' +
       '<b class="ht">' + mark(p.title, x.marks.title) + '</b>' + (w ? '<span class="sn">' + FIELDS.paper.find(f => f[0] === w)[2] + ': ' + snip(x.d.raw[w], x.marks[w], 240) + '</span>' : '') + '</button>' +
-      '<div class="hc">' + (cl.length ? cl.map(c => { const e = D.evid[c + '|' + k]; return '<button class="linkb" data-hc="' + esc(c + '|' + k) + '"><i class="dot ' + (judged(e) ? DIRC[String(e.dir)] : 't') + '"></i>' + (judged(e) ? DIRN[String(e.dir)] : 'To judge') + ': ' + esc(nameOf(D.belief[c])) + '</button>'; }).join('') : '<span class="muted">Not under any claim yet</span>') + '</div></div>';
+      '<div class="hc">' + (cl.length ? cl.map(c => { const e = D.evid[c + '|' + k]; return '<button class="linkb" data-hc="' + esc(c + '|' + k) + '"><i class="dot ' + dirDot(e) + '"></i>' + (judged(e) ? dirName(e) : 'To judge') + ': ' + esc(nameOf(D.belief[c])) + '</button>'; }).join('') : '<span class="muted">Not under any claim yet</span>') + '</div></div>';
   });
   h += '</div>' + (R.list.length > qMore ? '<div><button class="mb-btn mb-press mb-tap" id="qMoreB">SHOW ' + Math.min(40, R.list.length - qMore) + ' MORE</button></div>' : '') +
     '<div class="card"><p class="muted">Not here? Look for it on Europe PMC, which covers PubMed.</p><button class="mb-btn mb-press mb-tap" id="qOut">SEARCH EUROPE PMC</button></div>';
@@ -2267,7 +2293,7 @@ function addStudy(start, files) {
           put('paper', pk, ch);
           pick.forEach(k => { was.push(['evid', k + '|' + pk, null]); put('evid', k + '|' + pk, { t: Date.now() }); openSt.add(k + '|' + pk); });
           Mobile.feedback('success'); draw();
-          const names = [...pick].map(k => nameOf(D.belief[k]));
+          const names = [...pick].map(k => noDot(nameOf(D.belief[k])));
           UI.undo(old ? 'updated' : 'added', () => { was.forEach(w => { if (w[2]) restore(w[0], w[1], w[2]); else Rec.del(w[0], null, w[1]); if (!w[2] && SEED[w[0]][w[1]]) restore(w[0], w[1], SEED[w[0]][w[1]]); }); c.remove(); });
           c.innerHTML = '<div><b>' + (old ? 'Updated' : 'Added') + ': ' + esc(short(D.paper[pk])) + '</b><p class="muted">' + (names.length ? 'Under ' + esc(names.join('; ')) + '' + (claudeOn() ? '. ' : ', not judged yet. ') : '') + (old ? (filled.length ? 'Filled in: ' + filled.map(k => FNAME[k] || k).join(', ') + '. ' : whole ? '' : 'Nothing was missing. ') : '') + (narrow() ? 'Judge it on the PC with CHECK WITH CLAUDE.' : '') + '</p></div><div class="cb desk"></div><div class="acts"><button class="mb-btn mb-press mb-tap" data-open="1">OPEN IT</button></div>';
           const cl2 = claimsOf(pk);
@@ -2315,7 +2341,7 @@ function prompt(bk, part, only) {
     'Grade its risk of bias with the tool named for it (RoB 2, ROBIS or ROBINS-I), one letter per domain in the order listed: ' +
     'L low, S some concerns, H high, ? no information. Use ? where the abstract does not say; never guess a domain Low.\n\n' +
     'Reply with one line per study and nothing else, in exactly this shape:\n' +
-    'KEY :: +1 or 0 or -1 :: one sentence why :: shortcoming; shortcoming; shortcoming :: the finding, one or two sentences :: risk of bias letters, e.g. L S ? H L :: one sentence on the domains not Low :: funding, a few words :: conflicts of interest, a few words\n\n') +
+    'KEY :: +1 or 0 or -1, or none if it does not test the belief at all :: one sentence why :: shortcoming; shortcoming; shortcoming :: the finding, one or two sentences :: risk of bias letters, e.g. L S ? H L :: one sentence on the domains not Low :: funding, a few words :: conflicts of interest, a few words\n\n') +
     (part === 'studies' ? '\nSTUDIES\n' : (part === 'whole' ? 'Reply with these lines, in this order, and nothing else:\n' : 'Then these lines, in this order:\n') +
     'SUMMARY :: what the evidence as a whole says about the belief, three or four sentences, naming the strongest study each way :: strong or moderate or mixed or weak or against\n' +
     (b.common ? 'KEYFINDING :: the key finding on it, one sentence of at most 22 words, with its best number\n' : '') +
@@ -2331,7 +2357,7 @@ function prompt(bk, part, only) {
     t += '\nKEY ' + x.pk + '\n' + x.p.title + '\n' + [KIND[x.p.kind] || 'STUDY', x.p.year, x.p.n ? 'n ' + x.p.n : '', x.p.journal].filter(Boolean).join(', ') + '\n' +
       'Risk of bias tool: ' + tool.name + '. Domains in order: ' + tool.d.map((d, i) => (i + 1) + ' ' + d[1]).join('; ') + '\n' +
       (x.r ? (sure(x.r) ? 'RETRACTED' : 'POSSIBLY RETRACTED') + ' per ' + (x.r.by === 'europepmc' ? 'Europe PMC' : 'Retraction Watch') + (x.r.s === 'concern' ? ' (expression of concern)' : '') + '\n' : '') +
-      (judged(x.e) ? 'Now marked: ' + DIRN[String(x.e.dir)] + ' by ' + (x.e.by === 'tom' ? 'Tom' : 'Claude') + (x.e.why ? ' (' + x.e.why + ')' : '') + '\n' : 'Not judged yet.\n') +
+      (judged(x.e) ? 'Now marked: ' + dirName(x.e) + ' by ' + (x.e.by === 'tom' ? 'Tom' : 'Claude') + (x.e.why ? ' (' + x.e.why + ')' : '') + '\n' : 'Not judged yet.\n') +
       (x.inside ? 'Already pooled inside: ' + x.in.join(', ') + '\n' : '') +
       (x.p.abstract && part !== 'whole' ? 'Abstract: ' + x.p.abstract.slice(0, 2500) + '\n' : x.p.find ? 'Finding so far: ' + x.p.find + '\n' : '');
   });
@@ -2404,10 +2430,10 @@ function parseVerdicts(text, bk) {
     }
     const k = bk + '|' + head;
     const d = (bits[1] || '').replace(/\s/g, '');
-    const dir = d === '+1' || d === '1' ? 1 : d === '-1' || d === '−1' ? -1 : d === '0' ? 0 : null;
+    const off = /^none$/i.test(d), dir = d === '+1' || d === '1' ? 1 : d === '-1' || d === '−1' ? -1 : d === '0' || off ? 0 : null;
     if (!D.evid[k] || dir === null) { out.bad++; return; }
     const p = D.paper[head], t = toolOf(p && p.kind), lets = ((bits[5] || '').toUpperCase().match(/[LSH?]/g) || []).join('');
-    out.rows.push({ k: k, pk: head, dir: dir, why: bits[2] || '', limits: (bits[3] || '').split(';').map(s => s.trim()).filter(Boolean), find: bits[4] || '',
+    out.rows.push({ k: k, pk: head, dir: dir, off: off ? 1 : undefined, why: bits[2] || '', limits: (bits[3] || '').split(';').map(s => s.trim()).filter(Boolean), find: bits[4] || '',
       rob: lets.length === ROB[t].d.length ? { t: t, v: lets, why: bits[6] || '' } : null, fund: bits[7] || '', coi: bits[8] || '' });
   });
   return out;
@@ -2436,7 +2462,7 @@ function applyVerdicts(text, bk) {
   const was = [];
   r.rows.forEach(x => {
     was.push(['evid', x.k, D.evid[x.k]], ['paper', x.pk, D.paper[x.pk]]);
-    put('evid', x.k, { dir: x.dir, why: x.why, by: 'claude', t: Date.now() });
+    put('evid', x.k, { dir: x.dir, off: x.off, why: x.why, by: 'claude', t: Date.now() });
     const pc = {};
     if (x.limits.length) pc.limits = x.limits;
     if (x.find) pc.find = x.find;
@@ -2490,7 +2516,7 @@ function buildSlides(only) {
     if (b.cert && CERT[b.cert.c]) out.push({ bk: bk, kind: 'cert' });
     forestGroups(bk, list).forEach(G => out.push({ bk: bk, kind: 'forest', G: G }));
     if (b.case && b.case.pos) out.push({ bk: bk, kind: 'case' });
-    list.filter(x => judged(x.e)).forEach(x => { out.push({ bk: bk, x: x }); if (x.p.lay && x.p.lay.found) out.push({ bk: bk, x: x, kind: 'lay' }); });
+    list.filter(x => judged(x.e) && !x.e.off).forEach(x => { out.push({ bk: bk, x: x }); if (x.p.lay && x.p.lay.found) out.push({ bk: bk, x: x, kind: 'lay' }); });
   });
   return out;
 }
@@ -2547,7 +2573,7 @@ function drawSlide() {
   } else {
     const x = s.x, p = x.p, c = DIRC[String(x.e.dir)], rb = robOf(p);
     h += '<p class="p-small">' + esc(b.claim) + '</p>' + retrHTML(x.r) +
-      '<div class="p-verdict"><i class="dot ' + c + '"></i>' + DIRN[String(x.e.dir)].toUpperCase() + ' · ' + (KIND[p.kind] || 'STUDY') +
+      '<div class="p-verdict"><i class="dot ' + c + '"></i>' + dirName(x.e).toUpperCase() + ' · ' + (KIND[p.kind] || 'STUDY') +
       (p.year ? ' · ' + p.year : '') + (p.n ? ' · ' + esc(typeof p.n === 'number' ? 'n = ' + p.n : p.n) : '') + (p.weeks ? ' · ' + p.weeks + ' weeks' : '') + '</div>' +
       '<p class="p-title">' + esc(p.title) + '</p>' +
       '<p class="p-small">' + esc([p.authors, p.journal, p.fund ? 'Funding: ' + p.fund : '', p.coi ? 'Conflicts: ' + p.coi : ''].filter(Boolean).join(' · ')) + '</p>' +
