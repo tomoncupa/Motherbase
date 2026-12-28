@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.42, 2026-12-29">
+<meta name="mb-version" content="1.0.43, 2026-12-29">
 <title>COACH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -15,7 +15,7 @@
      SHOWS FIRST): only COACH's own types, and before those the clients and
      their last six weeks. A type COACH starts reading goes on the list. -->
 <script>
-window.MB_READS = ['setting', 'cperson', 'client', 'sesh', 'cset', 'cex', 'cphase', 'csession', 'cprog', 'cexcat', 'csgroup',
+window.MB_READS = ['setting', 'cperson', 'client', 'sesh', 'pack', 'cset', 'cex', 'cphase', 'csession', 'cprog', 'cexcat', 'csgroup',
   'cgoal', 'cprogram', 'cprogday', 'cprogex', 'ckeep', 'cval', 'checkin', 'cmark', 'skin', 'device', 'conflict'];
 window.MB_LATER = ['cphoto', 'cref'];
 window.MB_FIRST = { cperson: 0, client: 0, cphase: 0, cex: 0, cset: 42, csession: 42 };
@@ -230,7 +230,11 @@ table.lifts td.n{text-align:right;font-variant-numeric:tabular-nums}
   font-variant-numeric:tabular-nums}
 .sesh .sh span{flex:1;min-width:0;color:var(--text-muted);font-size:var(--f-1);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* its number, as WEALTH counts it (1.0.43) */
+.card>.left{color:var(--text-2);font-size:var(--f-2)}
+.sesh .sh em{flex:0 0 auto;font-style:normal;color:var(--text-1);font-size:var(--f-2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .sesh .sh i{font-style:normal;color:var(--text-muted);font-size:var(--f-2);font-variant-numeric:tabular-nums}
+@media (max-width:520px){ .sesh .sh{flex-wrap:wrap;row-gap:0} .sesh .sh em{flex:1 1 0;white-space:normal} .sesh .sh span{order:3;flex:1 0 100%} }
 .lift{display:flex;gap:var(--s-3);align-items:baseline;padding:var(--s-1) 0}
 .lift .ln{flex:0 0 40%;min-width:0;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lift .ls{flex:1;min-width:0;font-size:var(--f-2);font-variant-numeric:tabular-nums;
@@ -361,7 +365,7 @@ Rec.declare(APP.id, APP.types);
    opened still knows. */
 const CI_TYPES = ['cval', 'cphoto', 'cmark', 'cref', 'checkin'];
 IO.register({ app: APP.id, name: APP.name, types: APP.types.concat(['cperson', 'client', 'sesh'], CI_TYPES),
-  reads: { checkin: ['cperson'].concat(CI_TYPES), wealth: ['client', 'sesh'] } });
+  reads: { checkin: ['cperson'].concat(CI_TYPES), wealth: ['client', 'sesh', 'pack'] } });
 
 const BOXES = [{ id: 'one', name: '1:1' }, { id: 'online', name: 'ONLINE' }, { id: 'past', name: 'PAST' }];
 const SLOTS = 30;
@@ -1574,9 +1578,49 @@ function setText(s) {
   if (s.dur > 0) return Math.round(s.dur / 60) + ' min';
   return kg !== 0 ? show(kg) + ' ' + unit() : '—';
 }
+/* ── which session it was (1.0.43, 2026-12-29) ──
+   Tom: "show the session number when I'm looking at the history". He was
+   opening the client in WEALTH to see how many were left. So this is
+   WEALTH's count, by WEALTH's rule (seshOf, packBlocks and seshBlocks in
+   wealth/index.html; change one, change both): `sesh` rows in date order,
+   filling packages oldest first, or blocks of `every` for a client billed
+   after. A day WEALTH holds no session for gets no number, and a day it
+   holds two for gets both. A client billed by the month has no count in
+   WEALTH, so theirs is the days they trained, as the SESSIONS figure is. */
+function sessionNumbers(pid, ss) {
+  const p = people()[pid], c = p && p.wc && Rec.get('client', null, p.wc);
+  const by = {}, out = { of: d => by[d] || '', left: '' };
+  if (!billsBySession(p)) { ss.forEach((s, i) => { by[s.date] = 'Session ' + (i + 1); }); return out; }
+  const mine = t => Rec.all(t).filter(r => r.payload && r.payload.client === p.wc);
+  const all = mine('sesh').sort((a, b) => a.date.localeCompare(b.date) || String(a.key).localeCompare(String(b.key)));
+  const days = {};
+  const put = (d, n, size) => { const k = size || 0, g = days[d] || (days[d] = []);
+    const last = g[g.length - 1]; if (last && last.size === k) last.ns.push(n); else g.push({ size: k, ns: [n] }); };
+  if (c.cycle === 'pack') {
+    const packs = mine('pack').sort((a, b) => a.date.localeCompare(b.date)).map(r => Math.max(0, +r.payload.n || 0));
+    const bought = packs.reduce((a, n) => a + n, 0);
+    let i = 0;
+    packs.forEach(n => { for (let j = 1; j <= n && i < all.length; j++, i++) put(all[i].date, j, n); });
+    for (; i < all.length; i++) put(all[i].date, i + 1, -1);
+    const left = bought - all.length;
+    out.left = left < 0 ? -left + (left === -1 ? ' session' : ' sessions') + ' more than they bought' : left + (left === 1 ? ' session left' : ' sessions left');
+  } else {
+    const every = Math.max(1, +c.every || 1);
+    all.forEach((r, i) => put(r.date, every > 1 ? i % every + 1 : i + 1, every > 1 ? every : 0));
+    if (every > 1 && +c.rate > 0) out.left = (every - all.length % every) + ' to go to the next payment';
+  }
+  Object.keys(days).forEach(d => { by[d] = days[d].map(g => (g.ns.length > 1 ? 'Sessions ' : 'Session ') + g.ns.join(' and ') +
+    (g.size > 0 ? ' of ' + g.size : g.size < 0 ? ', no package' : '')).join(', '); });
+  return out;
+}
 function drawRecent(col, pid, ss) {
   const card = document.createElement('div'); card.className = 'card';
   const h = document.createElement('h2'); h.textContent = 'RECENT SESSIONS'; card.appendChild(h);
+  /* counted from every row, so it waits for every row */
+  const nums = coming() ? null : sessionNumbers(pid, ss);
+  if (nums && nums.left) {
+    const l = document.createElement('div'); l.className = 'left'; l.textContent = nums.left; card.appendChild(l);
+  }
   /* five, then more on a press (2026-10-18): six whole sessions were 1,045px,
      the tallest thing on the page */
   if (recentFor !== pid) { recentN = 5; recentFor = pid; }
@@ -1584,6 +1628,7 @@ function drawRecent(col, pid, ss) {
     const box = document.createElement('div'); box.className = 'sesh';
     const vol = Math.round(unit() === 'lb' ? s.vol * KG_LB : s.vol).toLocaleString();
     box.innerHTML = '<div class="sh"><b>' + esc(String(Day.label(s.date)).toUpperCase()) + '</b>' +
+      (nums && nums.of(s.date) ? '<em>' + esc(nums.of(s.date)) + '</em>' : '') +
       '<span>' + s.lifts.length + (s.lifts.length === 1 ? ' exercise · ' : ' exercises · ') + s.sets + ' sets</span>' +
       '<i>' + vol + ' ' + unit() + '</i></div>';
     s.lifts.forEach(L => {

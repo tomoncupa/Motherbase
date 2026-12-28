@@ -15,6 +15,7 @@ stays small enough for per-module sessions.
 - What the strip says and does is `shared/strip.js` (1.0.139), asked by the page and by the native strip, `desktop/native/Widget.cs`. Change a rule there, never in either drawing; a change to how the strip looks is made in both until STATUS.exe hands the strip over.
 - The status check never goes away until answered: whole screen unless he picks Red dot or Pop up, no close, no Skip, no give-up timer; SAVE is the only exit. One per night in quiet hours; the phone check is a setting, off by default.
 - The pushed check (1.0.133) is per phone, off until switched on in TRACK, and goes by the DESKTOP timer's settings and `check.at`; the sender is `tools/push-send.js` (CLOUD.md, The status check on the iPhone, pushed). A tap opens `status/?check=1` or messages an open STATUS (`pushOpen`).
+- When a check is due, what it asks, what SAVE writes, the week look-back, desk time and the overlay's settings are `shared/check.js` (1.0.141), asked by the page and by `desktop/native/`. Change a rule there. The `deskBack`, `deskHeld`, `lookFactors` and `lookSaid` named below live in it now.
 - A food label is read in the unit it is printed in (`UI.amount`, `NUT_UNIT`); a box is rewritten on leaving so the conversion is seen.
 - A blank food figure is not known, never 0: left off the meal and the food, shown as `-`.
 - A bullet has Start and End (stored as `at` and `dur`) and a mood; BULLETS settings switch times and mood off whole or per kind (`Journal.asks`). A bullet mood is also a Mood reading.
@@ -65,7 +66,7 @@ From the build stories 1.0.66 to 1.0.136, moved to `HISTORY.md` on 2026-12-29. T
 - A food photo stays under `SHOT_MAX` so live sync can carry it (1.0.114).
 - The water model (`WM`) and the guess factor switch themselves on only once the rows support them. Never write a person's own figures here; this repo is public (1.0.112, 1.0.113).
 
-**Weight** (Tom, 2026-12-29; 1.0.141: "Any weigh-in that is not entered, just average it between")
+**Weight** (Tom, 2026-12-29; 1.0.142: "Any weigh-in that is not entered, just average it between")
 - A day with no weigh-in counts in an average as a point on the straight line between the weigh-ins either side: `Dose.fill` in `shared/dose.js`, which HOME's weight cards use too. Weigh-ins more than 14 days apart are not joined, and days after the last weigh-in are left out.
 - An estimate is worked out on every draw, never saved, never drawn as a dot, never counted as a weigh-in, and the card says how many there are. A 7-day average still needs three real weigh-ins, so estimates cannot bring a measured TDEE sooner.
 - 0 or empty is no weigh-in: `evAdd`, the check, CHECK IN and HOME refuse it, and every reader skips one already stored (`Dose.real`).

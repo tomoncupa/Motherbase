@@ -36,7 +36,9 @@ button the client presses, and only that way, until Tom says otherwise.
 
 ## How to work with Tom
 
-`how-we-work.md` (loaded in every session) governs. One word this repo adds:
+`how-we-work.md` (loaded in every session) governs: before building, ask what
+you need to understand what he wants, then build without asking permission
+(Tom, 2026-12-29). One word this repo adds:
 **clients** are the people who get the client build (`tools/build-client.py`),
 not the coaching clients WEALTH and COACH track. Say which wherever it could be
 either.
@@ -50,7 +52,8 @@ brief, uses the client address.
 
 ## Hard constraints
 
-Do not break these. Ask first if you think one needs to change.
+Do not break these. If a job seems to need one changed, that is a question to
+put to Tom before the build starts, along with the others.
 
 1. **Vanilla JavaScript only.** No framework, no TypeScript, no bundler, no build
    step, no `npm install`. A file he uploads is the file that runs.
@@ -105,7 +108,8 @@ Do not break these. Ask first if you think one needs to change.
    Not just "does not break" there.
 
    **Everything else is a desktop app**: the home screen, ARC, BLOCK, FORM,
-   FOODDÉX, LOG, WEALTH, STYLE and FORGE.
+   FOODDÉX, LOG, WEALTH, STYLE and FORGE. LOG has a separate phone view
+   (Tom, 2026-12-29), built to the phone rules.
 
    **ARC, BLOCK and STYLE are desktop only.** Tom, 2026-09-14: they are not
    meant to work on a phone. FORGE, built 2026-09-24 to work like BLOCK, is
@@ -173,6 +177,7 @@ in between. Anything that breaks opening from a folder breaks the product.
 | `chart.js` | Every chart. Answer first (`Chart.header`), drawn at the box's real size (`Chart.mount`), latest value marked, one bar lit, drag to explore (`c.scrub`), pies with a key and ranked shares for part of a whole, rings, sparklines and legends. Theme tokens only. |
 | `flow.js` | A day planned as branches, since 2026-11-17: BLOCK's Flow tab draws and edits it, HOME's FLOW card and STATUS's widget follow it, all through this one file. Where he is, the ways out, a pick (a tick for a green box and a STATUS entry), times from arrow gaps, the floor and the sleep suggestion. |
 | `strip.js` | What STATUS's desktop strip says and does, since 2026-12-29: the last line, what Play is, what the clock counts from, where he is in his flow. STATUS and the native strip (`desktop/native/`) both ask it. No drawing and no document, so it runs in both. |
+| `check.js` | The status check, the week look-back, desk time and the overlay's settings, since 2026-12-29: when one is due, what it asks, what SAVE writes. STATUS and the native desk (`desktop/native/Desk.cs`) both ask it, so they cannot disagree. No drawing and no document. |
 | `dose.js` | One answer to "how much of this was taken, and when", since 2026-10-30. A dose is a STATUS reading, the food behind a measure, a journal line or a BLOCK tick, as a HOME HALF-LIFE tracker (`lifeos.halflife.<id>`) says. `Dose.all(x)` and `Dose.day(x, date)` run the same rule; HOME's HALF-LIFE card and STATUS's `entries()` both ask it, so the two screens cannot disagree. Anything else that shows a dose asks it too. |
 | `grade.js` | One answer to "what letter is this day", since 2026-11-03. Every pillar's ladder, the average of the letters, read from STATUS's settings. STATUS's Today and HOME's DAY PLAN card both ask `Grade.day`, so they cannot disagree. A grading rule changes here, never in an app. |
 | `tasks.js` | A long todo list made workable, since 2026-12-19: which daily quests his own data ticks (`Tasks.run`), the Someday shelf, the five offered back each Sunday, the three for a day, Todoist's sections and subtasks. QUESTS, BLOCK, STATUS and HOME ask it. Its sibling rules, a daily todo is never late (`dueNow`) and Claude's tasks for SPEAK stay out of his lists (`fed`), are in `journal.js`. |

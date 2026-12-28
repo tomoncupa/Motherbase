@@ -3,8 +3,9 @@
    web page. What it says and does is shared/strip.js, which STATUS asks too;
    this file only draws it. Rows and writes go through Store.exe (NATIVE.md).
 
-   While it is being proved it runs BESIDE STATUS.exe, which still has the
-   status check, Ctrl+B, the overlay and the desk time.
+   While it is being proved it runs BESIDE STATUS.exe. With `--desk` it also
+   does what STATUS.exe does from the desk: the status check, Ctrl+B, the
+   overlay and the desk time (Desk.cs, Check.cs).
 
    Nothing here runs while nothing happens: the clock ticks only while a line
    is being timed, and no graphics card is asked for anything.             */
@@ -40,15 +41,15 @@ static class Program
         using (new Mutex(true, "Motherbase.StatusWidget" + (Array.IndexOf(args, "--dir") > -1 ? "." + Native.Dir.GetHashCode() : ""), out mine))
         {
             if (!mine) return;
-            Go();
+            Go(Array.IndexOf(args, "--desk") > -1);
         }
     }
-    static void Go()
+    static void Go(bool desk)
     {
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         var app = new Application();
         app.DispatcherUnhandledException += (o, e) => { Native.Log(e.Exception.ToString()); e.Handled = true; };
-        app.Run(new Strip());
+        app.Run(new Strip(desk));
     }
 }
 
@@ -62,6 +63,9 @@ class Strip : Window
 
     readonly Rows rows = new Rows();
     Rules rules;
+    readonly bool atDesk;
+    Desk desk;
+    Button dotBtn;
     bool open;                         /* the copy is there and has been read */
     readonly DispatcherTimer second = new DispatcherTimer(DispatcherPriority.Background);
 
@@ -79,8 +83,9 @@ class Strip : Window
     long clockFrom;
     ObjectInstance flow;
 
-    public Strip()
+    public Strip(bool d)
     {
+        atDesk = d;
         Title = "STATUS strip";
         WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false;
         Width = WIDE; SizeToContent = SizeToContent.Height;
@@ -99,8 +104,8 @@ class Strip : Window
         SourceInitialized += (o, e) => { Corners(); Place(); };
         /* the top right corner is what stays still when the height changes, and
            a window grows down from its top, so only the width would move it */
-        MouseLeftButtonDown += (o, e) => { if (e.ButtonState == MouseButtonState.Pressed) { DragMove(); Keep(); } };
-        Closed += (o, e) => { Keep(); rows.Dispose(); };
+        MouseLeftButtonDown += (o, e) => { if (e.ButtonState == MouseButtonState.Pressed) { DragMove(); Keep(); if (desk != null) desk.Lay(); } };
+        Closed += (o, e) => { if (desk != null) desk.Stop(); Keep(); rows.Dispose(); };
         ContentRendered += Begin;
     }
 
@@ -112,7 +117,9 @@ class Strip : Window
         rows.Changed(t => Dispatcher.BeginInvoke(new Action(() => Hear(t))));
         Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
         {
-            rules = new Rules("status", "day.js", "records.js", "journal.js", "flow.js", "strip.js");
+            var files = new List<string> { "day.js", "records.js", "journal.js", "flow.js", "strip.js" };
+            if (atDesk) files.AddRange(Desk.Files);
+            rules = new Rules("status", files.ToArray());
             Hear(null);
         }));
     }
@@ -134,11 +141,33 @@ class Strip : Window
         yield return new[] { "type = 'note' and date < ? and row like '%\"run\":%'", from };
         yield return new[] { "type = 'note' and id in (select id from rows where type = 'note' and deleted = 0 order by date desc limit 40)" };
     }
-    void Hear(HashSet<string> types)
+    public void Hear(HashSet<string> types)
     {
         if (rules == null) return;
         if (!open) { if (!rows.Open()) { Say(); return; } open = true; types = null; }
-        if (rules.Feed(rows, Questions(types)) || types == null) Say();
+        bool some = rules.Feed(rows, Questions(types));
+        if (atDesk && rules.Feed(rows, Desk.Questions(types))) some = true;
+        if (some || types == null) Say();
+        if (!atDesk) return;
+        if (desk == null) { desk = new Desk(this, rules, rows); HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(Heard); }
+        else if (some) desk.Changed(types);
+    }
+    IntPtr Heard(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool done)
+    {
+        if (msg == 0x0312 && desk.Pressed(w.ToInt32())) done = true;
+        return IntPtr.Zero;
+    }
+
+    /* ── what the desk half asks of the strip ── */
+    public bool Writing { get { return box.IsKeyboardFocused && typed.Trim() != ""; } }
+    public void NewDay() { if (open) Say(); }
+    public void Dot(bool on) { dotBtn.Visibility = on ? Visibility.Visible : Visibility.Collapsed; }
+    /* Ctrl+B from anywhere: the strip comes to the front with the cursor in it */
+    public void Front()
+    {
+        if (ways.Visibility == Visibility.Visible) Ways(false);
+        Topmost = true; Activate(); if (!onTop) Topmost = false;
+        box.Focus();
     }
 
     /* ── drawing ── made once; Say only changes what it says ── */
@@ -225,6 +254,11 @@ class Strip : Window
         chip.Content = cb; chip.Height = s5; chip.Padding = new Thickness(s2, 0, s2, 0); chip.BorderThickness = new Thickness(1); chip.BorderBrush = Look.Brush("--border");
         chip.Margin = new Thickness(s3, 0, 0, 0); chip.Visibility = Visibility.Collapsed;
 
+        /* a check waiting, when he has asked for the red dot */
+        dotBtn = Press("quiet", "Answer the status check", () => desk.Open());
+        dotBtn.Content = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = Look.Brush("--danger") };
+        dotBtn.Width = dotBtn.Height = s5; dotBtn.Margin = new Thickness(s3, 0, 0, 0); dotBtn.Visibility = Visibility.Collapsed;
+
         play = Press("quiet", "Write this and start the clock", Play);
         play.Width = play.Height = s5; play.Margin = new Thickness(s3, 0, 0, 0);
 
@@ -233,7 +267,7 @@ class Strip : Window
 
         var row = new Grid { Margin = new Thickness(0, s1, 0, 0), Height = s5 };
         int n = 0;
-        foreach (UIElement u in new UIElement[] { lineBtn, chip, play, clock })
+        foreach (UIElement u in new UIElement[] { lineBtn, chip, dotBtn, play, clock })
         {
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = n == 0 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
             Grid.SetColumn(u, n++); row.Children.Add(u);
@@ -256,6 +290,7 @@ class Strip : Window
         var top2 = new MenuItem { Header = "Always on top", IsCheckable = true };
         menu.Opened += (o, e) => top2.IsChecked = Topmost;
         top2.Click += (o, e) => { onTop = top2.IsChecked; Pin(); Keep(); };
+        if (atDesk) { var ask = new MenuItem { Header = "Status check now" }; ask.Click += (o, e) => { if (desk != null) desk.Open(); }; menu.Items.Add(ask); }
         var close = new MenuItem { Header = "Close" }; close.Click += (o, e) => Close();
         menu.Items.Add(top2); menu.Items.Add(close);
         ContextMenu = menu;
