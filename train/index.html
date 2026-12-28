@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.111, 2026-12-29">
+<meta name="mb-version" content="1.0.112, 2026-12-29">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -348,6 +348,9 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
 .fieldlabel{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold);
   letter-spacing:var(--track-cap);color:var(--text-muted);
   padding-bottom:var(--s-2);border-bottom:var(--border-width) solid var(--accent);margin-bottom:var(--s-3)}
+/* the unit in the label is a button; only its underline says so */
+.unitbtn{border:0;background:none;padding:0;margin:0;font:inherit;letter-spacing:inherit;color:inherit;
+  cursor:pointer;text-decoration:underline dotted;text-underline-offset:.3em}
 .fieldlabel.withplates{display:flex;align-items:baseline;gap:var(--s-3)}
 .fieldlabel .plates{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   letter-spacing:normal;color:var(--text-2);font-variant-numeric:tabular-nums}
@@ -4842,6 +4845,17 @@ function drawTrack(m) {
     if (i) label.style.marginTop = 'var(--s-4)';
     label.textContent = { w: 'WEIGHT (' + TRAIN.unitLabel(exId) + ')', r: 'REPS',
       d: 'DISTANCE (' + TRAIN.distUnit() + ')', t: 'TIME' }[k];
+    /* Tap the unit to change it (1.0.112, Tom: "let me tap the weight symbol
+       to change unit"). It is Edit Exercise's Weight unit, one tap away. */
+    if (k === 'w') {
+      var ub = UI.el('button', 'unitbtn mb-press mb-tap');
+      ub.type = 'button';
+      ub.textContent = 'WEIGHT (' + TRAIN.unitLabel(exId) + ')';
+      ub.setAttribute('aria-label', 'Weight in ' + TRAIN.unitLabel(exId) + '. Change to ' + (TRAIN.unit(exId) === 'kg' ? 'lbs' : 'kgs'));
+      ub.onclick = function () { TRAIN.flipUnit(exId); };
+      label.textContent = '';
+      label.appendChild(ub);
+    }
     /* The plates for each side sit on the label's own line, so a barbell
        lift costs no height for them, and they follow every step and key. */
     var plates = null;
@@ -5095,6 +5109,36 @@ TRAIN.increment = function (ex) {
   return Number(v) || 2.5;
 };
 
+/* The other unit for this one lift (`exercise.wu`). The weight on screen
+   stays the same weight: 20 kg reads 44.1 lb, and `exactW` remembers the
+   kilograms behind it, so SAVE on a number he did not touch stores 20 kg and
+   not 20.003, which would have beaten his own record by a rounding. */
+TRAIN.exactW = null;
+TRAIN.flipUnit = function (exId) {
+  var ex = TRAIN.exercises()[exId];
+  if (!ex) return;
+  var from = TRAIN.unit(exId), to = from === 'kg' ? 'lb' : 'kg', old = TRAIN.exactW, keep = null;
+  var turn = function (v) {
+    if (v == null || String(v).trim() === '' || isNaN(parseFloat(v))) return v;
+    var kg = old && old.ex === exId && old.u === from && old.shown === String(v).trim() ? old.kg : null;
+    if (kg == null) {
+      /* a number that is a set's own weight is that set's exact kilograms */
+      var s = TRAIN.mineOn(TRAIN.date, exId).filter(function (x) { return x.key === TRAIN.sel; })[0];
+      kg = s && s.kg && TRAIN.showWeight(s.kg, s.u, exId) === String(v).trim() ? s.kg : TRAIN.toKg(parseFloat(v), from);
+    }
+    var shown = (Math.round(TRAIN.toUnit(kg, to) * 10) / 10).toFixed(1);
+    keep = { ex: exId, u: to, shown: shown, kg: kg };
+    return shown;
+  };
+  TRAIN.ghostW = turn(TRAIN.ghostW);
+  TRAIN.draftW = turn(TRAIN.draftW);
+  TRAIN.exactW = keep;
+  TRAIN.patchExercise(exId, { wu: to });
+  TRAIN._exC = null;
+  Mobile.feedback('select');
+  draw();
+};
+
 function commitSet(inputs) {
   var exId = TRAIN.exId, date = TRAIN.date, f = TRAIN.fieldsOf(exId);
   /* What a box says: what he typed, else the ghost it shows. Pressing SAVE
@@ -5116,7 +5160,8 @@ function commitSet(inputs) {
     return;
   }
   var w = val('w'), fields = {
-    kg: w ? TRAIN.toKg(w, TRAIN.unit(exId)) : 0, r: val('r') || 0,
+    kg: w ? (TRAIN.exactW && TRAIN.exactW.ex === exId && TRAIN.exactW.u === TRAIN.unit(exId) && TRAIN.exactW.shown === shown('w')
+      ? TRAIN.exactW.kg : TRAIN.toKg(w, TRAIN.unit(exId))) : 0, r: val('r') || 0,
     dist: val('d') ? TRAIN.toKm(val('d')) : 0, dur: val('t') || 0,
     su: cleanSetup(exId),
   };
@@ -9631,6 +9676,13 @@ TRAIN.recordsSheet = function (exId) {
         rec.maxVolume.date));
       if (rec.max1rm) body.appendChild(recLine('Estimated 1RM',
         fmt1(TRAIN.toUnit(TRAIN.e1rmS(rec.max1rm), TRAIN.unit(exId))) + ' ' + U, rec.max1rm.date));
+      /* Tom, 2026-12-26: "why belt squat no records". One session in, the
+         best is listed here and no set wears a symbol; say why. */
+      if (rec.workouts === 1 && rec.maxWeight) {
+        var one = UI.el('div', 'empty');
+        one.textContent = Day.label(TRAIN.firstDay(exId)) + ' was the first session and set the bar. Records count from the next one.';
+        b.appendChild(one);
+      }
       b.appendChild(body);
       /* what each symbol on a set row means (1.0.73) */
       var kg0 = UI.el('div', 'mb-group'); kg0.textContent = 'SYMBOLS ON A SET'; body.appendChild(kg0);
@@ -13989,13 +14041,16 @@ function boot() {
     TRAIN.recomputePRs();
     Rec.setting(APP.id, 'prRule', 5);
   }
+  /* back where he was; the first paint may have put it back already */
+  if (!TRAIN.placed && !TRAIN.placeTouched) TRAIN.placeBack();
   draw();
+  TRAIN.placeSettle();
   /* Tom, 2026-09-25: TRAIN opens on the first exercise of today's session
      that still has a set waiting, so at the gym the first tap is the set. A
      day with nothing waiting opens on the log as before. Once, when the store
      is in, and only if nothing else has been opened in the meantime. */
   Rec.ready(function () {
-    if (TRAIN.screen !== 'workout' || TRAIN.date !== Day.today() || /[?&](import=1|block=)/.test(location.search)) return;
+    if (TRAIN.placed || TRAIN.screen !== 'workout' || TRAIN.date !== Day.today() || /[?&](import=1|block=)/.test(location.search)) return;
     var g = TRAIN.dayGroups(TRAIN.date).filter(function (x) { return x.sets.some(TRAIN.pending); })[0];
     if (!g) return;
     TRAIN.openExercise(g.ex);
@@ -14060,10 +14115,62 @@ function boot() {
   head.insertBefore(bk, head.firstChild);
 })();
 
+/* ── where he was, after the phone dropped the page (1.0.112) ──
+   Tom: "minimize for a few minutes and we're already losing place and getting
+   wonky when we reopen". The screen, the lift, the day, the set loaded and
+   the numbers in the steppers lived in memory only, and an iPhone throws a
+   minimized page away, so coming back was a fresh open on today's first
+   waiting set. They are kept on this device (Mobile.placeSet) and put back on
+   an open within two hours, on the same day; a later open starts as it always
+   did. A client's TRAIN takes its place back only when COACH says it is
+   putting one back (&place=1): pressed open, it starts fresh. */
+var PLACE_ID = 'train' + (CLIENT ? '|' + CLIENT : '');
+var PLACE_SCREENS = { workout: 1, training: 1, calendar: 1, routines: 1, analysis: 1, records: 1, goals: 1, profile: 1 };
+var PLACE_KEEP = ['tab', 'sel', 'sn', 'snDate', 'draftW', 'draftR', 'draftD', 'draftT', 'ghostW', 'ghostR', 'ghostD', 'ghostT', 'exactW'];
+TRAIN.placeTouched = false;
+addEventListener('pointerdown', function () { TRAIN.placeTouched = true; }, true);
+TRAIN.placeSave = function () {
+  if (!trainBooted) return;            /* a page still opening has no place yet */
+  var m = document.querySelector('main');
+  var p = { today: Day.today(), date: TRAIN.date, screen: PLACE_SCREENS[TRAIN.screen] ? TRAIN.screen : 'workout', ex: TRAIN.exId, scroll: m ? m.scrollTop : 0, keep: {} };
+  if (p.screen === 'training') PLACE_KEEP.forEach(function (k) { p.keep[k] = TRAIN[k] == null ? null : TRAIN[k]; });
+  Mobile.placeSet(PLACE_ID, p);
+};
+TRAIN.placeBack = function () {
+  if (/[?&](import=1|block=)/.test(location.search) || (CLIENT && !/[?&]place=1/.test(location.search))) return null;
+  var p = Mobile.placeGet(PLACE_ID);
+  if (!p || p.today !== Day.today() || !p.date || p.date > Day.today() || !PLACE_SCREENS[p.screen]) return null;
+  if (p.screen === 'training' && !TRAIN.exercises()[p.ex]) return null;
+  TRAIN.date = p.date;
+  if (p.screen === 'training') PLACE_KEEP.forEach(function (k) { TRAIN[k] = p.keep && p.keep[k] != null ? p.keep[k] : (k === 'tab' ? 'track' : k === 'sn' ? 1 : null); });
+  if (p.screen !== 'workout') TRAIN.show(p.screen, p.screen === 'training' ? { ex: p.ex } : {});
+  TRAIN.placed = p;
+  return p;
+};
+/* once the store is in: a set deleted elsewhere is not loaded, and the page
+   goes back to where it was scrolled unless he has already touched it */
+TRAIN.placeSettle = function () {
+  var p = TRAIN.placed;
+  if (!p) return;
+  if (TRAIN.sel && !TRAIN.mineOn(TRAIN.date, TRAIN.exId).some(function (s) { return s.key === TRAIN.sel; })) { TRAIN.sel = null; draw(); }
+  /* the last rows can land a moment after ready, and a short page cannot
+     scroll that far yet: tried for three seconds, then left alone */
+  if (!p.scroll) return;
+  (function to(n) {
+    var m = document.querySelector('main');
+    if (!m || TRAIN.placeTouched || TRAIN.screen !== p.screen || TRAIN.exId !== (p.ex || null)) return;
+    m.scrollTop = p.scroll;
+    if (Math.abs(m.scrollTop - p.scroll) > 2 && n < 20) setTimeout(function () { to(n + 1); }, 150);
+  })(0);
+};
+document.addEventListener('visibilitychange', function () { if (document.hidden) TRAIN.placeSave(); });
+addEventListener('pagehide', function () { TRAIN.placeSave(); });
+
 var trainBooted = false;
 setTimeout(function () {
   if (trainBooted || !(Rec.count('set') || Rec.count('exercise'))) return;
-  TRAIN.reindex(); draw();
+  TRAIN.reindex();
+  if (!TRAIN.placeBack()) draw();
 }, 0);   /* was 300: the start screen now leaves at 0.15 s (boot.js EARLY) */
 Rec.ready(function () { trainBooted = true; boot(); });
 /* Every write announces, and one SAVE is up to four writes: the set, its
