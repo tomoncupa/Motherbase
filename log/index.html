@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.43, 2026-12-29">
+<meta name="mb-version" content="1.0.44, 2026-12-29">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -757,20 +757,25 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
    at the end of the file. The desktop is not on the page then. */
 #ph{display:none}
 body.ph>header,body.ph>.work{display:none}
-body.ph #ph{flex:1;min-height:0;display:flex;flex-direction:column;font-size:var(--f-3);padding-bottom:var(--kb)}
-.phh{flex:0 0 auto;display:flex;align-items:center;gap:var(--s-2);background:var(--surface-1);
-  padding:calc(var(--s-1) + var(--safe-t)) calc(var(--s-3) + var(--safe-r)) var(--s-1) calc(var(--s-4) + var(--safe-l))}
+/* Apple's type and layout rules, 2026-12-29: his words are Body (18px on the
+   suite's scale for Apple's 17, leading 1.25, the theme's own weight), headings carry
+   the bold, what is about the day is Footnote size and muted. Every row starts
+   its words on one line, a mark column and a gap in from the margin. */
+body.ph #ph{--pw:var(--f-4);--pl:calc(var(--pw) * var(--lh-tight));--pcol:calc(var(--s-4) + var(--s-3));
+  flex:1;min-height:0;display:flex;flex-direction:column;font-size:var(--f-3);font-kerning:normal;padding-bottom:var(--kb)}
+.phh{flex:0 0 auto;display:flex;align-items:center;background:var(--surface-1);
+  padding:calc(var(--s-1) + var(--safe-t)) calc(var(--s-1) + var(--safe-r)) var(--s-1) calc(var(--s-4) + var(--safe-l))}
 .phh .plogo{display:inline-flex;align-items:center;min-width:var(--tap);min-height:var(--tap);color:var(--text-1);text-decoration:none;
-  font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-4);letter-spacing:var(--track-cap)}
+  font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-3);letter-spacing:var(--track-cap)}
 .phh .plogo b{color:var(--accent)}
-.phh h1{flex:1;min-width:0;text-align:center;font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-4);line-height:var(--lh-tight)}
+.phh h1{flex:1;min-width:0;padding-left:var(--s-3);white-space:nowrap;font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-5);line-height:var(--lh-tight)}
 .phi{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:var(--tap);min-height:var(--tap);
   border:0;background:none;color:var(--text-2);cursor:pointer;font:inherit}
 .phi:disabled{opacity:.3}
 .phi.td{font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-1);letter-spacing:var(--track-cap);color:var(--accent)}
 /* the days, slid with a thumb */
 .phs{flex:0 0 auto;display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;background:var(--surface-1);
-  padding:0 var(--s-2) var(--s-2);box-shadow:var(--e-1)}
+  padding:0 var(--s-1) var(--s-2);box-shadow:var(--e-1)}
 .phs::-webkit-scrollbar{display:none}
 .phs[hidden]{display:none}
 .phs button{flex:0 0 calc(100% / 7);min-height:calc(var(--tap) + var(--s-4));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-1);
@@ -783,49 +788,64 @@ body.ph #ph{flex:1;min-height:0;display:flex;flex-direction:column;font-size:var
 .phd{display:flex;gap:calc(var(--s-1) / 2);height:var(--s-1)}
 .phd i{width:var(--s-1);height:var(--s-1);border-radius:var(--radius-full);background:var(--text-muted)}
 .phb{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:var(--s-3) calc(var(--s-4) + var(--safe-r)) var(--s-5) calc(var(--s-4) + var(--safe-l))}
-.phb .bl{padding:0;margin:0;gap:var(--s-3);min-height:var(--tap);align-items:center;font-size:var(--f-3);cursor:pointer}
-.phb .bl+.bl{box-shadow:inset 0 var(--border-width) 0 var(--border)}
-.phb .bl .k{align-self:center}
-.phb .bl .tx{flex:1;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;padding:var(--s-2) 0}
-.phb .bl .mb-dots{flex:0 0 auto}
+.phb .bl,.phb .qi{position:relative;padding:0;margin:0;gap:var(--s-3);min-height:var(--tap);align-items:flex-start;font-size:var(--pw);cursor:pointer}
+/* hairlines start where the words do */
+.phb .bl+.bl,.phb .qi+.qi{box-shadow:none}
+.phb .bl+.bl::before,.phb .qi+.qi::before{content:"";position:absolute;top:0;right:0;left:var(--pcol);height:var(--border-width);background:var(--border)}
+.phb .bl .k,.phb .qi .k{align-self:flex-start;height:var(--pl);margin-top:calc((var(--tap) - var(--pl)) / 2)}
+.phb .bl .tx,.phb .qi .tx{flex:1;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:var(--lh-tight);padding:calc((var(--tap) - var(--pl)) / 2) 0}
+.phb .bl .mb-dots,.phb .qi .qx,.phlh .mb-dots{flex:0 0 auto;margin-right:calc(var(--s-3) * -1);color:var(--text-2)}
+.phb .mb-dots svg{stroke-width:3}
+/* the mark already carries the priority's colour, so its tag is words alone */
+.phb .bl .pr{padding:0;border:0;font-size:var(--f-2);font-weight:var(--w-bold);line-height:1;vertical-align:baseline}
+/* one typeface for words and times; gold is a time still to come, never struck through */
+.phg{display:inline-block;width:var(--s-2)}
+.phb .bl .at{display:inline-block;margin-left:0;font-family:inherit;font-size:var(--f-2);font-variant-numeric:tabular-nums}
+.phb .bl .at.wrote,.phb .bl.done .at{opacity:1;color:var(--text-muted)}
+#ph button:active,.phb .bl:active{background:var(--surface-2)}
 .phn{color:var(--text-muted);padding:var(--s-4) 0}
-.phx{display:flex;flex-direction:column;gap:var(--s-2);margin-bottom:var(--s-2)}
-.phx button{display:flex;align-items:center;gap:var(--s-3);min-height:var(--tap);padding:var(--s-2) var(--s-3);text-align:left;font:inherit;cursor:pointer;
-  color:var(--text-1);background:color-mix(in srgb,var(--c) 14%,var(--bg));border:0;border-left:var(--s-1) solid var(--c);border-radius:var(--radius-sm)}
-.phx span{color:var(--text-2);font-size:var(--f-2)}
-.phv{display:flex;flex-wrap:wrap;gap:var(--s-2) var(--s-5);margin-top:var(--s-5);font-size:var(--f-2);color:var(--text-2)}
-.phv b{color:var(--text-1);font-family:var(--font-display);font-size:var(--f-3);margin-left:var(--s-1)}
-.pht{margin-top:var(--s-5)}
-.pht label{display:block;font-size:var(--f-2);color:var(--text-2);margin-bottom:var(--s-2)}
-.pht .gd{padding:0;font-size:var(--f-3);display:flex;flex-direction:column;gap:var(--s-1);margin-bottom:var(--s-2);color:var(--text-1)}
+.phx{display:flex;flex-wrap:wrap;column-gap:var(--s-4);margin-bottom:var(--s-1)}
+.phx button{display:inline-flex;align-items:center;gap:var(--s-3);max-width:100%;min-height:var(--tap);padding:0;border:0;background:none;text-align:left;
+  color:var(--text-2);font:inherit;font-size:var(--f-2);line-height:var(--lh-tight);cursor:pointer}
+.phx b{font-weight:var(--w-bold);overflow-wrap:anywhere}
+.phx .phc::before{content:"";flex:0 0 auto;margin:0 calc((var(--s-4) - var(--s-1)) / 2);width:var(--s-1);height:var(--s-4);border-radius:var(--radius-full);background:var(--c)}
+.phx .phc span{color:var(--text-muted);white-space:nowrap}
+.phx svg{flex:0 0 auto;width:var(--s-4);color:var(--text-muted)}
+.phv{display:flex;flex-wrap:wrap;gap:var(--s-2) var(--s-5);margin-top:var(--s-5);font-size:var(--f-2);color:var(--text-muted)}
+.phv span{display:inline-flex;align-items:baseline;gap:var(--s-2)}
+.phv b{color:var(--text-1);font-family:var(--font-display);font-size:var(--f-4)}
+/* one box a question: its name and its words belong to each other */
+.pht{margin-top:var(--s-3);background:var(--surface-1);border:var(--border-width) solid var(--border);border-radius:var(--radius-md)}
+.phv+.pht,.phn+.pht,.bl+.pht{margin-top:var(--s-5)}
+.pht:focus-within{border-color:var(--accent)}
+.pht label{display:block;padding:var(--s-3) var(--s-3) 0;font-size:var(--f-2);line-height:var(--lh-tight);color:var(--text-muted)}
+.pht .gd{padding:var(--s-2) var(--s-3) 0;font-size:var(--pw);line-height:var(--lh-tight);display:flex;flex-direction:column;gap:var(--s-2);color:var(--text-1)}
 .pht .gd span{overflow-wrap:anywhere}
-.pht .cell{display:block;width:100%;height:auto;min-height:var(--tap);padding:var(--s-2) var(--s-3);resize:none;overflow:hidden;font:inherit;font-size:max(16px,var(--f-3));line-height:var(--lh-body);
-  color:var(--text-1);background:var(--surface-1);border:var(--border-width) solid var(--border);border-radius:var(--radius-md)}
-.pht .cell:focus{border-color:var(--accent);outline:0}
+.pht .cell{display:block;width:100%;height:auto;min-height:var(--tap);padding:var(--s-2) var(--s-3) var(--s-3);resize:none;overflow:hidden;font:inherit;font-size:var(--pw);line-height:var(--lh-tight);
+  color:var(--text-1);background:none;border:0}
+.pht .cell:focus{outline:0}
 .phb.from-r .pday{animation:phr var(--dur-2,160ms) ease-out}
 .phb.from-l .pday{animation:phl var(--dur-2,160ms) ease-out}
 @keyframes phr{from{transform:translateX(var(--s-6))}}
 @keyframes phl{from{transform:translateX(calc(var(--s-6) * -1))}}
 @media (prefers-reduced-motion:reduce){.phb .pday{animation:none !important}}
 /* the past weeks */
-.wkh{display:block;width:100%;min-height:var(--tap);text-align:left;font:inherit;cursor:pointer;color:var(--text-1);background:none;border:0;
-  border-bottom:var(--border-width) solid var(--border-strong);padding:var(--s-3) 0 var(--s-2)}
-.wkh+.wkd{margin-top:var(--s-2)}
+/* the week he is in stays named at the top while its days go by */
+.wkh{position:sticky;top:calc(var(--s-3) * -1);z-index:1;display:flex;align-items:center;justify-content:space-between;width:100%;min-height:calc(var(--tap) + var(--s-2));padding:0;text-align:left;font:inherit;cursor:pointer;
+  color:var(--text-1);background:var(--bg);border:0;border-bottom:var(--border-width) solid var(--border-strong)}
+.wkh .lab{font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-5);line-height:var(--lh-tight)}
+.wkh svg{flex:0 0 auto;margin-right:var(--s-1);color:var(--text-muted)}
 .phw{margin-bottom:var(--s-6)}
-.wkh .lab{font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-4)}
-.wkh .ws{display:block;margin-top:var(--s-1);color:var(--text-2);white-space:pre-wrap;overflow-wrap:anywhere}
-.wkh .ws.no{color:var(--text-muted);font-size:var(--f-2)}
-.wkd{display:grid;grid-template-columns:var(--s-8) minmax(0,1fr);gap:var(--s-3)}
+.wks{display:block;width:100%;min-height:var(--tap);padding:var(--s-3) 0;border:0;background:none;text-align:left;font:inherit;line-height:var(--lh-body);color:var(--text-2);white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer}
+.wkd{position:relative;display:grid;grid-template-columns:var(--tap) minmax(0,1fr);column-gap:var(--s-2)}
 .wkd+.wkd{box-shadow:inset 0 var(--border-width) 0 var(--border)}
-.wkd>button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:var(--s-1);min-height:var(--tap);padding:var(--s-3) 0;border:0;background:none;
-  color:var(--text-2);font:inherit;cursor:pointer}
-.wkd>button .w{font-size:var(--f-1);color:var(--text-muted)}
+.wkd>button{align-self:start;display:flex;flex-direction:column;align-items:flex-start;gap:var(--s-1);min-height:var(--tap);padding:calc(var(--s-3) + var(--s-1) / 2) 0 var(--s-2);border:0;background:none;
+  color:var(--text-1);font:inherit;cursor:pointer}
 .wkd>button .n{font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-4);line-height:1}
+.wkd>button .w{font-size:var(--f-1);line-height:1;color:var(--text-muted)}
 .wkd.today>button .n{color:var(--accent)}
-.wkd .bl{min-height:var(--tap)}
-.wkd .bl+.bl{box-shadow:none}
-.wkd.none>button{flex-direction:row;padding:0;align-items:center;justify-content:center}
-.wkd.none>button .n{font-size:var(--f-3);color:var(--text-muted)}
+.wkd .bl{--pw:var(--f-3)}
+.wkd .bl+.bl::before{content:none}
 .wkq{display:flex;align-items:center;min-height:var(--tap);color:var(--text-muted);font-size:var(--f-2)}
 /* the month */
 .phm{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:0 calc(var(--s-3) * -1) var(--s-4)}
@@ -834,40 +854,43 @@ body.ph #ph{flex:1;min-height:0;display:flex;flex-direction:column;font-size:var
   border:var(--border-width) solid transparent;border-radius:var(--radius-md);background:none;color:var(--text-1);font:inherit;cursor:pointer}
 .phm button.out{color:var(--text-muted)}
 .phm .n{font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-3);line-height:1}
-.phm .cx{align-self:stretch;display:flex;flex-direction:column;gap:calc(var(--s-1) / 2)}
+.phm .cx{align-self:stretch;margin:0 calc(var(--border-width) * -1);display:flex;flex-direction:column;gap:calc(var(--s-1) / 2)}
 .phm .cx i{height:calc(var(--s-1) * .75);background:var(--c)}
 .phm .cx i.no{background:none}
-.phsel{display:flex;align-items:center;justify-content:space-between;min-height:var(--tap);border-top:var(--border-width) solid var(--border-strong);
-  font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-4)}
+.phsel{display:flex;align-items:center;min-height:var(--tap);border-top:var(--border-width) solid var(--border-strong);
+  font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-5)}
 .phnew{margin-top:var(--s-4)}
 /* lists */
 .phb .qtabs{padding:0 0 var(--s-3)}
 .phb .qtab{min-height:var(--tap)}
-.phb .qname{width:100%;min-height:var(--tap)}
+.phlh{display:flex;align-items:center;border-bottom:var(--border-width) solid var(--border-strong)}
+.phb .qname{flex:1;color:var(--text-1);min-width:0;min-height:var(--tap);padding:0;border:0;font-size:var(--f-5)}
 .phb .qi .qx{opacity:1;min-width:var(--tap);min-height:var(--tap)}
-.phb .qi .tx{overflow-wrap:anywhere;padding:var(--s-2) 0}
-.phb .qedit{font-size:max(16px,var(--f-3))}
-.phq{display:flex;flex-wrap:wrap;gap:var(--s-3);margin-top:var(--s-5)}
+.phb .qedit{font-size:var(--pw)}
 /* the box to write in, by the thumb */
 .phw1{flex:0 0 auto;background:var(--surface-1);border-top:var(--border-width) solid var(--border);
   padding:var(--s-2) calc(var(--s-3) + var(--safe-r)) var(--s-2) calc(var(--s-3) + var(--safe-l))}
-.phk{display:none;gap:var(--s-2);padding-bottom:var(--s-2)}
-.phw1.open:not(.item) .phk{display:flex}
-.phk button{flex:1;min-width:0;min-height:var(--tap);border:var(--border-width) solid var(--border);border-radius:var(--radius-md);background:none;color:var(--text-2);font:inherit;font-size:var(--f-2);cursor:pointer}
-.phk button.on{border-color:var(--accent);color:var(--text-1);background:var(--surface-3)}
+.phk{display:none;margin-bottom:var(--s-2);background:var(--bg);border-radius:var(--radius-md)}
+.phw1.open:not(.phit) .phk{display:flex}
+.phk button{flex:1;min-width:0;min-height:var(--tap);display:flex;align-items:center;justify-content:center;gap:var(--s-2);padding:0;border:0;border-radius:var(--radius-md);background:none;color:var(--text-muted);font:inherit;font-size:var(--f-2);cursor:pointer}
+.phk button>i{font-style:normal;font-family:var(--font-mono);color:var(--text-muted)}
+.phk button.on{color:var(--text-1);background:var(--surface-3);font-weight:var(--w-bold)}
+.phk button.on>i{color:var(--accent)}
 .phr{display:flex;align-items:flex-end;gap:var(--s-2)}
-.phr textarea{flex:1;min-width:0;min-height:var(--tap);max-height:calc(var(--s-9) * 2);padding:var(--s-2) var(--s-3);resize:none;font:inherit;font-size:max(16px,var(--f-3));line-height:var(--lh-body);
-  color:var(--text-1);background:var(--bg);border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-md)}
-.phr textarea:focus{border-color:var(--accent);outline:0}
+.phbox{flex:1;min-width:0;display:flex;align-items:flex-start;background:var(--bg);border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-md);cursor:text}
+.phbox:focus-within{border-color:var(--accent)}
+.phbox>svg,.phbox>i{flex:0 0 auto;margin:var(--s-3) 0 0 var(--s-3);color:var(--accent)}
+.phr textarea{flex:1;min-width:0;min-height:var(--tap);max-height:calc(var(--s-9) * 2);padding:calc((var(--tap) - var(--pl)) / 2) var(--s-3);resize:none;font:inherit;font-size:var(--pw);line-height:var(--lh-tight);
+  color:var(--text-1);background:none;border:0}
+.phr textarea:focus{outline:0}
 .phr textarea::placeholder{color:var(--text-muted)}
 .phr .mb-btn{display:none}
+.phw1:not(.has) .phr .mb-btn{color:var(--text-muted);border-color:var(--border)}
 .phw1.open .phr .mb-btn{display:block}
 .phtabs{flex:0 0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--surface-1);border-top:var(--border-width) solid var(--border);padding:0 var(--safe-r) var(--safe-b) var(--safe-l)}
 .phw1.open+.phtabs{display:none}
 .phtabs button{min-height:calc(var(--tap) + var(--s-3));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-1);border:0;background:none;color:var(--text-muted);font:inherit;font-size:var(--f-1);cursor:pointer}
 .phtabs button.on{color:var(--accent);box-shadow:inset 0 calc(var(--border-width) * 2) 0 var(--accent)}
-.phtr{display:flex;align-items:center;gap:var(--s-3);width:100%;min-height:var(--tap);padding:0;border:0;background:none;color:var(--text-2);font:inherit;text-align:left;cursor:pointer}
-.phtr svg{flex:0 0 auto;color:var(--text-muted)}
 .phls>div{display:flex;align-items:center;justify-content:space-between;gap:var(--s-4);min-height:var(--tap);padding:var(--s-2) 0}
 .phls>div+div{border-top:var(--border-width) solid var(--border)}
 .phls small{display:block;color:var(--text-2);font-size:var(--f-2)}
@@ -904,8 +927,8 @@ body.ph .mb-toast{bottom:calc(var(--tap) * 2 + var(--s-7) + var(--safe-b) + var(
 <section id="ph" aria-label="LOG">
   <div class="phh">
     <a class="plogo" href="../index.html" aria-label="Home">LO<b>G</b></a>
-    <button type="button" class="phi" id="phPrev" aria-label="Earlier month" data-icon="prev"></button>
     <h1 id="phTitle"></h1>
+    <button type="button" class="phi" id="phPrev" aria-label="Earlier month" data-icon="prev"></button>
     <button type="button" class="phi" id="phNext" aria-label="Later month" data-icon="next"></button>
     <button type="button" class="phi td" id="phToday">TODAY</button>
     <button type="button" class="phi" id="phSet" aria-label="Settings" data-icon="settings"></button>
@@ -914,7 +937,7 @@ body.ph .mb-toast{bottom:calc(var(--tap) * 2 + var(--s-7) + var(--safe-b) + var(
   <div class="phb" id="phBody"></div>
   <div class="phw1" id="phWrite">
     <div class="phk" id="phKinds"></div>
-    <div class="phr"><textarea id="phText" rows="1" maxlength="2000" enterkeyhint="send" autocapitalize="sentences"></textarea>
+    <div class="phr"><label class="phbox"><i data-icon="add" aria-hidden="true"></i><textarea id="phText" rows="1" maxlength="2000" enterkeyhint="send" autocapitalize="sentences"></textarea></label>
       <button type="button" class="mb-btn go mb-press" id="phAddBtn">ADD</button></div>
   </div>
   <nav class="phtabs" id="phTabs" aria-label="Views"></nav>
@@ -4578,9 +4601,10 @@ if (window.ResizeObserver) new ResizeObserver(() => {
    It keeps no data and no rules of its own: which lines a day has is
    indexJournal, how a line reads is bulletHTML, and every write goes through
    the desktop's own functions. `focus` is the day, shared by Day and Month. */
-const PH_TABS = [{ id: 'day', name: 'Day', icon: 'edit' }, { id: 'weeks', name: 'Weeks', icon: 'log' }, { id: 'month', name: 'Month', icon: 'calendar' }, { id: 'lists', name: 'Lists', icon: 'done' }];
+const PH_TABS = [{ id: 'day', name: 'Day', icon: 'note' }, { id: 'weeks', name: 'Weeks', icon: 'log' }, { id: 'month', name: 'Month', icon: 'calendar' }, { id: 'lists', name: 'Lists', icon: 'done' }];
 const PH_CHUNK = 6;                     /* week groups drawn at a time */
-let phTab = 'day', phMonth = '', phWeeks = PH_CHUNK, phKind = 'entry', phStripKey = '', phAway = 0;
+let phTab = 'day', phMonth = '', phWeeks = PH_CHUNK, phKind = 'entry', phStripKey = '', phAway = 0, phOnTab = '';
+const phAt = {};                        /* where each tab was left, so going back to one is going back */
 const phBody = $('phBody'), phText = $('phText');
 const phLinesOf = d => byDay.get(d) || [];
 const phDots = d => { const n = phLinesOf(d).filter(x => !x.movedAway && !x.p.cancelled).length; return '<span class="phd">' + '<i></i>'.repeat(Math.min(4, n)) + '</span>'; };
@@ -4588,7 +4612,8 @@ const phCtx = d => periods().filter(p => p.from <= d && pEnd(p) >= d);
 const phSay = (d, o) => Day.label(d, Object.assign({ weekday: 'short', day: 'numeric', month: 'short' }, d.slice(0, 4) !== TODAY.slice(0, 4) ? { year: 'numeric' } : {}, o || {}));
 
 function phGo(d, tab) {
-  if (tab) phTab = tab;
+  if (tab) phLeave(tab);
+  if (d !== focus || !tab) phAt.day = phAt.month = 0;
   focus = d;
   phMonth = d.slice(0, 7);
   phDraw(true);
@@ -4601,7 +4626,10 @@ function phDraw(top) {
   if (!phMonth) phMonth = focus.slice(0, 7);
   phShow(top);
 }
-/* Only a new day or a new tab starts at the top; any other redraw leaves the
+function phLeave(to) { phAt[phTab] = phBody.scrollTop; phTab = to; }
+/* The month in view. The day itself is lit in the strip, so it is not said twice. */
+const phMonthName = m => { const now = m.slice(0, 4) === TODAY.slice(0, 4); return Day.label(m + '-01', now ? { month: innerWidth < 375 ? 'short' : 'long' } : { month: 'short', year: 'numeric' }); };
+/* Only a new day starts at the top; any other redraw leaves the
    page where it was. */
 function phShow(top) {
   const at = phBody.scrollTop;
@@ -4611,8 +4639,8 @@ function phShow(top) {
   $('phPrev').disabled = phMonth <= FIRST.slice(0, 7);
   const off = mo ? focus !== TODAY || phMonth !== TODAY.slice(0, 7) : phTab === 'day' && focus !== TODAY;
   $('phToday').style.display = off ? '' : 'none';
-  $('phSet').style.display = mo && off ? 'none' : '';
-  $('phTitle').textContent = mo ? Day.label(phMonth + '-01', { month: 'short', year: 'numeric' }) : phTab === 'day' ? phSay(focus) : phTab === 'weeks' ? 'Past weeks' : 'Lists';
+  $('phSet').style.display = mo && off && innerWidth < 375 ? 'none' : '';
+  $('phTitle').textContent = mo ? phMonthName(phMonth) : phTab === 'day' ? phMonthName(focus.slice(0, 7)) : PH_TABS.find(t => t.id === phTab).name;
   $('phStrip').hidden = phTab !== 'day';
   if (phTab === 'day') phStrip(top);
   if (phTab === 'lists') phLists(true);
@@ -4620,7 +4648,7 @@ function phShow(top) {
     phBody.innerHTML = phTab === 'day' ? phDayHTML(focus) : mo ? phMonthHTML() : phWeeksHTML(0, phWeeks);
     phFit();
   }
-  phBody.scrollTop = top ? 0 : at;
+  phBody.scrollTop = top ? phAt[phTab] || 0 : at;
   $('phTabs').querySelectorAll('button').forEach(b => { const on = b.dataset.t === phTab; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   phBar();
 }
@@ -4645,8 +4673,12 @@ function phStrip(centre) {
 
 /* ── one day ── */
 const PH_MORE = '<button type="button" class="phi mb-dots" aria-label="More">' + Icons.svg('menu', { size: 18 }) + '</button>';
-const phCtxHTML = d => { const l = phCtx(d); return l.length ? '<div class="phx">' + l.map(p => '<button type="button" class="phc" data-p="' + attr(p.key) + '" style="--c:var(--data-' + slotOf(p) + ')"><b>' + esc(p.name || '') + '</b><span>Day ' + (Day.diff(d, p.from) + 1) + (pOpen(p) ? '' : ' of ' + pDays(p)) + '</span></button>').join('') + '</div>' : ''; };
-const phLinesHTML = d => { const l = phLinesOf(d); return l.length ? l.map(x => bulletHTML(x).replace(/<\/div>$/, PH_MORE + '</div>')).join('') : '<div class="phn">No lines</div>'; };
+const phCtxHTML = d => { const l = phCtx(d); return l.length ? l.map(p => '<button type="button" class="phc" data-p="' + attr(p.key) + '" style="--c:var(--data-' + slotOf(p) + ')"><b>' + esc(p.name || '') + '</b><span>Day ' + (Day.diff(d, p.from) + 1) + (pOpen(p) ? '' : ' of ' + pDays(p)) + '</span></button>').join('') : ''; };
+const phAbout = d => { const h = phCtxHTML(d) + phTrainHTML(d); return h ? '<div class="phx">' + h + '</div>' : ''; };
+/* the gap before a time is a piece of its own, so a time that wraps starts under
+   the words, and a line through the words stops at the words */
+const phLine = x => bulletHTML(x).replace('<i class="at', '<i class="phg"></i><i class="at');
+const phLinesHTML = d => { const l = phLinesOf(d); return l.length ? l.map(x => phLine(x).replace(/<\/div>$/, PH_MORE + '</div>')).join('') : '<div class="phn">No lines</div>'; };
 /* what he trained, Calendar's own reading (Muscles.trained); a press lists the lifts */
 const phTrainHTML = d => { const t = trainedDay(d); return t ? '<button type="button" class="phtr" data-act="trn" data-day="' + d + '">' + Icons.svg('train', { size: 18 }) + '<span>' + esc(t.parts.map(g => g.name).join(', ')) + '</span></button>' : ''; };
 function phTrainShow(d) {
@@ -4668,7 +4700,7 @@ function phDayHTML(d) {
     const v = xValue(def, d);
     if (v) nums += '<span>' + esc(colName(k)) + '<b>' + esc(v) + (def.unit && v !== '✓' ? ' ' + esc(def.unit) : '') + '</b></span>';
   });
-  return '<div class="pday" data-from="' + d + '">' + phCtxHTML(d) + phTrainHTML(d) + phLinesHTML(d) + (nums ? '<div class="phv">' + nums + '</div>' : '') + texts + '</div>';
+  return '<div class="pday" data-from="' + d + '">' + phAbout(d) + phLinesHTML(d) + (nums ? '<div class="phv">' + nums + '</div>' : '') + texts + '</div>';
 }
 
 /* ── the past weeks ── his week groups, 1 to 7, 8 to 14 and so on, each with
@@ -4684,9 +4716,9 @@ function phWeeksHTML(skip, n) {
   for (let k = 0; k < skip && d >= FIRST; k++) d = Day.shift(phGroup(d).from, -1);
   for (let k = 0; k < n && d >= FIRST; k++) {
     const g = phGroup(d), a = g.from < FIRST ? FIRST : g.from, text = recapOf('week', g.from, g.to);
-    html += '<section class="phw"><button type="button" class="wkh" data-kind="week" data-from="' + a + '" data-to="' + g.to + '" data-p0="' + g.from + '">' +
-      '<span class="lab">' + Day.label(g.from, { month: 'long' }) + (g.from.slice(0, 4) !== TODAY.slice(0, 4) ? ' ' + g.from.slice(0, 4) : '') + ' ' + +g.from.slice(8) + (g.to !== g.from ? '–' + +g.to.slice(8) : '') + '</span>' +
-      (text ? '<span class="ws">' + esc(text) + '</span>' : '<span class="ws no">Write about this week</span>') + '</button>';
+    const name = Day.label(g.from, { month: 'long' }) + (g.from.slice(0, 4) !== TODAY.slice(0, 4) ? ' ' + g.from.slice(0, 4) : '') + ' ' + +g.from.slice(8) + (g.to !== g.from ? '–' + +g.to.slice(8) : '');
+    html += '<section class="phw"><button type="button" class="wkh" data-kind="week" data-from="' + a + '" data-to="' + g.to + '" data-p0="' + g.from + '" aria-label="' + attr('Write about ' + name) + '">' +
+      '<span class="lab">' + name + '</span>' + Icons.svg('edit', { size: 18 }) + '</button>' + (text ? '<button type="button" class="wks">' + esc(text) + '</button>' : '');
     const days = Day.range(a, d).reverse();
     for (let i = 0; i < days.length; i++) {
       const lines = phLinesOf(days[i]);
@@ -4695,7 +4727,7 @@ function phWeeksHTML(skip, n) {
       if (j - i > 2) { html += '<div class="wkd none"><span></span><span class="wkq">' + +days[j - 1].slice(8) + '–' + +days[i].slice(8) + ', no lines</span></div>'; i = j - 1; continue; }
       const dd = days[i];
       html += '<div class="wkd' + (dd === TODAY ? ' today' : '') + '"><button type="button" data-d="' + dd + '" aria-label="' + attr('Open ' + longDay(dd)) + '"><span class="w">' + Day.label(dd, { weekday: 'short' }) + '</span><span class="n">' + +dd.slice(8) + '</span></button>' +
-        '<div>' + (lines.length ? lines.map(bulletHTML).join('') : '<span class="wkq">No lines</span>') + '</div></div>';
+        '<div>' + (lines.length ? lines.map(phLine).join('') : '<span class="wkq">No lines</span>') + '</div></div>';
     }
     html += '</section>';
     d = Day.shift(g.from, -1);
@@ -4722,7 +4754,7 @@ function phMonthHTML() {
     return '<button type="button" data-d="' + d + '" class="' + (d.slice(0, 7) !== phMonth ? 'out' : '') + (d === TODAY ? ' today' : '') + (d === focus ? ' on' : '') + '" aria-label="' + attr(longDay(d)) + '"><span class="n">' + +d.slice(8) + '</span>' + phDots(d) + (bars ? '<span class="cx">' + bars + '</span>' : '') + '</button>';
   };
   return '<div class="phm">' + Day.range(a, Day.shift(a, 6)).map(d => '<span>' + Day.label(d, { weekday: 'short' }) + '</span>').join('') + Day.range(a, z).map(cell).join('') + '</div>' +
-    '<div class="phsel">' + esc(phSay(focus)) + '</div>' + phCtxHTML(focus) + phTrainHTML(focus) + phLinesHTML(focus) +
+    '<div class="phsel">' + esc(phSay(focus)) + '</div>' + phAbout(focus) + phLinesHTML(focus) +
     '<button type="button" class="mb-btn mb-press phnew" data-act="ctx">NEW CONTEXT</button>';
 }
 
@@ -4733,14 +4765,25 @@ function phLists(force) {
   if (!force && a && a !== phText && phBody.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
   const at = phBody.scrollTop, ls = qlLists(), cur = qlCur(), l = ls.find(x => x.key === cur), items = cur ? qlItems(cur) : [], ticked = items.filter(i => i.done).length;
   phBody.innerHTML = (ls.length > 1 ? '<div class="qtabs">' + ls.map((x, i) => '<button type="button" class="qtab' + (x.key === cur ? ' on' : '') + '" data-l="' + attr(x.key) + '">' + esc(qlName(x, i)) + '<span class="qn">' + qlItems(x.key).filter(t => !t.done).length + '</span></button>').join('') + '</div>' : '') +
-    (l ? '<input class="qname" type="text" maxlength="60" autocapitalize="words" enterkeyhint="done" data-l="' + attr(cur) + '" placeholder="' + attr(qlName(l, ls.indexOf(l))) + '" value="' + attr(l.name || '') + '" aria-label="List name">' : '') +
+    (l ? '<div class="phlh"><input class="qname" type="text" maxlength="60" autocapitalize="words" enterkeyhint="done" data-l="' + attr(cur) + '" placeholder="' + attr(qlName(l, ls.indexOf(l))) + '" value="' + attr(l.name || '') + '" aria-label="List name">' + PH_MORE + '</div>' : '') +
     (items.length ? items.map(i => '<div class="qi mb-bullet' + (i.done ? ' done' : '') + '" data-k="' + attr(i.key) + '"><button type="button" class="k mb-tap" aria-label="' + (i.done ? 'Untick' : 'Tick') + '">' + Journal.markHTML('todo') + '</button><span class="tx">' + esc(i.text || '') + '</span>' +
-      '<button type="button" class="qx" aria-label="Remove" data-icon="close"></button></div>').join('') : '<div class="phn">No items</div>') +
-    '<div class="phq">' + (l ? '<button type="button" class="mb-btn mb-press" data-act="qnew">NEW LIST</button>' : '') +
-    (ticked ? '<button type="button" class="mb-btn mb-press" data-act="qclear">CLEAR ' + ticked + ' TICKED</button>' : '') +
-    (l ? '<button type="button" class="mb-btn bad mb-press" data-act="qdel">DELETE LIST</button>' : '') + '</div>';
+      '<button type="button" class="qx" aria-label="Remove" data-icon="close"></button></div>').join('') : '<div class="phn">No items</div>');
   if (window.Icons) Icons.paint(phBody);
   phBody.scrollTop = at;
+}
+
+/* what is done to a whole list, on one button */
+function phListMenu(b) {
+  const r = b.getBoundingClientRect(), cur = qlCur(), n = qlItems(cur).length, ticked = qlItems(cur).filter(i => i.done).length;
+  UI.menu(r.right, r.bottom, [
+    { label: 'New list', fn: () => { qlNew(); phLists(true); const f = phBody.querySelector('.qname'); if (f) UI.focusSoon(f); } },
+    ticked ? { label: 'Clear ' + ticked + ' ticked', fn: () => { qlClearTicked(); phLists(true); } } : null,
+    '-',
+    { label: 'Delete list', kind: 'bad', fn: () => {
+      if (!n) { qlDelList(cur); phLists(true); }
+      else UI.confirm('Delete this list?', n + (n === 1 ? ' item goes' : ' items go') + ' with it. Undo is offered.', { yes: 'DELETE', danger: true }).then(ok => { if (ok) { qlDelList(cur); phLists(true); } });
+    } },
+  ].filter(Boolean));
 }
 
 /* ── the box that writes ── never redrawn, so a half-typed line outlives a
@@ -4750,10 +4793,10 @@ const phKindsFor = d => d > TODAY ? ['event', 'todo'] : ['entry', 'todo', 'event
 function phBar() {
   const d = phOn(), ks = phKindsFor(d), item = phTab === 'lists';
   if (ks.indexOf(phKind) < 0) phKind = ks[0];
-  $('phWrite').classList.toggle('item', item);
-  phText.placeholder = item ? 'Add an item' : d === TODAY ? 'Write a line for today' : 'Write a line for ' + phSay(d);
-  phText.setAttribute('aria-label', phText.placeholder);
-  $('phKinds').innerHTML = ks.map(k => '<button type="button" data-k="' + k + '" class="' + (k === phKind ? 'on' : '') + '" aria-pressed="' + (k === phKind) + '">' + esc(NOTE_KINDS.find(n => n.id === k).label) + '</button>').join('');
+  $('phWrite').classList.toggle('phit', item);
+  phText.placeholder = item ? 'New item' : 'New line';
+  phText.setAttribute('aria-label', item ? 'New item' : 'New line, ' + (d === TODAY ? 'today' : longDay(d)));
+  $('phKinds').innerHTML = ks.map(k => '<button type="button" data-k="' + k + '" class="' + (k === phKind ? 'on' : '') + '" aria-pressed="' + (k === phKind) + '"><i aria-hidden="true">' + Journal.markHTML(k) + '</i>' + esc(NOTE_KINDS.find(n => n.id === k).label) + '</button>').join('');
 }
 function phAdd() {
   rollDay();
@@ -4778,7 +4821,7 @@ function phAdd() {
   if (el) el.scrollIntoView({ block: 'nearest' });
 }
 const phWrote = () => { phText.value = ''; phGrowBox(); };
-const phGrowBox = () => { phText.style.height = 'auto'; phText.style.height = phText.scrollHeight + 2 + 'px'; };
+const phGrowBox = () => { $('phWrite').classList.toggle('has', !!phText.value.trim()); phText.style.height = 'auto'; phText.style.height = phText.scrollHeight + 2 + 'px'; };
 const phOpen = on => $('phWrite').classList.toggle('open', on);
 phText.addEventListener('focus', () => phOpen(true));
 phText.addEventListener('blur', () => setTimeout(() => {
@@ -4797,35 +4840,28 @@ $('phTabs').innerHTML = PH_TABS.map(t => '<button type="button" data-t="' + t.id
 $('phTabs').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.t === phTab && phTab === 'day') { phGo(TODAY); return; }
-  phTab = b.dataset.t;
+  if (b.dataset.t === phTab) { if (phTab === 'day') phGo(TODAY); else phBody.scrollTop = 0; return; }
+  phLeave(b.dataset.t);
   phMonth = focus.slice(0, 7);
-  phWeeks = PH_CHUNK;
   Mobile.feedback('select');
   phShow(true);
 });
 $('phToday').addEventListener('click', () => { rollDay(); phGo(TODAY); });
 $('phSet').addEventListener('click', () => openSettings());
-const phTurn = k => { phMonth = monthOn(phMonth + '-01', k).slice(0, 7); phShow(); };
+const phTurn = k => { const m = monthOn(phMonth + '-01', k).slice(0, 7); if (m < FIRST.slice(0, 7)) return; phMonth = m; phShow(); };
 $('phPrev').addEventListener('click', () => phTurn(-1));
 $('phNext').addEventListener('click', () => phTurn(1));
 $('phStrip').addEventListener('click', e => { const b = e.target.closest('button'); if (b) phGo(b.dataset.d); });
 phBody.addEventListener('click', e => {
   if (Date.now() - heldAt < 800) return;
   const t = e.target, hit = q => t.closest(q);
+  if (hit('.phlh .mb-dots')) { phListMenu(hit('.mb-dots')); return; }
   if (hit('.mb-dots')) { const x = bulletOf(hit('.bl')), r = hit('.mb-dots').getBoundingClientRect(); if (x) lineMenu(x, r.right, r.bottom); return; }
   const act = hit('[data-act]');
   if (act) {
     const a = act.dataset.act;
     if (a === 'trn') phTrainShow(act.dataset.day);
     if (a === 'ctx') spanDialog(null, { from: focus > TODAY ? TODAY : focus });
-    if (a === 'qnew') { qlNew(); phLists(true); const f = phBody.querySelector('.qname'); if (f) UI.focusSoon(f); }
-    if (a === 'qclear') { qlClearTicked(); phLists(true); }
-    if (a === 'qdel') {
-      const cur = qlCur(), n = qlItems(cur).length;
-      if (!n) { qlDelList(cur); phLists(true); }
-      else UI.confirm('Delete this list?', n + (n === 1 ? ' item goes' : ' items go') + ' with it. Undo is offered.', { yes: 'DELETE', danger: true }).then(ok => { if (ok) { qlDelList(cur); phLists(true); } });
-    }
     return;
   }
   const row = hit('.qi');
@@ -4836,7 +4872,7 @@ phBody.addEventListener('click', e => {
   }
   if (hit('.qtab')) { S.set('listCur', hit('.qtab').dataset.l); phLists(true); return; }
   if (hit('.phc')) { const p = spanOf(hit('.phc')); if (p) spanDialog(p); return; }
-  if (hit('.wkh')) { summaryDialog(hit('.wkh')); return; }
+  if (hit('.wkh,.wks')) { summaryDialog(hit('.phw').querySelector('.wkh')); return; }
   const bl = hit('.bl');
   if (bl) { const x = bulletOf(bl); if (x) { if (hit('button.k')) tick(x); else noteDialog(x, x.day); } return; }
   const day = hit('[data-d]');
@@ -4860,12 +4896,12 @@ phBody.addEventListener('focusout', e => {
   if (t.classList.contains('qname')) { const l = Rec.get('qlist', null, t.dataset.l), v = t.value.trim(); if (l && v !== (l.name || '')) Rec.patch('qlist', null, t.dataset.l, { name: v }); }
   if (phTab === 'lists') setTimeout(() => phLists(), 0);
 });
-/* A sideways swipe on the day turns it. Never from the screen's own edge,
+/* A sideways swipe on the day turns it, and on the month's grid the month. Never from the screen's own edge,
    which is the phone's back gesture. */
 let phSw = null;
 phBody.addEventListener('touchstart', e => {
   const t = e.touches[0];
-  phSw = phTab === 'day' && e.touches.length === 1 && t.clientX > 24 && t.clientX < innerWidth - 24 && !e.target.closest('textarea') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+  phSw = (phTab === 'day' || phTab === 'month' && e.target.closest('.phm')) && e.touches.length === 1 && t.clientX > 24 && t.clientX < innerWidth - 24 && !e.target.closest('textarea') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
 }, { passive: true });
 phBody.addEventListener('touchend', e => {
   const s = phSw, t = e.changedTouches[0];
@@ -4874,7 +4910,8 @@ phBody.addEventListener('touchend', e => {
   const dx = t.clientX - s.x, dy = t.clientY - s.y;
   if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
   heldAt = Date.now() - 500;            /* the click this touch may still make is not a press */
-  phFlip(dx < 0 ? 1 : -1);
+  if (phTab === 'month') { phTurn(dx < 0 ? 1 : -1); Mobile.feedback('select'); }
+  else phFlip(dx < 0 ? 1 : -1);
 }, { passive: true });
 phBody.addEventListener('touchcancel', () => { phSw = null; }, { passive: true });
 let phFlipT = null;

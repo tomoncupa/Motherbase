@@ -18,7 +18,7 @@ same day, when it became the view over STATUS's journal: STATUS's
 `NOTE_KINDS` had already been routing entries, events and ideas "to LOG, the
 journal module" before this app existed.
 
-**On a phone it is a view of its own** (LOG 1.0.43), below, "The phone".
+**On a phone it is a view of its own** (since LOG 1.0.43), below, "The phone".
 
 ---
 
@@ -41,6 +41,24 @@ window starts the desktop. The desktop views get no phone-width fixes.
   never redrawn, so a sync cannot wipe a half-typed line. It starts as an Entry.
   A day to come takes an event or a todo only, `cal: 1`, a todo written today
   and due then, as Calendar does.
+
+**How it is drawn** (LOG 1.0.44). Tom, 2026-12-29: *"take into account actual
+user interface practices ... The kerning, the spacing, the relevance, the
+value, the weight. The user joy, convenience, all that"*, and Apple's Human
+Interface Guidelines are the standard. Keep these:
+
+- His words are the biggest plain text (18px; 16 on Weeks). Headings are 20px
+  and bold, everything about a line (its time, its priority, Day 7 of 8) is
+  14px and muted. Gold on a time means planned; written-at times are muted.
+- One text column: mark, gap, words, 44px in. Rules between rows start there.
+- Say it once. The header names the month, the strip the day. The line's mark
+  carries the priority's colour, so its P1 has no box.
+- A tab keeps its place when he leaves it and comes back; a new day starts at
+  the top. Pressing the tab he is on goes to the top (Day: to today).
+- What is done to a whole list is behind its three dots. A prompt is two words
+  ("New line"); the full name is in the aria-label.
+- The month turns by arrows or a sideways swipe on its grid.
+- Motion is the shared layer's job, not this block's.
 
 It keeps no rules of its own: `indexJournal`, `bulletHTML`, `noteDialog`,
 `lineMenu`, `Journal.add` and the list functions are the desktop's. Every kind
