@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.141, 2026-12-29">
+<meta name="mb-version" content="1.0.142, 2026-12-29">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -3488,7 +3488,7 @@ function oneOffSheet() {
       f[key] = i; body.appendChild(i);
       return i;
     };
-    add('name', 'What was it', 'name').placeholder = 'Chicken rice, the place on the corner';
+    add('name', 'What was it', 'name').setAttribute('aria-label', 'What was it');
     const g = el('div', 'grid2');
     [['kcal', 'Calories'], ['price', 'Price']].forEach(k => {
       const w = el('div'); w.appendChild(el('label', 'fl', k[1]));
@@ -4106,7 +4106,7 @@ function spendSheet(existing) {
 
     body.appendChild(el('label', 'fl', 'Details'));
     const note = document.createElement('input');
-    note.type = 'text'; note.placeholder = 'What for';
+    note.type = 'text'; note.setAttribute('aria-label', 'Details');
     note.value = existing ? (existing.note || '') : '';
     body.appendChild(note);
 
@@ -4191,7 +4191,7 @@ function foodPicker() {
   let qRef = null;
   openSheet('Food', body => {
     const q = document.createElement('input');
-    q.type = 'search'; q.placeholder = 'What did you eat?';
+    q.type = 'search'; q.placeholder = 'Food'; q.setAttribute('aria-label', 'What did you eat?');
     q.autocomplete = 'off';
     body.appendChild(q);
     qRef = q;
@@ -4293,7 +4293,7 @@ function onceSheet(name, past) {
       : 'Logged today and nothing else. It will not be added to your foods.'));
 
     const nm = document.createElement('input');
-    nm.type = 'text'; nm.placeholder = 'What was it?';
+    nm.type = 'text'; nm.setAttribute('aria-label', 'Name');
     nm.value = (before ? before.name : name) || '';
     body.appendChild(el('label', 'fl', 'Name'));
     body.appendChild(nm);
@@ -4599,7 +4599,7 @@ function foodEditor(fd, prefillName) {
     /* the amount box is shared: it moves between the two rows */
     const amtW = mk('amt', 'Amount', f.base.amt);
     const unitW = mk('unit', 'Unit', weighed(f) ? '' : f.base.unit);
-    inputs.unit.placeholder = 'bottle, piece';
+    inputs.unit.placeholder = 'bottle';
     const wtW = mk('wt', 'One weighs, g', f.base.wt);
     const wuChips = el('div', 'field');
     wuChips.appendChild(el('label', 'fl', 'In'));
@@ -4696,7 +4696,7 @@ function foodEditor(fd, prefillName) {
       });
       const add = el('div', 'grid2');
       const nm = document.createElement('input'); nm.type = 'text'; nm.placeholder = 'Bottle';
-      const am = document.createElement('input'); am.type = 'text'; am.inputMode = 'decimal'; am.placeholder = 'how much, e.g. 330';
+      const am = document.createElement('input'); am.type = 'text'; am.inputMode = 'decimal'; am.placeholder = '330'; am.setAttribute('aria-label', 'How much');
       add.appendChild(nm); add.appendChild(am);
       sw.appendChild(add);
       const ab = el('button', 'btn wide', 'Add serving');
@@ -4730,7 +4730,7 @@ function foodEditor(fd, prefillName) {
       if (kind !== 'w' && !(num(inputs.wt && inputs.wt.value) > 0)) return;
       sw.appendChild(el('label', 'fl', 'Or a set weight, ' + (unitOf() === 'ml' ? 'ml' : 'g')));
       const gb = document.createElement('input');
-      gb.type = 'text'; gb.inputMode = 'decimal'; gb.placeholder = 'e.g. 200';
+      gb.type = 'text'; gb.inputMode = 'decimal'; gb.placeholder = '200';
       gb.value = d && num(d.g) > 0 ? String(d.g) : '';
       gb.onchange = () => {
         const g = UI.amount(gb.value, unitOf() === 'ml' ? 'ml' : 'g');
@@ -5419,8 +5419,8 @@ function drawJournal(m) {
      here on the phone and read side by side in LOG. `why` on the day row. */
   const whyTx = (Rec.get('day', d, '') || {}).why || '';
   const why = el('div', 'note-row mb-bullet jsum jwhy');
-  why.innerHTML = '<button class="k" type="button" tabindex="-1" aria-label="What made the difference"></button>' +
-    '<span class="tx">' + (whyTx ? '<span class="muted">Why: </span>' + esc(whyTx) : '<span class="muted">What made the difference?</span>') + '</span>';
+  why.innerHTML = '<button class="k" type="button" tabindex="-1" aria-label="Why"></button>' +
+    '<span class="tx">' + (whyTx ? '<span class="muted">Why: </span>' + esc(whyTx) : '<span class="muted">Why</span>') + '</span>';
   why.querySelector('.k').innerHTML = noteSvg('entry');
   why.querySelector('.k').style.cursor = 'inherit';
   why.onclick = () => summarySheet(d, 'why');
@@ -5492,9 +5492,10 @@ function drawJournal(m) {
 function summarySheet(d, field) {
   const k = field || 'note';
   let ta = null;
-  openSheet(k === 'why' ? 'What made the difference?' : 'Day summary', body => {
+  openSheet(k === 'why' ? 'Why' : 'Day summary', body => {
     ta = document.createElement('textarea');
     ta.rows = 2;
+    ta.setAttribute('aria-label', k === 'why' ? 'Why' : 'Day summary');
     ta.value = (Rec.get('day', d, '') || {})[k] || '';
     const save = () => {
       const v = ta.value.trim(), cur = Rec.get('day', d, '') || {};
@@ -5685,7 +5686,7 @@ function noteSheet(x, d) {
     const feelOn = feelAsked();
     if (feelOn) {
       const fi = document.createElement('input');
-      fi.type = 'text'; fi.className = 'mb-input'; fi.placeholder = 'In a word, optional'; fi.value = feelVal;
+      fi.type = 'text'; fi.className = 'mb-input'; fi.placeholder = 'Feeling'; fi.value = feelVal;
       fi.setAttribute('aria-label', 'How it felt');
       fi.oninput = () => { feelVal = fi.value.trim(); paintFeel(); paintMood(); };
       mw.appendChild(fi);
@@ -8694,7 +8695,7 @@ function newFieldForm(pane, existing) {
         const r = el('div', 'frow');
         r.appendChild(el('span', 'lbl', '<b>' + v + '</b>'));
         const i = document.createElement('input');
-        i.type = 'text'; i.className = 'mb-input wide'; i.placeholder = 'optional';
+        i.type = 'text'; i.className = 'mb-input wide'; i.setAttribute('aria-label', 'What ' + v + ' means');
         i.value = names[v] || '';
         i.oninput = (n => () => { if (i.value.trim()) names[n] = i.value.trim(); else delete names[n]; })(v);
         r.appendChild(i);
@@ -8726,7 +8727,7 @@ function newFieldForm(pane, existing) {
   const sTarget = section('target');
   sTarget.appendChild(el('label', 'fl', 'Target, if it has one'));
   const tg = document.createElement('input');
-  tg.type = 'text'; tg.inputMode = 'decimal'; tg.placeholder = 'optional';
+  tg.type = 'text'; tg.inputMode = 'decimal'; tg.setAttribute('aria-label', 'Target');
   tg.value = f.target == null ? '' : String(f.target);
   sTarget.appendChild(tg);
   pane.appendChild(sTarget);
@@ -8852,7 +8853,7 @@ function newFieldForm(pane, existing) {
   const sHalf = section('half');
   sHalf.appendChild(el('label', 'fl', 'Half-life in hours, if it wears off'));
   const hl = document.createElement('input');
-  hl.type = 'text'; hl.inputMode = 'decimal'; hl.placeholder = 'caffeine is about 5';
+  hl.type = 'text'; hl.inputMode = 'decimal'; hl.placeholder = '5';
   hl.value = f.half == null ? '' : String(f.half);
   sHalf.appendChild(hl);
   pane.appendChild(sHalf);
@@ -10702,7 +10703,7 @@ function lookDraw() {
   const s2 = el('section');
   const wrote = CL.wrote(L.w);
   if (wrote.length) {
-    s2.appendChild(el('div', 'lkk', 'What you wrote made the difference'));
+    s2.appendChild(el('div', 'lkk', 'What you wrote'));
     wrote.forEach(a => s2.appendChild(el('p', '', '<span style="color:var(--nw-mute)">' + esc(a[0]) + ':</span> ' + esc(a[1]))));
     s2.lastChild.style.marginBottom = 'var(--s-4)';
   }
@@ -10724,8 +10725,8 @@ function lookDraw() {
     s2.appendChild(row);
     other.style.marginTop = 'var(--s-3)';
   }
-  other.appendChild(el('div', 'lkq', x.why ? 'What was it?' : 'What made the difference?'));
-  other.appendChild(area('why', x.why ? 'What was it?' : 'What made the difference?'));
+  other.appendChild(el('div', 'lkq', 'Why'));
+  other.appendChild(area('why', 'Why'));
   s2.appendChild(other);
   win.appendChild(s2);
 

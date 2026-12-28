@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.45, 2026-12-20">
+<meta name="mb-version" content="1.0.46, 2026-12-29">
 <title>WEALTH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -2959,7 +2959,7 @@ function linkTransfer(hit, acctId) {
    separate deliberate press, and it refuses a near-match.                  */
 function picker(opts) {
   const box = el('div', 'pick');
-  const input = UI.field('search', { placeholder: opts.placeholder || 'Type to find' });
+  const input = UI.field('search', { placeholder: opts.placeholder || 'Search' });
   const list = el('div', 'opts');
   box.appendChild(input); box.appendChild(list);
   let value = opts.value || '';
@@ -3128,7 +3128,7 @@ function drawMoneyTab(pane) {
   pane.appendChild(el('h2', null, 'CURRENCY'));
   pane.appendChild(el('div', 'note', 'Changing it relabels your amounts. It does <b>not</b> convert them.'));
   const base = picker({
-    items: curList, value: Cur.base(), placeholder: 'Type a code or a name',
+    items: curList, value: Cur.base(), placeholder: 'Currency',
     onPick: v => { S.set('cur.base', v); redraw(); },
   });
   pane.appendChild(fld('Currency', base));
@@ -3136,7 +3136,7 @@ function drawMoneyTab(pane) {
   pane.appendChild(el('h2', null, 'SECOND CURRENCY'));
   const alt = picker({
     items: curList.filter(c => c.id !== Cur.base()), value: Cur.alt(),
-    placeholder: 'Type a code or a name',
+    placeholder: 'Currency',
     onPick: v => { S.set('cur.alt', v); redraw(); },
   });
   pane.appendChild(fld('Second currency', alt));
@@ -5253,15 +5253,15 @@ function paidSheet(existing, preset) {
       const who = picker({
         items: clients().filter(c => c.status !== 'done').map(c => ({ id: c.id, name: c.name, note: money(num(c.rate, 0)) })),
         value: existing ? existing.client : (preset && preset.client) || '',
-        placeholder: 'Which client, or leave blank for a one-off',
+        placeholder: 'Client',
         none: 'No clients yet.',
         onCreate: makeClient,
       });
-      b.appendChild(fld('Client', who));
+      b.appendChild(fld('Client, blank for a one-off', who));
       const acct = chipRow(accts().map(a => ({ id: a.id, name: a.name })),
         existing ? existing.acct : S.get('lastAcct', (accts()[0] || {}).id || ''), null, {});
       b.appendChild(fld('Into', acct));
-      const note = UI.field('text', { placeholder: 'Commercial, workshop, anything', value: existing ? existing.note || '' : '' });
+      const note = UI.field('text', { label: 'What was it', value: existing ? existing.note || '' : '' });
       b.appendChild(fld('What was it', note));
       /* A payment that arrived as an account number can be given a name, once,
          and every other payment from that sender wears it too. */
@@ -5431,7 +5431,7 @@ function clientSheet(c) {
          package part falls due. Everything worked out from it says "about". */
       const paceWrap = el('div', 'fld');
       paceWrap.appendChild(el('label', null, 'Sessions a week, roughly'));
-      const pace = UI.field('decimal', { placeholder: 'e.g. 4', value: num(c.perWeek, 0) ? String(c.perWeek) : '' });
+      const pace = UI.field('decimal', { label: 'Sessions a week', value: num(c.perWeek, 0) ? String(c.perWeek) : '' });
       paceWrap.appendChild(pace);
       b.appendChild(paceWrap);
       pace.addEventListener('input', () => paintSesh());
@@ -5462,8 +5462,8 @@ function clientSheet(c) {
          the 1st and the 15th. Each day is its own payment, so a missed 15th
          shows as late on its own. */
       const dayWrap = el('div', 'fld');
-      const dayLbl = el('label', null, 'Days of the month');
-      const dayF = UI.field('text', { placeholder: 'e.g. 1, 15. Blank uses the start date',
+      const dayLbl = el('label', null, 'Days of the month, blank for the start date');
+      const dayF = UI.field('text', { placeholder: '1, 15', label: 'Days of the month, blank uses the start date',
         value: y0.days.join(', ') });
       dayWrap.appendChild(dayLbl); dayWrap.appendChild(dayF);
       b.appendChild(dayWrap);
@@ -5719,7 +5719,7 @@ function packSheet(c, existing) {
       paintParts();
       const date = dateField(existing ? existing.date : Day.today());
       b.appendChild(fld('Sold on', date));
-      const note = UI.field('text', { placeholder: 'optional', value: existing ? existing.note || '' : '' });
+      const note = UI.field('text', { label: 'Note', value: existing ? existing.note || '' : '' });
       b.appendChild(fld('Note', note));
 
       let payNow = null, payAcct = null;
@@ -5820,7 +5820,7 @@ function billSheet(existing, seed) {
       paintOften();
       const cat = picker({
         items: catsAZ().filter(c => c.grp !== 'move').map(c => ({ id: c.id, name: c.name })),
-        value: init.cat || '', placeholder: 'Rent, Utility Bills, Subscriptions',
+        value: init.cat || '', placeholder: 'Category',
         onCreate: n => makeCat(n, 'fix'),
       });
       b.appendChild(fld('Category', cat));
@@ -5982,7 +5982,7 @@ function stmtSheet(acctId) {
       b.appendChild(el('div', 'note', '<b>' + lines.length + '</b> line' + (lines.length === 1 ? '' : 's') +
         ' read from ' + esc(acctName(acctId)) + ' statements, in the bank’s own words. ' +
         'A comment saves when you leave its box. Tap a line to open what it became.'));
-      const q = UI.field('search', { placeholder: 'Find a line by its wording, amount or comment' });
+      const q = UI.field('search', { placeholder: 'Search', label: 'Find a line by its wording, amount or comment' });
       b.appendChild(q);
       const box = el('div');
       b.appendChild(box);
@@ -6014,7 +6014,7 @@ function stmtSheet(acctId) {
             (amt > 0 ? '+' : '') + money(amt), amt > 0 ? 'in' : '');
           if (row && type === 'spend') r.onclick = () => spendSheet(row);
           else if (row && type === 'paid') r.onclick = () => paidSheet(row);
-          const c = UI.field('text', { placeholder: 'Add a comment', value: l.comment || '' });
+          const c = UI.field('text', { placeholder: 'Comment', value: l.comment || '' });
           c.setAttribute('aria-label', 'Comment on ' + (l.d || 'this line'));
           c.onchange = () => {
             const cur = Rec.get('recon', null, l.id);
@@ -6060,7 +6060,7 @@ function countSheet(a) {
       b.appendChild(fld('Name', name));
       /* How this account is recognised on a statement. Filled in by reading
          one, and here so a wrong guess can be put right. */
-      const idsF = UI.field('text', { placeholder: 'e.g. 09171234567 or 1234', value: idsOf(a.id).join(', ') });
+      const idsF = UI.field('text', { label: 'Numbers that identify it on statements', value: idsOf(a.id).join(', ') });
       b.appendChild(fld('Numbers that identify it on statements', idsF));
       const delRow = el('div', 'rowbtns');
       const del = el('button', 'btn mb-press mb-tap', 'Delete this account');
@@ -6105,13 +6105,13 @@ function spendSheet(s) {
       if (rc && rc.comment) b.appendChild(el('div', 'note', 'Your comment on the statement line: <b>' + esc(rc.comment) + '</b>'));
       const cat = picker({
         items: catsAZ().map(c => ({ id: c.id, name: c.name, note: c.grp === 'move' ? 'not spending' : '' })),
-        value: catOf(s), placeholder: 'Which category',
+        value: catOf(s), placeholder: 'Category',
         onCreate: n => makeCat(n, 'var'),
       });
       b.appendChild(fld('Category', cat));
       const tg = picker({
         items: [{ id: '', name: 'No occasion' }].concat(tags().map(t => ({ id: t.id, name: t.name }))),
-        value: tagOf(s), placeholder: 'Date, gift, travel', onCreate: makeTag,
+        value: tagOf(s), placeholder: 'Occasion', onCreate: makeTag,
       });
       /* Giving an Unsure transfer a real category is remembering it, so the
          Unsure tag goes with it rather than waiting to be cleared by hand. */
@@ -6193,7 +6193,7 @@ function newSpendSheet(preset) {
     body: (b, h) => {
       const amt = amountField('');
       b.appendChild(fld('How much', amt));
-      const note = UI.field('text', { placeholder: 'Landers, Grab, rent' });
+      const note = UI.field('text', { label: 'What was it' });
       b.appendChild(fld('What was it', note));
       const acct = chipRow(accts().map(a => ({ id: a.id, name: a.name })),
         S.get('lastAcct', (accts()[0] || {}).id || ''), null, {});
@@ -6203,7 +6203,7 @@ function newSpendSheet(preset) {
          because a rule already knows what "Grab" means. */
       const cat = picker({
         items: catsAZ().map(c => ({ id: c.id, name: c.name, note: c.grp === 'move' ? 'not spending' : '' })),
-        value: '', placeholder: 'Which category',
+        value: '', placeholder: 'Category',
         onCreate: n => makeCat(n, 'var'),
       });
       b.appendChild(fld('Category', cat));
@@ -6217,7 +6217,7 @@ function newSpendSheet(preset) {
 
       const tg = picker({
         items: tags().map(x => ({ id: x.id, name: x.name })),
-        value: '', placeholder: 'Date, gift, travel', onCreate: makeTag,
+        value: '', placeholder: 'Occasion', onCreate: makeTag,
       });
       b.appendChild(fld('Occasion, if it had one', tg));
       const date = dateField(preset && preset.date);
@@ -6340,7 +6340,7 @@ function ruleSheet(existing) {
       b.appendChild(fld('When the description contains', match));
       const cat = picker({
         items: catsAZ().map(c => ({ id: c.id, name: c.name })),
-        value: existing ? existing.cat : '', placeholder: 'File it as',
+        value: existing ? existing.cat : '', placeholder: 'Category',
         onCreate: n => makeCat(n, 'var'),
       });
       b.appendChild(fld('File it as', cat));
@@ -6383,7 +6383,7 @@ function importSheet(dropped, then) {
      same place the statement viewer keeps its comments. */
   const notes = {};
   const noteBox = (id, r) => {
-    const c = UI.field('text', { placeholder: 'Add a comment', value: notes[id] || '' });
+    const c = UI.field('text', { placeholder: 'Comment', value: notes[id] || '' });
     c.setAttribute('aria-label', 'Comment on this line');
     c.oninput = () => { notes[id] = c.value; };
     return stack(r, c);
@@ -6434,7 +6434,7 @@ function importSheet(dropped, then) {
         pane.appendChild(r1);
 
         pane.appendChild(el('h2', null, 'OR PASTE IT'));
-        const ta = UI.field('note', { rows: 6, placeholder: 'Rows copied out of a spreadsheet or a PDF' });
+        const ta = UI.field('note', { rows: 6, placeholder: 'Rows', label: 'Rows copied out of a spreadsheet or a PDF' });
         ta.value = lastText;
         pane.appendChild(ta);
         const r2 = el('div', 'rowbtns');
@@ -6583,7 +6583,7 @@ function importSheet(dropped, then) {
 
         pane.appendChild(fld('This statement is for', picker({
           items: accts().map(a => ({ id: a.id, name: a.name })), value: acct,
-          placeholder: 'Which account', none: 'No accounts yet. Type a name to add one.',
+          placeholder: 'Account', none: 'No accounts yet. Type a name to add one.',
           onPick: v => { acct = v; mine = {}; stepStatement(); }, onCreate: makeAcct,
         })));
 

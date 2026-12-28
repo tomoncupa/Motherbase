@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.58, 2026-12-03">
+<meta name="mb-version" content="1.0.59, 2026-12-29">
 <title>SPEAK</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -3318,7 +3318,7 @@ function openAsk(q) {
       b.appendChild(el('p', 'what', esc(q.q)));
       b.appendChild(askDetail(q, h));
       const note = el('textarea', 'mb-input ask-note');
-      note.placeholder = q.kind === 'free' ? 'Type your answer, or press TALK and say it' : (q.notePrompt || 'Anything to add, typed or said, optional');
+      note.placeholder = q.kind === 'free' ? 'Answer' : (q.notePrompt || 'Note');
       note.setAttribute('aria-label', q.kind === 'free' ? 'Your answer' : (q.notePrompt || 'A note'));
       const box = el('div', 'ask-body');
       if (q.kind === 'choice') {
@@ -3450,8 +3450,8 @@ function addStory() {
   UI.dialog({
     title: 'ADD A STORY', width: 520,
     body: b => {
-      ti = el('input', 'mb-input'); ti.placeholder = 'A few words to know it by'; ti.setAttribute('aria-label', 'Story title');
-      mo = el('input', 'mb-input'); mo.placeholder = 'The moment something changed (optional)'; mo.setAttribute('aria-label', 'The moment');
+      ti = el('input', 'mb-input'); ti.placeholder = 'Title'; ti.setAttribute('aria-label', 'Story title');
+      mo = el('input', 'mb-input'); mo.placeholder = 'Moment'; mo.setAttribute('aria-label', 'The moment');
       b.appendChild(ti); b.appendChild(mo); UI.focusSoon(ti);
     },
     actions: [{ label: 'CLOSE' }, { label: 'ADD', kind: 'go', fn: () => {
@@ -3513,7 +3513,7 @@ function drawBank(m) {
   top.appendChild(acts);
   if (all.length) {
     const box = el('input', 'mb-input bank-q');
-    box.type = 'search'; box.placeholder = 'Search questions and answers'; box.value = bankQ;
+    box.type = 'search'; box.placeholder = 'Search'; box.value = bankQ;
     box.setAttribute('aria-label', 'Search the bank');
     box.oninput = () => { bankQ = box.value; fill(); };
     top.appendChild(box);
@@ -3911,7 +3911,7 @@ function openRefine(t) {
       b.appendChild(ta);
       if (REF.on) {
         const row = el('div', 'ref-ask');
-        askBox = el('input', 'mb-input'); askBox.placeholder = 'What to change: a sharper hook, shorter, more of the client story';
+        askBox = el('input', 'mb-input'); askBox.placeholder = 'Change';
         askBox.setAttribute('aria-label', 'What to change');
         askBox.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); refine(); } };
         goBtn = el('button', 'mb-btn go mb-press mb-tap', ICN('edit') + '<span>REFINE</span>');
@@ -4580,8 +4580,8 @@ function scriptEditor(sc) {
   UI.dialog({
     title: sc ? 'EDIT SCRIPT' : 'WRITE A SCRIPT', width: 600, focus: true,
     body: b => {
-      const ti = UI.field('text', { value: sc ? sc.title : '', placeholder: 'What the talk is called' }); ti.classList.add('sct');
-      const tx = UI.field('note', { value: sc ? sc.text : '', rows: 12, placeholder: 'One line per thought. Two minutes is about 300 words.' }); tx.classList.add('scx');
+      const ti = UI.field('text', { value: sc ? sc.title : '', placeholder: 'Title', label: 'Title' }); ti.classList.add('sct');
+      const tx = UI.field('note', { value: sc ? sc.text : '', rows: 12, placeholder: 'One line per thought', label: 'The talk, one line per thought' }); tx.classList.add('scx');
       const n = el('p', 'muted');
       const count = () => { const w = wordsOf(tx.value).length; n.textContent = w ? w + ' words, about ' + mmss(Math.max(20, Math.round(w / 150 * 60))) + ' at 150 a minute' : 'TED talks run up to 18 minutes. Start with one or two.'; };
       tx.oninput = count; count();
@@ -4604,8 +4604,8 @@ function addTopic() {
   const h = UI.dialog({
     title: 'ADD A TOPIC', width: 460, focus: true,
     body: b => {
-      const i = UI.field('text', { placeholder: 'What to talk about' }); i.classList.add('tpx'); b.appendChild(i);
-      b.appendChild(UI.segmented([{ id: 'topic', name: 'Topic' }, { id: 'story', name: 'Story' }, { id: 'bullets', name: 'Bullets' }], kind, k => { kind = k; i.placeholder = k === 'bullets' ? 'first | second | third' : 'What to talk about'; }));
+      const i = UI.field('text', { placeholder: 'Topic', label: 'What to talk about' }); i.classList.add('tpx'); b.appendChild(i);
+      b.appendChild(UI.segmented([{ id: 'topic', name: 'Topic' }, { id: 'story', name: 'Story' }, { id: 'bullets', name: 'Bullets' }], kind, k => { kind = k; i.placeholder = k === 'bullets' ? 'first | second | third' : k === 'story' ? 'Story' : 'Topic'; }));
       Mobile.form(b, () => h.box.querySelector('.go') && h.box.querySelector('.go').click());
     },
     actions: [{ label: 'CANCEL' }, { label: 'ADD', kind: 'go', fn: hh => {

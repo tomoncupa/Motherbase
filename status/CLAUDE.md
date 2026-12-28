@@ -80,7 +80,7 @@ From the build stories 1.0.66 to 1.0.136, moved to `HISTORY.md` on 2026-12-29. T
 - **Nothing he types into may wait for `Rec.ready`.** Before asking him to time an open, read `open.status` on his device rows: `d` is when the journal was up, `log` the last ten.
 
 **Journal**
-- LOG's day summary was always the first row (the day row's `note`, 1.0.79). Hidden since 1.0.140 with every other day line, by `Day.line` in `shared/day.js`; What made the difference is the first row now.
+- LOG's day summary was always the first row (the day row's `note`, 1.0.79). Hidden since 1.0.140 with every other day line, by `Day.line` in `shared/day.js`; Why (What made the difference until 1.0.142) is the first row now. The week look-back asks Why, then Plan, since 1.0.142 (Tom, 2026-12-29).
 - An emptied Start saves `notime: 1` and shows no time (1.0.77). "Tasks in the journal" off hides todos and leaves the rows alone (1.0.121).
 - No "no backup in a while" toast (1.0.91).
 
