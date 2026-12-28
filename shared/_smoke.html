@@ -22,6 +22,7 @@
 <script src="muscles.js"></script>
 <script src="muscle-key.js"></script>
 <script src="mobile.js"></script>
+<script src="motion.js"></script>
 <script src="sound.js"></script>
 <script src="ui.js"></script>
 <script src="cloud.js"></script>
@@ -745,6 +746,54 @@ async function run() {
     const there = await fetch(l.href, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok, () => false);
     if (was) Skins.apply(was);
     return /\/icons\/ice\/[a-z]+\.png\?t=\d+$/.test(ice) && there;
+  })());
+  /* Every control answers, with no class on it. 98 of BLOCK's 98 did not. */
+  ok('motion: a plain button shrinks under a press and comes back, and data-still does not', (() => {
+    const w = document.createElement('div');
+    w.innerHTML = '<button style="width:100px;height:44px">a</button><button data-still>b</button><button disabled>c</button>';
+    document.body.appendChild(w);
+    const b = w.children, send = (el, t) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, button: 0 }));
+    send(b[0], 'pointerdown');
+    const down = b[0].hasAttribute('data-press') && b[0].style.getPropertyValue('--mb-k') === '0.940';
+    send(b[0], 'pointerup');
+    const up = !b[0].hasAttribute('data-press') && b[0].style.getPropertyValue('--mb-k') === '';
+    send(b[1], 'pointerdown'); send(b[2], 'pointerdown');
+    const quiet = !b[1].hasAttribute('data-press') && !b[2].hasAttribute('data-press');
+    send(b[1], 'pointerup'); w.remove();
+    return down && up && quiet;
+  })());
+  /* A page that is not being drawn holds an animation on its first frame, and
+     a first frame here is see-through. Whatever plays has to come off. */
+  ok('motion: nothing it plays can strand what it moved, and off plays nothing', await (async () => {
+    const e = document.createElement('div'), was = Mobile.motion;
+    document.body.appendChild(e);
+    const a = Motion.play(e, [{ opacity: 0 }, { opacity: 1 }], { duration: 60 });
+    a.pause();
+    await new Promise(r => setTimeout(r, 260));
+    const free = getComputedStyle(e).opacity === '1' && !e.getAnimations().length;
+    Mobile.setMotion(false);
+    const off = Motion.still() && document.documentElement.classList.contains('mb-still');
+    Mobile.setMotion(was);
+    e.remove();
+    return free && off && document.documentElement.classList.contains('mb-still') === !was;
+  })());
+  ok('motion: a ticked row leaves and the row under it slides up from where it was', await (async () => {
+    if (document.hidden || Motion.still()) return true;
+    const l = document.createElement('div');
+    l.id = 'smokelist';
+    l.innerHTML = '<div class="row" style="height:40px">one</div><div class="row" style="height:40px">two</div>';
+    document.body.appendChild(l);
+    const seen = [], real = Element.prototype.animate, med = document.documentElement.style.getPropertyValue('--dur-med');
+    document.documentElement.style.setProperty('--dur-med', '200ms');
+    Element.prototype.animate = function (f) { if (this.parentElement === l) seen.push(this.textContent + ' ' + (f[0].translate || '')); return real.apply(this, arguments); };
+    window.MB_MOTION_TEST = 1;
+    l.onclick = () => { l.innerHTML = '<div class="row" style="height:40px">two</div>'; };
+    l.firstElementChild.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 300));
+    Element.prototype.animate = real; delete window.MB_MOTION_TEST;
+    if (med) document.documentElement.style.setProperty('--dur-med', med); else document.documentElement.style.removeProperty('--dur-med');
+    l.remove();
+    return seen.length === 1 && seen[0] === 'two 0 40px';
   })());
   ok('mobile: a touch hold opens its menu once, whichever way the browser orders it, and right-click still works', (() => {
     const box = document.createElement('div');

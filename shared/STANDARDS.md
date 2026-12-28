@@ -40,7 +40,8 @@ Here is what it takes away, and what a phone does instead:
 
 | The giveaway | What now happens |
 |---|---|
-| A grey box flashes when you tap something | The thing you pressed shrinks slightly, the way a real button does |
+| A grey box flashes when you tap something | The thing you pressed shrinks slightly, the way a real button does. Every button, tab and switch does it, with no class to add |
+| A screen, a row or a menu is suddenly just different | The new screen rises into place, the rows slide to their new places, the menu grows out of the press |
 | A quarter-second pause before a tap registers | It registers immediately |
 | The whole page zooms in when you tap a text box | It does not. Text boxes are never smaller than the size that triggers it |
 | The page bounces past its own top and shows the background | It stops where it stops |
@@ -69,6 +70,10 @@ Immediately means *in the same frame*, before anything is saved and before
 anything is redrawn. Tick a box and the box fills in at once; the store catches
 up a moment later and agrees. Never make somebody wait for a disk write to see
 that their tap landed.
+
+The press itself is done for you: every button, tab, switch and anything with
+its own `onclick` shrinks about 3 pixels a side and comes back. Put
+`data-still` on the rare thing that must not.
 
 ### 3. Nothing important is hidden behind hover
 
@@ -172,7 +177,15 @@ No em dashes on screen.
 
 Panels rise because they came from the bottom. A selected tab slides because it
 is one control, not five. Nothing animates for decoration, and nothing takes
-longer than it needs to. If the phone is set to reduce motion, none of it runs.
+longer than it needs to. If the phone is set to reduce motion, or Motion is off
+in Settings, none of it runs.
+
+`shared/motion.js` does the common ones in every app without being asked: a new
+tab's screen rises, the rows around a ticked, added or removed one slide to
+their places, a pressed tick box pops, a failure's message shakes once. An app
+that wants one of its own calls `Motion.play(el, frames, {duration})`, never a
+loop, and never on a key press. The rules behind them are Apple's, in
+tom-context `DESIGN.md`, Motion.
 
 ### 14. If a screen exists to be typed into, the typing cursor is already there
 
@@ -230,6 +243,7 @@ the example.
 | Thing | File |
 |---|---|
 | The touch layer, sheets, swipes, keyboard, back stack, haptics | `shared/mobile.js` |
+| Screens, rows, tick boxes and failures that move | `shared/motion.js` |
 | Snackbars, settings, switches, segmented controls, menus | `shared/ui.js` |
 | Every colour, every size, every shadow, every duration | `shared/skins.js` |
 | The checks that prove it still works | `shared/_smoke.html` |

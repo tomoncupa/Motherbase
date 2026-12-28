@@ -89,6 +89,7 @@ const PRECACHE = [
   'shared/fillers.json',
   'shared/chart.js',
   'shared/mobile.js',
+  'shared/motion.js',
   'shared/sound.js',
   'shared/ui.js',
   'shared/io.js',

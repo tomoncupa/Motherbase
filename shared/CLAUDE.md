@@ -45,6 +45,7 @@ are holding a stale copy of whatever you just changed.
 | `flow.js` | A day planned as branches (Tom, 2026-11-17, from BLOCK): `flow`, `fbox`, `farrow`, `fwalk` rows; where he is (`here`), every way out, `reach` (step, tick for a green box, STATUS entry via `Journal.add`, with an undo), times ahead from arrow gaps, counts, look-back, `noWayBack`, the floor (`floorMet`, read by BLOCK's streak) and the sleep suggestion from STATUS's `sleep` reading. BLOCK's Flow tab, HOME's FLOW card and STATUS's widget all follow it. Since 0.2.0 (2026-11-18) `Flow.card(host, {fid, quiet, onPick, empty})` is the travel card HOME's FLOW card and the FLOW phone app draw: where he is on top, two levels below, travel to look, I'M HERE reaches every block on the way; its CSS is injected once (`mb-flow-card-css`, classes `flc-`). Since 0.3.0 blocks keep the golden ratio and `Flow.fit(el, max, min)` shrinks words to fit (BLOCK's chart uses it too); `Flow.note(fid, text, kind)` writes a STATUS bullet and keeps it on the walk's last step (`n`), shown in the top block. 0.3.1: `Flow.sample('day' | '2020')` makes a sample flow (the day starts at How did you wake up?); `Flow.note` writes an Entry stamped with the minute it was typed. 0.5.0 (2026-11-19, Tom: "Travel should be from top down", "just show the next set of options", lines like his 2020 chart): the card is the block he is at on top (a gold point before the day starts) and every way out below it, one trunk down the left branching right with arrowheads, no arrow words, no "you are here", BLOCK's plates; pressing a way IS reaching it (Undo), the block flies up and the next ways drop in. Looking ahead, I'M HERE, crumbs and level two are gone. 0.6.0 (2026-11-24, Tom picked A+B+C then D): `Flow.free(fid, text)` is a step with no box (`free` the words, a STATUS Entry, Undo); `active`/`here` answer `free` and `left` (the block he left) and `here().ways` are `waysBack`: the block he left's ways out, what followed these words before (`frees`), the nearest floor block not done today, each with `why`. `Flow.offers` (three times in 30 days), `takeOffer`, `dropOffer` (`block.flowNo`) feed BLOCK's dashed boxes. The card draws an off step as a gold-dashed top block. Five `flow:` smoke checks through a stand-in store. | Medium. It writes ticks and journal entries on a pick. |
 | `skins.js` `skins.json` | Themes, and the colour layer on top. | Medium. Cosmetic but wide. |
 | `mobile.js` | The touch layer: sheets, swipes, keyboard, back stack, haptics, safe areas. | Medium. Every app's feel. |
+| `motion.js` | Screens rising, rows sliding, ticks popping, failures shaking, in every app. Fetched by `mobile.js` after load. | Low. Without it nothing moves and all still works. |
 | `sound.js` | Sound themes and instruments, synthesised. | Low. |
 | `ui.js` | Snackbars, dialogs, menus, switches, the Settings panel. **Build app screens out of these, never a private copy of them.** | Medium. |
 | `icons.js` | The icon master set: ~60 drawings carrying ~165 buttons, plus the packs. A drawing may have a part drawn solid (`SOLID`, since 2026-10-21 for TRAIN's five record symbols, roles `pr-*`); a theme or pack that redraws that drawing drops it. | Medium. Every button in the suite. |
@@ -983,6 +984,19 @@ Read it when working in that corner; add build stories there, not here.
 ## Axis words never touch (2026-11-16, `chart.js`)
 
 From a HOME session, Tom: "Do this task here". `c.grid` printed a side number at every step, so a chart about 60px tall printed 80, 81 and 82 over each other; it now keeps every second (third...) step, line and number, when the steps are closer than the label size plus 4px. `c.labels` dropped nothing; it now leaves off a word that would come within `LAB_GAP` of the one before, and a lit one (third item) outranks those before it, the way `timeAxis` already did. One `chart:` smoke check, watched failing on the old file (5 numbers in 60px). Found by `tools/home-sweep.py` (WEIGHT, SLEEP, the measure card, TRAIN volume at 2 by 2), which now reports none.
+
+## Everything answers and moves (2026-12-29, `mobile.js`, `motion.js`)
+
+- The press shrink is on every control `controlAt` finds, not only `.mb-press`,
+  through CSS `scale`, so an app's own `transform` survives it. `data-still`
+  opts out.
+- `motion.js` works out the screen from `SCREENS` and the list from the press.
+  An app whose tabs do not rise names its screen with `data-screen`.
+- It wakes on a trusted pointer press only. A test sets `MB_MOTION_TEST`.
+- Any new animation goes through `Motion.play`: its timer takes the animation
+  off in a page that is not drawing, where it would hide the content for good.
+- A comment inside `base()`'s stylesheet must hold no bare backtick: it ends
+  the string and takes `Mobile` down in every app.
 
 ## A swiped row's button is a press (2026-12-28, `mobile.js`)
 

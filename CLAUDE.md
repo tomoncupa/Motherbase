@@ -11,6 +11,12 @@ rule here and still be wrong, because it made an app worse at its one job.
 
 Read `DOCTRINE.md` before building a feature. Read this before touching data.
 
+**How anything looks and behaves: tom-context `DESIGN.md`.** Its section 8 is
+Apple's Human Interface Guidelines as they apply here, on every platform,
+Windows included (Tom, 2026-12-29: "Let Apple be the guiding"). Tom's own
+rules win where the two differ. Before designing a feature, look on GitHub at
+how others built it, and say which projects it drew on.
+
 ## What this is
 
 A suite of small, single-file apps that share one brain. Each one opens on its
@@ -189,6 +195,7 @@ in between. Anything that breaks opening from a folder breaks the product.
 | `skins.js` + `skins.json` | Themes, and the colour layer on top of them. |
 | `sound.js` | Sound themes and instruments, synthesised, no audio files. |
 | `mobile.js` | The touch layer. Sheets, swipes, safe areas, keyboard, back stack, haptics. |
+| `motion.js` | What moves, since 2026-12-29: a new tab's screen rises, rows slide to their new places, a pressed tick box pops, a failure shakes. Every app gets it through `mobile.js`, which fetches it after load; it wakes on a press and nothing runs at rest. Off with Motion in Settings, Reduce Motion, or a theme with no tempo. |
 | `ui.js` | Snackbars, dialogs, confirms, menus, switches, and the standard Settings panel. Since 2026-09-17 a box holding a NUMBER comes up selected and a box holding WORDS keeps its caret at the end — `UI.isNumberBox` reads that off the box, `focusSoon` obeys it, and a document-wide `focusin` covers every field in every app including ones written before it existed. An amount is retyped; a note half written must not be wiped. `data-keep-caret` opts out. `UI.commitFocused` blurs whatever is focused, and it runs by itself on `pagehide` and when the document goes hidden, so a field that commits on BLUR has committed before the page can go — that is half of why a BLOCK edit no longer dies on a refresh. `UI.amount(text, unit)` reads a number in whatever unit it was typed in and converts it into the one the box stores: 1000mg into a gram box is 1. Mass and volume are kept apart on purpose, since grams into millilitres is a density question. |
 | `io.js` | Per-app backup, restore, and the readable spreadsheet export. Since 2026-09-17 the Apps Script (v5) can also write a Google Calendar: an app that declares `calendar()` in its register has its events carried on the same push as its rows, into a calendar named `IO.CAL_NAME` and nothing else, off until `IO.mirror.set({cal:1})`. The script must contain no `||` — it is copied by hand through a text box and that is one of the things the trip loses, and `_smoke.html` fails on it. And the Share picture panel, `IO.share`: a card as a 1080 x 1920 story picture, kept clear of the story's own buttons, with Transparent, Translucent or Opaque and Big, Medium or Small remembered per app, and one SHARE. STATUS and TRAIN use it. |
 | `import.js` | Bringing in a spreadsheet the suite did not write: ticks from a month grid, weigh-ins, foods and money out, read by shape. Never overwrites, never reads a formula as a record, one batch, one undo. |

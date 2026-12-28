@@ -205,7 +205,8 @@ clamped so a theme cannot stretch a control out of shape.
 `--ease-out` `--ease-in` `--ease-sheet`.
 
 A theme sets its own tempo: a 90s panel snaps because it has no transition at
-all, a hand-drawn theme can afford to be soft.
+all, a hand-drawn theme can afford to be soft. `shared/motion.js` takes its
+lengths from these too, so a theme whose durations are 0 moves nothing.
 
 ### Layout — 6, and a theme may NEVER change them
 
