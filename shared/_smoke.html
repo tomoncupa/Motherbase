@@ -4113,6 +4113,44 @@ async function run() {
     ok('live sync waking: the device says when and why it remade the connection', W.said, ' — ' + JSON.stringify(W));
   }
 
+  /* ── a row merged with an old stamp goes up (cloud.js 0.2.20, 2026-12-29) ──
+     Zef's first send was taken in COACH on the PC with its own stamps, 22
+     Nov to 22 Dec, all older than the PC's push boundary, and stayed there.
+     One level under "his sets are missing on the other devices": a row
+     merged here older than `pushed` that the cloud does not hold must go up. */
+  if (Cloud._look().started) {
+    ok('old stamp: not run, because this page is really signed in and syncing', true);
+  } else {
+    const wrote = [], rows = Object.create(null);
+    const row = (k, d) => ({ id: 'local|x||' + k, user_id: 'local', type: 'x', date: null, key: k,
+      payload: { v: k }, updated_at: new Date(Date.now() - d * 864e5).toISOString(), deleted: false });
+    const S = { _rows: rows, merge: () => 0, export: () => Object.keys(rows).sort().map(k => rows[k]),
+      newerThan: (t, s) => !s || Object.keys(rows).some(k => rows[k].updated_at > s), unkept: () => 0,
+      stats: () => ({ hydrated: true, idbSlow: false }) };
+    const q = { startAt: () => q, orderByKey: () => q, on() {}, off() {}, once: () => Promise.resolve({ val: () => null, forEach() {} }) };
+    const fdb = { ref(path) {
+      if (path === '.info/connected') return { on: (e, f) => f({ val: () => true }), off() {} };
+      if (!path) return { update: patch => { Object.keys(patch).forEach(k => { if (k.indexOf('/rows/') > -1) wrote.push(Cloud._dec(k.split('/').pop())); }); return Promise.resolve(); } };
+      return { orderByChild: () => q, orderByKey: () => q, child: k => ({ once: () => Promise.resolve({ key: k, val: () => null }) }) };
+    }, goOffline() {}, goOnline() {} };
+    const O = {};
+    try {
+      Cloud._probe(() => ({ uid: 'uidO', email: 'o@x', db: fdb, store: S, pushed: new Date(Date.now() - 864e5).toISOString(),
+        seen: new Date().toISOString(), checked: new Date().toISOString(), keys: () => ({}) }));
+      await Cloud.start();
+      await new Promise(r => setTimeout(r, 40));
+      const old = row('zef', 20);
+      rows[old.id] = old;
+      O.before = (await Cloud._push()) === 0 && wrote.indexOf(old.id) < 0;
+      O.marked = Cloud._changed([old]);
+      await Cloud._push();
+      O.sent = wrote.indexOf(old.id) > -1;
+    } catch (e) { O.err = String(e && e.message || e); }
+    Cloud._probe(null);
+    ok('old stamp: a row merged older than the push boundary is not sent by itself (the bug)', O.before, ' — ' + JSON.stringify(O));
+    ok('old stamp: once announced, that row goes up', O.marked === 1 && O.sent, ' — ' + JSON.stringify(O));
+  }
+
   /* ── the row sync against a database held in this page (cloud.js 0.2.2) ──
 
      2026-09-30: a browser last used two weeks earlier signed in, pushed

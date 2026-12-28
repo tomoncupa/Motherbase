@@ -97,9 +97,32 @@
         B.synced = !!caught;
         if (!caught) B.why = st.conn ? 'Live sync was still sending rows after two minutes.' :
           'Live sync did not connect' + (st.why ? ' (' + st.why + ')' : '') + ', so this holds what this PC last had.';
-        build();
+        if (caught) heal(build); else build();
       }
     }, 1000);
+  }
+
+  /* ── rows the cloud lacks go up, once a run (2026-12-29) ──
+     Zef's first send, 191 sets, was taken in COACH on the PC with his own
+     stamps, older than this store's push boundary, and cloud.js before 0.2.20
+     never sent it: every other device had his card and none of his training.
+     The check compares the cloud's keys with this store's and sends what the
+     cloud lacks (cloud.js `check`), so whatever slipped past the boundary,
+     from any device's code, is in the cloud by the next morning. A key list,
+     not the rows: a megabyte or two, once a day. */
+  function heal(then) {
+    var C = window.Cloud;
+    if (!C || !C._check) return then();
+    var t0 = Date.now();
+    show('Checking the cloud', 'Sending anything it lacks.');
+    C._check(true, 0).then(function (r) {
+      B.lacked = (r && r.up) || 0;
+      (function wait() {
+        var l = C._look ? C._look() : null;
+        if (!B.lacked || !l || (!l.redo.length && !l.pushing) || Date.now() - t0 > 90000) return then();
+        setTimeout(wait, 1000);
+      })();
+    }, function () { then(); });
   }
 
   /* ── the inbox (2026-11-16) ──

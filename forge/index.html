@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.10, 2026-12-19">
+<meta name="mb-version" content="1.0.11, 2026-12-28">
 <title>FORGE</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -271,7 +271,9 @@ table.wt td.v:hover{background:var(--surface-2)}
    bad one, set two onwards cannot be written in advance, and a load that
    rises on a calendar step is the wrong kind of progression. What FORGE
    holds is therefore: how many sets, the rep RANGE, the first set's load
-   (blank: the client's last), the RIR (blank reads 0-3), and the rest.
+   (blank: the client's last), the RIR (blank reads 0-3 beside sets or reps),
+   and the rest. All of it may be blank: Tom's clients know what to do, and a
+   blank is skipped, never drawn as an empty field (2026-12-28).
 
    ── movement patterns and muscle groups ──
    Tom programs in patterns and muscle groups (2026-09-24). So a plate is
@@ -428,8 +430,13 @@ function readReps(t) {
   if (b == null || a === b) return String(a);
   return Math.min(a, b) + '-' + Math.max(a, b);
 }
-/* The RIR: a number, or a range such as 0-3. Blank reads as 0-3. */
+/* The RIR: a number, or a range such as 0-3. Blank reads as 0-3, but only
+   beside sets or reps: an exercise written with neither goes out as its name
+   alone (Tom, 2026-12-28: "don't show an empty field, just skip over it"). */
 const RIR_DEFAULT = '0-3';
+const rirOf = (x, w) => val(x, 'rir', w) ?? (val(x, 'n', w) != null || val(x, 'r', w) != null ? RIR_DEFAULT : null);
+/* "3-4 × 8-15", "3 sets", "8-15 reps", or nothing */
+const setsReps = (n, r) => n != null && r != null ? n + ' × ' + r : n != null ? n + (String(n) === '1' ? ' set' : ' sets') : r != null ? r + (String(r) === '1' ? ' rep' : ' reps') : '';
 /* SETS can be a range too (Tom, 2026-12-19: "make the default sets 3-4 and
    reps 8-15"): `n` is a number, or text like "3-4". Anything that counts
    reads the low and the high end (nLo, nHi); TRAIN is sent the low end as
@@ -466,11 +473,11 @@ function bands(range, n) {
   return out.join(' · ');
 }
 function planText(x, w) {
-  const n = val(x, 'n', w), r = val(x, 'r', w), kg = val(x, 'kg', w), rir = val(x, 'rir', w);
+  const n = val(x, 'n', w), r = val(x, 'r', w), kg = val(x, 'kg', w), rir = rirOf(x, w);
   const bits = [];
-  if (n != null || r != null) bits.push((n != null ? n + ' × ' : '') + (r != null ? r : '?'));
+  if (n != null || r != null) bits.push(setsReps(n, r));
   if (kg != null) bits.push(show(kg) + ' ' + unit());
-  bits.push('RIR ' + (rir != null ? rir : RIR_DEFAULT));
+  if (rir != null) bits.push('RIR ' + rir);
   if (x.rest != null) bits.push(restText(x.rest) + ' rest');
   return bits.join(' · ');
 }
@@ -767,7 +774,7 @@ function flatten(pid) {
       const dn = laneName(pid, id, d.v.name);
       out.push({ name: weeks > 1 ? 'W' + w + ' · ' + dn : dn, day: dn, wk: w,
         ex: (EX[id] || []).filter(e => e.v.name || e.v.slot).map(e => {
-          const x = e.v, kg = val(x, 'kg', w), r = val(x, 'r', w), n = val(x, 'n', w), rir = val(x, 'rir', w);
+          const x = e.v, kg = val(x, 'kg', w), r = val(x, 'r', w), n = val(x, 'n', w), rir = rirOf(x, w);
           /* set one's load only: its reps are what the client did last time,
              because the range is a target and never a number to hit */
           const o = { name: x.slot ? '' : x.name, sets: kg != null ? [{ kg: kg, r: null }] : [], fk: e.key };
@@ -779,7 +786,7 @@ function flatten(pid) {
           if (n != null && nHi(n) !== nLo(n)) o.nr = String(n);
           if (r != null) o.reps = String(r);
           if (r != null && nLo(n) > 1 && bands(r, nLo(n))) o.bands = bands(r, nLo(n));
-          o.rir = rir != null ? String(rir) : RIR_DEFAULT;
+          if (rir != null) o.rir = String(rir);
           if (x.rest != null) o.rest = x.rest;
           if (x.note) o.note = x.note;
           return o;
@@ -1227,20 +1234,26 @@ function fillSheet(pid, cid, flat, was, done) {
 function printIt(pid) {
   const p = progs()[pid]; if (!p) return;
   const weeks = Math.max(1, p.weeks | 0), days = daysOf(pid), EX = exByDay(pid);
-  let h = '<h1>' + esc(p.name || 'Program') + '</h1><div class="by">' + esc(Rec.setting('coach', 'me') || '') + (weeks > 1 ? ' · ' + weeks + ' weeks' : '') + '</div>';
+  let h = '<h1>' + esc(p.name || 'Program') + '</h1><div class="by">' + [esc(Rec.setting('coach', 'me') || ''), weeks > 1 ? weeks + ' weeks' : ''].filter(Boolean).join(' · ') + '</div>';
   for (let w = 1; w <= weeks; w++) {
     h += '<section class="wk">' + (weeks > 1 ? '<h2>Week ' + w + '</h2>' : '');
     const alt = altOf(pid);
     [].concat(...days.map(d => alt ? [[d, d.key], [d, d.key + SH]] : [[d, d.key]])).forEach(([d, id]) => {
       const list = (EX[id] || []).filter(e => e.v.name || e.v.slot);
       if (!list.length) return;
-      h += '<h3>' + esc(laneName(pid, id, d.v.name)) + '</h3><table><tr><th>EXERCISE</th><th>SETS</th><th>REPS</th><th>LOAD</th><th>RIR</th><th>REST</th></tr>';
+      /* a column nothing in the day fills is left out, and a day of names
+         alone is a list with no headings */
+      const cols = [
+        ['SETS', x => val(x, 'n', w)], ['REPS', x => val(x, 'r', w)],
+        ['LOAD', x => { const kg = val(x, 'kg', w); return kg != null ? show(kg) + ' ' + unit() : ''; }],
+        ['RIR', x => rirOf(x, w)], ['REST', x => restText(x.rest)],
+      ].filter(c => list.some(e => { const v = c[1](e.v); return v != null && v !== ''; }));
+      h += '<h3>' + esc(laneName(pid, id, d.v.name)) + '</h3><table>' +
+        (cols.length ? '<tr><th>EXERCISE</th>' + cols.map(c => '<th>' + c[0] + '</th>').join('') + '</tr>' : '');
       list.forEach(e => {
-        const x = e.v, kg = val(x, 'kg', w);
+        const x = e.v;
         h += '<tr><td>' + esc(plateName(x)) + (x.note ? '<div class="cue">' + esc(x.note) + '</div>' : '') + '</td>' +
-          '<td class="n">' + (val(x, 'n', w) ?? '') + '</td><td class="n">' + (val(x, 'r', w) ?? '') + '</td>' +
-          '<td class="n">' + (kg != null ? show(kg) + ' ' + unit() : '') + '</td><td class="n">' + (val(x, 'rir', w) ?? RIR_DEFAULT) + '</td>' +
-          '<td class="n">' + restText(x.rest) + '</td></tr>';
+          cols.map(c => '<td class="n">' + esc(c[1](x) ?? '') + '</td>').join('') + '</tr>';
       });
       h += '</table>';
     });
@@ -1631,7 +1644,10 @@ function numBox(x, key, f, w, parse, fmt, label) {
   else i.placeholder = v == null ? (f === 'kg' ? 'last' : '—') : fmt(v);
   if (f === 'rest' && v == null) i.placeholder = '—';
   if (f === 'kg' && v == null && w === 1) i.title = 'Blank: TRAIN uses their last session';
-  if (f === 'rir' && v == null) { i.placeholder = RIR_DEFAULT; i.title = 'Blank: 0-3, the Algrowrithm'; }
+  if (f === 'rir' && v == null) {
+    const d = rirOf(x, w);
+    i.placeholder = d || '—'; i.title = d ? 'Blank: 0-3, the Algrowrithm' : 'Blank: not sent, like the sets and reps';
+  }
   /* blank reps mean what they mean in TRAIN (2026-10-22): last time's reps,
      and no range for Next to load set one from; "8-15" here read as if it
      were already set */
@@ -1913,7 +1929,7 @@ function drawGrid(board) {
         const td = document.createElement('td');
         td.className = 'v' + (w === 1 || weekHasOwn(e.v, w) ? ' own' : '');
         const n = val(e.v, 'n', w), r = val(e.v, 'r', w), kg = val(e.v, 'kg', w), rir = val(e.v, 'rir', w);
-        td.textContent = [(n != null || r != null) ? (n != null ? n + '×' : '') + (r ?? '?') : '', kg != null ? show(kg) : '', rir != null ? '@' + rir : ''].filter(Boolean).join(' · ') || '—';
+        td.textContent = [n != null && r != null ? n + '×' + r : setsReps(n, r), kg != null ? show(kg) : '', rir != null ? '@' + rir : ''].filter(Boolean).join(' · ') || '—';
         td.title = 'Week ' + w + ': ' + (planText(e.v, w) || 'nothing set') + (w > 1 && !weekHasOwn(e.v, w) ? ' (follows week ' + (w - 1) + ')' : '');
         td.onclick = () => { wk = w; view = 'board'; Rec.setting(APP.id, 'view', view); seg.select('board'); draw(); };
         tr.appendChild(td);
