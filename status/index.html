@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.138, 2026-12-29">
+<meta name="mb-version" content="1.0.139, 2026-12-29">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -26,6 +26,7 @@
 <script src="../shared/grade.js"></script>
 <script src="../shared/chapter.js"></script>
 <script src="../shared/flow.js"></script>
+<script src="../shared/strip.js"></script>
 <script src="../shared/chart.js"></script>
 <script src="../shared/mobile.js"></script>
 <script src="../shared/sound.js"></script>
@@ -2237,26 +2238,8 @@ function readDur(s) {
    entry or event is what he is on now, so any line Track left running gets
    its length, the way its own Stop button gives it. A todo is a plan and an
    idea a thought on the way past, so neither stops it. */
-function stopRunning() {
-  Rec.all('note').forEach(r => {
-    const p = r.payload;
-    if (!p || !p.run || p.dur) return;
-    Rec.patch('note', r.date, r.key, { dur: Math.max(1, Math.round((Date.now() - p.run) / 60000)), run: undefined });
-    publishNotes(r.date);
-  });
-}
-/* Tom, 2026-12-02: "I wrote it just now but I set the time to 1 hour ago, so
-   when I press play I want it to start from there." Track runs from the
-   line's own time when that is set and already past on its day, else from
-   now. A time later than now (or a future day) is a plan, so it runs from now. */
-function runFrom(date, at) {
-  const m = /^(\d{1,2}):(\d{2})/.exec(String(at || ''));
-  if (!m || !date) return Date.now();
-  const d = new Date(date + 'T00:00:00');
-  d.setHours(+m[1], +m[2], 0, 0);
-  const ms = d.getTime();
-  return isFinite(ms) && ms <= Date.now() ? ms : Date.now();
-}
+const stopRunning = () => Strip.stop();
+const runFrom = (date, at) => Strip.runFrom(date, at);
 const addNote = (date, kind, text, extra) => {
   if (kind === 'entry' || kind === 'event') stopRunning();
   return Journal.add(date, kind, text, extra, APP.id);
@@ -10239,23 +10222,7 @@ function deskTick() {
 /* ── the last thing he wrote ──
    Whenever it was. A widget showing only today's bullets would be empty
    every morning, which is exactly when he opens it.                      */
-function deskLast() {
-  const today = Day.today();
-  let best = null;
-  Rec.all('note').forEach(r => {
-    const p = r.payload;
-    if (!p || !p.text || p.cancelled) return;
-    /* Made for him by another app (ARC's practice, WEALTH's bills, the
-       morning brief's items), not written by him: opening one of those apps
-       must not swap his line out or restart the time. */
-    if (p.src === 'arc' || p.src === 'wealth' || p.src === 'brief' || Journal.fed(p)) return;
-    /* A todo dated for next Tuesday is not the last thing he wrote, it is a
-       thing he decided not to think about yet. Tom, 2026-09-17. */
-    if (p.kind === 'todo' && p.due && p.due > today) return;
-    if (!best || (p.t || 0) > (best.payload.t || 0)) best = r;
-  });
-  return best;
-}
+const deskLast = () => Strip.last();
 
 function deskShow(f) {
   const e = evList(Day.today(), f.id);
@@ -10305,12 +10272,8 @@ function deskSheetWatch() {
 var deskDoing = '';      /* the widget's half-typed "what are you doing" */
 var deskFlowOpen = false; /* the strip is showing a flow's ways out */
 
-/* the flow BLOCK has open, else the first. Rules: shared/flow.js */
-function deskFlowId() {
-  if (!window.Flow) return null;
-  const o = Rec.setting('block', 'flowOpen') || {}, all = Flow.list();
-  return (all.find(f => f.id === o.fid) || all[0] || {}).id || null;
-}
+/* the flow BLOCK has open, else the first: shared/strip.js */
+const deskFlowId = () => Strip.flowId();
 function deskFlowPick(bar, id) {
   const h = Flow.here(id), kv = k => 'var(' + ((Flow.KINDS[k] || {}).token || '--border') + ')';
   const box = el('div', 'deskflowpick');
@@ -10386,7 +10349,7 @@ function deskBar() {
     const text = doing.value.trim();
     if (!text) return;
     deskDoing = '';
-    addNote(Day.today(), doingKind(), text, { now: true });
+    Strip.write(text);
     Mobile.feedback('success');
     deskBar();
     /* The new day's questions ride on the first timed check now (`deskMorning`),
@@ -10397,48 +10360,19 @@ function deskBar() {
   row.appendChild(doing);
 
   const play = el('button', 'deskplay');
-  const runningNow = () => Rec.all('note').some(r => r.payload && r.payload.run && !r.payload.dur);
-  /* With the box empty and nothing running, play starts the last line,
-     from its own time (`runFrom`): an entry or event not already timed. */
-  const lastStartable = () => {
-    if (!last) return null;
-    const lp = last.payload;
-    if ((lp.kind || 'entry') !== 'entry' && lp.kind !== 'event') return null;
-    if (lp.dur || lp.run || lp.done) return null;
-    if (last.date > Day.today()) return null;
-    return last;
-  };
   const paintPlay = () => {
-    const typed = !!doing.value.trim();
-    const stop = !typed && runningNow();
-    const resume = !typed && !stop && lastStartable();
-    play.setAttribute('data-icon', stop ? 'stop' : 'play');
+    const is = Strip.playIs(!!doing.value.trim(), last);
+    play.setAttribute('data-icon', is.does === 'stop' ? 'stop' : 'play');
     play.setAttribute('data-icon-size', '20');
-    play.classList.toggle('go', typed || stop || !!resume);
-    play.title = stop ? 'Stop the clock'
-      : resume ? 'Time ' + resume.payload.text + (resume.payload.at ? ' from ' + clockLabel(resume.payload.at) : ' from now')
-      : 'Write this and start the clock';
+    play.classList.toggle('go', !!is.does);
+    play.title = is.words;
     play.setAttribute('aria-label', play.title);
     if (window.Icons && Icons.paint) Icons.paint(play.parentNode || play);
   };
   play.onclick = () => {
-    const text = doing.value.trim();
-    if (!text) {
-      const st = !runningNow() && lastStartable();
-      if (runningNow()) { stopRunning(); Mobile.feedback('success'); deskBar(); }
-      else if (st) {
-        Rec.patch('note', st.date, st.key, { run: runFrom(st.date, st.payload.at) });
-        publishNotes(st.date);
-        Mobile.feedback('success');
-        deskBar();
-      }
-      else doing.focus();
-      return;
-    }
-    deskDoing = '';
-    stopRunning();
-    const k = doingKind() === 'todo' ? 'entry' : doingKind();
-    addNote(Day.today(), k, text, { now: true, run: runFrom(Day.today(), Journal.readLine(text, Day.today()).at) });
+    const did = Strip.play(doing.value);
+    if (!did) { doing.focus(); return; }
+    if (did === 'write') deskDoing = '';
     Mobile.feedback('success');
     deskBar();
   };
@@ -10585,34 +10519,12 @@ function deskClock() {
   const t = document.querySelector('#deskbar .desktime');
   if (!t) return;
   if (!deskClockT) deskClockT = setInterval(() => { if (deskSmall) deskClock(); }, 1000);
-  /* Tom, 2026-10-18: "Disable the automatic time tracking." The clock ran
-     from whatever line was written last, so every line started a timer. It
-     now runs only for a line he pressed Track on, and sits at 0:00:00
-     otherwise. `desk.autoclock` 1 brings the old clock back. */
-  if (S.get('desk.autoclock', 0) !== 1) {
-    let run = null;
-    Rec.all('note').forEach(r => {
-      const p = r.payload;
-      if (p && p.run && !p.dur && !p.cancelled && (!run || p.run > run.run)) run = p;
-    });
-    const s2 = run ? Math.max(0, Math.floor((Date.now() - run.run) / 1000)) : 0;
-    const txt2 = Math.floor(s2 / 3600) + ':' + String(Math.floor(s2 / 60) % 60).padStart(2, '0') +
-                 ':' + String(s2 % 60).padStart(2, '0');
-    deskTimeText(t, txt2);
-    t.classList.toggle('idle', !run);
-    t.title = run ? 'Tracking ' + run.text : 'Nothing tracked. Press Track on a line to time it';
-    return;
-  }
-  const last = deskLast();
-  const today = Day.today();
-  const on = last && last.payload.t && (last.date === today ||
-    (last.date === Day.shift(today, -1) && deskSmallHours(new Date())));
-  const s = on ? Math.max(0, Math.floor((Date.now() - last.payload.t) / 1000)) : 0;
-  const txt = Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') +
-              ':' + String(s % 60).padStart(2, '0');
-  deskTimeText(t, txt);
-  t.classList.toggle('idle', !on);
-  t.title = on ? 'Since ' + last.payload.text : 'Nothing written yet today';
+  /* What it counts from is Strip.clock (shared/strip.js): a line he pressed
+     Track on, or the last line with `desk.autoclock` 1. */
+  const c = Strip.clock();
+  deskTimeText(t, Strip.clockText(c.idle ? 0 : Date.now() - c.t));
+  t.classList.toggle('idle', c.idle);
+  t.title = c.text;
 }
 
 /* ── the size is reported again whenever it changes ──
@@ -11866,11 +11778,8 @@ function drawDeskTab(pane) {
 }
 /* Tom, 2026-10-27: "change text from what are you doing to bullet entry".
    The old wording, if it was ever saved from Settings, counts as the default. */
-function doingAsk() {
-  const v = String(S.get('desk.ask', '') || '').trim();
-  return (v && v !== 'What are you doing?') ? v : 'Bullet entry';
-}
-function doingKind() { const k = S.get('desk.doingKind', 'entry'); return NOTE_KINDS.some(x => x.id === k) ? k : 'entry'; }
+const doingAsk = () => Strip.ask();
+const doingKind = () => Strip.kind();
 
 if (DESK) {
   /* One button for both directions, pinned to the corner, made once and

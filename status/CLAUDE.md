@@ -12,6 +12,7 @@ stays small enough for per-module sessions.
 
 - Counting calories is a switch (Settings, Track, Count calories, per device). Off, the calorie and protein pillars leave the grade and the `sentfood` field takes their place; the Food tab and the Protein tile go with them.
 - The desktop half exists only with `?desktop=1` (STATUS.exe): the widget strip, the status check and desk time (`screen`, `deskon`). A phone or browser tab writes none of it.
+- What the strip says and does is `shared/strip.js` (1.0.139), asked by the page and by the native strip, `desktop/native/Widget.cs`. Change a rule there, never in either drawing; a change to how the strip looks is made in both until STATUS.exe hands the strip over.
 - The status check never goes away until answered: whole screen, no close, no Skip, no give-up timer; SAVE is the only exit. One per night in quiet hours; the phone check is a setting, off by default.
 - The pushed check (1.0.133) is per phone, off until switched on in TRACK, and goes by the DESKTOP timer's settings and `check.at`; the sender is `tools/push-send.js` (CLOUD.md, The status check on the iPhone, pushed). A tap opens `status/?check=1` or messages an open STATUS (`pushOpen`).
 - A food label is read in the unit it is printed in (`UI.amount`, `NUT_UNIT`); a box is rewritten on leaving so the conversion is seen.
