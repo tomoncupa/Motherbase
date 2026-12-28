@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.163, 2026-12-29">
+<meta name="mb-version" content="1.0.164, 2026-12-29">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -1700,11 +1700,37 @@ function weightSaid(pts, v, d) {
    seven days ending that day. Tom, 2026-10-06, asked for it as a switch on
    WEIGHT ("an average weight right click option"); off, the chart is the
    weigh-ins alone, as he asked on 2026-09-14. */
+/* an open can pair this page with a kept, older dose.js: then no estimates */
+const wFill = v => Dose.fill ? Dose.fill(v) : v;
 function weightAvg7(pts) {
-  return pts.map(p => {
-    const from = LifeOS.shift(p.d, -6), w = pts.filter(q => q.d >= from && q.d <= p.d);
-    return [p.d, w.reduce((a, q) => a + q.v, 0) / w.length];
+  if (!pts.length) return [];
+  const at = {}, days = Day.range(pts[0].d, pts[pts.length - 1].d);
+  pts.forEach(p => { at[p.d] = p.v; });
+  const w = wFill(days.map(d => at[d] == null ? null : at[d])), out = [];
+  days.forEach((d, i) => {
+    if (at[d] == null) return;
+    const got = w.slice(Math.max(0, i - 6), i + 1).filter(v => v != null);
+    out.push([d, got.reduce((a, v) => a + v, 0) / got.length]);
   });
+  return out;
+}
+/* ── weight for an average ──
+   Tom, 2026-12-29: "Any weigh-in that is not entered, just average it
+   between". The n days ending on `to`, oldest first, as {d, v, est}: `est`
+   marks a day on the straight line between the weigh-ins either side
+   (Dose.fill, shared/dose.js, has the limits). It looks past both ends of the
+   stretch for the weigh-in it needs. Never saved, and never drawn as a
+   weigh-in: a card says how many were real. */
+function weightDays(n, to) {
+  const t = LifeOS.day(), days = [], vals = [];
+  const read = d => { const v = evValue(d, 'weight'); return v != null && isFinite(v) && Number(v) > 0 ? Number(v) : null; };
+  for (let i = n - 1; i >= 0; i--) { const d = LifeOS.shift(to, -i); days.push(d); vals.push(read(d)); }
+  let pre = 0;
+  if (vals[0] == null) for (let k = 1; k < (Dose.FILL_MAX || 0); k++) { const v = read(LifeOS.shift(days[0], -k)); vals.unshift(v); pre++; if (v != null) break; }
+  if (vals[vals.length - 1] == null) for (let k = 1; k < (Dose.FILL_MAX || 0); k++) { const d = LifeOS.shift(to, k); if (d > t) break; const v = read(d); vals.push(v); if (v != null) break; }
+  const f = wFill(vals), out = [];
+  days.forEach((d, i) => { if (f[i + pre] != null) out.push({ d: d, v: f[i + pre], est: vals[i + pre] == null }); });
+  return out;
 }
 /* ── the cut's plan ──
    {from, to, goal, start} in the setting lifeos.weightPlan. A blank start is
@@ -3358,13 +3384,12 @@ const WIDGETS = {
     parts: [['now', 'This stretch'], ['before', 'The stretch before'], ['change', 'Change'], ['weeks', 'Each week']],
     nmFor: cfg => 'AVG WEIGHT · ' + String((WIDGETS.avgweight.days.filter(d => d[0] === ((cfg && cfg.days) || 7))[0] || [0, ''])[1]).toUpperCase(),
     mean(n, to) {
-      const v = [];
-      for (let i = 0; i < n; i++) { const x = evValue(LifeOS.shift(to, -i), 'weight'); if (x != null && isFinite(x)) v.push(Number(x)); }
-      return v.length ? { v: v.reduce((a, b) => a + b, 0) / v.length, n: v.length } : null;
+      const w = weightDays(n, to), est = w.filter(x => x.est).length;
+      return w.length ? { v: w.reduce((a, x) => a + x.v, 0) / w.length, n: w.length - est, est: est } : null;
     },
     sub: cfg => {
       const n = (cfg && cfg.days) || 7, a = WIDGETS.avgweight.mean(n, LifeOS.day());
-      return a ? a.n + ' weigh-in' + (a.n === 1 ? '' : 's') : 'no weigh-ins';
+      return a ? a.n + ' weigh-in' + (a.n === 1 ? '' : 's') + (a.est ? ', ' + a.est + ' estimated' : '') : 'no weigh-ins';
     },
     draw(body, cfg) {
       const n = (cfg && cfg.days) || 7, t = LifeOS.day(), W = WIDGETS.avgweight;
@@ -3386,7 +3411,7 @@ const WIDGETS = {
         const end = LifeOS.shift(t, -7 * k), m = W.mean(7, end);
         const row = el('div', 'row');
         row.innerHTML = '<span class="n">' + (k ? Day.label(LifeOS.shift(end, -6)) + ' to ' + Day.label(end) : 'Last 7 days') + '</span>' +
-          '<span class="abig">' + (m ? m.v.toFixed(1) + '<small>' + m.n + 'x</small>' : '—') + '</span>';
+          '<span class="abig">' + (m ? m.v.toFixed(1) + '<small>' + (m.n ? m.n + 'x' : 'est') + '</small>' : '—') + '</span>';
         list.appendChild(row);
       }
       body.appendChild(list);
@@ -3794,9 +3819,11 @@ const WIDGETS = {
       const fields = Rec.map('field') || {};
       const measure = (id, label, dp) => {
         if (!fields[id] || !partOn(cfg, id)) return;
-        const v = {};
-        days.forEach(d => { const x = evValue(d, id); if (x != null && isFinite(x)) v[d] = Number(x); });
-        perDay[label] = { v: v, dp: dp };
+        const v = {}, est = {};
+        /* a day with no weigh-in is estimated between the ones either side */
+        if (id === 'weight') weightDays(days.length, today).forEach(x => { v[x.d] = x.v; if (x.est) est[x.d] = 1; });
+        else days.forEach(d => { const x = evValue(d, id); if (x != null && isFinite(x)) v[d] = Number(x); });
+        perDay[label] = { v: v, est: est, dp: dp };
       };
       measure('sleep', 'Sleep, hrs', 1);
       measure('weight', 'Weight, ' + ((fields.weight && fields.weight.unit) || 'kg'), 1);
@@ -3822,8 +3849,9 @@ const WIDGETS = {
           const got = Object.keys(f.v).filter(d => inSpan(d, P));
           if (!got.length) return '<td class="nil">—</td>';
           const m = got.reduce((a, d) => a + f.v[d], 0) / got.length;
-          return '<td title="' + got.length + ' of ' + P.n + ' days had a reading">' +
-            (got.length < P.n ? '<small>' + got.length + 'd</small>' : '') +
+          const est = f.est ? got.filter(d => f.est[d]).length : 0, real = got.length - est;
+          return '<td title="' + real + ' of ' + P.n + ' days had a reading' + (est ? ', ' + est + ' estimated between weigh-ins' : '') + '">' +
+            (real < P.n ? '<small>' + (real ? real + 'd' : 'est') + '</small>' : '') +
             m.toLocaleString(undefined, { maximumFractionDigits: f.dp, minimumFractionDigits: f.dp }) + '</td>';
         });
         if (cells.every(c => c.indexOf('nil') > -1)) return;
@@ -5134,7 +5162,9 @@ const WIDGETS = {
       const f = WIDGETS.measure.field(cfg), pts = WIDGETS.measure.series(cfg);
       if (!f) return 'STATUS has no measures yet';
       if (!pts.length) return 'nothing logged in this stretch';
-      const last = pts[pts.length - 1], mean = pts.reduce((a, p) => a + p.v, 0) / pts.length;
+      const last = pts[pts.length - 1];
+      const over = f.id === 'weight' ? weightDays(zoomDays(cfg, (cfg && cfg.days) || 30), LifeOS.day()) : pts;
+      const mean = over.reduce((a, p) => a + p.v, 0) / over.length;
       const dp = f.dec != null ? f.dec : 1, u = f.unit ? ' ' + f.unit : '';
       return +last.v.toFixed(dp) + u + (last.d === LifeOS.day() ? ' today' : ', ' + Day.label(last.d)) +
         ' \u00b7 average ' + +mean.toFixed(dp) + ' over ' + pts.length + ' day' + (pts.length === 1 ? '' : 's');
@@ -6977,6 +7007,7 @@ Object.assign(WIDGETS, {
         const save = () => {
           const v = UI.amount(inp.value, f.unit || '');
           if (v == null) { inp.focus(); return; }
+          if (f.id === 'weight' && !(v > 0)) { UI.toast('A weigh-in has to be above 0', { bad: true }); inp.focus(); return; }
           inp.value = '';
           done(v, evPut(today, f, v));
         };

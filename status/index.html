@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.141, 2026-12-29">
+<meta name="mb-version" content="1.0.142, 2026-12-29">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1648,7 +1648,12 @@ const liveFields = () => Object.values(fields()).filter(f => f.on)
 /* ── values ── */
 function evList(date, fid) { const r = Rec.get('ev', date, fid); return r && r.e ? r.e : []; }
 
+/* An empty or 0 weigh-in is not one, and none is saved (Tom, 2026-12-29:
+   one had got in and every average took it for 0 lb). shared/dose.js, `real`. */
+const realW = v => v != null && Number(v) > 0;
+const notReal = (fid, v) => fid === 'weight' && !realW(v);
 function evAdd(date, fid, v) {
+  if (notReal(fid, v)) return;
   /* how many were still to log before this one, for afterLog's Day complete */
   LEFT_WAS = outstanding().length;
   const f = field(fid) || {};
@@ -2427,23 +2432,35 @@ const TD = {
     });
   },
 
+  /* a skipped day sits on the line between the weigh-ins either side
+     (Dose.fill): one value a day, for averages only, never for a count */
+  /* an open can pair this page with a kept, older dose.js: then no estimates */
+  fill(rows) { const w = rows.map(r => r.w); return Dose.fill ? Dose.fill(w) : w; },
+
   /* ── a smoothed weight signal, never raw day-to-day change ──
+     A window still needs three real weigh-ins in it, so estimates move an
+     average and never make one, nor bring a measured TDEE any sooner.
      roll7 windows must be a FULL seven days: partial windows at the start of
      a range are averages of a different width, which bends the line and
      flattened the trend by 4% on a straight test series.                    */
-  smooth(rows, P) {
-    const out = [];
+  smooth(rows, P, filled) {
+    const out = [], fw = filled || TD.fill(rows);
     if (P.smooth === 'ewma') {
       const a = 2 / 8; let s = null, n = 0;
-      rows.forEach(r => {
-        if (r.w != null) { s = s == null ? r.w : s + a * (r.w - s); n++; }
+      rows.forEach((r, i) => {
+        if (fw[i] != null) s = s == null ? fw[i] : s + a * (fw[i] - s);
+        if (r.w != null) n++;
         if (s != null && n >= 3) out.push({ i: r.i, d: r.d, y: s });
       });
       return out;
     }
     for (let i = 6; i < rows.length; i++) {
-      const win = rows.slice(i - 6, i + 1).filter(x => x.w != null);
-      if (win.length >= 3) out.push({ i: i, d: rows[i].d, y: win.reduce((a, x) => a + x.w, 0) / win.length });
+      let real = 0, n = 0, sum = 0;
+      for (let k = i - 6; k <= i; k++) {
+        if (rows[k].w != null) real++;
+        if (fw[k] != null) { n++; sum += fw[k]; }
+      }
+      if (real >= 3) out.push({ i: i, d: rows[i].d, y: sum / n });
     }
     return out;
   },
@@ -2480,8 +2497,8 @@ const TD = {
   },
 
   /* ── rule 1: intake against the weight trend ── */
-  observed(rows, P) {
-    const all = TD.smooth(rows, P);
+  observed(rows, P, filled) {
+    const all = TD.smooth(rows, P, filled);
     const cut = rows.length - P.trendWin;
     const pts = all.filter(p => p.i >= cut);
     const cal = rows.filter(r => r.kcal != null);
@@ -2509,12 +2526,12 @@ const TD = {
   },
 
   /* ── learning blocks: each is an independent little experiment ── */
-  blocks(rows, P) {
-    const out = [];
+  blocks(rows, P, filled) {
+    const out = [], fw = filled || TD.fill(rows);
     for (let start = 0; start + P.blockDays <= rows.length; start += P.blockDays) {
       const seg = rows.slice(start, start + P.blockDays);
       const cal = seg.filter(r => r.kcal != null);
-      const pts = TD.smooth(seg, P);
+      const pts = TD.smooth(seg, P, fw.slice(start, start + P.blockDays));
       if (cal.length < Math.ceil(P.blockDays * .4) || pts.length < 5) continue;
       const fit = TD.wls(pts, null);
       out.push({
@@ -2554,7 +2571,8 @@ const TD = {
   compute(over) {
     const P = TD.P(over);
     const rows = TD.frame(P);
-    const obs = TD.observed(rows, P);
+    const filled = TD.fill(rows);
+    const obs = TD.observed(rows, P, filled);
     const lastW = TD.lastWeight(rows);
     const baseline = lastW ? Math.round(lastW * P.perLb * TD.lbPer()) : null;
     const st = TD.state();
@@ -2571,6 +2589,7 @@ const TD = {
       rate: null, intake: null, r2: 0, conf: 0, why: null, gap: null,
       stepK: null, stepSrc: null, trainK: null, stepDelta: 0, trainDelta: 0,
       sleepNote: null, learn: {},
+      estDays: filled.filter((v, i) => v != null && rows[i].w == null).length,
     };
 
     if (!lastW) { o.tdee = null; o.why = 'no weight logged yet'; return o; }
@@ -2590,7 +2609,7 @@ const TD = {
     o.r2 = obs.r2;
 
     /* rules 2 and 3: what steps and training say, learned from this person */
-    const blocks = TD.blocks(rows, P);
+    const blocks = TD.blocks(rows, P, filled);
     o.blocks = blocks;
     const ls = TD.learn(blocks, 'steps', 0, .15);      /* kcal per step */
     const lt = TD.learn(blocks, 'train', 0, 40);       /* kcal per unit of training */
@@ -2794,7 +2813,7 @@ const WM = {
     return o;
   },
 
-  ev(d) { const r = Rec.get('ev', d, 'weight'); const e = r && r.e; return e && e.length ? e[e.length - 1] : null; },
+  ev(d) { const r = Rec.get('ev', d, 'weight'); const e = r && r.e && r.e.filter(x => realW(x.v)); return e && e.length ? e[e.length - 1] : null; },
   /* sodium in grams: what food carried, plus what ELEMENT had him weigh out */
   na0(d) {
     let mg = meals(d).reduce((a, m) => a + (num(m.na, 0) || 0), 0);
@@ -3945,6 +3964,7 @@ function numberSheet(f, date) {
     }
     const commit = v => {
       if (v == null || !isFinite(v)) return UI.toast('Type a number first', { bad: true });
+      if (notReal(f.id, v)) return UI.toast('A weigh-in has to be above 0', { bad: true });
       evAdd(d, f.id, v);
       Mobile.feedback(f.target && (f.dir === 'lte' ? v <= f.target : v >= f.target) ? 'success' : 'tick');
       afterLog();
@@ -7872,6 +7892,9 @@ function drawTrends(m) {
     (goal != null && w ? ' · ' + r1(Math.abs(w - goal)) + ' lb to go' : '') +
     (e.rate != null ? ' · ' + (e.rate > 0 ? '+' : '') + r1(e.rate) + ' ' + esc(TD.unit()) + ' a week' : '')));
 
+  if (e.estDays) c2.appendChild(el('div', 'note', (e.estDays === 1 ? '1 skipped day is' : e.estDays + ' skipped days are') +
+    ' averaged from the weigh-ins either side. Dots are real weigh-ins.'));
+
   /* The weight chart as a picture, from its own card. Tom, 2026-09-14, on
      what STATUS shares: "It depends on where the share button was pressed."
      Drawn fresh, with its key, on the shared panel. */
@@ -9653,7 +9676,7 @@ function summaryRows() {
     list.forEach(r => { if (r.date) seenDays[r.date] = 1; }));
   const days = Object.keys(seenDays).sort();
   const weighDays = {};
-  evs.forEach(r => { if (r.key === 'weight' && r.date) weighDays[r.date] = 1; });
+  evs.forEach(r => { if (r.key === 'weight' && r.date && ((r.payload || {}).e || []).some(x => realW(x.v))) weighDays[r.date] = 1; });
 
   row('WHAT YOU HAVE DONE', '', '');
   row('First day recorded', days.length ? days[0] : '',
@@ -9680,7 +9703,7 @@ function summaryRows() {
   evs.forEach(r => {
     if (r.key !== 'weight' || !r.date) return;
     if (wDate && r.date <= wDate) return;
-    const list = (r.payload || {}).e || [];
+    const list = ((r.payload || {}).e || []).filter(x => realW(x.v));
     if (!list.length) return;
     wNow = list[list.length - 1].v; wDate = r.date;
   });
@@ -10786,7 +10809,9 @@ function checkOpen(only) {
 }
 
 function checkSave() {
-  const n = Check.save(checkFields(), checkVals, checkDoing);
+  const fs = checkFields();
+  if (fs.some(f => checkVals[f.id] != null && notReal(f.fid || f.id, checkVals[f.id]))) UI.toast('A weigh-in of 0 was not saved', { bad: true });
+  const n = Check.save(fs, checkVals, checkDoing);
   checkDoing = '';
   if (n && window.TD) TD._dirty = true;
   if (n) Mobile.feedback('success');
