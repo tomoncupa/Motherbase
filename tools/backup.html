@@ -259,6 +259,19 @@
          named fields into a row that is still there (a row gone since is
          left gone), `make` adds a row only where none is alive, `fixGone`
          tombstones. Rows logged after the backup are untouched. */
+      /* How Jay's and Marc's payments are counted (2026-12-29, Tom: "Count
+         them that way"). Only from wealth-count-*.json, only these three
+         numbers, only on a client that is there. */
+      if (/^wealth-count-/.test(f.name)) {
+        (bag.count || []).forEach(function (r) {
+          var was = r && r.key && Rec.get('client', null, r.key), ch = {};
+          if (!was) return;
+          ['before', 'beforePaid', 'payEvery'].forEach(function (k) {
+            if (typeof r[k] === 'number' && r[k] >= 0 && r[k] < 10000 && was[k] !== r[k]) ch[k] = Math.round(r[k]);
+          });
+          if (Object.keys(ch).length) { Rec.patch('client', null, r.key, ch); put++; }
+        });
+      }
       if (/^train-cleanup-/.test(f.name)) {
         (bag.fix || []).forEach(function (r) {
           if (!r || !FIX_TYPES[r.type] || !r.key || !r.changes) return;

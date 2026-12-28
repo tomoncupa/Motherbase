@@ -66,6 +66,11 @@ From the build stories 1.0.66 to 1.0.136, moved to `HISTORY.md` on 2026-12-29. T
 - A food photo stays under `SHOT_MAX` so live sync can carry it (1.0.114).
 - The water model (`WM`) and the guess factor switch themselves on only once the rows support them. Never write a person's own figures here; this repo is public (1.0.112, 1.0.113).
 
+**Weight** (Tom, 2026-12-29; 1.0.142: "Any weigh-in that is not entered, just average it between")
+- A day with no weigh-in counts in an average as a point on the straight line between the weigh-ins either side: `Dose.fill` in `shared/dose.js`, which HOME's weight cards use too. Weigh-ins more than 14 days apart are not joined, and days after the last weigh-in are left out.
+- An estimate is worked out on every draw, never saved, never drawn as a dot, never counted as a weigh-in, and the card says how many there are. A 7-day average still needs three real weigh-ins, so estimates cannot bring a measured TDEE sooner.
+- 0 or empty is no weigh-in: `evAdd`, the check, CHECK IN and HOME refuse it, and every reader skips one already stored (`Dose.real`).
+
 **Grades and what counts**
 - A grading rule changes in `shared/grade.js`, a dose rule in `shared/dose.js`, never here (1.0.88, 1.0.86). Only a real reading has a delete button or is offered back as a dose.
 - A day with TRAIN sets or a session is trained, in every place that shows it (1.0.67).

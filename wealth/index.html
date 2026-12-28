@@ -769,21 +769,35 @@ function exactMoney(v) {
    is a `sesh` row and shows its date, editable in place; an empty box ticks
    as today. Boxes follow the sessions in date order, so changing a date can
    move a session to another box, and the count can never go wrong. */
-function seshBlocks(clientId, every) {
-  const all = seshOf(clientId), n = Math.max(1, every), out = [];
-  for (let s = Math.floor(all.length / n) * n; s >= 0; s -= n)
-    out.push({ first: s + 1, size: n, sessions: all.slice(s, s + n) });
+/* == counted from their first session ==
+   Tom, 2026-12-29, of Jay and Marc: "pays every multiple of 15", "Count them
+   that way". Both trained with him before WEALTH held a session, so its own
+   count put Marc's payment 9 sessions off when it was 3. A client may carry
+     before      sessions delivered before the first `sesh` row
+     beforePaid  payments made before the first `paid` row, a `sesh` client
+     payEvery    a package client whose payments fall on every Nth session of
+                 the whole count, wherever a package starts or ends
+   COACH counts by the same three (sessionNumbers); change one, change both. */
+const beforeOf = c => Math.max(0, Math.round(num(c && c.before, 0)));
+const payEveryOf = c => Math.max(0, Math.round(num(c && c.payEvery, 0)));
+function seshBlocks(clientId, every, before) {
+  const all = seshOf(clientId), n = Math.max(1, every), out = [], b = before || 0, total = b + all.length;
+  for (let s = Math.floor(total / n) * n; s >= 0 && s + n > b; s -= n) {
+    const from = Math.max(s, b);
+    out.push({ first: from + 1, size: s + n - from, sessions: all.slice(from - b, s + n - b) });
+  }
   return out;                                            /* newest first */
 }
 function packBlocks(clientId) {
   const all = seshOf(clientId), out = [];
+  const live = Rec.get('client', null, clientId), b = payEveryOf(live) ? beforeOf(live) : 0;
   let off = 0;
   packsOf(clientId).forEach(p => {
     const n = Math.max(0, num(p.n, 0));
-    out.push({ first: off + 1, size: n, sessions: all.slice(off, off + n), pack: p });
+    out.push({ first: b + off + 1, size: n, sessions: all.slice(off, off + n), pack: p });
     off += n;
   });
-  if (all.length > off) out.push({ first: off + 1, size: all.length - off, sessions: all.slice(off), extra: true });
+  if (all.length > off) out.push({ first: b + off + 1, size: all.length - off, sessions: all.slice(off), extra: true });
   return out.reverse();                                  /* newest first */
 }
 function seshBoxes(box, clientId, block, repaint, altName) {
@@ -904,6 +918,11 @@ function packState(c) {
      A guessed part is expected, never late. A package with one part behaves
      exactly as it always did. */
   let start = 0;
+  /* a payment due after `s` sessions of the packages, moved back to the
+     multiple it falls on in their whole count; `sessAt` says it to him */
+  const before = beforeOf(c), pe = payEveryOf(c);
+  const snap = s => pe && s > 0 ? Math.max(1, Math.floor((before + s) / pe) * pe - before) : s;
+  const sessAt = (s, own) => pe ? before + s : own;
   const parts = [], alt = altOf(c);
   list.forEach(x => {
     const n = Math.max(1, num(x.n, 0)), price = num(x.price, 0);
@@ -930,16 +949,17 @@ function packState(c) {
       const at = after ? Math.round(n * (k + 1) / p) : Math.round(n * k / p);
       const amt = k === p - 1 ? round2(price - each * (p - 1)) : each;
       let date = null, reached = false, est = false;
+      const abs = at === 0 ? 0 : snap(start + at);
       if (at === 0) { date = x.date; reached = true; }
-      else if (mine.length >= at) { date = mine[at - 1].date; reached = true; }
+      else if (sess.length >= abs) { date = sess[abs - 1].date; reached = true; }
       else if (pace > 0) {
         const base = [x.date].concat(delivered ? [sess[delivered - 1].date] : []).sort().pop();
-        const remaining = Math.max(1, start + at - delivered);
+        const remaining = Math.max(1, abs - delivered);
         date = Day.shift(base, Math.ceil(remaining * 7 / pace));
         if (date < today) date = today;
         est = true;
       }
-      own.push({ pack: x, k: k, of: p, at: at, after: after, amt: amt, date: date, reached: reached, est: est });
+      own.push({ pack: x, k: k, of: p, at: at, sess: at ? sessAt(abs, at) : 0, after: after, amt: amt, date: date, reached: reached, est: est });
     }
     own.sort((a, b) => a.at - b.at || (a.topup ? 1 : 0) - (b.topup ? 1 : 0));
     own.forEach(pt => parts.push(pt));
@@ -948,7 +968,7 @@ function packState(c) {
   let pool = paid;
   parts.forEach(pt => { const put = Math.min(pool, pt.amt); pool = round2(pool - put); pt.put = put; pt.left = round2(pt.amt - put); });
   const shape = pt => ({ pack: pt.pack, date: pt.date, amt: pt.left, part: pt.put > 0, k: pt.k, of: pt.of,
-    at: pt.at, after: pt.after, est: pt.est, topup: !!pt.topup, name: pt.name, count: pt.topup ? 1 : 0 });
+    at: pt.sess, after: pt.after, est: pt.est, topup: !!pt.topup, name: pt.name, count: pt.topup ? 1 : 0 });
   /* Top-ups next to each other in one package are one line owed, dated by
      the oldest, so five in-person sessions are one figure, not five. */
   const dues = [];
@@ -994,10 +1014,11 @@ function packState(c) {
     const base = [last.date].concat(delivered ? [sess[delivered - 1].date] : []).sort().pop();
     if (price > 0 && rate > 0) for (let k = 0; k < p; k++) {
       const at = after ? Math.round(n * (k + 1) / p) : Math.round(n * k / p);
-      let date = Day.shift(base, Math.ceil(Math.max(0, bought + at - delivered) * 7 / rate));
+      const abs = snap(bought + at);
+      let date = Day.shift(base, Math.ceil(Math.max(0, abs - delivered) * 7 / rate));
       if (date < today) date = today;
       renew.push({ pack: Object.assign({}, last, { renew: 1 }), date: date, amt: k === p - 1 ? round2(price - each * (p - 1)) : each,
-        part: false, k: k, of: p, at: bought + at, after: after, est: true });
+        part: false, k: k, of: p, at: sessAt(abs, bought + at), after: after, est: true });
     }
   }
   return {
@@ -1100,10 +1121,12 @@ function dueDates(c, from, to) {
    is a thing he can be shown rather than a thing he has to work out. */
 function seshDues(c) {
   const y = cycleOf(c);
-  const all = seshOf(c.id);
+  const all = seshOf(c.id), b = beforeOf(c), total = b + all.length;
   const out = [];
-  for (let i = y.every - 1; i < all.length; i += y.every) out.push({ date: all[i].date, n: out.length + 1 });
-  return { dues: out, done: all.length, into: all.length % y.every, every: y.every, total: all.length };
+  /* a block finished before WEALTH has no date here and is not listed */
+  for (let n = Math.floor(b / y.every) + 1; n * y.every <= total; n++) out.push({ date: all[n * y.every - b - 1].date, n: n });
+  return { dues: out, into: total % y.every, every: y.every, total: total, blocks: Math.floor(total / y.every),
+    before: b, beforePaid: Math.max(0, Math.round(num(c.beforePaid, 0))) };
 }
 
 /* An expected payment is settled by a `paid` row for that client. A dated
@@ -1139,9 +1162,11 @@ function expected(from, to) {
       if (c.status === 'done') return;
       const mine = paidRows({}).filter(p => p.client === c.id)
         .sort((a, b) => a.date.localeCompare(b.date));
-      seshDues(c).dues.forEach((d, i) => {
+      const sd = seshDues(c);
+      sd.dues.forEach(d => {
         if (d.date < from || d.date > to) return;
-        const hit = mine[i] || null;
+        if (d.n <= sd.beforePaid) return;              /* paid before WEALTH */
+        const hit = mine[d.n - 1 - sd.beforePaid] || null;
         out.push({ client: c, date: d.date, amt: num(c.rate, 0), paid: hit,
                    late: !hit && d.date < Day.today(),
                    why: 'session ' + (d.n * y.every) });
@@ -3930,7 +3955,7 @@ function drawClients(m) {
            price. A block of one has no "towards", only the count. */
         const st = seshDues(c);
         const got = paidRows({}).filter(x => x.client === c.id).length;
-        const owed = unpriced(c) ? 0 : Math.max(0, st.dues.length - got);
+        const owed = unpriced(c) ? 0 : Math.max(0, st.blocks - st.beforePaid - got);
         const owedWords = owed ? ' · <b>' + owed + (st.every === 1 ? ' session' : ' block') + (owed > 1 ? 's' : '') + ' owed</b>' : '';
         if (unpriced(c)) {
           sub = seshWord(st.total) + ' logged · no price set';
@@ -5436,6 +5461,17 @@ function clientSheet(c) {
       b.appendChild(paceWrap);
       pace.addEventListener('input', () => paintSesh());
 
+      /* counted from their first session, see beforeOf */
+      const whole = v => num(v, 0) > 0 ? String(Math.round(num(v, 0))) : '';
+      const before = UI.field('number', { placeholder: '0', value: whole(c.before) });
+      const beforeWrap = fld('Sessions before WEALTH', before);
+      const beforePaid = UI.field('number', { placeholder: '0', value: whole(c.beforePaid) });
+      const beforePaidWrap = fld('Payments before WEALTH', beforePaid);
+      const payEvery = UI.field('number', { placeholder: 'By the package', value: whole(c.payEvery) });
+      const payEveryWrap = fld('Pays at every multiple of', payEvery);
+      [beforeWrap, beforePaidWrap, payEveryWrap].forEach(w => b.appendChild(w));
+      [before, payEvery].forEach(f => f.addEventListener('input', () => paintSesh()));
+
       /* The other kind of session and its price, package clients only. See
          altOf. Blank price is none, and no session shows the extra tick. */
       const a0 = c.alt || {};
@@ -5476,6 +5512,9 @@ function clientSheet(c) {
         everyWrap.style.display = (k === 'oneoff' || k === 'pack') ? 'none' : '';
         paceWrap.style.display = (k === 'pack' || k === 'sesh') ? '' : 'none';
         altWrap.style.display = k === 'pack' ? '' : 'none';
+        beforeWrap.style.display = paceWrap.style.display;
+        beforePaidWrap.style.display = k === 'sesh' ? '' : 'none';
+        payEveryWrap.style.display = k === 'pack' ? '' : 'none';
         dayWrap.style.display = k === 'month' ? '' : 'none';
         rateWrap.style.display = k === 'pack' ? 'none' : '';
         everyLbl.textContent = k === 'week' ? (one ? 'Week' : 'Weeks')
@@ -5516,13 +5555,13 @@ function clientSheet(c) {
         if (cycle.get() !== 'sesh') return;
         /* Built by hand, not through `merge`, because merge strips `id` on
            purpose and seshDues needs it to find the sessions. */
-        const st = seshDues({ id: c.id, cycle: 'sesh', every: Math.max(1, num(every.value, 1)) });
+        const st = seshDues({ id: c.id, cycle: 'sesh', every: Math.max(1, num(every.value, 1)), before: before.value });
         seshBox.appendChild(el('h2', null, 'SESSIONS'));
         const g2 = el('div', 'grid3');
         g2.appendChild(tile('DELIVERED', String(st.total), 'all time'));
         g2.appendChild(tile('TOWARDS NEXT', st.into + ' of ' + st.every,
           st.into ? String(st.every - st.into) + ' to go' : 'none since the last'));
-        if (num(rate.value, 0) > 0) g2.appendChild(tile('BLOCKS OWED', String(st.dues.length), 'completed blocks'));
+        if (num(rate.value, 0) > 0) g2.appendChild(tile('BLOCKS OWED', String(st.blocks), 'completed blocks'));
         else g2.appendChild(tile('PRICE', 'None', 'set one above'));
         seshBox.appendChild(g2);
         /* Worked out from what is typed right now, so changing the rate or
@@ -5530,7 +5569,7 @@ function clientSheet(c) {
         const perS = num(rate.value, 0) / Math.max(1, num(every.value, 1));
         if (perS) seshBox.appendChild(el('div', 'note', '<b>' + esc(earnWords(perS, num(pace.value, 0))) + '</b>' +
           (num(pace.value, 0) ? '' : '. Put in sessions a week to see a week\u2019s worth.')));
-        const blocks = seshBlocks(c.id, Math.max(1, num(every.value, 1)));
+        const blocks = seshBlocks(c.id, Math.max(1, num(every.value, 1)), beforeOf({ before: before.value }));
         /* Tom, 2026-12-20, "marc sessions arent showing up": the moment a
            block fills, the newest block is the next one and it is empty, so
            all fifteen of Marc's went behind Show earlier sessions. An empty
@@ -5562,7 +5601,7 @@ function clientSheet(c) {
          and sessions he owes. */
       function paintPack() {
         /* What is typed right now, so a price shows its effect before SAVE. */
-        const st = packState(Object.assign({}, c, { alt: readAlt() }));
+        const st = packState(Object.assign({}, c, { alt: readAlt(), before: before.value, payEvery: payEvery.value }));
         seshBox.appendChild(el('h2', null, 'PACKAGES'));
         const g2 = el('div', 'grid3');
         g2.appendChild(tile('SESSIONS LEFT', String(st.left),
@@ -5655,6 +5694,8 @@ function clientSheet(c) {
           name: n, rate: num(rate.value, 0), cycle: cycle.get(),
           every: Math.max(1, num(every.value, 1)),
           perWeek: Math.max(0, num(pace.value, 0)),
+          before: beforeOf({ before: before.value }), beforePaid: beforeOf({ before: beforePaid.value }),
+          payEvery: payEveryOf({ payEvery: payEvery.value }),
           /* 31 is a real answer. dueDates already clamps per month, so the
              31st is the 31st in March and the 28th in February, and it does
              NOT drift down to the 28th forever after one short month.

@@ -81,7 +81,8 @@ const Measure = (() => {
   function dayValue(f, es) {
     f = fieldOf(f) || {};
     if (!es || !es.length) return null;
-    const vs = es.map(x => n(x && typeof x === 'object' ? x.v : x, NaN)).filter(v => !isNaN(v));
+    const vs = es.map(x => n(x && typeof x === 'object' ? x.v : x, NaN)).filter(v => !isNaN(v))
+      .filter(v => f.id !== 'weight' || v > 0);      /* 0 is no weigh-in, shared/dose.js */
     if (!vs.length) return null;
     if (f.agg === 'sum') return vs.reduce((a, v) => a + v, 0);
     if (f.agg === 'avg') return vs.reduce((a, v) => a + v, 0) / vs.length;

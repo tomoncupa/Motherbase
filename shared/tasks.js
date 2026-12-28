@@ -135,7 +135,7 @@
   }
   const rule = x => !x.rep || x.auto === 'off' ? null : x.auto && x.auto.kind ? x.auto : guess(x.text);
   const reading = (f, day) => {
-    const e = ((R().get('ev', day, f.id) || {}).e || []).map(x => +x.v).filter(isFinite);
+    const e = ((R().get('ev', day, f.id) || {}).e || []).map(x => +x.v).filter(v => isFinite(v) && (f.id !== 'weight' || v > 0));
     if (!e.length) return null;
     if (f.agg === 'sum' || f.measure === 'amount') return e.reduce((a, b) => a + b, 0);
     return e[e.length - 1];

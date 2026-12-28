@@ -162,6 +162,7 @@ function save(fs, vals, doing) {
   fs.forEach(f => {
     const v = vals[f.id];
     if (v == null) return;
+    if ((f.fid || f.id) === 'weight' && !(+v > 0)) return;   /* 0 is no weigh-in (shared/dose.js, `real`) */
     if (f.measure === 'check' && !v) return;   /* NOT YET is asked again */
     if (f.yday === 'sum') { R().patch('day', f.date, '', { note: String(v).trim() }); n++; return; }
     if (f.yday === 'pct') {
