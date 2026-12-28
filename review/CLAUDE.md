@@ -222,6 +222,54 @@ paywalled trials (Pareja-Blanco 2017 and 2020, Lasevicius 2022, Kreider
 creatine studies), phone 390 with no sideways scroll or words under 12px,
 `_review.html`.
 
+## LORE (2026-12-28, 1.0.5)
+
+Tom, from four drafts: "build the Versus view with the Map as overview".
+Gym lore against the research, on its own tab beside BELIEFS.
+
+- **A lore is a belief with `lore: {t, bro, sci}`**: short name, the gym's
+  words, the research's one line. `claim` is the gym's idea worded so a
+  study can test it, so FOR means the study backs the lore. Studies,
+  weighing, GRADE, case, forest and PRESENT are the same code. `ordered()`
+  leaves lore out; `loreKeys()` is only lore.
+- **The verdict is worked out, never stored** (`verdictOf`). Lean is share
+  for minus share against. 20 or more: Lore is right at Moderate or High
+  certainty, Lore ahead under it. -20 or less: Myth, or Unproven under
+  Moderate. Between: Half right. No judged study or no GRADE: Not judged,
+  and off the map. So a word, a dot and a bar cannot disagree. Do not add a
+  verdict field.
+- **The map**: across, certainty; up, lean. A dot is never moved off its
+  numbers (two on the same spot sit side by side); only names move, with a
+  line back. Desk only; a phone gets the list and Versus.
+- **Versus**: SEE THE STUDIES folds out everything a belief shows. PRESENT
+  in the LORE tab is the map then one slide a lore (press a name to jump);
+  PRESENT THIS is one lore with its certainty, case and studies.
+- Claude's prompt says it is lore; the reply may carry `RESEARCH ::`, which
+  fills `sci`.
+
+The evidence: 120 new studies and 136 verdicts over 15 lores, 252 studies
+in the bank. Each new paper's title matched its Europe PMC or OpenAlex
+record by id, the numbers in each abstract-only finding were found in its
+abstract, none is in Retraction Watch. Verdicts that day: right, creatine
+works (Moderate). Myth, the 8 to 12 zone and every set to failure
+(Moderate). Ahead, 20+ sets and progressive overload (Low), muscle memory
+and growing in sleep (Very low). Half right, 30 g cap, 1 g per pound,
+cardio, the stretch (Low), mind-muscle (Very low). Unproven, the anabolic
+window, eating every 2 to 3 hours, muscle confusion (Low).
+**Know before a slide:** 20+ sets shows nothing against because the six
+trials, three of them null, are counted inside Baz-Valle 2022 (mixed).
+Most `inc` lists for the newer meta-analyses could not be read, so some
+trials count twice. Steele 2026 is a preprint. Most grades are from
+abstracts.
+
+`plain()` stripped from any `<` to the next `>`, which cut "(P < 0.05 ..."
+out of abstracts; it now strips real tags only (abstracts already saved on
+a device keep the cut text).
+
+Watched in headless Chromium: t10 (16 checks: verdicts follow the studies,
+no name overlaps a name or dot, new lore, paste, deck), t4, t5, t8, phone
+390, `_review.html` 249 / 249. Not watched: WebKit, his screens.
+
 ## Watched (2026-12-17, 1.0.2)
 
 t4 and t5 in headless Chromium (31 checks): the fingerprints agree with
