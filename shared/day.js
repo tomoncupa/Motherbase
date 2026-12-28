@@ -60,6 +60,13 @@ function fmt(opts) {
 }
 
 const Day = {
+  /** The day line: the one sentence for a day (`day.note`), called Summary in
+      LOG and Day summary in STATUS. Off everywhere since 2026-12-29 (Tom:
+      "Delete the dayline concept entirely from everywhere I think or just
+      hide it completely for now"). What was written stays on its rows, and
+      still counts as a day logged. `true` here brings it back in every app. */
+  line: false,
+
   DEF: DEF,
   get startsAt() { return cfg.startsAt; },
   /** derived, never stored: the hour the day stops counting as live */
