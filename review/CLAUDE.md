@@ -222,6 +222,122 @@ paywalled trials (Pareja-Blanco 2017 and 2020, Lasevicius 2022, Kreider
 creatine studies), phone 390 with no sideways scroll or words under 12px,
 `_review.html`.
 
+## An academic tool (2026-12-28, 1.0.6)
+
+Tom, on the first build of the second tab: "wtf is 'gym lore'. Give me an
+academic looking tool." REVIEW reads like a systematic review, in its look
+and its words. **Never coin a name**: use the term the literature uses, or
+Tom's own.
+
+- **Look:** Blank page (a book face on white) is REVIEW's own theme, put on
+  once per device in place of Block (`review.paper` in localStorage, beside
+  the theme's own key); STYLE's choice stands after that. Sections are ruled
+  and numbered, no boxes. Labels are sentence case.
+- **MY CLAIMS and COMMON CLAIMS** each open on **Table 1, a summary of
+  findings** (claim, studies, for / mixed / against, GRADE, conclusion).
+  COMMON CLAIMS adds **Figure 1**: across, certainty; up, lean. A dot is
+  never moved off its numbers, only its name is. A phone opens the first
+  claim instead.
+- **A claim's page:** a structured abstract (`absHTML`), then Direction of
+  evidence, Certainty (GRADE), Synthesis, Effect sizes, Argument, Included
+  studies. The studies are a table; a row opens the whole record
+  (`openSt`, kept over a redraw).
+- **Conclusions** (`verdictOf`) are worked out, never stored: lean is share
+  for minus share against. 20 or more is Supported, -20 or less is
+  Contradicted, each "Weakly" under Moderate certainty; between is Mixed; no
+  judged study or no GRADE is Not assessed. Do not add a verdict field.
+  Claude's one-word `grade` is no longer shown, so one claim never carries
+  two verdicts.
+- **A common claim is a belief with `common: {t, said, found}`**: short
+  name, how it is usually said, the key finding. `claim` is worded so a
+  study can test it. `ordered()` leaves them out; `commonKeys()` is only
+  them. Claude's reply may carry `KEYFINDING ::`, which fills `found`.
+- **PRESENT** in COMMON CLAIMS is Figure 1, then one abstract a claim;
+  PRESENT THIS is one claim with everything under it.
+
+The evidence: 120 new studies and 136 verdicts over 15 claims, 252 studies
+in the bank. Each new paper's title matched its Europe PMC or OpenAlex
+record by id, the numbers in each abstract-only finding were found in its
+abstract, none is in Retraction Watch. Conclusions that day: Supported, creatine
+works (Moderate). Contradicted, the 8 to 12 zone and every set to failure
+(Moderate). Weakly supported, 20+ sets and progressive overload (Low), muscle memory
+and growing in sleep (Very low). Mixed, 30 g cap, 1 g per pound,
+cardio, the stretch (Low), mind-muscle (Very low). Weakly contradicted, the anabolic
+window, eating every 2 to 3 hours, muscle confusion (Low).
+**Know before a slide:** 20+ sets shows nothing against because the six
+trials, three of them null, are counted inside Baz-Valle 2022 (mixed).
+Most `inc` lists for the newer meta-analyses could not be read, so some
+trials count twice. Steele 2026 is a preprint. Most grades are from
+abstracts.
+
+`plain()` stripped from any `<` to the next `>`, which cut "(P < 0.05 ..."
+out of abstracts; it now strips real tags only (abstracts already saved on
+a device keep the cut text).
+
+Watched in headless Chromium: t10 (19 checks), t4, t5, t8 (updated for the
+new layout), 1440, 1280 and 390 wide with no sideways scroll, `_review.html`
+249 / 249. Not watched: WebKit, his screens.
+
+## Search, pictures, plain words (2026-12-28, 1.0.7)
+
+Tom, with a Menno Henselmans slide: "Give it a robust search function within
+the database, I want to be able to drop images like this to auto
+create/update entries, can you find the relevant study. Translate it for
+laymen, put the caveats, and whatever else you can think of."
+
+- **Search** (`find`, `drawSearch`; "/" or Ctrl K): every claim and study,
+  over title, authors, year, finding, limitations, plain words, verdicts,
+  arguments, funding and abstract. Every word must match; if no record holds
+  them all, the ones holding most are shown and it says so. A word matches
+  itself, the start of a longer one, or one slip away when nothing matches as
+  typed ("Read hypertrohpy as hypertrophy"). `WORDS` joins a lifter's words
+  to a paper's (biceps, elbow flexors). "Quotes" are a phrase, a minus leaves
+  out, a DOI or PubMed id is a lookup. Filters: kind, design, direction, risk
+  of bias, year. The index is rebuilt when `D` is. Add to `WORDS` when a
+  plain word misses a study.
+- **ADD STUDY, or drop or paste a picture anywhere** (`addStudy`): the words
+  are read on the device by Tesseract (jsDelivr, about 7 MB, first use only;
+  without it the box takes a DOI or title). `flatten` first sets each pixel
+  against the average around it and enlarges: without it the reader missed
+  the small grey DOI line on Tom's slide. `identify`: DOI, PubMed id, title,
+  then "Wolf et al., 2025", then nearest words. Only an id, or a title the
+  picture's words cover 85%, is taken; anything else is offered as a list.
+  Europe PMC first for ids, OpenAlex first for titles, each the other's
+  backup (Europe PMC gave 503s and 20 second title searches that day). The
+  picture is never kept or sent.
+- **An update fills empty fields only**; a finding, verdict or limitation is
+  never overwritten. A claim is ticked for him only when it leads by 1.3
+  (`suggest`: right 94% of the time over the bank's studies, one left out at
+  a time). A new study is To judge until Claude's reply is pasted.
+- **One study with Claude** (`studyPrompt`, `applyStudy`; also in a study's
+  More menu): VERDICT per claim, STUDY, LIMITS, BIAS, MONEY, PLAIN, POST.
+- **Plain words** (`paper.lay` `{did, found, means, cav, by, at}`) and **what
+  a post said** (`paper.posts` `[{by, text, fit, why, at}]`, `fit` `yes`,
+  `over` or `no`). On the record, copied with the caveats and reference, and
+  a PRESENT slide after the study's own. More, "Ask Claude for plain words on
+  every study" does a whole claim; PASTE VERDICTS reads its `PLAIN ::` lines.
+  Only Sato 2026 has them so far.
+- `kindOf` reads "randomly assigned" in an abstract as a randomised trial:
+  Europe PMC tags a new paper only "Journal Article" for months.
+- **Sato 2026** (PMID 43237337) is in the bank under the stretch: against,
+  indirect (25 against 50 degrees, both near a straight elbow; nobody did a
+  full rep). Net lean went from +7 to +1, still Mixed, Low. Graded from the
+  abstract; the paper is paywalled.
+
+Watched in headless Chromium with the real reader, real Europe PMC and
+OpenAlex: t11 (Tom's own slide dropped, updated, then added as new, Claude's
+reply applied), t12 (iPhone 13 size, four pictures at once, no network, no
+reader), t4, t5, t8, t10, `_review.html`. **Not watched:** jsDelivr itself
+(this session could not reach it, so its files came from npm), WebKit, a real
+reply from Claude.
+
+## Needs from the foundation
+
+- `shared/io.js`, `signedOutBar`: it appends to `document.body` before the
+  body exists when `cloud.js` answers fast, and throws "Cannot read
+  properties of null (reading 'appendChild')" (3 of 84 loads, 2026-12-28).
+  Wait for DOMContentLoaded when there is no body.
+
 ## Watched (2026-12-17, 1.0.2)
 
 t4 and t5 in headless Chromium (31 checks): the fingerprints agree with
