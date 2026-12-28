@@ -469,6 +469,11 @@ client, and Tom's own `set`, `exercise` and `tick` counts did not move.
 
 - Tom: "we need a better fix" than asking each client to press Send To Coach. The nightly backups on the PC still hold every client `cex` row from before TRAIN 1.0.104. **Open Client File takes a `motherbase-backup` too** (`mendNames`): any number of backups at once, each lift still named Unnamed lift gets the newest real name any of them holds for its key, merged over the stand-in and stamped now, so it wins everywhere. A lift with a real name is never touched. The client card says how many lifts lost their names (`lostLifts`, `.lostn`) until none have. Every file is read once. Watched in headless Chromium: three unnamed, two backups opened together put back two (the newer of two real names won), the card went to 1, a backup holding none said so, a client file opened beside a backup still went in. Review 238/238 at 1280, 254/254 at 390. Not watched on his backups.
 
+## A client's first real send (Zef, 2026-12-28, cloud.js 0.2.20)
+
+- The tray works on the real database: Zef's TRAIN sent 373 rows on 22 Dec, Tom took them on the PC 28 Dec. The rows kept Zef's own stamps and cloud.js before 0.2.20 never pushed rows older than its boundary, so only the PC had them (shared/CLAUDE.md, A row merged with an old stamp goes up).
+- **A send from a client COACH has no card for makes a second card** (the client's own CHECK IN pid). Join by hand until COACH can: keep the new card (it carries `uid`, and later sends use its pid); point the old WEALTH `client`'s `cp` at it and its `wc` at that client; delete the auto-made `c-<pid>` client, the old `cperson` and the old `cprog`; copy a FORGE program onto `c-<new pid>` with `dl` a few seconds ahead in the same write, or `forgeOut` sends it the moment it meets the `uid`; and move `fprog.cid`.
+
 ## Programs reach their TRAIN again (1.0.35, cloud.js 0.2.16, TRAIN 1.0.106, 2026-12-18)
 
 - Tom: "fix the send to tom and here's your next weights". **Next weights never arrived:** cloud.js 0.2.12 (2026-11-17) added a top-level `var inbox = []` for live sync's rows, which overwrote the tray reader `function inbox()` (both hoist, the assignment wins), so `Cloud.inbox` was a list, `TRAIN.fromCoach` threw "Cloud.inbox is not a function", and every SEND TO <NAME> and FORGE send since sat in the client's tray. Renamed to `rowsIn`; parcels already waiting land on the client's next open. Four `tray:` smoke checks run give, inbox and opened.
@@ -486,3 +491,7 @@ client, and Tom's own `set`, `exercise` and `tick` counts did not move.
 
 - Tom: "Give me 5 decoy clients in 1:1 in coach, just so it doesn't look empty when I open the app. Put marc and Jay first - don't reflect the decoys in wealth". **A decoy is drawn, never a row** (`DECOYS`, `drawBox`): a `cperson` would be paired into WEALTH by `link()` and listed by CHECK IN, FORGE and TRAIN. Never "fix" that by saving them. They fill the 1:1 slots after the last real client, count in "N of 30", give way to a real client (drop one on a decoy, or Add A Client Here), and have no profile: a press opens a menu with Hide Decoys. Settings has SHOW / HIDE (`coach.decoys`, 0 is hidden). Not drawn in the demo.
 - **Marc and Jay first** (`frontOnce`): slots 1 and 2 written once, by id, on the first device whose live sync rows are in (`coach.frontDone`); after that the order is his to drag.
+
+## Blank sets and reps (1.0.39, 2026-12-28)
+
+- `planLine` skips what a program leaves out ("3 sets", "8-15 reps", or nothing), and `PLAN` carries `nr`, the set range, to the client. The rule and Tom's words: `forge/CLAUDE.md`, Sets and reps may be blank.
