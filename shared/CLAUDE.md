@@ -652,7 +652,14 @@ and 2.05 s once TRAIN had opened once; TRAIN's first paint 0.87 s to 0.47 s.
   fast half keeps its copies, since the owning app paints from them.
   `MB_LATER` are types shown a moment later, which never hold up Rec.ready.
   `Rec.strays()` lists types read and not named, and `_review.html` fails on
-  one. STATUS is the only app with a list; a page without one is unchanged.
+  one. STATUS and COACH have a list; a page without one is unchanged.
+- **`window.MB_FIRST`, beside it, names what the first screen is made of**
+  (2026-12-29, COACH, `records.js`, WHAT A PAGE SHOWS FIRST). `0`: the whole
+  type, put back in the fast half when a full localStorage lost it (`write`
+  drops the fast copy then, and nothing used to restore it). A number: that
+  many days, read and announced before the big read. `Rec.answered` is false
+  until IndexedDB really answers; ask it, not `Rec.hydrated`, before a screen
+  says "none". Two `first:` smoke checks.
   On such a page anything that must see a type it did not name waits on
   `Rec.need(type)` first, as for sets. `Rec.drawn()` marks an app's first
   usable screen; `report.js` keeps the last ten in `open.<app>.log`.

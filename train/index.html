@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.109, 2026-12-28">
+<meta name="mb-version" content="1.0.110, 2026-12-28">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -642,8 +642,19 @@ div.prow{padding:0}
 .calcount .n{flex:1;text-align:center;color:var(--text-muted);font-size:var(--f-1);letter-spacing:var(--track-cap)}
 .calcount .n b{color:var(--text-2)}
 .catname{font-size:var(--f-1);color:var(--text-muted);letter-spacing:var(--track-cap);text-transform:uppercase}
-.sstag{font-size:var(--f-1);padding:0 var(--s-2);border-radius:var(--radius-full);
-  color:var(--accent-fg);font-weight:var(--w-bold);white-space:nowrap}
+/* which superset a lift is in: the colour on the mark, never behind words */
+.ssline{display:flex;align-items:center;gap:var(--s-2);width:100%;min-height:var(--tap);border:0;background:none;
+  padding:var(--s-1) var(--s-4);font:inherit;font-size:var(--f-2);color:var(--text-2);text-align:left;cursor:pointer}
+.ssline > span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ssline .mb-ico,.ssmark .mb-ico{width:1.25em;height:1.25em;flex:0 0 auto}
+.ssline > .mb-ico:first-child,.ssmark .mb-ico{color:var(--cat,var(--accent))}
+.ssline > .mb-ico:last-child{color:var(--text-muted)}
+.exblock .ssline{border-bottom:var(--border-width) solid var(--border)}
+.trackbox.ssbox{padding:0}
+.ssbox .ssline{padding-left:0;padding-right:0}
+.ssmark{display:inline-flex;align-items:center;gap:var(--s-1);color:var(--text-2);vertical-align:middle}
+.ssmem{display:flex;align-items:center;gap:var(--s-2);color:var(--text-2);font-size:var(--f-3)}
+.ssmem > span{flex:1;min-width:0;overflow-wrap:anywhere}
 .moresets{font-size:var(--f-1);color:var(--text-muted);text-align:right;padding-top:var(--s-1)}
 .fieldrow + .fieldlabel{margin-top:var(--s-4)}
 /* ── TRACK, flat ──
@@ -3900,7 +3911,6 @@ function drawWorkout(m) {
   var catShow = Rec.setting(APP.id, 'catShow') || 'none';
   var limit = Rec.setting(APP.id, 'setLimit') | 0;
   var showChk = Rec.setting(APP.id, 'markComplete') !== 0;
-  var groupsToday = TRAIN.groupsOn(date);
 
   /* Two sessions in the day (2026-12-05): session 1's lifts under its own
      strip, then session 2's strip and its lifts. One session: as always. */
@@ -3929,18 +3939,16 @@ function drawWorkout(m) {
     if (cat && catShow === 'both') block.style.setProperty('--cat', TRAIN.slotColor(cat.slot));
 
     var done = g.sets.every(TRAIN.counts);
-    var grp = null;
-    groupsToday.forEach(function (x) { if ((x.g.ex || []).indexOf(g.ex) > -1) grp = x; });
     var head = UI.el('div', 'head mb-press mb-tap');
     head.innerHTML = '<span class="nm">' + UI.esc(g.def.name) +
       (cat && catShow !== 'none' ? ' <span class="catname">' + UI.esc(cat.name) + '</span>' : '') + '</span>' +
-      (grp ? '<span class="sstag" style="background:' + TRAIN.slotColor(grp.g.slot || 0) + '">' +
-        UI.esc(grp.g.name) + '</span>' : '') +
       (showChk ? '<span class="tickdot' + (done ? '' : ' off') + '">' + (done ? ico('done') : '') + '</span>' : '');
     head.onclick = function () { if (sn) TRAIN.pickSn(date, sn); TRAIN.openExercise(g.ex); };
     /* the hold's menu, visible (2026-10-06) */
     head.appendChild(rowMenuBtn('Options for ' + g.def.name, function (e) { TRAIN.dayExerciseMenu(g.ex, e, sn); }));
     block.appendChild(head);
+    var ssl = ssLine(date, g.ex);
+    if (ssl) block.appendChild(ssl);
 
     /* Which session this exercise is measured against, and how its sets did. */
     var cr = cmp && cmp.byEx[g.ex];
@@ -4933,6 +4941,14 @@ function drawTrack(m) {
     m.appendChild(listCard);
     fitNotes(listCard);
   }
+  /* Last on the screen: nothing goes above WEIGHT, and the sets come first
+     under SAVE. Drawn only on a lift that is in a superset. */
+  var ssl = ssLine(date, exId);
+  if (ssl) {
+    var sbox = UI.el('div', 'trackbox ssbox');
+    sbox.appendChild(ssl);
+    m.appendChild(sbox);
+  }
 }
 
 /* One set, as the line above the steppers writes it. */
@@ -5158,7 +5174,7 @@ function recordCheer(exId, date, key, kg) {
    only marking it as done". */
 function afterSave(exId, date, byTick) {
   var grp = TRAIN.groupOf(date, exId);
-  var members = grp ? (grp.g.ex || []) : [];
+  var members = grp ? grp.live : [];
   var lastOfRound = !grp || members[members.length - 1] === exId;
   if (byTick && Rec.setting(APP.id, 'restAuto') !== 0 && (!grp || !grp.g.resthold || lastOfRound)) {
     var ex = TRAIN.exercises()[exId] || {};
@@ -6103,8 +6119,11 @@ function paintDayDrawer() {
     var row = UI.el('div', 'prow' + (g.ex === TRAIN.exId ? ' here' : ''));
     row.dataset.key = g.ex;
     var main = UI.el('button', 'pmain mb-press');
+    var ss = TRAIN.groupOf(TRAIN.date, g.ex);
     main.innerHTML = '<span class="nm">' + UI.esc(g.def.name) +
-      (ns ? '<br><span class="sub">' + ns + ' set' + (ns === 1 ? '' : 's') + '</span>' : '') + '</span>' +
+      (ns || ss ? '<br><span class="sub">' + [ns ? ns + ' set' + (ns === 1 ? '' : 's') : '',
+        ss ? '<span class="ssmark" style="--cat:' + TRAIN.slotColor(ss.g.slot || 0) + '">' + ico('link') + UI.esc(ss.g.name) + '</span>' : '']
+        .filter(Boolean).join(' · ') + '</span>' : '') + '</span>' +
       '<span class="tickdot' + (done ? '' : ' off') + '">' + (done ? ico('done') : '') + '</span>';
     main.onclick = function () { closeDrawer(); TRAIN.openExercise(g.ex); };
     row.appendChild(main);
@@ -6131,7 +6150,7 @@ function paintDayDrawer() {
   foot.appendChild(drawerAction('Add Exercise', ico('add'), function () {
     closeDrawer(); TRAIN.addExercise();
   }));
-  foot.appendChild(drawerAction('Add To Superset', ico('share'), function () {
+  foot.appendChild(drawerAction('Supersets', ico('link'), function () {
     closeDrawer(); TRAIN.supersetPanel(TRAIN.exId);
   }));
   foot.appendChild(drawerAction('Home', ico('today'), function () {
@@ -7690,6 +7709,32 @@ TRAIN.groupsOn = function (date) {
   var all = Rec.all('sgroup', { date: date });
   return all.map(function (r) { return { key: r.key, g: r.payload }; });
 };
+/* The ones that are still supersets: two or more of their lifts in the day.
+   Removing a lift from the day leaves its id in the row, and SAVE then jumped
+   to a lift that was not there (1.0.110). `live` is the members left. */
+TRAIN.liveGroups = function (date) {
+  var here = {};
+  TRAIN.setsOn(date).forEach(function (s) { here[s.ex] = 1; });
+  return TRAIN.groupsOn(date).map(function (x) {
+    x.live = (x.g.ex || []).filter(function (id) { return here[id]; });
+    return x;
+  }).filter(function (x) { return x.live.length > 1; });
+};
+/* Splitting takes the link off and nothing else: every set stays. */
+TRAIN.splitSuperset = function (date, grp, after) {
+  var was = copyObj(grp.g), again = function () { draw(); if (after) after(); };
+  Rec.del('sgroup', date, grp.key); again();
+  Mobile.feedback('select');
+  UI.undo('Superset split, sets kept', function () { Rec.set('sgroup', date, grp.key, was); again(); });
+};
+TRAIN.leaveSuperset = function (date, grp, exId, after) {
+  var was = (grp.g.ex || []).slice(), again = function () { draw(); if (after) after(); };
+  TRAIN.patchRow('sgroup', date, grp.key, { ex: was.filter(function (id) { return id !== exId; }) }); again();
+  Mobile.feedback('select');
+  UI.undo('<b>' + UI.esc((TRAIN.exercises()[exId] || {}).name || 'Exercise') + '</b> taken out of the superset', function () {
+    TRAIN.patchRow('sgroup', date, grp.key, { ex: was }); again();
+  });
+};
 TRAIN.supersetPanel = function (prefill) {
   var date = TRAIN.date;
   var chosen = {};
@@ -7699,14 +7744,14 @@ TRAIN.supersetPanel = function (prefill) {
     body: function (b) {
       var paint = function () {
         b.innerHTML = '';
-        var day = TRAIN.dayGroups(date), groups = TRAIN.groupsOn(date), exs = TRAIN.exercises();
+        var day = TRAIN.dayGroups(date), groups = TRAIN.liveGroups(date), exs = TRAIN.exercises();
         if (!day.length) {
           var e = UI.el('div', 'empty'); e.textContent = 'No exercises in this session'; b.appendChild(e);
           return;
         }
         var inGroup = {};
         groups.forEach(function (grp) {
-          (grp.g.ex || []).forEach(function (id) { inGroup[id] = 1; });
+          grp.live.forEach(function (id) { inGroup[id] = 1; });
           var card = UI.el('div', 'exblock');
           card.style.marginBottom = 'var(--s-3)';
           card.style.setProperty('--cat', TRAIN.slotColor(grp.g.slot || 0));
@@ -7719,25 +7764,31 @@ TRAIN.supersetPanel = function (prefill) {
               TRAIN.patchRow('sgroup', date, grp.key, { name: v }); paint(); draw();
             });
           };
-          var del = UI.el('button', 'ico mb-press mb-tap');
-          del.innerHTML = ico('del'); del.setAttribute('aria-label', 'Delete ' + grp.g.name);
-          del.onclick = function () {
-            var was = copyObj(grp.g);
-            Rec.del('sgroup', date, grp.key); paint(); draw();
-            UI.undo('Superset deleted', function () { Rec.set('sgroup', date, grp.key, was); paint(); draw(); });
-          };
-          head.appendChild(ren); head.appendChild(del);
+          head.appendChild(ren);
           card.appendChild(head);
           var body = UI.el('div', 'pad');
-          (grp.g.ex || []).forEach(function (id) {
-            var ln = UI.el('div', 'lasttime');
-            ln.textContent = exs[id] ? exs[id].name : 'Deleted exercise';
+          grp.live.forEach(function (id) {
+            var ln = UI.el('div', 'ssmem'), nm = exs[id] ? exs[id].name : 'Deleted exercise';
+            ln.innerHTML = '<span>' + UI.esc(nm) + '</span>';
+            if (grp.live.length > 2) {
+              var out = UI.el('button', 'ico mb-press mb-tap');
+              out.innerHTML = ico('close');
+              out.setAttribute('aria-label', 'Take ' + nm + ' out of ' + grp.g.name);
+              out.onclick = function () { TRAIN.leaveSuperset(date, grp, id, paint); };
+              ln.appendChild(out);
+            }
             body.appendChild(ln);
           });
           body.appendChild(UI.row('Jump between exercises', 'Next exercise after each set',
             UI.toggle(!!grp.g.jump, function (v) { TRAIN.patchRow('sgroup', date, grp.key, { jump: v ? 1 : 0 }); })));
           body.appendChild(UI.row('Rest after a full round', 'Rest timer waits for the last exercise',
             UI.toggle(!!grp.g.resthold, function (v) { TRAIN.patchRow('sgroup', date, grp.key, { resthold: v ? 1 : 0 }); })));
+          var split = UI.el('button', 'mb-btn mb-press mb-tap');
+          split.style.width = '100%';
+          split.style.marginTop = 'var(--s-3)';
+          split.textContent = 'SPLIT SUPERSET';
+          split.onclick = function () { TRAIN.splitSuperset(date, grp, paint); };
+          body.appendChild(split);
           card.appendChild(body);
           b.appendChild(card);
         });
@@ -7750,6 +7801,7 @@ TRAIN.supersetPanel = function (prefill) {
         }
         free.forEach(function (g) {
           var row = UI.el('button', 'prow mb-press mb-tap');
+          row.style.width = '100%';
           row.innerHTML = '<span class="nm">' + UI.esc(g.def.name) + '</span>' +
             '<span class="tickdot' + (chosen[g.ex] ? '' : ' off') + '">' + (chosen[g.ex] ? ico('done') : '') + '</span>';
           row.onclick = function () { chosen[g.ex] = !chosen[g.ex]; Mobile.feedback('select'); paint(); };
@@ -7762,6 +7814,13 @@ TRAIN.supersetPanel = function (prefill) {
         make.onclick = function () {
           var ids = free.map(function (g) { return g.ex; }).filter(function (id) { return chosen[id]; });
           if (ids.length < 2) return UI.toast('Pick at least two exercises', { bad: true });
+          /* a leftover whose lifts have gone lets go of these, so none is in two */
+          TRAIN.groupsOn(date).forEach(function (x) {
+            var had = x.g.ex || [], left = had.filter(function (id) { return ids.indexOf(id) < 0; });
+            if (left.length === had.length) return;
+            if (left.length > 1) TRAIN.patchRow('sgroup', date, x.key, { ex: left });
+            else Rec.del('sgroup', date, x.key);
+          });
           Rec.set('sgroup', date, TRAIN.newId(), {
             name: 'Superset ' + (groups.length + 1), slot: groups.length % TRAIN.SLOTS,
             ex: ids, jump: 1, resthold: 0,
@@ -9399,10 +9458,10 @@ TRAIN.dayExerciseMenu = function (exId, e, sn) {
     { label: 'Move Down', fn: function () { if (TRAIN.moveInDay(date, exId, 1, sn)) draw(); } },
     two ? { label: 'Move To Session ' + (sn === 2 ? 1 : 2), fn: function () { TRAIN.moveToSession(date, exId, sn); } } : null,
     { label: 'Replace Exercise', fn: function () { TRAIN.startReplace(exId); } },
-    { label: 'Add To Superset', fn: function () { TRAIN.supersetPanel(exId); } },
+  ].concat(ssItems(date, exId), [
     { label: 'Personal Records', fn: function () { TRAIN.recordsSheet(exId); } },
     { label: 'Remove Exercise', kind: 'bad', fn: function () { TRAIN.removeFromDay(date, exId, sn); } },
-  ].filter(Boolean), ex.name.toUpperCase());
+  ]).filter(Boolean), ex.name.toUpperCase());
 };
 
 TRAIN.startReplace = function (exId) {
@@ -10775,10 +10834,32 @@ TRAIN.progexMenu = function (dayKey, key, e) {
 
 /* ═══════════════ SUPERSETS IN USE ═══════════════ */
 TRAIN.groupOf = function (date, exId) {
-  var gs = TRAIN.groupsOn(date);
-  for (var i = 0; i < gs.length; i++) if ((gs[i].g.ex || []).indexOf(exId) > -1) return gs[i];
+  var gs = TRAIN.liveGroups(date);
+  for (var i = 0; i < gs.length; i++) if (gs[i].live.indexOf(exId) > -1) return gs[i];
   return null;
 };
+/* "Superset with Lateral Raise", the way in to the superset's own sheet. */
+function ssLine(date, exId) {
+  var grp = TRAIN.groupOf(date, exId);
+  if (!grp) return null;
+  var exs = TRAIN.exercises(), own = /^superset( \d+)?$/i.test(grp.g.name || '') ? '' : grp.g.name;
+  var b = UI.el('button', 'ssline nohold mb-press');
+  b.style.setProperty('--cat', TRAIN.slotColor(grp.g.slot || 0));
+  b.innerHTML = ico('link') + '<span>' + UI.esc((own ? own + ' · superset' : 'Superset') + ' with ' +
+    grp.live.filter(function (id) { return id !== exId; })
+      .map(function (id) { return exs[id] ? exs[id].name : 'Deleted exercise'; }).join(' + ')) + '</span>' + ico('next');
+  b.onclick = function (e) { e.stopPropagation(); TRAIN.supersetPanel(); };
+  return b;
+}
+/* A lift's menu: Add when it is in none, else the ways out of the one it is in. */
+function ssItems(date, exId) {
+  var grp = TRAIN.groupOf(date, exId);
+  if (!grp) return [{ label: 'Add To Superset', fn: function () { TRAIN.supersetPanel(exId); } }];
+  return [
+    grp.live.length > 2 ? { label: 'Take Out Of Superset', fn: function () { TRAIN.leaveSuperset(date, grp, exId); } } : null,
+    { label: 'Split Superset', fn: function () { TRAIN.splitSuperset(date, grp); } },
+  ].filter(Boolean);
+}
 
 /* ═══════════════ AUTO-SELECT NEXT SET ═══════════════
    FitNotes' setting of that name. On a day that was copied or filled from a
@@ -13286,14 +13367,14 @@ document.getElementById('moreBtn').onclick = function (e) {
         var typed = parseFloat(TRAIN.shownW()), reps = TRAIN.readReps(TRAIN.shownR());
         TRAIN.e1rmCalc(typed > 0 ? TRAIN.toKg(typed, TRAIN.unit(id)) : 0, reps > 0 ? reps : 0, id);
       } },
-      { label: 'Add To Superset', fn: function () { TRAIN.supersetPanel(id); } },
+    ].concat(ssItems(date, id), [
       { label: 'Replace Exercise', fn: function () { TRAIN.startReplace(id); } },
       { label: 'Merge Into…', fn: function () { TRAIN.startMerge(id); } },
       { label: 'Add Goal', fn: function () { TRAIN.goalDialog(null, id); } },
       { label: 'Edit Exercise', fn: function () { TRAIN.exerciseDialog(id); } },
       { label: 'Settings', fn: function () { TRAIN.settings(); } },
       { label: 'Remove Exercise', kind: 'bad', fn: function () { TRAIN.removeFromDay(date, id); } },
-    ];
+    ]);
   } else if (scr === 'picker') {
     var sorted = Rec.setting(APP.id, 'exSort') === 'recent';
     items = [

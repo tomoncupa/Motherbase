@@ -516,6 +516,36 @@ async function run() {
     fr.remove();
     Rec.clear([pgT, pgU]);
 
+    /* WHAT A PAGE SHOWS FIRST, 2026-12-29 (COACH's clients came six seconds
+       after the page on Tom's iPad). A row the fast half lost must be put back
+       by the first open that names its type, and a dated type must bring its
+       last days before the big read answers. */
+    const ftA = stamp + 'fa', ftB = stamp + 'fb', dayOf = n => Day.shift(Day.today(), -n);
+    Rec.set(ftA, null, 'c1', { a: 1 }); Rec.set(ftB, dayOf(2), 'n', { a: 1 }); Rec.set(ftB, dayOf(90), 'o', { a: 1 });
+    await Rec.saved();
+    const ftK = 'mb.r.' + Rec.idOf(ftA, null, 'c1');
+    [ftK, 'mb.r.' + Rec.idOf(ftB, dayOf(2), 'n'), 'mb.r.' + Rec.idOf(ftB, dayOf(90), 'o')].forEach(k => localStorage.removeItem(k));
+    const fl = '<scr' + 'ipt>window.MB_READS=["' + ftA + '","' + ftB + '"];window.MB_FIRST={"' + ftA + '":0,"' + ftB + '":30};' +
+      /* the big read never answers: only the first look does */
+      'var one=IDBObjectStore.prototype.getAll;IDBObjectStore.prototype.getAll=function(r){return window.__hold&&(!r||r.lower==="local|setting|")?{}:one.apply(this,arguments);};window.__hold=true;</scr' + 'ipt>';
+    fr = document.createElement('iframe'); fr.style.cssText = 'position:absolute;left:-9999px;width:400px;height:300px';
+    fr.srcdoc = '<!DOCTYPE html><base href="' + location.href + '">' + fl + '<scr' + 'ipt src="day.js"></scr' + 'ipt><scr' + 'ipt src="records.js"></scr' + 'ipt>';
+    document.body.appendChild(fr);
+    let early = null;
+    for (let i = 0; i < 40 && !early; i++) {
+      await new Promise(r => setTimeout(r, 25));
+      const R3 = fr.contentWindow && fr.contentWindow.Rec;
+      if (R3 && R3.get(ftA, null, 'c1')) early = { all: R3.all(ftB).length, answered: R3.answered, hyd: R3.hydrated };
+    }
+    ok('first: the rows a page names come before the big read, and only the days it asked for',
+      !!early && early.all === 1 && early.answered === false && early.hyd === false, JSON.stringify(early));
+    fr.remove();
+    fr = await lazyFrame('', '<scr' + 'ipt>window.MB_READS=["' + ftA + '","' + ftB + '"];window.MB_FIRST={"' + ftA + '":0,"' + ftB + '":30};</scr' + 'ipt>');
+    for (let i = 0; i < 40 && !localStorage.getItem(ftK); i++) await new Promise(r => setTimeout(r, 25));
+    ok('first: a row the fast half had lost is put back, so the next open paints it at once', !!localStorage.getItem(ftK) && fr.contentWindow.Rec.answered === true);
+    fr.remove();
+    Rec.clear([ftA, ftB]);
+
     /* todoist.js, 2026-11-16: a Todoist row that has been through live sync
        comes back with its keys sorted and its empty lists and nulls gone. It
        must still read as unchanged, or every pass rewrites every row: 461 rows
