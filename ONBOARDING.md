@@ -26,9 +26,9 @@ That writes `../Motherbase-Client`, a complete working suite with:
 
 | | |
 |---|---|
-| **Apps** | HOME, BLOCK, STATUS, LOG, QUESTS, TRAIN, CHECK IN, STYLE |
-| **Not included** | FORM, ARC, FOODDÉX, WEALTH, SPEAK and NOTICE (Tom's own), and the LINKS widget |
-| **Themes** | Default, System, Chalkboard, Sketch, Doodle — five, from eighteen |
+| **Apps** | HOME, BLOCK, STATUS, LOG, QUESTS, TRAIN, CHECK IN, KITCHEN, FLOW, BULLET, TOOLS, STYLE |
+| **Not included** | FORM, ARC, FOODDÉX, WEALTH, SPEAK, NOTICE, ELEMENT, RECEIPTS, COACH, FORGE, SHEET and REVIEW (Tom's own), and the LINKS widget |
+| **Themes** | Default, System, Chalkboard, Sketch, Doodle, Dot grid, Blank page |
 | **Added** | `guide.html`, the client's setup page: phone, sign in, then `Motherbase Setup.exe` on the PC; the sheet is an optional fold at the foot (rewritten 2026-11-03) |
 
 `Default` is Block renamed, `System` is Ice renamed. The ids underneath are
@@ -224,9 +224,8 @@ same thing.
    What is left is the setting up. Six clicks in Apps Script and a Google
    permission screen is the hardest part of the whole guide, and the one a
    client is most likely to abandon halfway. Doing it on a call with them is
-   worth more than any wording. Real hosting and accounts, parked in
-   `ARCHITECTURE.md`, is the only thing that removes it, and it costs
-   everything else.
+   worth more than any wording. Since 2026-09-23 LIVE SYNC (`CLOUD.md`) keeps
+   devices in step with a Google sign-in, so the sheet is optional.
 
 **4. A starting point that is not empty.** DOCTRINE law 1 forbids shipping a
 routine, and it is right. But there is a difference between prescribing a life

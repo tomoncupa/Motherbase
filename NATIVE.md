@@ -14,8 +14,7 @@ rewrite the grading or todo rules.** One program on the PC, Store.exe
 2026-12-24 that everything on his PC goes native, apps included. Store.exe is
 written and ran on his PC on 2026-12-25: 31,574 rows in 7 s, none missing or
 older than a backup made the same hour, live through the hourly sign-in, about
-35 MB private. It only reads from the cloud so
-far, so a native program shows rows and cannot change them yet.
+35 MB private. Since 2026-12-28 it writes too (Changing a row, below).
 
 ## The four rules
 
@@ -163,7 +162,7 @@ Store.exe refuses anything on them but a `patch` with no `drop`.
 
 These load and answer with no page, no document and no storage, unedited:
 `day records e1rm muscles muscle-key chapter measure nutrients dose grade
-journal tasks goals flow`. `journal.js` and `flow.js` also hold drawing code;
+journal tasks goals flow strip`. `journal.js` and `flow.js` also hold drawing code;
 only their rules are usable.
 
 **[TESTED]** in a C# program with Jint, a JavaScript interpreter that is one
@@ -186,6 +185,33 @@ rule asked about "ever" (records, streaks) needs its own answer kept.
 **Not in a shared file yet:** what a HOME card shows. 69 cards live in
 `index.html`, `WIDGETS`, reading and drawing mixed. A card drawn natively needs
 its reading half moved to `shared/` first, with HOME reading the same file.
+
+## Building a window
+
+Every native window stands on `desktop/native/Native.cs`: `Rows` reads
+`rows.db` and hears `changed.json`; `Rules` runs the shared files on the rows a
+window asks for and turns what a rule writes into one file in `writes\`; `Look`
+gives the theme's tokens, fonts and icons, worked out by `skins.js` and
+`icons.js` themselves. A window is WPF (it ships inside Windows, so nothing is
+installed) and holds only drawing. The first is the STATUS strip, `Widget.cs`,
+built by `desktop/build-native.ps1`.
+
+- What a screen SAYS goes in a shared file both versions ask (`shared/strip.js`
+  is the model), so web and native cannot disagree. Move the reading half out
+  of the web app first, then draw it.
+- `Rules.Feed` takes the questions for the rows a window needs. Ask narrowly:
+  all rows in memory is as heavy as a browser.
+- No timer unless something on screen is counting. Draw in software
+  (`RenderMode.SoftwareOnly`) for anything that sits above a game.
+- Fonts are one `.ttf` a weight, made from `shared/fonts` by
+  `tools/native-fonts.py`.
+- `--dir <folder>` runs a window on a folder of made-up rows. Test there.
+- A native window can be built, run, clicked and photographed in a Linux
+  container: Ubuntu's `wine64`, Wine Mono 9.4 (its WPF is Microsoft's), and a
+  SQLite `.dll` named `winsqlite3.dll` in system32. Start `wine64` with
+  `env -i`: an inherited environment crashed it.
+- Which theme an app wears is still only in the browser's storage, so a native
+  window is in Block until that is a row.
 
 ## Settling two copies of a row
 

@@ -17,6 +17,7 @@
 <script src="goals.js"></script>
 <script src="tasks.js"></script>
 <script src="flow.js"></script>
+<script src="strip.js"></script>
 <script src="muscles.js"></script>
 <script src="muscle-key.js"></script>
 <script src="mobile.js"></script>
@@ -477,6 +478,43 @@ async function run() {
       readyHalf && w.ok === true && !!R._rows[bigId]);
     fr.remove();
     Rec.del(stamp, null, bigK);
+
+    /* A PAGE'S OWN LIST, 2026-12-29 (STATUS). Tom: every speed-up "works
+       initially, and then eventually it gets bogged down again", because an
+       open read every other app's rows. A page with MB_READS must not hold one
+       row of a type it did not name, however many there are; must still get
+       them the moment it asks; and must lose nothing by not having looked. */
+    const pgT = stamp + 'pg', pgU = stamp + 'pu', pgN = 40;
+    for (let i = 0; i < pgN; i++) Rec.set(pgT, null, 'k' + i, { a: i, b: 'keep' });
+    Rec.set(pgU, null, 'x', { a: 1 });
+    await Rec.saved();
+    const list = '<scr' + 'ipt>window.MB_READS=["note"];window.MB_LATER=["' + pgU + '"];</scr' + 'ipt>';
+    const inMem = (R2, t) => Object.keys(R2._rows).filter(id => id.indexOf('local|' + t + '|') === 0).length;
+    fr = await lazyFrame('', list); R = fr.contentWindow.Rec;
+    const others = Object.keys(R._rows).filter(id => ['note', 'setting'].indexOf(id.split('|')[1]) < 0);
+    ok('list: a page that names its types opens holding no row of any other', !others.length && !R.loaded(pgT), others.length + ' held, such as ' + others[0]);
+    ok('list: every row of the types it named is there', inMem(R, 'note') === inMem(Rec, 'note') && inMem(R, 'setting') === inMem(Rec, 'setting'));
+    const pHeld = R.patch(pgT, null, 'k1', { a: 99 });
+    R.merge([Object.assign({}, Rec.row(pgT, null, 'k2'), { payload: { a: -1 }, updated_at: '2001-01-01T00:00:00.000Z' })]);
+    await R.need(pgT);
+    const p1 = R.get(pgT, null, 'k1') || {};
+    ok('list: a patch or an older copy that comes before the type is read loses nothing',
+      pHeld === null && p1.a === 99 && p1.b === 'keep' && (R.get(pgT, null, 'k2') || {}).a === 2 && inMem(R, pgT) === pgN);
+    ok('list: the fast half keeps another app\'s rows, which it paints from', !!localStorage.getItem('mb.r.' + Rec.idOf(pgT, null, 'k3')));
+    ok('list: a type read and not named is a stray; one named for later is not',
+      R.all(pgU).length <= 1 && R.all(pgT).length === pgN && R.strays().join() === pgT);
+    fr.remove();
+    /* what live sync and a backup wait on brings in everything, tombstones too */
+    fr = await lazyFrame('', list); R = fr.contentWindow.Rec;
+    await R.need(R.lazySync); const lw = await R.whole();
+    const mine = Rec.export().map(r => r.id), theirs = Object.create(null);
+    R.export().forEach(r => { theirs[r.id] = 1; });
+    const short = mine.filter(id => !theirs[id]);
+    ok('list: live sync and a backup on such a page still see every row', lw.ok && !short.length && mine.length > pgN, short.length + ' of ' + mine.length + ' missing, such as ' + short[0]);
+    R.reload(); await new Promise(r => setTimeout(r, 400));
+    ok('list: a re-read of the store keeps them', inMem(R, pgT) === pgN && inMem(R, pgU) === 1);
+    fr.remove();
+    Rec.clear([pgT, pgU]);
 
     /* todoist.js, 2026-11-16: a Todoist row that has been through live sync
        comes back with its keys sorted and its empty lists and nulls gone. It
@@ -4112,6 +4150,44 @@ async function run() {
     ok('live sync waking: the device says when and why it remade the connection', W.said, ' — ' + JSON.stringify(W));
   }
 
+  /* ── a row merged with an old stamp goes up (cloud.js 0.2.20, 2026-12-29) ──
+     Zef's first send was taken in COACH on the PC with its own stamps, 22
+     Nov to 22 Dec, all older than the PC's push boundary, and stayed there.
+     One level under "his sets are missing on the other devices": a row
+     merged here older than `pushed` that the cloud does not hold must go up. */
+  if (Cloud._look().started) {
+    ok('old stamp: not run, because this page is really signed in and syncing', true);
+  } else {
+    const wrote = [], rows = Object.create(null);
+    const row = (k, d) => ({ id: 'local|x||' + k, user_id: 'local', type: 'x', date: null, key: k,
+      payload: { v: k }, updated_at: new Date(Date.now() - d * 864e5).toISOString(), deleted: false });
+    const S = { _rows: rows, merge: () => 0, export: () => Object.keys(rows).sort().map(k => rows[k]),
+      newerThan: (t, s) => !s || Object.keys(rows).some(k => rows[k].updated_at > s), unkept: () => 0,
+      stats: () => ({ hydrated: true, idbSlow: false }) };
+    const q = { startAt: () => q, orderByKey: () => q, on() {}, off() {}, once: () => Promise.resolve({ val: () => null, forEach() {} }) };
+    const fdb = { ref(path) {
+      if (path === '.info/connected') return { on: (e, f) => f({ val: () => true }), off() {} };
+      if (!path) return { update: patch => { Object.keys(patch).forEach(k => { if (k.indexOf('/rows/') > -1) wrote.push(Cloud._dec(k.split('/').pop())); }); return Promise.resolve(); } };
+      return { orderByChild: () => q, orderByKey: () => q, child: k => ({ once: () => Promise.resolve({ key: k, val: () => null }) }) };
+    }, goOffline() {}, goOnline() {} };
+    const O = {};
+    try {
+      Cloud._probe(() => ({ uid: 'uidO', email: 'o@x', db: fdb, store: S, pushed: new Date(Date.now() - 864e5).toISOString(),
+        seen: new Date().toISOString(), checked: new Date().toISOString(), keys: () => ({}) }));
+      await Cloud.start();
+      await new Promise(r => setTimeout(r, 40));
+      const old = row('zef', 20);
+      rows[old.id] = old;
+      O.before = (await Cloud._push()) === 0 && wrote.indexOf(old.id) < 0;
+      O.marked = Cloud._changed([old]);
+      await Cloud._push();
+      O.sent = wrote.indexOf(old.id) > -1;
+    } catch (e) { O.err = String(e && e.message || e); }
+    Cloud._probe(null);
+    ok('old stamp: a row merged older than the push boundary is not sent by itself (the bug)', O.before, ' — ' + JSON.stringify(O));
+    ok('old stamp: once announced, that row goes up', O.marked === 1 && O.sent, ' — ' + JSON.stringify(O));
+  }
+
   /* ── the row sync against a database held in this page (cloud.js 0.2.2) ──
 
      2026-09-30: a browser last used two weeks earlier signed in, pushed
@@ -4813,6 +4889,35 @@ async function run() {
     ok('phone: a place lands as its own dated row', pl === 1 && pr.lat === 14.59951 && pr.lon === 120.98422);
     Rec.del('pplace', D, String(t0));
     ok('phone: a parcel it does not know changes nothing', P._take({ k: 'safari', v: 'x' }, t0) === 0 && P._take(null, t0) === 0);
+  }
+
+  /* ---- STATUS's desktop strip (shared/strip.js, 2026-12-29) ----
+     One rule for what the strip says and what Play does, read by STATUS and by
+     the Windows program. On rows of its own, set aside and put back. */
+  {
+    const D0 = Day.today(), S0 = window.Strip;
+    ok('strip: loaded', !!S0 && typeof S0.play === 'function');
+    const kept = Rec.all('note').filter(r => r.payload && r.payload.run && !r.payload.dur).map(r => [r.date, r.key, r.payload]);
+    kept.forEach(k => Rec.patch('note', k[0], k[1], { run: undefined }));
+    const wasAuto = Rec.setting('status', 'desk.autoclock');
+    Rec.setting('status', 'desk.autoclock', 0);
+    const mine = [], w = S0.write('Smoke strip line');
+    mine.push(w);
+    const l = S0.last();
+    ok('strip: a line written is the last line', l && l.key === w && l.payload.kind === S0.kind(), l && l.payload.text);
+    ok('strip: nothing timed, the clock is idle and Play offers to time that line', S0.clock().idle && S0.playIs(false).does === (S0.startable() ? 'time' : ''));
+    ok('strip: words in the box make Play a write', S0.playIs(true).does === 'write');
+    const did = S0.play('Smoke strip timed'), r = S0.running();
+    if (r) mine.push(r.key);
+    ok('strip: Play writes the words and times them', did === 'write' && r && r.payload.text === 'Smoke strip timed' && !S0.clock().idle && S0.playIs(false).does === 'stop');
+    const did2 = S0.play(''), e = r && Rec.get('note', D0, r.key);
+    ok('strip: Play again stops it and leaves its length', did2 === 'stop' && !S0.running() && e && e.dur >= 1 && e.run === undefined);
+    ok('strip: a line starts from its own time, never from the future', S0.runFrom(D0, '00:00') === new Date(D0 + 'T00:00:00').getTime() && Math.abs(S0.runFrom(Day.shift(D0, 1), '09:00') - Date.now()) < 1000);
+    ok('strip: the clock reads hours, minutes, seconds', S0.clockText(3725000) === '1:02:05' && S0.clockText(-5) === '0:00:00');
+    mine.forEach(k => Rec.del('note', D0, k));
+    kept.forEach(k => Rec.patch('note', k[0], k[1], { run: k[2].run }));
+    Rec.setting('status', 'desk.autoclock', wasAuto == null ? 0 : wasAuto);
+    Journal.publishNotes(D0, 'status');
   }
 
   /* every promised check settles before anything is counted */

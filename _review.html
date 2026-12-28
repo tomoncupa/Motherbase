@@ -182,7 +182,7 @@ const KNOWN = {
   'block:tiny': 'BLOCK draws its labels at 9 to 11px throughout; a type pass is BLOCK\'s own work',
   'coach:words': 'COACH\'s empty box explains in four sentences; COACH session',
   'forge:words': 'FORGE\'s empty program and empty list run two and three sentences; FORGE session',
-  'kitchen:words': 'KITCHEN\'s empty shelf and guide run two sentences each; KITCHEN session',
+  'kitchen:words': 'KITCHEN\'s empty plan and guide run two sentences each; KITCHEN session',
   'status:target': 'STATUS\'s day cells are drawn 30px wide with no wider catch; STATUS session',
   'wealth:words': 'WEALTH\'s empty runway and month run two sentences; WEALTH session',
 };
@@ -388,6 +388,17 @@ async function reviewApp(a) {
       }
     }
 
+    /* An app that names the types it reads (MB_READS, shared/records.js) opens
+       at the same speed however much the other apps store. That only holds
+       while the list is true: a type it reads and does not name is read late,
+       after a first paint without it. STATUS must keep a list: Tom has had it
+       slow down again after every speed-up (2026-12-29). */
+    if (a.id === 'status') ok('status: it names the types an open reads, so other apps cannot slow it', !!(w.MB_READS && w.MB_READS.length) && !!w.Rec.strays);
+    if (w.MB_READS && w.Rec && w.Rec.strays) {
+      const st = w.Rec.strays();
+      ok(a.id + ': it reads no type its open list leaves out', !st.length, st.length ? 'add to MB_READS: ' + st.join(', ') : '');
+    }
+
     if (a.id === 'home') await reviewBoard(w);
     await reviewDesign(a, f);
 
@@ -567,7 +578,7 @@ function reviewRows(Rec, Health) {
     /* BLOCK */ 'rhythm ' + /* QUESTS */ 'project aim ' + /* TRAIN */ 'phase ' +
     /* LOG */ 'recap cell ' + /* SPEAK */ 'take topic ' + /* NOTICE */ 'msg ' + /* SHEET */ 'feat ' +
     /* MIX */ 'dose ' + /* COACH, missing from 1.0.0 */ 'cset cex cphase csession cprog ' +
-    /* KITCHEN */ 'kcount kfood kplan kdish kskip ' + /* RECEIPTS, and KITCHEN on a client */ 'buy receipt alias ' +
+    /* KITCHEN */ 'kcount kfood kplan kdish kskip kcook kwant ' + /* RECEIPTS, and KITCHEN on a client */ 'buy receipt alias ' +
     /* every device's own note, shared/report.js, 2026-09-30 */ 'device ' +
     /* what the iPhone sends, shared/phone.js, 2026-11-16 */ 'phone pplace papp')
     .split(' ');

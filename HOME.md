@@ -903,3 +903,12 @@ Tom: "I want a calendar widget from LOG". LOG's Calendar view as a card (`logcal
 - **Cutting is its own** (`WIDGETS.logcal.cut`, `data-own-cut`): a square shows whole lines and "+N" for the rest; `cutCards`, `cutTexts` leave it alone.
 - **Under 38rem wide** (any phone) it shows marks only and the whole square opens the day; a CSS container query sets `--slim`, which the code reads.
 [TESTED] headless Chromium at 1920x1000 and 390x844: the same lines on the same days as LOG's own Calendar on seeded rows, tick, add, edit, delete and undo, months, a date opening LOG. [UNTESTED] his board.
+
+## 1.0.158, 2026-12-29: his 1920 board rebuilt, EAT, LOG 3 DAYS
+
+Tom: "What I want is a practical, I know what to do with my life at a glance. I know what needs work. I can see my log entries. I can see what I've been doing for the past month. For the past 3 days, for the past week. I know how many calories I have left. I know what I have to eat, what I have to drink."
+- **His 1920 board** (`lifeos.board.std`, his row, not `DEFAULT_LAYOUT`), eight cards, 24 by 22 units, no scroll at 1080: TODAY 5x22; NEXT 3 TASKS 5x7 over THIS WEEK 5x15; LOG CALENDAR 9x13 over LOG 3 DAYS 5x9 and WORK DONE 4x9; EAT 5x12 over ELEMENT DOSES 5x10. LOG CALENDAR needs 9 units to show words; at 8 it draws marks only.
+- **EAT** (`eat`): calories and protein left by `statusTargets`, KITCHEN's planned foods for today not eaten (a press opens KITCHEN, which owns that tick), then foods he has logged that fit, most protein for the calories first, 10g or more, nothing over half the day's calories. A press logs one with `logFood`, with Undo.
+- **LOG WEEK has a Time frame**: 7 days as before, or 3 days with every entry and event he wrote under its day.
+- **WORK DONE can show the last 3 days**, and its header reads "last 3, 7, 30 days".
+- A wrapped line in a card may run to three lines before its words are left off (was two).

@@ -1,4 +1,4 @@
-/* shared/cloud.js — 0.2.19 — Firebase as a SECOND sync, beside the Google Sheet,
+/* shared/cloud.js — 0.2.20 — Firebase as a SECOND sync, beside the Google Sheet,
    and since 0.2.0 the trays a client and the coach send each other things by.
 
    Tom, 2026-09-20: "Keep the google sheet sync, I like it". So this is not a
@@ -1783,7 +1783,28 @@ var wired = false;
 function wire() {
   if (wired || !g.Rec || !g.Rec.on) return;
   wired = true;
-  g.Rec.on(nudge);
+  g.Rec.on(changed);
+}
+/* ── a row merged here with an old stamp (0.2.20, 2026-12-29) ──
+   `push` sends what is stamped after its boundary, `pushed`. A row merged
+   into this store from outside the database keeps the time it was written
+   elsewhere: a client's send taken in COACH, a client file, a restore. So
+   Zef's first send, 191 sets stamped 22 Nov to 22 Dec, taken on the PC on
+   28 Dec, stayed on the PC: every other device had his card (stamped then)
+   and none of his training. One level under "his sets are missing": does a
+   row older than the boundary that the cloud does not hold go up. Any such
+   row goes on `redo`; one the database just handed down is already in
+   `cloudAt` at its own time and is left alone, and `plan` still skips a row
+   the cloud holds at that time or newer. */
+function changed(list) {
+  var since = cfg.pushed || '', n = 0;
+  if (since && list && list.length) list.forEach(function (r) {
+    if (!r || !r.id || !r.updated_at || r.updated_at > since) return;
+    if ((cloudAt[r.id] || '') >= r.updated_at) return;
+    redo[r.id] = 1; n++;
+  });
+  nudge();
+  return n;
 }
 
 /* True once `test()` is, false after `ms` without that. Only Sync now waits:
@@ -1808,7 +1829,7 @@ function topCloud() {
 
 /* ── the public face ────────────────────────────────────────────────────── */
 var Cloud = {
-  VERSION: '0.2.19',
+  VERSION: '0.2.20',
 
   /** everything a settings row needs, and nothing it can break */
   state: function () {
@@ -1971,6 +1992,7 @@ var Cloud = {
     say();
   },
   _push: function () { return push('check'); },
+  _changed: function (list) { return changed(list); },
   _backIn: backIn,
   _stuck: stuck,
   _revive: revive,
@@ -1978,7 +2000,7 @@ var Cloud = {
   _sweep: sweep,
   _look: function () {
     return { started: started, loaded: loaded, conn: conn, pushed: cfg.pushed, seen: cfg.seen, from: winFrom,
-      redo: Object.keys(redo), healed: healed, lacked: lacked, checked: cfg.checked,
+      redo: Object.keys(redo), pushing: pushing, healed: healed, lacked: lacked, checked: cfg.checked,
       late: cfg.late || 0, swept: cfg.swept || '', sweepAt: cfg.sweepAt };
   },
 };
