@@ -1266,6 +1266,12 @@ async function run() {
     const c = Muscles.of('Chin Up'), d = Muscles.of('Dips'), cd = Muscles.of('Chest Dips'), er = Muscles.of('Cable External Rotation');
     return c.share.Biceps === 1 && c.share.Lats === 0.8 && d.main === 'Triceps' && cd.main === 'Lower Chest' && er.group === 'Prehab';
   })());
+  ok('muscles: a day trained counts working sets only (LOG and HOME calendars)', (() => {
+    const R = { set: [['a'], ['a'], ['a', { warm: 1 }], ['a', { note: 'warmup' }], ['a', { note: 'warmup', warm: 0 }], ['b'], ['b', { plan: 1 }], ['gone']]
+      .map(x => ({ date: '2026-01-05', payload: Object.assign({ ex: x[0] }, x[1] || {}) })) };
+    const t = Muscles.trained({ all: k => R[k] || [], get: () => null, map: k => k === 'exercise' ? { a: { name: 'Bench Press' }, b: { name: 'Back Squat' } } : {} })['2026-01-05'];
+    return t.parts.map(x => x.name + x.n).join() === 'Chest3,Legs1' && t.lifts.length === 2 && t.lifts[0].n === 3;
+  })());
   ok('muscles: one order for every app: own correction, then FORGE tag, then the list, then the TRAIN group', (() => {
     const own = Muscles.forLift('Chin Up', { Lats: 1, Biceps: 0.5 }, ['Biceps'], 'Back');
     const tag = Muscles.forLift('Chin Up', null, ['Upper Back', 'Biceps'], 'Back');

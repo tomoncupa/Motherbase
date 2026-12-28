@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.162, 2026-12-29">
+<meta name="mb-version" content="1.0.163, 2026-12-29">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -760,7 +760,10 @@ body.dragging #cardframes{z-index:0}
 .lcm{position:absolute;right:var(--s-1);top:0;line-height:var(--nh);font-size:var(--f-1);color:var(--dim)}
 .lcpad{flex:none;height:calc((var(--lh) + var(--lg)) * var(--l) - var(--lg))}
 .lcs{flex:none;padding-left:var(--s-1);font-size:var(--f-1);line-height:var(--lh-tight);color:var(--dim);overflow-wrap:anywhere}
-.lcd .lcs{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.lcd .lctr{display:flex;align-items:center;gap:var(--s-1);height:var(--lh,auto);white-space:nowrap}
+.lctr span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lctr svg{flex:none}
+.lcd .lcs:not(.lctr){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .lcb,.lcspan{flex:none;display:flex;align-items:center;gap:var(--s-1);min-width:0;height:var(--lh,auto);padding:0 var(--s-1);border-radius:var(--radius-sm);cursor:pointer;color:var(--txt);font-size:var(--f-1);line-height:var(--lh-tight)}
 .lcspan{position:absolute;z-index:1;top:calc(var(--nh) + var(--lg) + (var(--lh) + var(--lg)) * var(--l));left:calc(100% / 7 * var(--a));width:calc(100% / 7 * var(--n) - var(--s-1));background:var(--f);color:var(--i)}
 .lcspan.cl{border-top-left-radius:0;border-bottom-left-radius:0}
@@ -1213,6 +1216,7 @@ window.LifeOS = (function () {
      empty list means "anything may have changed" and still refreshes. */
   Rec.on(list => {
     if (list && list.length && list.every(r => r && r.type === 'device')) return;
+    if (!list || !list.length || list.some(r => r && /^(set|exercise|excat|ftag)$/.test(r.type))) WIDGETS.logcal.tr = null;
     refresh();
   });
   migrate();
@@ -5755,7 +5759,7 @@ const WIDGETS = {
      hold todos, events and spans. CALENDAR (dots and training, any bullet) is the other one. */
   logcal: {
     nm: 'LOG CALENDAR', w: 8, h: 7, app: 'log', to: ['log'],
-    parts: (Day.line ? [['sum', 'The day\u2019s line']] : []).concat([['cal', 'Bullets on the calendar'], ['p1', 'P1 bullets'], ['spn', 'Contexts']]),
+    parts: (Day.line ? [['sum', 'The day\u2019s line']] : []).concat([['cal', 'Bullets on the calendar'], ['p1', 'P1 bullets'], ['trn', 'What you trained'], ['spn', 'Contexts']]),
     /* which day each line sits on: LOG's indexJournal, copied (change both).
        Only the lines this card can show are looked at, so a redraw stays
        cheap however long the journal is. */
@@ -5799,6 +5803,14 @@ const WIDGETS = {
       n.onclick = ev => { ev.stopPropagation(); edit(x); };
       return n;
     },
+    /* what TRAIN has on each day (`Muscles.trained`), kept until a set or a
+       lift changes; reading the sets is what asks for them, and the board
+       draws again when they are in */
+    trained() {
+      const W = WIDGETS.logcal;
+      if (!W.tr) { const by = Muscles.trained(Rec); if (!Rec.loaded('set')) return by; W.tr = by; }
+      return W.tr;
+    },
     /* LOG's spans, as {key, name, from, to, slot}; one still going ends today */
     spans() {
       const t = LifeOS.day();
@@ -5823,7 +5835,7 @@ const WIDGETS = {
         const len = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
         const mon = Rec.setting('log', 'calFrom') === 'mon' ? 1 : 0, lead = (first.getDay() - mon + 7) % 7;
         const n = Math.ceil((lead + len) / 7) * 7, a = Day.shift(m0, -lead), by = W.byDay(a, Day.shift(a, n - 1), cfg);
-        const spans = partOn(cfg, 'spn') ? W.spans() : [];
+        const spans = partOn(cfg, 'spn') ? W.spans() : [], trn = partOn(cfg, 'trn') ? W.trained() : {};
         lcInks();
         const turn = k => { s.off += k; render(); W.cut(body); };
         const arrow = (icon, ch, say, k) => {
@@ -5870,6 +5882,9 @@ const WIDGETS = {
             const note = Day.line && partOn(cfg, 'sum') ? ((Rec.get('day', d, '') || {}).note || '').trim() : '';
             if (note) { const t = el('div', 'lcs', esc(note)); t.title = note; c.appendChild(t); }
             (by[d] || []).forEach(x => c.appendChild(W.line(x, y => W.slim(g) ? logDaySheet(d) : logLineSheet(y))));
+            /* last, so on a full day it gives way before a bullet does */
+            const tr = trn[d];
+            if (tr) { const t = el('div', 'lcs lctr', (typeof Icons !== 'undefined' && Icons.svg('train', { size: 12 }) || '') + '<span>' + esc(tr.parts.map(x => x.name).join(', ')) + '</span>'); t.title = 'Trained: ' + tr.lifts.map(x => x.name + ' ' + x.n).join(', '); c.appendChild(t); }
             row.appendChild(c);
           }
           bars.forEach(b => row.appendChild(b));

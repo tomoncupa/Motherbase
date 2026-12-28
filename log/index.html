@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.41, 2026-12-29">
+<meta name="mb-version" content="1.0.42, 2026-12-29">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -16,6 +16,7 @@
 <script src="../shared/day.js"></script>
 <script src="../shared/records.js"></script>
 <script src="../shared/journal.js"></script>
+<script src="../shared/muscles.js"></script>
 <script src="../shared/measure.js"></script>
 <script src="../shared/mobile.js"></script>
 <script src="../shared/sound.js"></script>
@@ -424,7 +425,7 @@ textarea.sum{display:block;resize:none;field-sizing:content;white-space:pre-wrap
    is Day's own drawing and scrolls with the page. */
 .cal.list{display:flex;align-items:flex-start;width:100%}
 .dlist{position:sticky;top:0;left:0;z-index:4;flex:0 0 auto;display:flex;flex-direction:column;
-  width:calc(var(--s-10) * 2.5);height:var(--sh);overflow-y:auto;background:var(--surface-1);box-shadow:var(--rim)}
+  width:calc(var(--s-10) * 2.5);height:var(--sh);overflow-y:auto;overscroll-behavior:contain;background:var(--surface-1);box-shadow:var(--rim)}
 .lday{flex:1 1 auto;min-width:0}
 .lrow{flex:0 0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:var(--s-3);align-items:baseline;
   width:100%;min-height:var(--tap);padding:var(--s-2) var(--s-4);border:0;border-radius:0;background:none;
@@ -467,9 +468,12 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
    words read at 4.5 to 1 in every theme. */
 .cal.grid{display:flex;align-items:stretch;height:var(--sh);width:100%;cursor:default}
 .gmain{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg);container-type:inline-size}
-/* a line's height, the gap under it and its text; a wide calendar reads a step larger */
+/* a line's height, the gap under it and its text; the size that fits is picked by `gridText` */
 .gmain>*{--gh:calc(var(--s-5) - var(--border-width) * 2);--gg:calc(var(--border-width) * 2);--gt:var(--f-1)}
-@container (min-width:1500px){ .gmain>*{--gt:var(--f-2);--gh:var(--s-5)} }
+/* the text grows with the room (`gridText`) */
+.gmain[data-fs="2"]>*{--gt:var(--f-2);--gh:var(--s-5)}
+.gmain[data-fs="3"]>*{--gt:var(--f-3);--gh:calc(var(--s-5) + var(--s-1))}
+.gmain[data-fs="4"]>*{--gt:var(--f-4);--gh:var(--s-6)}
 .gside{flex:0 0 calc(var(--s-10) * 1.75);min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:var(--s-5);
   padding:var(--s-4) var(--s-3) var(--s-5) var(--s-4);box-shadow:inset calc(var(--border-width) * -1) 0 0 var(--border)}
 .gmini .mh{display:flex;align-items:center;gap:var(--s-1);margin-bottom:var(--s-2)}
@@ -516,6 +520,18 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
 .cd.over,.gtc.over{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .cd .cs{flex:0 0 auto;padding-left:var(--s-2);font-size:var(--gt);line-height:var(--gh);color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gpad{flex:0 0 auto;height:calc((var(--gh) + var(--gg)) * var(--l) - var(--gg))}
+/* what he trained: an icon and the groups, no bar, so it reads under the lines */
+.ctr{flex:0 0 auto;display:flex;align-items:center;gap:var(--s-1);min-width:0;height:var(--gh);padding:0 var(--s-2);background:none;border:0;border-radius:var(--radius-sm);
+  font:inherit;font-size:var(--gt);line-height:1;color:var(--text-2);text-align:left;cursor:pointer}
+.ctr:hover{background:var(--surface-2)}
+.ctr svg{flex:0 0 auto;color:var(--text-muted)}
+.ctr .t{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:var(--lh-tight)}
+.gtr h3{font-family:var(--font-body);font-size:var(--f-5);font-weight:var(--w-body);line-height:var(--lh-tight);color:var(--text-1);overflow-wrap:anywhere}
+.gtr p{margin:var(--s-1) 0 var(--s-3);font-size:var(--f-2);color:var(--text-2)}
+.gtr div{display:flex;gap:var(--s-4);padding:var(--s-1) 0;font-size:var(--f-3);line-height:var(--lh-tight);color:var(--text-1)}
+.gtr div span{flex:1;min-width:0;overflow-wrap:anywhere}
+.gtr small{display:block;font-size:var(--f-2);color:var(--text-muted)}
+.gtr div b{flex:0 0 auto;font-weight:var(--w-body);color:var(--text-2)}
 .gls{flex:0 0 auto;display:flex;flex-direction:column;gap:var(--gg);min-width:0}
 
 /* one line of the journal */
@@ -1667,7 +1683,11 @@ function listRowsHTML() {
   }
   return out;
 }
-/* Keep the chosen row in sight, without moving the list when it already is. */
+/* Keep the chosen row in sight, without moving the list when it already is.
+   Only when another day was chosen: every save or sync draws the list again,
+   and each one threw him back up to the open day (Tom: "list view bounces me
+   out of seeing the last date when I scroll", fixed 2026-12-29). */
+let listShown = '';
 function showListRow() {
   const box = $('dlist');
   if (!box) return;
@@ -2048,7 +2068,8 @@ function render(force) {
     dayCol = cal.querySelector('.body .c-d');
     dayEls = [...dayCol.children];
     if (listTop != null) $('dlist').scrollTop = listTop;
-    showListRow();
+    if (listTop == null || listShown !== focus) showListRow();
+    listShown = focus;
     }
   } else if (book) {
     const stream = (desc() ? T.dayList.slice().reverse() : T.dayList).map(p => dayHTML(p)).join('');
@@ -3491,9 +3512,42 @@ const slotOf = p => SLOTS.indexOf(+p.slot) > -1 ? +p.slot : 1;
 const spanBar = (p, css, cls) => '<div class="gsp' + (cls || '') + '" data-p="' + attr(p.key) + '" style="--gf-s:var(--gf-s' + slotOf(p) + ');--gi-s:var(--gi-s' + slotOf(p) + ');' + (css || '') +
   '" title="' + attr((p.name || '') + ', ' + span(p.from, pEnd(p)) + ', ' + pSays(p)) + '"><span class="t">' + esc(p.name || '') + '</span></div>';
 
+/* ── what he trained ──
+   Tom: "I want to see what muscle group I trained in calendar view". TRAIN's
+   working sets by muscle group, one quiet line at the top of the day; a press
+   says the lifts. Sets are kept out of the open (records.js), so they are
+   asked for the first time this view is drawn, and the days fill in after. */
+let trainMap = null, trainAsked = false;
+function trainedDay(d) {
+  if (!window.Muscles || !Muscles.trained || calHide().indexOf('trn') > -1) return null;
+  if (!Rec.loaded('set')) {
+    if (!trainAsked) { trainAsked = true; Rec.need('set').then(() => { trainMap = null; if (isGrid()) soon(); }); }
+    return null;
+  }
+  if (!trainMap) trainMap = Muscles.trained(Rec);
+  return trainMap[d] || null;
+}
+const setsWord = n => n + (n === 1 ? ' set' : ' sets');
+function trainHTML(d) {
+  const t = trainedDay(d);
+  if (!t) return '';
+  return '<button type="button" class="ctr" title="' + attr('Trained: ' + t.groups.map(g => g.name + ' ' + setsWord(g.n)).join(', ')) + '">' +
+    Icons.svg('train', { size: 14 }) + '<span class="t">' + esc(t.parts.map(g => g.name).join(', ')) + '</span></button>';
+}
+function trainShow(d, r) {
+  const t = trainedDay(d);
+  if (!t) return;
+  calPop(r, 'show', (b, close) => {
+    const h = UI.el('div', 'gpt');
+    h.appendChild(popBtn('close', 'Close', close));
+    b.appendChild(h);
+    b.appendChild(UI.el('div', 'gtr', '<h3>' + esc(t.parts.map(g => g.name).join(', ')) + '</h3><p>' + esc(longDay(d)) + '</p>' +
+      t.lifts.map(l => '<div><span>' + esc(l.name) + '<small>' + esc(l.group) + '</small></span><b>' + setsWord(l.n) + '</b></div>').join('')));
+  });
+}
 const longDay = d => Day.label(d, { weekday: 'long', day: 'numeric', month: 'long' });
 const pad = n => n ? '<div class="gpad" style="--l:' + n + '"></div>' : '';
-const cellInner = (d, lanes, list) => pad(lanes) + (dayLine(d) ? '<div class="cs" title="' + attr(dayLine(d)) + '">' + esc(dayLine(d)) + '</div>' : '') +
+const cellInner = (d, lanes, list) => pad(lanes) + trainHTML(d) + (dayLine(d) ? '<div class="cs" title="' + attr(dayLine(d)) + '">' + esc(dayLine(d)) + '</div>' : '') +
   '<div class="gls">' + (calDraft && calDraft.d === d && (!calDraft.at || calMode() === 'month') ? draftHTML() : '') + list.map(chipHTML).join('') + '</div>';
 
 function monthHTML() {
@@ -3571,12 +3625,32 @@ function sideHTML() {
   const hid = calHide(), plain = '--c:var(--text-2);--i:var(--bg)';
   return '<aside class="gside mb-scroll" id="gside" aria-label="Calendar panel">' + miniHTML() +
     '<div class="gchk">' + ['event', 'todo', 'entry', 'idea'].map(k => chk(k, NOTE_KINDS.find(x => x.id === k).plural, shown().indexOf(k) > -1, 'k-' + k)).join('') +
-    chk('spn', 'Contexts', hid.indexOf('spn') < 0, '', plain) + (Day.line ? chk('sum', 'Day line', hid.indexOf('sum') < 0, '', plain) : '') + '</div>' +
+    chk('trn', 'Trained', hid.indexOf('trn') < 0, '', plain) + chk('spn', 'Contexts', hid.indexOf('spn') < 0, '', plain) + (Day.line ? chk('sum', 'Day line', hid.indexOf('sum') < 0, '', plain) : '') + '</div>' +
     '<div class="gchk">' + chk('mon', 'Week starts Monday', calFrom() === 'mon', '', plain) + '</div></aside>';
 }
 function gridHTML() {
   calInks();
   return (sideFits() && S.get('calSide', true) ? sideHTML() : '') + '<div class="gmain" style="--dn:' + (calMode() === 'day' ? 1 : 7) + '">' + (calMode() === 'month' ? monthHTML() : hoursHTML()) + '</div>';
+}
+/* The largest of four text sizes the days have room for. Tom: "give it dynamic
+   font adjustment". A column's width says how far it may go; it then comes
+   down until no day hides a line and no name is cut that the smallest size
+   would have shown whole. A quiet month reads large, a full one small. */
+function gridText() {
+  const m = $('cal').querySelector('.gmain');
+  if (!m) return;
+  const month = calMode() === 'month', w = m.clientWidth / (calMode() === 'day' ? 1 : 7), top = w < 130 ? 1 : w < 190 ? 2 : w < 260 ? 3 : 4, low = m.clientWidth >= 1500 ? 2 : 1;
+  const cost = fs => {
+    m.dataset.fs = fs;
+    let over = 0, cut = 0;
+    if (month) m.querySelectorAll('.cd').forEach(c => { over += Math.max(0, c.scrollHeight - c.clientHeight); });
+    m.querySelectorAll('.t').forEach(t => { if (t.scrollWidth > t.clientWidth) cut++; });
+    return [over, cut];
+  };
+  if (top <= low) { m.dataset.fs = Math.min(top, low); return; }
+  const base = cost(low);
+  for (let fs = top; fs > low; fs--) { const c = cost(fs); if (c[0] <= base[0] && c[1] <= base[1]) return; }
+  m.dataset.fs = low;
 }
 /* Each day shows the lines that fit and counts the rest, everything measured
    before anything is changed. The hours keep where he scrolled to; the first
@@ -3587,6 +3661,7 @@ function gridFit() {
   if (!!cal.querySelector('.gside') !== (sideFits() && !!S.get('calSide', true))) { render(true); }
   cal.querySelectorAll('.gmo').forEach(e => e.remove());
   cal.querySelectorAll('.gls .gc[hidden]').forEach(e => { e.hidden = false; e.style.display = ''; });
+  gridText();
   const rows = [...cal.querySelectorAll('.cd')].map(c => {
     const ls = c.querySelector('.gls'), k = ls.children;
     if (!k.length) return null;
@@ -3841,6 +3916,7 @@ function gridClick(e) {
   }
   if (!cell) return;
   const d = cell.dataset.from;
+  if (t.closest('.ctr')) { trainShow(d, t.closest('.ctr').getBoundingClientRect()); return; }
   if (t.closest('.gmo')) { calDayList(d, cell.getBoundingClientRect()); return; }
   /* LOG's own Day view ends at today, so a day to come opens here */
   if (t.closest('.cn')) { if (d > TODAY || d < FIRST) calSetMode('day', d); else openBox(cell); return; }
@@ -4314,8 +4390,9 @@ document.addEventListener('visibilitychange', dayTurned);
 /* Only a write LOG draws from redraws it: a tick in BLOCK or a device row
    from live sync used to redraw every day. An empty list is a re-read of
    the whole store, so it still redraws. */
-const DRAWS = /^(note|day|ev|meal|spend|cell|recap|field|session|set|period)$/;
+const DRAWS = /^(note|day|ev|meal|spend|cell|recap|field|session|set|period|exercise|excat|ftag)$/;
 Rec.on(list => {
+  if (!Array.isArray(list) || !list.length || list.some(r => r && /^(set|exercise|excat|ftag)$/.test(r.type || ''))) trainMap = null;
   if (!Array.isArray(list) || !list.length || list.some(r => r && (r.type === 'qlist' || r.type === 'qitem' || (r.type === 'setting' && /^log\.list/.test(r.key || ''))))) qlDraw();
   if (Array.isArray(list) && list.length &&
       !list.some(r => r && (DRAWS.test(r.type) || (r.type === 'setting' && /^log\./.test(r.key || ''))))) return;

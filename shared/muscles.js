@@ -296,6 +296,42 @@
   var REGION_SLOT = { Chest: 0, Back: 1, Shoulders: 2, Arms: 4, Trunk: 5, 'Lower body': 3, Other: 6 };
   function slotOf(m) { return REGION[m] ? REGION_SLOT[REGION[m]] : (/rehab/i.test(m || '') ? 7 : null); }
 
-  g.Muscles = { version: '0.2.1', LIST: LIST, GROUP_LIST: GROUP_LIST, FILE: FILE, OLD: OLD, fileOf: fileOf, REGION: REGION, GROUPS: GROUPS, RULES: RULES, PREHAB: PREHAB,
+  /* What was trained on each day, for a calendar: {date: {parts: [{name, n}],
+     groups: [{name, n}],
+     lifts: [{name, group, n}]}}, `n` its working sets, most first.
+     `parts` is the short answer (Chest, Back, Legs), `groups` TRAIN's own. TRAIN's own
+     rules: a warmup (marked, or said in the comment) and a plan not done are
+     left out, and a lift is in the group forLift files it in. Reads every
+     set, so keep the answer until a set or a lift changes, and call it once
+     `Rec.need('set')` has them in. */
+  function trained(Rec) {
+    var exs = Rec.map('exercise'), cats = Rec.map('excat'), memo = {}, by = {};
+    function grp(id) {
+      if (memo[id]) return memo[id];
+      var ex = exs[id] || {}, cat = ex.cat && cats[ex.cat] ? cats[ex.cat].name : null;
+      var t = ex.name ? Rec.get('ftag', null, String(ex.name).trim().toLowerCase()) : null;
+      return (memo[id] = { name: ex.name || '', group: forLift(ex.name || '', ex.mus, t && t.mus, cat, null).group || cat || 'Other' });
+    }
+    Rec.all('set').forEach(function (r) {
+      var p = r.payload || {};
+      if (!r.date || !exs[p.ex] || (p.plan && !p.done)) return;
+      if (p.warm === 1 || p.warm === true || (p.warm !== 0 && p.warm !== false && /\bwarm[ -]?ups?\b|\bwu\b/i.test(p.note || ''))) return;
+      var d = by[r.date] || (by[r.date] = { g: {}, l: {}, r: {} }), x = grp(p.ex);
+      d.g[x.group] = (d.g[x.group] || 0) + 1;
+      var pt = REGION[x.group] === 'Lower body' ? 'Legs' : REGION[x.group] || x.group;
+      d.r[pt] = (d.r[pt] || 0) + 1;
+      (d.l[p.ex] || (d.l[p.ex] = { name: x.name, group: x.group, n: 0 })).n++;
+    });
+    var most = function (a, b) { return b.n - a.n || (a.name < b.name ? -1 : 1); };
+    Object.keys(by).forEach(function (k) {
+      var d = by[k];
+      var list = function (o) { return Object.keys(o).map(function (n) { return { name: n, n: o[n] }; }).sort(most); };
+      by[k] = { parts: list(d.r), groups: list(d.g),
+        lifts: Object.keys(d.l).map(function (i) { return d.l[i]; }).sort(most) };
+    });
+    return by;
+  }
+
+  g.Muscles = { version: '0.2.2', trained: trained, LIST: LIST, GROUP_LIST: GROUP_LIST, FILE: FILE, OLD: OLD, fileOf: fileOf, REGION: REGION, GROUPS: GROUPS, RULES: RULES, PREHAB: PREHAB,
     norm: norm, of: of, forLift: forLift, mainOf: mainOf, slotOf: slotOf, REGION_SLOT: REGION_SLOT };
 })(typeof window !== 'undefined' ? window : this);

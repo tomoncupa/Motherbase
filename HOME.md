@@ -938,3 +938,7 @@ Tom: "rename span to contexts" and "Delete the dayline concept entirely from eve
 - **LOG CALENDAR** has no day line and no Show part for it; Spans reads Contexts.
 - **LOG WEEK and LOG 3 DAYS** are the entries and events each day holds, beside its name. Short of room, a day gives up its earliest lines but keeps one (two at 7 days), then the oldest day goes whole. The week recaps stay on LOG WEEK.
 - **RECAP**'s Today is What got done only.
+
+## 1.0.163, 2026-12-29: LOG CALENDAR says what was trained
+
+As LOG 1.0.42: the body parts TRAIN has working sets for (`Muscles.trained`), a Show part called What you trained. It is the day's last line here, so on a full day it gives way before a bullet does. Kept in `logcal.tr` until a set or a lift changes.
