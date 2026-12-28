@@ -149,6 +149,14 @@
     if (t && t.ready) {
       var sec = function (ms) { return Math.round(ms / 100) / 10; };
       ch['open.' + where] = { s: sec(Math.max(t.paint, t.ready)), p: sec(t.paint), r: sec(t.ready), at: new Date().toISOString() };
+      /* 2026-12-29: `d`, when the app's own screen was up (Rec.drawn), and the
+         last ten opens as "day version d r", so an app getting slower week by
+         week shows in the backup and nobody has to time it by hand. */
+      if (t.drawn) {
+        var o = ch['open.' + where], old = ((was.open || {})[where] || {}).log;
+        o.d = sec(t.drawn);
+        o.log = (Array.isArray(old) ? old : []).concat([o.at.slice(0, 10), v, o.d, o.r].join(' ')).slice(-10);
+      }
       opened = true;
     }
     if (pending.length) {
