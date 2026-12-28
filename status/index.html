@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.139, 2026-12-29">
+<meta name="mb-version" content="1.0.140, 2026-12-29">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -5411,7 +5411,8 @@ function drawJournal(m) {
   sum.querySelector('.k').innerHTML = noteSvg('entry');
   sum.querySelector('.k').style.cursor = 'inherit';
   sum.onclick = () => summarySheet(d);
-  wrap.appendChild(sum);
+  /* hidden everywhere since 2026-12-29: `Day.line`, shared/day.js */
+  if (Day.line) wrap.appendChild(sum);
   /* ── and what made the difference, under it ──
      Tom, 2026-12-29: one line a day on why it went the way it did, written
      here on the phone and read side by side in LOG. `why` on the day row. */
@@ -10653,7 +10654,7 @@ function deskMorning() {
      while yesterday has none. The percent is asked while calories are
      counted; blank writes nothing. */
   const y = Day.shift(d, -1), yr = Rec.get('day', y, '') || {};
-  if (!String(yr.note || '').trim()) out.push({ id: 'sum@y', yday: 'sum', date: y, measure: 'text', label: "Yesterday's summary", was: '' });
+  if (Day.line && !String(yr.note || '').trim()) out.push({ id: 'sum@y', yday: 'sum', date: y, measure: 'text', label: "Yesterday's summary", was: '' });
   if (countCal()) out.push({ id: 'trk@y', yday: 'pct', date: y, measure: 'number', unit: '%', label: "Yesterday's food tracked, %", was: dayTracked(y) });
   return out;
 }
@@ -11052,7 +11053,7 @@ function lookDraw() {
   s1.appendChild(wk);
   const said = days.filter(lookSaid);
   if (m.yes && quickField('trained')) s1.appendChild(el('div', 'lkk', said.length
-    ? said.map(d => Day.label(d, { weekday: 'long' })).join(' and ') + (said.length > 1 ? ' come' : ' comes') + ' from your summary. Press a day to change it.'
+    ? said.map(d => Day.label(d, { weekday: 'long' })).join(' and ') + (said.length > 1 ? ' come' : ' comes') + ' from what you wrote that day. Press a day to change it.'
     : 'Press a day you trained but did not log.')).style.marginTop = 'var(--s-2)';
   win.appendChild(s1);
 
