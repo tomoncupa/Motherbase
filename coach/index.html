@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.43, 2026-12-29">
+<meta name="mb-version" content="1.0.44, 2026-12-29">
 <title>COACH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -1593,6 +1593,26 @@ function sessionNumbers(pid, ss) {
   if (!billsBySession(p)) { ss.forEach((s, i) => { by[s.date] = 'Session ' + (i + 1); }); return out; }
   const mine = t => Rec.all(t).filter(r => r.payload && r.payload.client === p.wc);
   const all = mine('sesh').sort((a, b) => a.date.localeCompare(b.date) || String(a.key).localeCompare(String(b.key)));
+  /* Jay and Marc (1.0.44; Tom: "pays every multiple of 15", "Count them that
+     way"): counted from their first session, with what came before WEALTH
+     (`client.before`), and paid at every multiple (`payEvery` on a package,
+     `every` otherwise). The days before WEALTH are numbered only where COACH
+     holds exactly as many as he says there were. */
+  const b = Math.max(0, Math.round(+c.before || 0)), pack = c.cycle === 'pack';
+  const pe = Math.max(0, Math.round(+(pack ? c.payEvery : c.every) || 0));
+  if (pack ? pe > 0 : b > 0 && pe > 1) {
+    const total = b + all.length, on = {};
+    all.forEach((r, i) => (on[r.date] || (on[r.date] = [])).push(b + i + 1));
+    Object.keys(on).forEach(d => { const n = on[d]; by[d] = n.length > 1 ? 'Sessions ' + n[0] + ' to ' + n[n.length - 1] : 'Session ' + n[0]; });
+    const old = ss.filter(s => !all.length || s.date < all[0].date);
+    if (old.length === b) old.forEach((s, i) => { by[s.date] = 'Session ' + (i + 1); });
+    const next = (Math.floor(total / pe) + 1) * pe;
+    out.left = (total && total % pe === 0 ? 'Payment falls on session ' + total + ', then ' + next
+      : 'Next payment at session ' + next + ', ' + (next - total) + ' to go');
+    if (pack) { const left = mine('pack').reduce((a, r) => a + Math.max(0, +r.payload.n || 0), 0) - all.length;
+      out.left += left < 0 ? ' · ' + -left + ' more than they bought' : ' · ' + left + ' left in the package'; }
+    return out;
+  }
   const days = {};
   const put = (d, n, size) => { const k = size || 0, g = days[d] || (days[d] = []);
     const last = g[g.length - 1]; if (last && last.size === k) last.ns.push(n); else g.push({ size: k, ns: [n] }); };
