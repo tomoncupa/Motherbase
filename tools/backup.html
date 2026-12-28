@@ -274,7 +274,7 @@
           if (!r || !FIX_TYPES[r.type] || !r.key) return;
           if (Rec.get(r.type, r.date || null, r.key) != null) { Rec.del(r.type, r.date || null, r.key); del++; }
         });
-        /* `mergeLifts` [{pid, from, to}]: a COACH client's two lifts become
+        /* `mergeLifts` [{pid, from, to, cat}]: a COACH client's two lifts become
            one, step for step what TRAIN's Merge Into does on their profile
            (TRAIN.mergeExercise): every set, routine entry, goal, superset
            and day order on `from` moves to `to`, a favourite, note or setup
@@ -301,6 +301,9 @@
           var su = (to.setup || []).slice(), have = {};
           su.forEach(function (f) { have[f.id] = 1; });
           (from.setup || []).forEach(function (f) { if (!have[f.id]) { su.push(f); carry.setup = su; } });
+          /* `cat`: the muscle group the joined lift is filed under, one the
+             client already has (2026-12-29) */
+          if (m.cat && m.cat !== to.cat && Rec.get('cexcat', null, pre + m.cat)) carry.cat = m.cat;
           if (Object.keys(carry).length) { Rec.patch('cex', null, toK, carry); put++; }
           Rec.del('cex', null, fromK); del++;
           B.merged = (B.merged || 0) + 1;
