@@ -48,9 +48,14 @@
    2026-12-28, Claude's fifth pass: `lay`, the study in plain words, on
    every one; 28 more papers read in full (so `rob.src: 'full'` on
    111), which corrected 15 findings and 30 reasons, listed in
-   review/CLAUDE.md; and 7 more common claims with 59 new studies.      */
+   review/CLAUDE.md; and 7 more common claims with 59 new studies.
+
+   2026-12-29, Claude's sixth pass: public copies. Every study graded from
+   an abstract was looked up in OpenAlex and Europe PMC, by id and by title.
+   25 more were read from a public copy (136 of 312 now `src: 'full'`);
+   `free` is the link to a public copy where one is listed (102).          */
 window.MB_REVIEW = {
-made: "2026-12-28",
+made: "2026-12-29",
 beliefs: {
   "failure-proximity": {
     claim: "Proximity to failure is the key driver of hypertrophy: sets have to end close to failure, about 0 to 3 reps in reserve, to grow muscle.",
@@ -427,10 +432,10 @@ beliefs: {
     ord: 20,
     made: "2026-12-28",
     grade: "against",
-    sum: "Contradicted by most of the evidence. Haugen 2023 pooled five studies that measured muscle and found no difference, and Heidel 2022 found the same. In the best matched trial, Hernandez-Belmonte 2023, trained men grew within 2% of each other on barbells or machines. The only study here that favours free weights for size is a 2026 trial in bodybuilders whose abstract gives no figures, and Chernozub 2023 leaned toward machines. Strength is different: people gain most on the equipment they train with. Trials are short, so a small edge either way is not ruled out.",
+    sum: "Contradicted by most of the evidence. Haugen 2023 pooled five studies that measured muscle and found no difference, and Heidel 2022 found the same. In the best matched trial, Hernandez-Belmonte 2023, trained men grew within 2% of each other on barbells or machines. A 2026 trial in bodybuilders put free weights first for size, but not significantly ahead of machines (lean mass +3.3 against +2.8 kg, p = 0.091), and Chernozub 2023 leaned toward machines. Strength is different: people gain most on the equipment they train with. Trials are short, so a small edge either way is not ruled out.",
     sumAt: "2026-12-28",
     cert: {"c":"L","start":"H","d":{"bias":1,"incons":0,"indir":0,"imprec":1,"pub":0},"why":{"bias":"Most trials say little about how groups were formed, and some judged size with a tape or skinfolds.","incons":"The pooled growth studies agreed closely; one bodybuilder study leans to free weights and one to machines.","indir":"The trials compare the two directly, in beginners and trained lifters.","imprec":"Only five studies in the main pool, and its interval allows a small edge either way.","pub":"The 2023 review reported no clear sign that missing studies changed its results."},"by":"claude","at":"2026-12-28"},
-    case: {"pos":"Muscle does not seem to care what is holding the weight. Train hard on either one and growth is similar; pick free weights when you want to be strong with free weights.","pts":["Five pooled studies found no difference in growth [[pmid:37582807]].","Trained men matched for everything but equipment grew within 2.0% of each other [[pmid:37535335]].","Men on free weights got a bigger testosterone rise after sessions but no extra muscle [[pmid:32358310]]."],"ctr":[{"q":"Free weights make you stronger.","a":"On free-weight lifts, yes: the pooled edge was small but clear [[pmid:37582807]]. It cuts both ways, since machine training tends to win on machine tests. If you compete with a barbell, train with one."},{"q":"A study in bodybuilders found free weights grew more.","a":"It did report that, but the abstract gives no figures and does not say people were randomly split [[doi:10.5281/zenodo.20718399]]. Another bodybuilder study leaned toward machines [[pmid:36814958]]. Neither outweighs the pooled result."}],"say":"You will hear that machines are for beginners and real muscle comes from free weights. Researchers have put that head to head. One review pooled the studies that measured muscle and found no difference in growth. In one of the better trials, 38 men who already lifted did squats, bench, rows and shoulder press for eight weeks. Half used barbells, half used machines, and everything else was matched. The gap in growth was two percent or less. People also bring up testosterone. In one study, men did get a bigger spike after free weights. They did not grow more. Now, strength is different. You get strongest at what you practice, so if you want a big barbell squat, squat with a barbell. The trials are short, mostly eight to ten weeks, so a small difference could still be hiding. But nothing here says machines are second best. Use the one that fits your body, that you can push hard safely, and that you will keep showing up for.","by":"claude","at":"2026-12-28"},
+    case: {"pos":"Muscle does not seem to care what is holding the weight. Train hard on either one and growth is similar; pick free weights when you want to be strong with free weights.","pts":["Five pooled studies found no difference in growth [[pmid:37582807]].","Trained men matched for everything but equipment grew within 2.0% of each other [[pmid:37535335]].","Men on free weights got a bigger testosterone rise after sessions but no extra muscle [[pmid:32358310]]."],"ctr":[{"q":"Free weights make you stronger.","a":"On free-weight lifts, yes: the pooled edge was small but clear [[pmid:37582807]]. It cuts both ways, since machine training tends to win on machine tests. If you compete with a barbell, train with one."},{"q":"A study in bodybuilders found free weights grew more.","a":"Free weights came first, but the gap over machines could be chance: 3.3 against 2.8 kg of lean mass, p = 0.091. The paper does not say people were randomly split [[doi:10.5281/zenodo.20718399]]. Another bodybuilder study leaned toward machines [[pmid:36814958]]. Neither outweighs the pooled result."}],"say":"You will hear that machines are for beginners and real muscle comes from free weights. Researchers have put that head to head. One review pooled the studies that measured muscle and found no difference in growth. In one of the better trials, 38 men who already lifted did squats, bench, rows and shoulder press for eight weeks. Half used barbells, half used machines, and everything else was matched. The gap in growth was two percent or less. People also bring up testosterone. In one study, men did get a bigger spike after free weights. They did not grow more. Now, strength is different. You get strongest at what you practice, so if you want a big barbell squat, squat with a barbell. The trials are short, mostly eight to ten weeks, so a small difference could still be hiding. But nothing here says machines are second best. Use the one that fits your body, that you can push hard safely, and that you will keep showing up for.","by":"claude","at":"2026-12-28"},
     forest: {"size":{"name":"Muscle growth, free weights versus machines (standardised effect)","nul":0,"lo":"favours machines","hi":"favours free weights"}},
   },
   "common-fasted-training": {
@@ -474,6 +479,7 @@ papers: {
     limits: ["RIR was not measured: it was estimated after the fact from how each study described its training","The authors call it exploratory; the best models fit only modestly","The exact shape of the curve (where the gains flatten) is unclear"],
     lay: {"did":"Researchers combined many lifting studies. They estimated how many reps people had left at the end of their sets, then checked how that tracked with size and strength.","found":"The closer sets ended to failure, the more muscle people tended to gain. Strength gains were similar whether sets stopped close to failure or well short of it.","means":"For size, pushing sets closer to failure probably helps. For strength, it seems to matter little. The study cannot give you an exact number of reps to leave.","cav":["Reps left were estimated by the researchers, not counted in the gym","The authors call the work exploratory and urge caution","Growth may level off near failure, and this could not show where"],"by":"claude","at":"2026-12-28"},
     rob: {"t":"robis","v":"??SS","by":"claude","at":"2026-12-19","why":"RIR was estimated after the fact from how each study described its training, so the exposure itself is uncertain; the authors call the models exploratory with modest fit. The abstract does not give the eligibility criteria or the search."},
+    free: "https://doi.org/10.51224/srxiv.295",
   },
   "c:refalo2022ma": {
     title: "Influence of Resistance Training Proximity-to-Failure on Skeletal Muscle Hypertrophy: A Systematic Review with Meta-analysis",
@@ -543,9 +549,12 @@ papers: {
     pmid: "38393985",
     doi: "10.1080/02640414.2024.2321021",
     find: "Quadriceps thickness grew the same with failure (+0.181 cm) as with 1 to 2 RIR (+0.182 cm), one leg each.",
-    limits: ["18 people","8 weeks","Quadriceps only (leg press and leg extension)","RIR was perceived, not checked"],
+    limits: ["18 people","8 weeks","Quadriceps only (leg press and leg extension)","RIR was perceived, not checked","Ultrasound was not blinded","One ultrasound site per muscle"],
     lay: {"did":"18 trained men and women did leg press and leg extension twice a week for 8 weeks. One leg went to failure. The other stopped with 1 or 2 reps left.","found":"Front thigh muscle got thicker by almost the same amount: 0.181 cm to failure and 0.182 cm stopping short.","means":"If you stop a set with 1 or 2 good reps left, you likely lose little or no leg growth over 8 weeks. It does not test stopping much earlier.","cav":["Only 18 people","Front thighs only","People judged their own reps left","One leg's training could affect the other"],"by":"claude","at":"2026-12-28"},
-    rob: {"t":"rob2","v":"S??S?","by":"claude","at":"2026-12-19","why":"Legs randomised within each person (concealment not described); ultrasound assessor blinding not stated; 18 people."},
+    rob: {"t":"rob2","v":"S?LSS","why":"Legs randomised within each person, concealment not described; 18 of 19 analysed, with a sensitivity analysis on all 19; ultrasound and analysis were not blinded; no registered plan named.","src":"full","by":"claude","at":"2026-12-29"},
+    fund: "None",
+    coi: "Three authors coach or write in the fitness industry",
+    free: "https://openrepository.aut.ac.nz/bitstreams/9e3df52b-a8b3-4139-b172-feefd51e5334/download",
   },
   "c:hermann2025": {
     title: "Without Fail: Muscular Adaptations in Single-Set Resistance Training Performed to Failure or with Repetitions-in-Reserve",
@@ -561,9 +570,12 @@ papers: {
     pmid: "40249908",
     doi: "10.1249/mss.0000000000003728",
     find: "With one set per exercise, several hypertrophy measures leaned towards failure over 2 RIR; the differences were modest. Strength was the same.",
-    limits: ["Single-set training only: the effect of the last reps may matter more when there is only one set","8 weeks","No clear statistical support either way for most outcomes"],
+    limits: ["Single-set training only: the effect of the last reps may matter more when there is only one set","8 weeks","No clear statistical support either way for most outcomes","8 of 50 dropped out"],
     lay: {"did":"42 trained young men and women did just one set of nine exercises, twice a week for 8 weeks. Half went to failure and half stopped with 2 reps left.","found":"Both groups of the 42 grew. Several muscle size measures leaned towards failure, but the gaps were modest and not certain. Strength gains were similar.","means":"One hard set per exercise can still work when time is short. With so few sets, going to failure might add a little size, but this does not prove it.","cav":["One set per exercise only, so it may not apply to longer workouts","8 weeks is short","The results were too unclear to call for most measures"],"by":"claude","at":"2026-12-28"},
-    rob: {"t":"rob2","v":"S??S?","by":"claude","at":"2026-12-19","why":"Randomised, but concealment, completion and assessor blinding are not described; the hypertrophy edge for failure is \"tended to\"."},
+    rob: {"t":"rob2","v":"L?SLL","why":"Block randomised by software with concealment; sonographer and statistician blinded; registered before recruitment; 42 of 50 finished, 8 lost for personal reasons, an injury or non-compliance.","src":"full","by":"claude","at":"2026-12-29"},
+    fund: "Public: PSC-CUNY",
+    coi: "Schoenfeld formerly on Tonal's advisory board",
+    free: "https://sportrxiv.org/index.php/server/preprint/download/484/1032/967",
   },
   "c:martikainen2025": {
     title: "Influence of Varying Proximity-to-Failure on Muscular Adaptations and Repetitions-in-Reserve Estimation Accuracy in Resistance-Trained Individuals",
@@ -578,9 +590,12 @@ papers: {
     url: "https://consensus.app/papers/details/w:4e21f1a8-6b2d-4f1a-8cd3-354d541cffa8/",
     doi: "10.1007/s42978-025-00338-8",
     find: "Stepping RIR down from 4 to 1 over the block gave the same strength and size as staying at 1 RIR throughout, with lower session RPE.",
-    limits: ["31 people, 10 weeks","Both groups spent most of the block within 1 to 4 RIR, so it says little about sets stopped far from failure","Underpowered for small differences"],
+    limits: ["31 people, 10 weeks","Both groups spent most of the block within 1 to 4 RIR, so it says little about sets stopped far from failure","Underpowered for small differences","8 of 39 dropped out","Only partly supervised"],
     lay: {"did":"31 trained lifters finished a 10-week plan. One group began with 4 reps left and worked down to 1. The other always left 1.","found":"There was no clear difference in strength or size. Thigh muscle grew 6.5% when working down and 5.5% when always near failure. Working down also felt easier.","means":"You can start a training block with a few reps in the tank and build up. It felt easier and showed no clear cost over 10 weeks.","cav":["Nobody trained to full failure","Nobody stayed far from failure for long","With 31 people, small differences could be missed"],"by":"claude","at":"2026-12-28"},
-    rob: {"t":"rob2","v":"S?SS?","by":"claude","at":"2026-12-19","why":"Concealment not described; 31 finished, losses not given by group; ultrasound and MRI-type measures without stated blinding."},
+    rob: {"t":"rob2","v":"SSSLS","why":"Matched pairs then randomised, concealment not reported; only partly supervised; 31 of 39 finished (16 of 20 and 15 of 19); ultrasound analysis blinded; no registered plan named.","src":"full","by":"claude","at":"2026-12-29"},
+    fund: "None",
+    coi: "Schoenfeld on Tonal's advisory board",
+    free: "https://link.springer.com/content/pdf/10.1007/s42978-025-00338-8.pdf",
   },
   "c:robinson2025": {
     title: "The Effect of Resistance Training Proximity to Failure on Muscular Adaptations and Longitudinal Fatigue in Trained Men",
@@ -595,9 +610,12 @@ papers: {
     url: "https://consensus.app/papers/details/w:d39971dd-17aa-40e1-bcf8-e3edbd70b8d1/",
     doi: "10.47206/ijsc.v5i1.393",
     find: "Four groups from 4-6 RIR to 0 RIR. Hypertrophy was too variable to call. Strength was as good at 4-6 RIR as at 1-3; on the bench press it was slightly worse with sets to failure, and the squat data were hard to read.",
-    limits: ["38 men split four ways, about 9 a group","The failure protocols were hard to complete as written","Self-reported RIR"],
+    limits: ["38 men split four ways, about 9 a group","The failure protocols were hard to complete as written","Self-reported RIR","Several people took the ultrasound scans"],
     lay: {"did":"38 trained men did squats and bench press for 8 weeks. Four groups left 4 to 6 reps, 1 to 3 reps, took only the last set to failure, or took every set to failure.","found":"Bench press rose 9.05 kg when leaving 4 to 6 reps and 9.72 kg when leaving 1 to 3. Failure on every set gave 0.71 kg. Muscle growth was too mixed to call.","means":"For bench strength, you can stop well short of failure. For muscle size, this study does not give an answer.","cav":["Only 38 men across four groups","The failure plans were hard to complete, so their squat results are unreliable","People judged their own reps left"],"by":"claude","at":"2026-12-28"},
-    rob: {"t":"rob2","v":"SH?S?","by":"claude","at":"2026-12-19","why":"The 0 RIR and 0 to 3 RIR protocols were poorly feasible by the authors' own account, so those groups did not train as assigned."},
+    rob: {"t":"rob2","v":"SHSSS","why":"Counterbalanced by strength, sequence and concealment not described; the 0 to 3 RIR group's leg training was changed mid-study and left out of the leg results; 6 dropped out; blinding not reported.","src":"full","by":"claude","at":"2026-12-29"},
+    fund: "None",
+    coi: "Five authors coach or write in the fitness industry",
+    free: "https://journal.iusca.org/index.php/Journal/article/download/393/507",
   },
   "c:vasconcelos2026": {
     title: "Elbow Flexor Adaptations to Failure Versus Repetitions-in-Reserve Training: A Unilateral Within-Participant Study in Resistance-Trained Adults",
@@ -827,7 +845,8 @@ papers: {
     lay: {"did":"Ten untrained men did leg extensions for 14 weeks. One leg went to failure. The other did the same total reps without reaching failure.","found":"Both legs of the ten men got bigger and stronger, with no clear difference on average. Looking at each man alone, some seemed to do as well or better without failure.","means":"If you do the same total reps, failure may not add anything for a beginner. The hint that stopping short is better is too weak to lean on.","cav":["Only ten men, all beginners","One exercise","How many reps were left is not given"],"by":"claude","at":"2026-12-28"},
     fund: "Not stated",
     coi: "Not stated",
-    rob: {"t":"rob2","v":"?????","why":"Allocation of legs, losses, assessor blinding and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-23","src":"abstract"},
+    rob: {"t":"rob2","v":"S?LSS","why":"Legs randomised and balanced by dominance, concealment not reported; every session completed and no losses in training; ultrasound traced by a blinded examiner but 1RM was not; no registered plan seen. Read from the lead author's thesis.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://repositorio.ufmg.br/bitstream/1843/33822/5/Tese%20Lucas%20final.pdf",
   },
   "pmid:31365457": {
     title: "Impact of Two High-Volume Set Configuration Workouts on Resistance Training Outcomes in Recreationally Trained Men",
@@ -843,11 +862,12 @@ papers: {
     pmid: "31365457",
     doi: "10.1519/jsc.0000000000003163",
     find: "Volume-matched: 4x10 to failure (2 min rest) vs 8x5 not to failure (1 min rest) at 75% 1RM. Only the failure group grew elbow flexor (+3.44 mm) and vastus medialis (+3.28 mm) thickness; both grew anterior deltoid.",
-    limits: ["6 weeks, 9 men a group","Rest periods differed as well as failure","The non-failure sets of 5 at a 10RM load stopped about 5 reps short","Within-group significance, not a between-group test"],
+    limits: ["6 weeks, 9 men a group","Rest periods differed as well as failure","The non-failure sets of 5 at a 10RM load stopped about 5 reps short","Within-group significance, not a between-group test","9 per group","6 weeks"],
     lay: {"did":"18 men with some lifting experience trained for 6 weeks. Half did 4 sets of 10 to failure. The other half did 8 sets of 5, stopping short, with the same total work.","found":"Bench press rose 9.44 kg in the failure group and 7.22 kg in the other. Only the failure group clearly grew the front of the arm and an inner thigh muscle. Both grew the front shoulder.","means":"Going to failure may help growth in some muscles, but this study is too small to settle it. You can still get stronger stopping short.","cav":["Just 9 men in each group.","Rest between sets also differed, 2 minutes against 1.","The abstract shows no direct test of growth between groups."],"by":"claude","at":"2026-12-28"},
-    fund: "Not stated",
-    coi: "Not stated",
-    rob: {"t":"rob2","v":"S????","why":"Pair-matched then randomised, concealment not described; losses, assessor blinding and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-23","src":"abstract"},
+    fund: "None",
+    coi: "None declared",
+    rob: {"t":"rob2","v":"S?LSS","why":"Pair-matched then block randomised, concealment not reported; no dropouts reported; one unblinded investigator took every measure; no registered plan named.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://gala.gre.ac.uk/id/eprint/24554/3/24554%20NACLERIO_Impact_of_Two_High-Volume_Set_Configuration_Workouts_2019.pdf",
   },
   "pmid:27038416": {
     title: "Effects of velocity loss during resistance training on athletic performance, strength gains and muscle adaptations",
@@ -868,6 +888,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?????","why":"Randomised; concealment, losses, MRI reader blinding and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-23","src":"abstract"},
+    free: "",
   },
   "pmid:32681665": {
     title: "Effects of velocity loss in the bench press exercise on strength gains, neuromuscular adaptations, and muscle hypertrophy",
@@ -885,9 +906,10 @@ papers: {
     find: "Bench press to 0%, 15%, 25% or 50% velocity loss. Pectoralis major CSA showed a group x time interaction (P < .01): VL50 grew more than VL0. Strength gains did not differ.",
     limits: ["Volume rose with the threshold, so volume and proximity are mixed","One exercise","Pectoral CSA only"],
     lay: {"did":"64 trained young men did bench press for 8 weeks. They were split into four groups that ended each set at a different point, from almost no slowing of the bar to a 50% slowdown.","found":"Letting the bar slow by 50% grew the chest more than stopping before it slowed at all. Strength gains showed no clear difference between the four groups.","means":"Harder, longer sets built more chest here, while strength came with far less work. The harder groups also did more total work, which may be the reason.","cav":["Work was not matched between groups.","Only the bench press was trained and only the chest was measured for size.","It tested young trained men for 8 weeks."],"by":"claude","at":"2026-12-28"},
-    fund: "Not stated",
-    coi: "Not stated",
-    rob: {"t":"rob2","v":"?????","why":"Randomised; concealment, losses, assessor blinding and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-23","src":"abstract"},
+    fund: "None",
+    coi: "None declared",
+    rob: {"t":"rob2","v":"S?LLS","why":"Randomised, method and concealment not described; 2 dropped out and 62 finished; ultrasound read blind; no registered plan named.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://rio.upo.es/bitstreams/9dd5b152-7122-40f0-a4d6-a02ad8adf1f3/download",
   },
   "pmid:32049887": {
     title: "Velocity Loss as a Critical Variable Determining the Adaptations to Strength Training",
@@ -903,11 +925,12 @@ papers: {
     pmid: "32049887",
     doi: "10.1249/mss.0000000000002295",
     find: "Squats to 0%, 10%, 20% or 40% velocity loss. VL20 and VL40 grew vastus lateralis significantly (P < 0.001), VL0 and VL10 did not; the group x time interaction was P = 0.06. VL40 slowed the muscle and cut early rate of force development.",
-    limits: ["The between-group test missed significance (P = 0.06)","Volume rose with the threshold","One exercise, one muscle"],
+    limits: ["The between-group test missed significance (P = 0.06)","Volume rose with the threshold","One exercise, one muscle","9 of 64 dropped out","Diet not controlled"],
     lay: {"did":"64 trained young men did squats twice a week for 8 weeks. Four groups ended each set once the bar slowed by 0%, 10%, 20% or 40%. More slowing means closer to failure.","found":"The outer thigh grew in the 20% and 40% groups but not clearly in the 0% and 10% groups. Strength, sprint and jump gains showed no clear difference.","means":"For size, squat sets probably need to get reasonably hard. But the groups that pushed further also did more reps, and the direct comparison between groups fell just short of convincing.","cav":["More reps and more effort came together","One exercise and one muscle","Reps left were not counted"],"by":"claude","at":"2026-12-28"},
-    fund: "Not stated",
-    coi: "Not stated",
-    rob: {"t":"rob2","v":"?????","why":"Randomised; concealment, losses, assessor blinding and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-23","src":"abstract"},
+    fund: "None",
+    coi: "None declared",
+    rob: {"t":"rob2","v":"S?SLS","why":"Randomised, method and concealment not described; 9 of 64 dropped out and completers were analysed; ultrasound read blind; no registered plan named.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://rio.upo.es/bitstreams/e55886f1-bb1d-4ec7-bc6a-d098e73f3613/download",
   },
   "pmid:34100789": {
     title: "Resistance Training With Different Velocity Loss Thresholds Induce Similar Changes in Strength and Hypertrophy",
@@ -928,6 +951,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"L????","why":"Legs randomised; losses, ultrasound blinding and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-23","src":"abstract"},
+    free: "https://nva.sikt.no/registration/0198cc643508-e337653b-bac9-403c-9b42-cf74cd3e46ad",
   },
   "pmid:36754062": {
     title: "Effects of Low- Versus High-Velocity-Loss Thresholds With Similar Training Volume on Maximal Strength and Hypertrophy in Highly Trained Individuals",
@@ -968,6 +992,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?????","why":"Randomised; concealment, losses, assessor blinding and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-23","src":"abstract"},
+    free: "https://idus.us.es/handle//11441/139806",
   },
   "pmid:35622108": {
     title: "Low-Load Resistance Training to Volitional Failure Induces Muscle Hypertrophy Similar to Volume-Matched, Velocity Fatigue",
@@ -1068,6 +1093,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?????","why":"Randomised; concealment, losses, assessor blinding and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-23","src":"abstract"},
+    free: "",
   },
   "pmid:37144554": {
     title: "The effects of resistance training to near failure on strength, hypertrophy, and motor unit adaptations in previously trained adults",
@@ -1244,6 +1270,7 @@ papers: {
     limits: ["10 weeks, twice a week","Lean mass by DXA, which is a blunt measure of muscle"],
     lay: {"did":"23 men around 29 and 26 men around 64 did muscle-building style training twice a week for 10 weeks. Other men of both ages did not train, for comparison.","found":"Leg press strength rose 13% in the young men and 14% in the older men. Only the young men clearly added lean mass in their legs, 2.4%.","means":"Older men can get stronger at a similar rate without clear muscle growth in the first 10 weeks. Their gains seemed to come more from the muscles being switched on better.","cav":["Ten weeks, twice a week, is a short test.","Lean mass came from a body scan that can miss small changes.","Men only."],"by":"claude","at":"2026-12-28"},
     rob: {"t":"robins","v":"SSL??S?","by":"claude","at":"2026-12-19","why":"Volunteers, non-training controls in both ages; lean mass by DXA and CSA without stated blinding."},
+    free: "https://journals.lww.com/nsca-jscr/fulltext/2014/11000/similar_increases_in_strength_after_short_term.4.aspx",
   },
   "c:phillips2017": {
     title: "Physiological adaptations to resistance exercise as a function of age",
@@ -1322,6 +1349,7 @@ papers: {
     lay: {"did":"9 adults aged 22 to 31 and 8 aged 62 to 72 did 3 months of training that got steadily harder. Scans measured their arm and thigh muscles.","found":"The older group grew less in the front of the upper arm, 9% against 22%, and barely changed in the back of the thigh. The front of the thigh showed no such gap.","means":"Age slowed growth in some muscles and not in others. With so few people, treat it as a hint, not a rule.","cav":["Only 17 people.","Three months.","Weights were set from starting strength, so weaker people lifted less."],"by":"claude","at":"2026-12-28"},
     fund: "Public: NIH (NIA, NCRR)",
     rob: {"t":"robins","v":"SSL??S?","by":"claude","at":"2026-12-19","why":"Eight older and nine young people; load set relative to baseline strength."},
+    free: "",
   },
   "c:straight2020": {
     title: "Improvements in skeletal muscle fiber size with resistance training are age-dependent in older adults: a systematic review and meta-analysis",
@@ -1339,6 +1367,7 @@ papers: {
     lay: {"did":"Researchers pooled 35 studies of older adults, aged about 59 to 88. They looked at muscle fibre size before and after a lifting program.","found":"Lifting made both main types of muscle fibre bigger, a moderate to large gain. The older the group, the smaller the gain, but age explained only about a tenth of the differences between studies.","means":"Older adults can grow muscle fibres by lifting. The gains seem to shrink with age, but age is only a small part of the story.","cav":["It compared different studies, not people of different ages in one study.","It measured tiny muscle samples, not whole muscles.","There was no young group."],"by":"claude","at":"2026-12-28"},
     fund: "Public: NIH (NIA)",
     rob: {"t":"robis","v":"???S","by":"claude","at":"2026-12-19","why":"Search and appraisal not described; age effect from meta-regression across studies (ecological), explaining about 10% of variance."},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7473942/",
   },
   "c:lewis2026": {
     title: "Aging concomitantly reduces skeletal muscle proteome plasticity and hypertrophic responses to resistance training in male adults",
@@ -1375,6 +1404,7 @@ papers: {
     limits: ["Compares training with no training, not old with young","Shows trainability, not that the response matches a young person's"],
     lay: {"did":"Researchers pooled 22 trials in people aged 75 and older. Each trial compared people who lifted with people who did not.","found":"Lifting brought a large gain in strength and a small gain in muscle size. People over 80 got stronger too. Grip strength and muscle fibre size showed no clear change.","means":"It is not too late to start at 75 or even 80. Expect the strength to come more easily than the size.","cav":["It compared lifting with not lifting, not old people with young people.","The gain in muscle size was small.","Few problems were reported, but the reports were minimal."],"by":"claude","at":"2026-12-28"},
     rob: {"t":"robis","v":"L??L","by":"claude","at":"2026-12-19","why":"RCTs in people 75+; the search and appraisal are not described in the abstract. Bears on the claim indirectly: trained versus untrained old, not old versus young."},
+    free: "https://vuir.vu.edu.au/41906/1/Manuscript_clean.pdf",
   },
   "c:polito2021": {
     title: "Moderators of strength gains and hypertrophy in resistance training: A systematic review and meta-analysis",
@@ -1428,6 +1458,7 @@ papers: {
     fund: "Public and foundations: Finnish Ministry of Education and Culture, Juho Vainio Foundation and others; one grant from Polar Electro (heart-rate monitor maker)",
     coi: "Not stated in abstract",
     rob: {"t":"robins","v":"SSL??S?","why":"Age not randomisable and the pooled studies differ in program and length (confounding, selection); volunteers; size measures and their blinding vary.","src":"abstract","by":"claude","at":"2026-12-23"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5005877/",
   },
   "pmid:20385254": {
     title: "Resistance exercise for muscular strength in older adults: a meta-analysis",
@@ -1524,6 +1555,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robins","v":"SSL??S?","why":"Age not randomisable; small volunteer groups; no test of the age difference in growth reported in the abstract; CSA reading blinding not stated.","src":"abstract","by":"claude","at":"2026-12-23"},
+    free: "https://academic.oup.com/biomedgerontology/article-pdf/53A/6/B415/1537111/53A-6-B415.pdf",
   },
   "pmid:9516202": {
     title: "Changes in agonist-antagonist EMG, muscle CSA, and force during strength training in middle-aged and older people",
@@ -1584,6 +1616,7 @@ papers: {
     fund: "Public: NIH (NIA)",
     coi: "Not stated",
     rob: {"t":"rob2","v":"????S","why":"Randomisation, adherence and losses not described in the abstract; the age contrast this belief needs is not randomised.","src":"abstract","by":"claude","at":"2026-12-23"},
+    free: "https://journals.lww.com/acsm-msse/Fulltext/2011/07000/Exercise_Dosing_to_Retain_Resistance_Training.7.aspx",
   },
   "pmid:22898716": {
     title: "Resistance training induced increase in muscle fiber size in young and older men",
@@ -1624,6 +1657,7 @@ papers: {
     fund: "Public: NIH (NIA)",
     coi: "Not stated",
     rob: {"t":"robins","v":"SSL??S?","why":"Age not randomisable; six very old volunteers; CT reading blinding not stated.","src":"abstract","by":"claude","at":"2026-12-23"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC2681332/",
   },
   "pmid:31343601": {
     title: "Resistance Training for Older Adults: Position Statement From the National Strength and Conditioning Association",
@@ -1663,6 +1697,7 @@ papers: {
     fund: "Not stated in abstract",
     coi: "Not stated in abstract",
     rob: {"t":"robins","v":"HSL?SS?","why":"Pooled trials with no control group, so time and learning effects are mixed with training; 85 of 110 reached 24 weeks; DXA and biopsy blinding not stated.","src":"abstract","by":"claude","at":"2026-12-23"},
+    free: "https://www.jamda.com/article/S1525861015000729/pdf",
   },
   "pmid:2342214": {
     title: "High-intensity strength training in nonagenarians. Effects on skeletal muscle",
@@ -1703,6 +1738,7 @@ papers: {
     fund: "Public: NIH (NIA)",
     coi: "Not stated",
     rob: {"t":"rob2","v":"???L?","why":"Randomised and placebo-controlled but allocation, blinding and CT reading not described in the abstract; 94% completed.","src":"abstract","by":"claude","at":"2026-12-23"},
+    free: "https://doi.org/10.1056/nejm199406233302501",
   },
   "pmid:3366726": {
     title: "Strength conditioning in older men: skeletal muscle hypertrophy and improved function",
@@ -1737,11 +1773,12 @@ papers: {
     pmid: "39579806",
     doi: "10.1016/j.exger.2024.112639",
     find: "Against controls, training grew knee extensor muscle size (SMD 0.34, 95% CI 0.16-0.52) and fibre area (SMD 0.54, 95% CI 0.24-0.84), but not leg lean mass (0.22 kg, 95% CI -0.22 to 0.66). Age and weekly sets did not moderate the effect; duration did for type II fibres.",
-    limits: ["Effect on muscle size is small","Age moderator tested only within 65+, across studies","Appraisal results not in the abstract"],
+    limits: ["Effect on muscle size is small","Age moderator tested only within 65+, across studies"],
     lay: {"did":"Researchers reviewed 32 trials of supervised lifting in adults 65 and older, and pooled 28 of them. People who lifted were compared with people who did not.","found":"Lifting made the front thigh muscle a little bigger and its fibres moderately bigger. Total leg lean mass rose only 0.22 kg, too little to be sure of.","means":"Lifting does grow muscle after 65, but the gain is small on average. A body composition scan may not pick it up.","cav":["No young group for comparison.","Age was only compared between studies of people over 65.","The abstract does not say how good the trials were."],"by":"claude","at":"2026-12-28"},
-    fund: "Not stated",
-    coi: "Not stated",
-    rob: {"t":"robis","v":"LL??","why":"RCTs of supervised training in 65+, three databases; the abstract does not describe the risk-of-bias appraisal or how it was used.","src":"abstract","by":"claude","at":"2026-12-23"},
+    fund: "Public: CAPES and CNPq (Brazil), Universita Cattolica, Next Generation EU",
+    coi: "None declared",
+    rob: {"t":"robis","v":"SSSL","why":"Registered (PROSPERO) and screened by two; three databases, English only; extraction by one and checked by a second; PEDro mean 5.6; no asymmetry for size (Egger p = 0.50), I2 0%.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://publicatt.unicatt.it/bitstream/10807/299157/2/ExpGerontol2024b.pdf",
   },
   "pmid:19589955": {
     title: "Translational signaling responses preceding resistance training-mediated myofiber hypertrophy in young and old humans",
@@ -1762,6 +1799,7 @@ papers: {
     fund: "Public: NIH (NIA, NCRR)",
     coi: "Not stated",
     rob: {"t":"robins","v":"SSL??S?","why":"Age not randomisable; volunteers; biopsy and imaging blinding not stated.","src":"abstract","by":"claude","at":"2026-12-23"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC2777794/",
   },
   "pmid:21821111": {
     title: "Blunting of adaptive responses to resistance exercise training in women over 75y",
@@ -1801,6 +1839,7 @@ papers: {
     fund: "Public: BBSRC (UK)",
     coi: "Not stated",
     rob: {"t":"robins","v":"SSLLL??","why":"Age not randomisable; volunteers matched for BMI; an acute laboratory measure, objective.","src":"abstract","by":"claude","at":"2026-12-23"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC2670034/pdf/tjp0587-0211.pdf",
   },
   "pmid:34196903": {
     title: "Muscle and tendon adaptations to moderate load eccentric vs. concentric resistance exercise in young and older males",
@@ -1856,6 +1895,7 @@ papers: {
     limits: ["Mostly short trials","eGFR from creatinine, which protein intake itself changes","High heterogeneity (I2 75%)"],
     lay: {"did":"The authors pooled 22 trials in adults without kidney disease. They compared high protein diets, often 2 grams per kilo of body weight a day or more, with normal or lower protein.","found":"The estimated filtering rate of the kidneys went up on high protein. The blood marker creatinine showed no clear change across 19 trials with 1,044 people. Body fat dropped.","means":"In the short run, high protein did not show signs of hurting healthy kidneys. The authors say the long-term effect is still uncertain.","cav":["Most of the trials were fairly short.","The filtering rate was mostly estimated from a blood test that protein intake can shift.","Results for the filtering rate varied a lot between trials."],"by":"claude","at":"2026-12-28"},
     rob: {"t":"robis","v":"LLLS","by":"claude","at":"2026-12-19","why":"Registered, three databases, RoB 2 and GRADE; eGFR result heterogeneous (I² 75%) and mostly creatinine-based, short trials."},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC13449083/",
   },
   "c:vanelswyk2018": {
     title: "A Systematic Review of Renal Health in Healthy Individuals Associated with Protein Intake above the US Recommended Daily Allowance in Randomized Controlled Trials and Observational Studies",
@@ -1947,6 +1987,7 @@ papers: {
     limits: ["A narrative review: the authors chose the studies","The harm shown is mostly in people who already had kidney disease, or from observational data","The authors call for long-term trials, which do not exist yet"],
     lay: {"did":"Researchers wrote an overview of what high protein diets might do to the kidneys. They chose which studies to discuss and ran no new experiment.","found":"They argue that lots of protein raises the pressure inside the kidney's filters, which might cause damage over many years. Several studies tied animal protein to kidney failure.","means":"This is a reason for care if you have kidney disease or a high risk of it. For healthy people the harm is a possibility the authors raise, not something they show.","cav":["The authors picked the studies, so it is one side of an open debate.","Watching what people eat cannot prove that protein caused the harm.","They say earlier trials conflict and longer studies are needed."],"by":"claude","at":"2026-12-28"},
     rob: {"t":"robis","v":"HH?S","by":"claude","at":"2026-12-19","why":"Narrative review: no stated eligibility criteria or systematic search, so which studies it cites is the authors' choice."},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7460905/",
   },
   "c:juraschek2012": {
     title: "Effect of a High-Protein Diet on Kidney Function in Healthy Adults: Results From the OmniHeart Trial",
@@ -2046,6 +2087,7 @@ papers: {
     fund: "Not stated (non-US government support listed)",
     coi: "Not stated",
     rob: {"t":"robins","v":"H?S??S?","why":"Two self-selected groups compared at one time point with no adjustment; intake from a 7-day record; creatinine clearance only; selection and reporting not described in the abstract.","by":"claude","at":"2026-12-23","src":"abstract"},
+    free: "https://journals.humankinetics.com/downloadpdf/journals/ijsnem/10/1/article-p28.pdf",
   },
   "pmid:19812175": {
     title: "Effect of short-term high-protein compared with normal-protein diets on renal hemodynamics and associated variables in healthy young men",
@@ -2066,6 +2108,7 @@ papers: {
     fund: "Not stated (non-US government support listed)",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?S?L?","why":"Crossover allocation not described; free-living diets with dietitian advice; GFR measured by sinistrin infusion, an objective gold standard; completeness and reporting not described in the abstract.","by":"claude","at":"2026-12-23","src":"abstract"},
+    free: "https://doi.org/10.3945/ajcn.2009.27601",
   },
   "pmid:12639078": {
     title: "The impact of protein intake on renal function decline in women with normal renal function or mild renal insufficiency",
@@ -2085,6 +2128,7 @@ papers: {
     fund: "Public: NIH (NCI, NIDDK, NHLBI)",
     coi: "Not stated",
     rob: {"t":"robins","v":"SSS??SS","why":"Observational, residual confounding possible; only women who gave blood in 1989 and 2000; diet from questionnaires; two creatinine measures; results split by baseline function.","by":"claude","at":"2026-12-23","src":"abstract"},
+    free: "http://www.pkdiet.com/pdf/proteingfr.pdf",
   },
   "pmid:31172186": {
     title: "High-protein diet with renal hyperfiltration is associated with rapid decline rate of renal function: a community-based prospective cohort study",
@@ -2099,11 +2143,12 @@ papers: {
     pmid: "31172186",
     doi: "10.1093/ndt/gfz115",
     find: "Highest versus lowest protein quartile: 3.48 times the risk of hyperfiltration (CI 1.39-8.71) and 1.32 times the risk of rapid eGFR decline over 3 mL/min a year (CI 1.02-1.73); the faster decline appeared only in those with hyperfiltration (OR 3.35, CI 1.07-10.51).",
-    limits: ["Protein from food questionnaires; Korean intakes are lower than a lifter's","Hyperfiltration and rapid decline are cut-offs on creatinine eGFR, open to regression to the mean","Observational"],
+    limits: ["Protein from food questionnaires; Korean intakes are lower than a lifter's","Hyperfiltration and rapid decline are cut-offs on creatinine eGFR, open to regression to the mean","Observational","Protein came from a food questionnaire","Kidney function was estimated, not measured"],
     lay: {"did":"Researchers followed 9,226 Korean adults between 2001 and 2014 and split them into four groups by how much protein they reported eating.","found":"The group eating the most protein had 1.32 times the risk of a fast drop in kidney function, compared with the group eating the least. The extra risk showed only in people whose kidneys were already filtering unusually fast.","means":"This is a real point against very high protein being risk-free for everyone. It is a link, not proof, and other habits could be part of it.","cav":["Diet came from food questionnaires.","Kidney function was estimated from a blood test, which can jump around between visits.","These were ordinary adults, and lifters were not studied separately."],"by":"claude","at":"2026-12-28"},
-    fund: "Public: Korea CDC and Ministry of Health and Welfare",
-    coi: "Not stated",
-    rob: {"t":"robins","v":"S?S??SS","why":"Observational with residual confounding; diet from questionnaires; hyperfiltration defined statistically from creatinine eGFR; several subgroup analyses.","by":"claude","at":"2026-12-23","src":"abstract"},
+    fund: "Public: Ministry for Health and Welfare (Korea), Inha University Hospital",
+    coi: "None declared",
+    rob: {"t":"robins","v":"SS?SSSS","why":"Large cohort with wide adjustment, but no data on protein source; protein from one food questionnaire (validity 0.23 to 0.64); losses to follow-up not counted; kidney function estimated, not measured.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://academic.oup.com/ndt/article-pdf/35/1/98/31838037/gfz115.pdf",
   },
   "pmid:30768201": {
     title: "Dietary protein intake and kidney function decline after myocardial infarction: the Alpha Omega Cohort",
@@ -2142,6 +2187,7 @@ papers: {
     fund: "Public: NIH (NCI)",
     coi: "Not stated",
     rob: {"t":"robins","v":"S?S??LS","why":"Observational; baseline eGFR not available; one questionnaire; kidney failure by registry linkage is objective; many food-source analyses.","by":"claude","at":"2026-12-23","src":"abstract"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5198288/",
   },
   "pmid:28065493": {
     title: "Dietary Protein Sources and Risk for Incident Chronic Kidney Disease: Results From the Atherosclerosis Risk in Communities (ARIC) Study",
@@ -2219,6 +2265,7 @@ papers: {
     fund: "Public: NIH (NIDDK, NCCAM)",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?S?LS","why":"Random assignment method not given; free-living diets; completeness not given in the abstract; lab outcomes; a secondary analysis.","by":"claude","at":"2026-12-23","src":"abstract"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC3386674/",
   },
   "pmid:23690533": {
     title: "Renal function following three distinct weight loss dietary strategies during 2 years of a randomized controlled trial",
@@ -2318,6 +2365,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robis","v":"LL?S","why":"Registered (PROSPERO) with three databases; how each cohort was appraised is not in the abstract; few studies per pooled estimate and signs of publication bias.","by":"claude","at":"2026-12-23","src":"abstract"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9156392/",
   },
   "pmid:27445166": {
     title: "Dietary Protein and Potassium, Diet-Dependent Net Acid Load, and Risk of Incident Kidney Stones",
@@ -2337,6 +2385,7 @@ papers: {
     fund: "Public: NIH (NCI, NIDDK)",
     coi: "Not stated",
     rob: {"t":"robins","v":"S?S??SS","why":"Observational; diet from questionnaires; stones self-reported with partial confirmation not described in the abstract; many exposures in three cohorts.","by":"claude","at":"2026-12-23","src":"abstract"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5053786/",
   },
   "pmid:16174292": {
     title: "Dietary protein intake and renal function",
@@ -2371,8 +2420,9 @@ papers: {
     limits: ["Narrative review, studies chosen by the authors","Leans on observational data for the concern"],
     lay: {"did":"This is a written overview of studies on high protein diets and long-term kidney health, with no new testing.","found":"Few trials ran longer than 6 months, and most were in people already at risk of kidney disease. The results conflict, so there is no firm answer. Red meat every day for years may raise the risk, while white meat and dairy do not seem to.","means":"Nobody has shown that very high protein for many years is harmless or harmful. The paper suggests thinking about a kidney check before and during long-term high protein.","cav":["The studies were hand-picked, not found by a set search.","The worry leans on studies that only watched people.","It is an expert view, not a test."],"by":"claude","at":"2026-12-28"},
     fund: "Not stated",
-    coi: "Not stated",
-    rob: {"t":"robis","v":"HH?S","why":"Narrative review with no stated eligibility or search.","by":"claude","at":"2026-12-23","src":"abstract"},
+    coi: "None declared",
+    rob: {"t":"robis","v":"HHHS","why":"A narrative review: it states no search or eligibility rules and uses no appraisal tool, though it criticises each study in turn.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://www.annualreviews.org/doi/pdf/10.1146/annurev-nutr-071714-034426",
   },
   "pmid:31697325": {
     title: "High-protein diet is bad for kidney health: unleashing the taboo",
@@ -2479,6 +2529,7 @@ papers: {
     limits: ["eGFR in only 8 trials","The authors ask for trials longer than a year"],
     lay: {"did":"Researchers combined 20 trials that compared creatine with no creatine and checked blood tests used to judge the kidneys.","found":"Creatinine in the blood rose by 0.13 mg/dL. Two other kidney readings, urea and estimated filtering rate, showed no clear difference.","means":"Creatinine went up without a clear change in the other two readings, so the rise alone does not show kidney damage. If you get a blood test, tell your doctor you take creatine.","cav":["Only 8 trials reported the estimated filtering rate, and that result was too loose to rule out a real drop.","The authors want trials longer than a year.","The summary does not say how healthy the people tested were."],"by":"claude","at":"2026-12-28"},
     rob: {"t":"robis","v":"L??S","by":"claude","at":"2026-12-19","why":"RCTs only; search and appraisal not described; eGFR from 8 trials only."},
+    free: "https://doi.org/10.26262/heal.auth.ir.371961",
   },
   "c:lak2025": {
     title: "Does creatine cause hair loss? A 12-week randomized controlled trial",
@@ -2545,9 +2596,12 @@ papers: {
     url: "https://consensus.app/papers/details/w:5c21b083-221b-4ec3-8343-b7c96bc09efe/",
     doi: "10.12775/qs.2026.57.72506",
     find: "Safe where kidney reserve is normal; case reports and animal models suggest creatine may unmask problems in kidneys that are already compromised.",
-    limits: ["A narrative review proposing a hypothesis","The harm evidence is case reports and animals"],
+    limits: ["A narrative review proposing a hypothesis","The harm evidence is case reports and animals","Narrative review, no formal screening","No trial in people with kidney disease to draw on"],
     lay: {"did":"This is an expert review of earlier research on creatine and the kidneys, including human trials, animal studies and single patient reports. No new experiment was done.","found":"The authors conclude that 3 to 5 g a day does not harm kidney filtering in people with healthy kidneys. They suggest it might expose problems in kidneys that are already weak.","means":"If your kidneys are healthy, normal doses look fine. If you have kidney problems, ask your doctor first.","cav":["The warning side rests on animal studies and single patient reports.","The idea is a proposal that still needs testing.","There is very little research in people with kidney disease."],"by":"claude","at":"2026-12-28"},
-    rob: {"t":"robis","v":"SS?S","by":"claude","at":"2026-12-19","why":"Narrative review that names its databases but no inclusion criteria or appraisal; leans on case reports and animal models for the risk side."},
+    rob: {"t":"robis","v":"SSHS","why":"Says itself that it is not a systematic review: four databases to March 2025, no screening protocol and no appraisal of the studies it leans on.","src":"full","by":"claude","at":"2026-12-29"},
+    fund: "None",
+    coi: "None declared",
+    free: "https://apcz.umk.pl/QS/article/download/72506/46622",
   },
   "pmid:18188581": {
     title: "Effects of creatine supplementation on renal function: a randomized, double-blind, placebo-controlled clinical trial",
@@ -2587,6 +2641,7 @@ papers: {
     fund: "Not stated in abstract (listed as non-US government support)",
     coi: "Not stated in abstract",
     rob: {"t":"rob2","v":"?L?L?","why":"Double-blind and placebo-controlled with compliance checked by muscle phosphocreatine, but sequence generation, dropouts and whether registration (NCT00992043) was prospective are not in the abstract.","by":"claude","at":"2026-12-23","src":"abstract"},
+    free: "http://www.springerlink.com/content/tv2037n11654k21p/fulltext.pdf",
   },
   "pmid:23680457": {
     title: "Does long-term creatine supplementation impair kidney function in resistance-trained individuals consuming a high-protein diet?",
@@ -2646,6 +2701,7 @@ papers: {
     fund: "Not stated in abstract",
     coi: "Not stated in abstract",
     rob: {"t":"robins","v":"HSS??S?","why":"Users against non-users at one time point, so anyone harmed may have stopped (healthy-user selection); doses self-reported; clearance is creatinine-based.","by":"claude","at":"2026-12-23","src":"abstract"},
+    free: "https://research.dial.uclouvain.be/bitstreams/a8de457d-706c-4e55-84f5-6309aee36b49/download",
   },
   "pmid:9404870": {
     title: "Effect of short-term creatine supplementation on renal responses in men",
@@ -2765,6 +2821,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robins","v":"HHS??S?","why":"A single case reported because something went wrong, with existing kidney disease and cyclosporin as obvious other causes; the creatine use is self-reported. Letter not read; facts from a review.","by":"claude","at":"2026-12-23","src":"abstract"},
+    free: "https://www.thelancet.com/article/S014067360577834X/pdf",
   },
   "pmid:10075534": {
     title: "Interstitial nephritis in a patient taking creatine",
@@ -2838,12 +2895,13 @@ papers: {
     url: "https://europepmc.org/article/MED/40304760",
     pmid: "40304760",
     doi: "10.1007/s00467-025-06784-4",
-    find: "After a 6-day high-dose creatine loading, a 17-year-old developed acute kidney injury with flank pain, enlarged kidneys and cast nephropathy on biopsy; cystatin C rose in parallel with creatinine, so this was a real fall in filtration, not the creatinine artefact; no rhabdomyolysis.",
-    limits: ["One case, a minor","Dose and other supplements not given in the abstract","No rechallenge"],
+    find: "After six days of creatine at 20 g a day, a 17-year-old developed acute kidney injury with flank pain, enlarged kidneys and cast nephropathy on biopsy; cystatin C rose in parallel with creatinine, so this was a real fall in filtration, not the creatinine artefact; no rhabdomyolysis.",
+    limits: ["One case, a minor","He also took ibuprofen, naproxen and acetaminophen the day before","No rechallenge"],
     lay: {"did":"A report on one 17-year-old male athlete who got sick after 6 days of high-dose creatine loading.","found":"He had pain in both sides, swollen kidneys and a real drop in kidney function after the 6-day load. Two separate blood markers rose together, and a tissue sample confirmed the injury.","means":"This looks like true kidney injury, not just a misleading blood test. It is one teenager on a high dose, so it is a reason for care with loading, not proof about normal daily use.","cav":["One person, aged 17","The summary gives no exact dose and no list of other supplements","It cannot prove that creatine was the cause"],"by":"claude","at":"2026-12-28"},
-    fund: "Not stated",
-    coi: "Not stated",
-    rob: {"t":"robins","v":"HHS??L?","why":"A single case reported because of injury, no comparison, other exposures not known from the abstract; the cystatin C and biopsy findings are objective.","by":"claude","at":"2026-12-23","src":"abstract"},
+    fund: "None",
+    coi: "None declared",
+    rob: {"t":"robins","v":"HHSS?LS","why":"A single case reported because of injury, no comparison; he had also taken single doses of ibuprofen, naproxen and acetaminophen in the day before; cystatin C and the biopsy are objective.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://www.researchsquare.com/article/rs-6264415/latest.pdf",
   },
   "pmid:31375416": {
     title: "Effects of Creatine Supplementation on Renal Function: A Systematic Review and Meta-Analysis",
@@ -2901,6 +2959,7 @@ papers: {
     fund: "Not stated in abstract",
     coi: "Not stated in abstract",
     rob: {"t":"robis","v":"LS?L","why":"Registered (PROSPERO) with RCT-only criteria; 32 of 46 reports not retrieved; certainty graded but the bias tool is not named in the abstract; its pooled figure mixes GFR methods, and the authors decline to interpret it.","by":"claude","at":"2026-12-23","src":"abstract"},
+    free: "https://doi.org/10.1007/s11255-026-05495-5",
   },
   "pmid:39778146": {
     title: "Creatine Intake Is Not Associated With Elevated Circulating Cystatin C Levels in Individuals With and Without Kidney Dysfunction in the General Population",
@@ -3053,6 +3112,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?????","why":"The abstract does not describe randomisation, dropouts, blinded scan reading or registration.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC2278776/pdf/tjp0535-0301.pdf",
   },
   "pmid:17095924": {
     title: "Effects of supplement timing and resistance exercise on skeletal muscle hypertrophy",
@@ -3073,6 +3133,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?S???","why":"Matched then randomised, method not given; single-blind; dropouts, blinded biopsy reading and registration not stated.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://vuir.vu.edu.au/1436/1/MSSE2006_%283%29.pdf",
   },
   "pmid:28070459": {
     title: "Pre- versus post-exercise protein intake has similar effects on muscular adaptations",
@@ -3152,6 +3213,7 @@ papers: {
     fund: "University of Melbourne",
     coi: "Not stated",
     rob: {"t":"robis","v":"LL?S","why":"Appraisal detail not in the abstract; timing comes from subgroups across different trials.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://www.sciencedirect.com/science/article/pii/S1568163724001430/pdf",
   },
   "pmid:38118410": {
     title: "The anabolic response to protein ingestion during recovery from exercise has no upper limit in magnitude and duration in vivo in humans",
@@ -3209,6 +3271,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?????","why":"Randomised order, but the abstract gives nothing on method, blinding, missing data or registration.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://www.sciencedirect.com/science/article/pii/S0002916523239209/pdf",
   },
   "pmid:19699838": {
     title: "A moderate serving of high-quality protein maximally stimulates skeletal muscle protein synthesis in young and elderly subjects",
@@ -3247,6 +3310,7 @@ papers: {
     fund: "Public: Medical Research Council, among others",
     coi: "Not stated",
     rob: {"t":"rob2","v":"????L","why":"Allocation, blinding, missing data and blinded analysis are not in the abstract; registered.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://doi.org/10.3945/ajcn.112.055517",
   },
   "pmid:24477298": {
     title: "Dietary protein distribution positively influences 24-h muscle protein synthesis in healthy adults",
@@ -3287,6 +3351,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?S??L","why":"Randomisation method, dropouts and blinded scan reading are not in the abstract; diets could not be blinded; registered.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5657287/",
   },
   "pmid:29497353": {
     title: "How much protein can the body use in a single meal for muscle-building? Implications for daily protein distribution",
@@ -3344,6 +3409,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robis","v":"L??S","why":"Search and quality grading are not in the abstract; the result hangs on one study, which the authors say themselves.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://academic.oup.com/nutritionreviews/article-pdf/73/2/69/5153999/nuu017.pdf",
   },
   "pmid:32437566": {
     title: "Impact of Meal Frequency on Anthropometric Outcomes: A Systematic Review and Network Meta-Analysis of Randomized Controlled Trials",
@@ -3363,6 +3429,7 @@ papers: {
     fund: "Alexander von Humboldt Foundation",
     coi: "Not stated",
     rob: {"t":"robis","v":"LLLS","why":"A network of small trials, with several comparisons rated very low certainty.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7490164/",
   },
   "pmid:37964316": {
     title: "The effects of eating frequency on changes in body composition and cardiometabolic health in adults: a systematic review with meta-analysis of randomized trials",
@@ -3402,6 +3469,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robis","v":"HHHS","why":"Narrative review with no search method or formal grading in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://www.cambridge.org/core/services/aop-cambridge-core/content/view/478F4065A5C5BC1B6E15A8482F8DC239/S0007114597000093a.pdf/div-class-title-meal-frequency-and-energy-balance-div.pdf",
   },
   "pmid:23404961": {
     title: "Effects of increased meal frequency on fat oxidation and perceived hunger",
@@ -3460,6 +3528,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?SS??","why":"Randomisation method not given; free-living diets; only completers reported.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://www.cambridge.org/core/services/aop-cambridge-core/content/view/2CF0DB15A695D6C9F837FB24E16DA3D7/S0007114509992984a.pdf/div-class-title-increased-meal-frequency-does-not-promote-greater-weight-loss-in-subjects-who-were-prescribed-an-8-week-equi-energetic-energy-restricted-diet-div.pdf",
   },
   "pmid:17413096": {
     title: "A controlled trial of reduced meal frequency without caloric restriction in healthy, normal-weight, middle-aged adults",
@@ -3480,6 +3549,7 @@ papers: {
     fund: "Public: US government and NIH",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?SS??","why":"Order method not given; diets not blinded; results given for those who completed.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC2645638/",
   },
   "pmid:38349951": {
     title: "Meal Frequency Does Not Affect Weight Loss in Overweight/Obese Women but Affects the Body Composition: A Randomized Controlled Trial",
@@ -3500,6 +3570,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?SLS?","why":"Randomisation method not given; free-living diets; the researcher measured participants every week; nobody dropped out.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://hdl.handle.net/11129/14504",
   },
   "pmid:28698222": {
     title: "A systematic review, meta-analysis and meta-regression of the effect of protein supplementation on resistance training-induced gains in muscle mass and strength in healthy adults",
@@ -3578,6 +3649,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?S??L","why":"Allocation and dropouts are not in the abstract; single-blind; who read the scans not stated; registered.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://www.sciencedirect.com/science/article/pii/S0002916522065595/pdf",
   },
   "pmid:28179492": {
     title: "Indicator Amino Acid-Derived Estimate of Dietary Protein Requirement for Male Bodybuilders on a Nontraining Day Is Several-Fold Greater than the Current Recommended Dietary Allowance",
@@ -3597,6 +3669,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robins","v":"S?L??L?","why":"No comparison group, each man acts as his own; selection, missing visits and registration of outcomes are not clear from the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://doi.org/10.3945/jn.116.236331",
   },
   "pmid:18500968": {
     title: "Effect of protein intake on strength, body composition and endocrine changes in strength/power athletes",
@@ -3630,11 +3703,12 @@ papers: {
     url: "https://doi.org/10.1519/ssc.0000000000000888",
     doi: "10.1519/ssc.0000000000000888",
     find: "While dieting, more protein went with better fat-free mass in a straight line, with over 97% probability (per g/kg of body mass 0.07, 95% interval -0.01 to 0.14), more so in leaner people and longer diets.",
-    limits: ["The authors call the findings exploratory","The slope is small, and its interval per kg of body mass touches zero","Dieting lifters only"],
+    limits: ["The authors call the findings exploratory","The slope is small, and its interval per kg of body mass touches zero","Dieting lifters only","One person extracted the data","High heterogeneity (I2 85%)"],
     lay: {"did":"Researchers pooled 29 studies of people with lifting experience who were eating less to lose fat. They looked at whether more protein helped them hold on to muscle.","found":"More protein went with better results for lean mass, in a steady line. The size of the benefit was small. It looked stronger in leaner people and in diets longer than 4 weeks.","means":"When you diet, a higher protein intake is a reasonable choice. This does not pin down one best number.","cav":["The authors call their own results a first look, not proof.","The studies differed a lot from each other.","It covers dieting lifters, not people trying to gain size."],"by":"claude","at":"2026-12-28"},
     fund: "Not stated",
-    coi: "Not stated",
-    rob: {"t":"robis","v":"L??S","why":"Search and quality grading are not in the abstract; a slope across very different studies.","by":"claude","at":"2026-12-28","src":"abstract"},
+    coi: "Renaissance Periodization, JPS Health & Fitness and 3D Muscle Journey roles",
+    rob: {"t":"robis","v":"LSSS","why":"Registered (OSF) then adjusted; screened in duplicate, extracted by one author; TESTEX 2 to 15 (median 8); I2 85%, no formal test for publication bias.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://openrepository.aut.ac.nz/bitstreams/3480bb69-c09c-4e5c-814e-5c232ea07e27/download",
   },
   "doi:10.1016/j.jsams.2026.12.011": {
     title: "The more, the better? The effect of high-protein intake on lean mass during energy restriction in resistance-trained individuals",
@@ -3654,6 +3728,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?SH??","why":"Randomisation method not given; diets self-managed with diaries; 13 of 43 left out of the main analysis; blinding and registration not in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://www.jsams.org/article/S1440-2440(26)00721-8/pdf",
   },
   "doi:10.51224/sportrxiv.1166": {
     title: "Protein intake and changes in whole-body lean/fat-free mass, measures of muscle size or mass, strength, and physical function in healthy adults: An updated systematic review and Bayesian model averaged dose-response meta-analysis",
@@ -3672,6 +3747,7 @@ papers: {
     fund: "In-kind support from Kieser Australia",
     coi: "Not stated",
     rob: {"t":"robis","v":"LLLS","why":"Most included trials had concerns or high risk, and wide gaps in intake were uncertain.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://sportrxiv.org/index.php/server/preprint/download/1166/2573/2425",
   },
   "pmid:42765482": {
     title: "Resistance training combined with creatine supplementation: a three-level meta-analysis of multidimensional outcomes from strength enhancement to body composition remodeling",
@@ -3729,6 +3805,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robis","v":"LLL?","why":"Most trials were low risk or some concerns and the plan was registered; whether publication bias was tested is not in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://unsworks.unsw.edu.au/bitstreams/60fff18d-3be4-4ece-b704-6a6801832795/download",
   },
   "pmid:37432300": {
     title: "The Effects of Creatine Supplementation Combined with Resistance Training on Regional Measures of Muscle Hypertrophy: A Systematic Review with Meta-Analysis",
@@ -3842,11 +3919,12 @@ papers: {
     pmid: "33874848",
     doi: "10.1080/02640414.2021.1898094",
     find: "Higher loads (over 60% 1RM, under 15RM) and lower loads grew the same: whole-muscle ES 0.06 (-0.11 to 0.24), fibre ES 0.29 (-0.09 to 0.66). Higher loads built more 1RM strength, ES 0.34 (0.15 to 0.52).",
-    limits: ["Splits loads in two at 60% 1RM, so it does not isolate 8 to 12 reps","The fibre estimate leans to heavier loads with a wide interval"],
+    limits: ["Splits loads in two at 60% 1RM, so it does not isolate 8 to 12 reps","The fibre estimate leans to heavier loads with a wide interval","Few studies in trained or older people","Most studies did not match volume"],
     lay: {"did":"Researchers combined 45 studies, in younger and older adults, that compared lifting heavier weights with lifting lighter ones.","found":"Whole-muscle growth showed no clear difference between the two. Heavier lifting did more for the most you can lift once, by a small to moderate margin.","means":"You can build muscle with a wide range of weights. If your goal is lifting the most weight, include heavy work. It does not single out 8 to 12 reps as special.","cav":["Weights were split into only two groups, heavier and lighter.","Growth of single muscle fibres leaned toward heavier weights, but too loosely to be sure.","The summary we read does not say how good the 45 studies were."],"by":"claude","at":"2026-12-28"},
     fund: "None",
     coi: "Not stated",
-    rob: {"t":"robis","v":"????","why":"Eligibility detail, databases, study appraisal and how repeated outcomes were handled are not given in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    rob: {"t":"robis","v":"?SSS","why":"Three databases to August 2020, two reviewers identified studies; duplicate extraction not stated; TESTEX mean 9 of 15; no publication bias test found; I2 0 to 10% for size, 55% for 1RM.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://dspace.stir.ac.uk/bitstream/1893/32600/1/Manuscript_JSS_R1_accepted%20changes%20%28final%20accepted%20version%29.pdf",
   },
   "pmid:35015560": {
     title: "Muscle hypertrophy and strength gains after resistance training with different volume-matched loads: a systematic review and meta-analysis",
@@ -3865,6 +3943,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robis","v":"????","why":"Databases, number of studies, appraisal and heterogeneity are not given in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://utoronto.scholaris.ca/bitstreams/8dff3473-62dd-48f7-bfba-e089f0a9a20e/download",
   },
   "pmid:25853914": {
     title: "Effects of Low- vs. High-Load Resistance Training on Muscle Strength and Hypertrophy in Well-Trained Men",
@@ -3944,6 +4023,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?????","why":"Randomised, but the method, concealment, losses, assessor blinding and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5131226/",
   },
   "pmid:12436270": {
     title: "Muscular adaptations in response to three different resistance-training regimens: specificity of repetition maximum training zones",
@@ -3998,11 +4078,12 @@ papers: {
     pmid: "41343037",
     doi: "10.1007/s40279-025-02344-w",
     find: "Growth rose as weekly sets rose (100% posterior probability of a positive slope), with diminishing returns. Counting indirect sets as half fitted the data best.",
-    limits: ["A slope across mostly different studies, not a head-to-head of 10 against 20 sets","The abstract gives no gain for 20 sets against 10","Indirect sets count as half, so its set numbers are not gym-log numbers"],
+    limits: ["A slope across mostly different studies, not a head-to-head of 10 against 20 sets","Indirect sets count as half, so its set numbers are not gym-log numbers","Weekly sets were counted for one site per study"],
     lay: {"did":"Researchers pooled 67 studies with 2,058 people, average age 25 and mostly men. They looked at how weekly sets and training days relate to muscle and strength.","found":"More weekly sets went with more muscle growth, but each extra set gave less than the one before. Training a muscle on more days did not clearly add size.","means":"If you want more size, adding sets can help, up to what you can recover from. Expect smaller returns as you add more.","cav":["It compares mostly different studies, not 10 sets against 20 directly.","Sets that hit a muscle indirectly counted as half, so its numbers differ from your gym log.","About 8 in 10 people were men."],"by":"claude","at":"2026-12-28"},
     fund: "Not stated",
-    coi: "Not stated",
-    rob: {"t":"robis","v":"????","why":"Models adjust for duration and training status; search, eligibility, appraisal and handling of bias are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    coi: "All five authors coach or write in the fitness industry",
+    rob: {"t":"robis","v":"LSSL","why":"Registered (OSF) with some methods changed; PubMed and Google Scholar only; two reviewers screened; TESTEX mode 12 of 15; no small-study bias or excess heterogeneity seen.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://sportrxiv.org/index.php/server/preprint/download/460/967/908",
   },
   "pmid:27433992": {
     title: "Dose-response relationship between weekly resistance training volume and increases in muscle mass: A systematic review and meta-analysis",
@@ -4022,6 +4103,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robis","v":"????","why":"Databases, appraisal and how study quality entered the models are not given in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://www.researchgate.net/publication/305455324",
   },
   "pmid:30153194": {
     title: "Resistance Training Volume Enhances Muscle Hypertrophy but Not Strength in Trained Men",
@@ -4097,11 +4179,12 @@ papers: {
     pmid: "30160627",
     doi: "10.1123/ijspp.2018-0427",
     find: "9, 18 or 27 weekly biceps sets. Biceps thickness rose 4.3%, 9.5% and 5.4%, with no significant differences between groups.",
-    limits: ["6 weeks and very wide spread in gains","The low group trained once a week, the others twice"],
+    limits: ["6 weeks and very wide spread in gains","The low group trained once a week, the others twice","The ultrasound operator was not blinded","6 weeks"],
     lay: {"did":"49 trained men did 9, 18 or 27 sets of biceps work a week for 6 weeks.","found":"Biceps thickness grew 4.3% with 9 sets, 9.5% with 18 and 5.4% with 27. The gaps between groups were too uncertain to call.","means":"9 sets a week was enough to grow the biceps. The study cannot say for sure whether more is better.","cav":["It lasted only 6 weeks.","Growth varied hugely from man to man.","The 9-set group trained biceps once a week, and the others twice.","Only the biceps were measured for size."],"by":"claude","at":"2026-12-28"},
-    fund: "Public: BBSRC (UK)",
-    coi: "Not stated",
-    rob: {"t":"rob2","v":"?????","why":"Randomised, but the method, concealment, losses, assessor blinding and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    fund: "None",
+    coi: "None declared",
+    rob: {"t":"rob2","v":"S?LHS","why":"Randomised, method not given; 49 of 51 finished; one operator did every scan and was not blinded; no registered plan named.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://journals.humankinetics.com/downloadpdf/journals/ijspp/14/3/article-p360.pdf",
   },
   "pmid:32058362": {
     title: "Progressive Resistance Training Volume: Effects on Muscle Thickness, Mass, and Strength Adaptations in Resistance-Trained Individuals",
@@ -4261,6 +4344,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robis","v":"?SL?","why":"Three databases; PEDro quality scoring used. Eligibility detail and how the findings were combined are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://journals.lww.com/nsca-jscr/Fulltext/2022/06000/Does_Varying_Resistance_Exercises_Promote_Superior.40.aspx",
   },
   "pmid:31268828": {
     title: "Myofibrillar protein synthesis and muscle hypertrophy individualized responses to systematically changing resistance training variables in trained young men",
@@ -4281,6 +4365,7 @@ papers: {
     fund: "Public: FAPESP and CNPq (Brazil)",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?????","why":"Leg randomised; concealment, losses, assessor blinding and a plan are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://journals.physiology.org/doi/pdf/10.1152/japplphysiol.00350.2019",
   },
   "pmid:29016481": {
     title: "Auto-Regulated Exercise Selection Training Regimen Produces Small Increases in Lean Body Mass and Maximal Strength Adaptations in Strength-trained Individuals",
@@ -4321,6 +4406,7 @@ papers: {
     fund: "Public: CAPES (Brazil)",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?????","why":"Arm conditions randomised; concealment, losses, assessor blinding and a plan are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://www.tandfonline.com/doi/pdf/10.1080/02701367.2026.2652354?needAccess=true",
   },
   "pmid:35044672": {
     title: "Effects of Periodization on Strength and Muscle Hypertrophy in Volume-Equated Resistance Training Programs: A Systematic Review and Meta-analysis",
@@ -4399,6 +4485,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robins","v":"S?????S","why":"An exploratory secondary analysis; the abstract does not say the two groups were randomised to each other, nor describe losses or assessor blinding.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://repositorio.ufscar.br/bitstreams/3891efe4-cfe4-4722-a5a2-f87afe4292c8/download",
   },
   "pmid:36199287": {
     title: "Progressive overload without progressing load? The effects of load or repetition progression on muscular adaptations",
@@ -4439,6 +4526,7 @@ papers: {
     fund: "Public: FAPESP and CNPq (Brazil)",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?????","why":"Legs randomised; concealment, losses, assessor blinding and a plan are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://www.thieme-connect.de/products/ejournals/pdf/10.1055/a-2256-5857.pdf",
   },
   "pmid:19204579": {
     title: "American College of Sports Medicine position stand. Progression models in resistance training for healthy adults",
@@ -4630,6 +4718,7 @@ papers: {
     fund: "Public: FAPESP (Brazil)",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?????","why":"Randomised, but the method, losses, assessor blinding and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://e-space.mmu.ac.uk/643324/1/concei%C3%A7%C3%A3o-et-al-2026-concurrent-training-with-long-interval-hiit-does-not-impair-skeletal-muscle-protein-synthesis-or.pdf",
   },
   "pmid:40570881": {
     title: "Does Muscle Length Influence Regional Hypertrophy? A Systematic Review and Meta-Analysis",
@@ -4649,6 +4738,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robis","v":"L??L","why":"The number of databases is given (three) but not the full search, and no quality rating is described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://sportrxiv.org/index.php/server/preprint/download/464/988",
   },
   "doi:10.47206/ijsc.v3i1.182": {
     title: "Partial Vs Full Range of Motion Resistance Training: A Systematic Review and Meta-Analysis",
@@ -4661,11 +4751,12 @@ papers: {
     url: "https://doi.org/10.47206/ijsc.v3i1.182",
     doi: "10.47206/ijsc.v3i1.182",
     find: "Across all outcomes, full range beat partial range by a trivial amount (SMD 0.12, 95% CI -0.02 to 0.26). For muscle growth, partials at long muscle lengths may beat full range (0.28 in favour of partials, -0.16 to 0.81), but the interval includes no benefit.",
-    limits: ["The stretched-partial result is a subgroup with a wide interval","Searched two databases","Main figure mixes size, strength, power and body fat"],
+    limits: ["The stretched-partial result is a subgroup with a wide interval","Searched two databases","Main figure mixes size, strength, power and body fat","One person extracted the data","No test for publication bias"],
     lay: {"did":"Researchers combined studies comparing full-range reps with partial reps. They looked at muscle size, strength, power, sport skills and body fat together.","found":"Full range had a very small edge overall, too small to be sure of. For muscle size, partials done in the stretched part leaned ahead of full range, but that was not certain either.","means":"Full range is a sound default, and partials can work too. Stretched partials are a fair option, not a proven upgrade. For strength, train the range you want to be strong in.","cav":["The stretched partial result comes from a smaller side analysis.","The main result mixes very different outcomes.","Only two research databases were searched."],"by":"claude","at":"2026-12-28"},
-    fund: "Not stated",
-    coi: "Not stated",
-    rob: {"t":"robis","v":"LS?S","why":"Search: only two databases. No quality rating is described in the abstract. Synthesis: the main model mixes very different outcomes and the key result is an exploratory subgroup.","by":"claude","at":"2026-12-28","src":"abstract"},
+    fund: "Industry: Renaissance Periodization funded the lead author's PhD",
+    coi: "None declared",
+    rob: {"t":"robis","v":"LSSS","why":"Registered (OSF) with later changes; two databases, two screeners, one extractor; TESTEX 3 to 8 of 12; no publication bias test or I2 reported.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://journal.iusca.org/index.php/Journal/article/download/182/250",
   },
   "pmid:33009197": {
     title: "Greater Hamstrings Muscle Hypertrophy but Similar Damage Protection after Training at Long versus Short Muscle Lengths",
@@ -4706,6 +4797,7 @@ papers: {
     fund: "Descente and Ishimoto Memorial Foundation",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?????","why":"How arms were allocated, losses, assessor blinding and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://doi.org/10.1080/17461391.2022.2100279",
   },
   "pmid:33977835": {
     title: "Partial range of motion training elicits favorable improvements in muscular adaptations when carried out at long muscle lengths",
@@ -4745,6 +4837,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?????","why":"Randomised, but the method, losses, ultrasound blinding and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://journals.lww.com/nsca-jscr/fulltext/2023/09000/greater_gastrocnemius_muscle_hypertrophy_after.3.aspx",
   },
   "pmid:41055237": {
     title: "The effects of lengthened-partial range of motion resistance training of the limbs on arm and thigh muscle area: A multi-site randomised trial",
@@ -4765,6 +4858,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"??SSL","why":"Randomised, though how is not described; more people sit in one group than the other. Missing data: losses are not reported. Measurement: arm and thigh area were estimated.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://sportrxiv.org/index.php/server/preprint/download/485/1040",
   },
   "pmid:39959841": {
     title: "Lengthened partial repetitions elicit similar muscular adaptations as full range of motion repetitions during resistance training in trained individuals",
@@ -4841,11 +4935,12 @@ papers: {
     pmid: "29533715",
     doi: "10.1080/17461391.2018.1447020",
     find: "One group was told to squeeze the muscle, the other to get the weight up. Biceps thickness grew 12.4% versus 6.9% in favour of squeezing. Quads grew about the same in both groups.",
-    limits: ["30 untrained men, and no trial since has repeated it","It worked for arms and not for legs","What people actually focused on cannot be checked"],
+    limits: ["30 untrained men, and no trial since has repeated it","It worked for arms and not for legs","What people actually focused on cannot be checked","Funded by a supplement company","No check that lifters kept the focus"],
     lay: {"did":"Thirty college-aged men who were new to lifting trained three times a week for 8 weeks. Half were told to squeeze the muscle. Half were told to focus on getting the weight up.","found":"The front of the upper arm got 12.4 percent thicker with squeezing and 6.9 percent thicker without. The thighs showed no such gap.","means":"If you are new to lifting, thinking about the muscle may help your arms grow. The same did not show up for legs, so it is not a rule for every lift.","cav":["Only 30 men, all beginners.","It lasted just 8 weeks.","Nobody can check what people were really thinking about.","A supplement company paid for it."],"by":"claude","at":"2026-12-28"},
-    fund: "Industry: Dymatize Nutrition (supplement maker)",
-    coi: "Not stated",
-    rob: {"t":"rob2","v":"?????","why":"Randomised, but the method, losses, ultrasound blinding and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    fund: "Industry: Dymatize Nutrition (also supplied the protein)",
+    coi: "None declared",
+    rob: {"t":"rob2","v":"S?SSS","why":"Pair-matched then randomised by software, concealment not reported; 27 of 30 analysed; assessor blinding not described; no registered plan named; focus was not checked.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://www.research.unipd.it/bitstream/11577/3295601/2/Schoenfeld%202018%20Differential%20effects%20of%20attentional%20focus%20strategies%20during%20long%20term%20resistance%20training.pdf",
   },
   "pmid:34822352": {
     title: "Acute and Long-Term Effects of Attentional Focus Strategies on Muscular Strength: A Meta-Analysis",
@@ -4885,6 +4980,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robins","v":"???????","why":"The order of the conditions, blinding of the analysis and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://roderic.uv.es/bitstreams/4dfeb265-08ee-4f5c-9965-498b70824a78/download",
   },
   "pmid:42194886": {
     title: "Effects of Mind-Muscle Connection on Muscle Activity During Machine-Based Shoulder Press in Untrained Individuals",
@@ -4995,11 +5091,12 @@ papers: {
     pmid: "39364857",
     doi: "10.1111/sms.14739",
     find: "One group trained 10 weeks, stopped for 10 and trained 10 more; the other trained 20 weeks straight. Lost size and strength came back quickly: in the first 5 weeks back, thigh and biceps size grew faster than in the group still training (p < 0.01). Both groups finished the same.",
-    limits: ["Ten weeks off is a short break","Compares regaining with later training, not with a first-time build","Beginners only"],
+    limits: ["Ten weeks off is a short break","Compares regaining with later training, not with a first-time build","Beginners only","Diet not controlled"],
     lay: {"did":"Fifty-five adults who were new to lifting started, and 42 finished. One group trained 10 weeks, took 10 weeks off, then trained 10 more. The other trained 20 weeks in a row.","found":"The break cost some size and strength. In the first 5 weeks back, the break group gained faster than the group that had kept going. Both groups ended with no clear difference in size or strength.","means":"A break of a couple of months is not a disaster. What you lost can come back fast once you train again.","cav":["It does not directly compare regaining muscle with building it the first time.","All were beginners, so long-time lifters may differ.","The break was ten weeks, not a year."],"by":"claude","at":"2026-12-28"},
-    fund: "Public and foundations: Research Council of Finland, Peurunka",
-    coi: "Not stated",
-    rob: {"t":"rob2","v":"??S??","why":"Missing data: 42 of 55 completed. The randomisation method and ultrasound blinding are not described in the abstract; the trial was registered.","by":"claude","at":"2026-12-28","src":"abstract"},
+    fund: "Public and foundation: Peurunka, Finnish Sports Research Foundation, Research Council of Finland",
+    coi: "None declared",
+    rob: {"t":"rob2","v":"S?S?S","why":"Randomised 1:1, concealment not reported; 13 dropped out along the way and 42 finished; assessor blinding not reported; registered (NCT05553769).","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1111/sms.14739",
   },
   "pmid:29382913": {
     title: "Human Skeletal Muscle Possesses an Epigenetic Memory of Hypertrophy",
@@ -5040,6 +5137,7 @@ papers: {
     fund: "Public: Swedish sport research council",
     coi: "Not stated",
     rob: {"t":"robins","v":"??L????","why":"How the first arm was chosen, losses, blinded biopsy analysis and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1113/JP285675",
   },
   "pmid:30991013": {
     title: "Effects of training, detraining, and retraining on strength, hypertrophy, and myonuclear number in human skeletal muscle",
@@ -5060,6 +5158,7 @@ papers: {
     fund: "Public: Swedish Military, Research Council of Norway",
     coi: "Not stated",
     rob: {"t":"robins","v":"S?L????","why":"Confounding: the resting leg may have gained from the other one. How legs were chosen, losses and blinding are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://journals.physiology.org/doi/pdf/10.1152/japplphysiol.00917.2018",
   },
   "pmid:1827108": {
     title: "Strength and skeletal muscle adaptations in heavy-resistance-trained women after detraining and retraining",
@@ -5156,6 +5255,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robins","v":"???????","why":"Allocation of animals, blinding and losses are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC2930527/",
   },
   "pmid:33400856": {
     title: "The effect of acute sleep deprivation on skeletal muscle protein synthesis and the hormonal environment",
@@ -5234,6 +5334,7 @@ papers: {
     fund: "American Heart Association",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?????","why":"Randomised, but the method, losses, blinded measurement are not described in the abstract; group sizes were 15 and 21. The trial was registered.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC8591680/",
   },
   "pmid:32141273": {
     title: "A randomized controlled pilot trial of sleep health education on body composition changes following 10 weeks' resistance exercise",
@@ -5291,6 +5392,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robis","v":"LL?S","why":"How study quality was rated is not described in the abstract. Synthesis: observational odds ratios with moderate disagreement (I2 about 57%).","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://www.jamda.com/article/S1525861023004231/pdf",
   },
   "pmid:34190427": {
     title: "Sleep duration and progression to sarcopenia in Japanese community-dwelling older adults: a 4 year longitudinal study",
@@ -5429,6 +5531,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?????","why":"The abstract does not say how people were assigned (Singer 2024 lists it as random), nor describe concealment, losses, blinding or a registered plan.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "",
   },
   "pmid:28032435": {
     title: "Effects of rest intervals and training loads on metabolic stress and muscle hypertrophy",
@@ -5489,6 +5592,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"rob2","v":"?????","why":"Randomised, but the method, concealment, assessor blinding and a registered plan are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://journals.lww.com/nsca-jscr/Fulltext/2010/07000/Comparison_Between_constant_and_decreasing_rest.20.aspx",
   },
   "pmid:22032491": {
     title: "Strength and hypertrophy responses to constant and decreasing rest intervals in trained men using creatine supplementation",
@@ -5528,6 +5632,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robins","v":"???????","why":"Parallel groups, but the abstract does not say how men were assigned, whether biopsies were read blind, or whether a plan was registered.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1113/EP085647",
   },
   "pmid:43155272": {
     title: "Is There Too Much of a Good Thing? Meta-regressions of the Effect of Per-Session Volume on Hypertrophy and Strength: A Systematic Review",
@@ -5546,7 +5651,8 @@ papers: {
     lay: {"did":"Researchers pooled lifting studies and asked how growth changes as you do more sets for a muscle in one workout. A set that only partly works the muscle counted as half a set.","found":"More sets in a workout meant more growth, but each extra set added less. Past about 11 sets, the extra growth was too small to pick up reliably.","means":"There is no sudden wall at 6 or 8 sets, just a slope that keeps flattening. More can still help a little.","cav":["Few studies used very high set counts in one workout.","The number 11 depends on how half sets are counted.","It compares different studies, not two groups side by side."],"by":"claude","at":"2026-12-28"},
     fund: "Not stated",
     coi: "Not stated",
-    rob: {"t":"robis","v":"????","why":"Models adjust for duration and training status; the search, eligibility, appraisal and study count are not described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    rob: {"t":"robis","v":"LSSL","why":"Registered (OSF) with some methods changed; PubMed and Google Scholar only; duplicate screening not stated; TESTEX mode 12 of 15; no small-study bias or excess heterogeneity seen.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://sportrxiv.org/index.php/server/preprint/download/537/1148/1071",
   },
   "doi:10.51224/sportrxiv.1100": {
     title: "Weekly volume, not its division into sessions, predicts hypertrophy: a re-analysis of a published dose-response dataset",
@@ -5565,6 +5671,7 @@ papers: {
     fund: "Not stated",
     coi: "Not stated",
     rob: {"t":"robis","v":"?S??","why":"It takes its trials from another review's deposited data rather than a search of its own; eligibility and appraisal are only partly described in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://sportrxiv.org/index.php/server/preprint/download/1100/2392/2250",
   },
   "pmid:29528962": {
     title: "Effect of Resistance Training Frequency on Neuromuscular Performance and Muscle Morphology After 8 Weeks in Trained Men",
@@ -5611,7 +5718,7 @@ papers: {
     authors: "Räntilä A et al.",
     year: 2026,
     journal: "Journal of Science in Sport and Exercise",
-    kind: "trial",
+    kind: "rct",
     n: 27,
     weeks: 7,
     pop: "strength-trained male athletes",
@@ -5619,11 +5726,12 @@ papers: {
     url: "https://doi.org/10.1007/s42978-026-00387-7",
     doi: "10.1007/s42978-026-00387-7",
     find: "After 10 weeks of shared training, one group did 1.5 times the weekly sets of the other for 7 weeks, about 60 a week. No significant difference in vastus lateralis or biceps femoris thickness. Deadlift gains favoured the lower volume (P = 0.043).",
-    limits: ["The abstract does not give sets per session, so it tests very high weekly volume","The extra-volume phase lasted only 7 weeks","12 and 15 men a group, and the abstract does not say how they were split"],
+    limits: ["The extra-volume phase lasted only 7 weeks","12 and 15 a group","5 of 32 withdrew with musculoskeletal problems","Diet not controlled"],
     lay: {"did":"27 strength-trained male athletes trained together for 10 weeks. Then for 7 weeks one group did 1.5 times as many weekly sets as the other, about 60 sets a week.","found":"The extra sets gave no clear extra growth in the thigh or hamstring. Deadlift gains were better in the group that did less.","means":"Once you are already doing a lot, piling on more did not pay off here. Look at effort, food and sleep before adding more sets.","cav":["It counts sets per week, not sets per workout.","The extra-sets phase was only 7 weeks.","Small groups of 12 and 15 men."],"by":"claude","at":"2026-12-28"},
-    fund: "Not stated",
-    coi: "Not stated",
-    rob: {"t":"robins","v":"???????","why":"The abstract does not say how athletes were split into groups, how losses were handled, whether scans were read blind, or whether a plan was registered.","by":"claude","at":"2026-12-28","src":"abstract"},
+    fund: "Foundation: Finnish Athletics Foundation, Emil Aaltonen Foundation",
+    coi: "None declared",
+    rob: {"t":"rob2","v":"SSSSS","why":"Paired by early growth then randomised with Excel by unblinded researchers; adherence not reported; 27 of 32 finished, 5 withdrew with musculoskeletal problems; one investigator took every measure, blinding not reported; no registered plan named.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://link.springer.com/content/pdf/10.1007/s42978-026-00387-7.pdf",
   },
   "pmid:38274324": {
     title: "Gaining more from doing less? The effects of a one-week deload period during supervised resistance training on muscular adaptations",
@@ -5742,6 +5850,7 @@ papers: {
     fund: "Funded, source not named in the abstract",
     coi: "Not stated in the abstract",
     rob: {"t":"robins","v":"S??????","why":"Groups differed in preparation by design; the abstract does not say how people were allocated or who measured.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "http://jeb.biologists.org/content/214/4/674.full.pdf",
   },
   "pmid:27219125": {
     title: "Resistance training-induced changes in integrated myofibrillar protein synthesis are related to hypertrophy only after attenuation of muscle damage",
@@ -5762,6 +5871,7 @@ papers: {
     fund: "Funded, source not named in the abstract",
     coi: "Not stated in the abstract",
     rob: {"t":"robins","v":"S??????","why":"One group followed over time, so other changes with training cannot be separated; the rest is not in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5023708/pdf/TJP-594-5209.pdf",
   },
   "pmid:29282529": {
     title: "The development of skeletal muscle hypertrophy through resistance training: the role of muscle damage and muscle protein synthesis",
@@ -5879,6 +5989,7 @@ papers: {
     fund: "Public: CAPES (Brazil)",
     coi: "Not stated in the abstract",
     rob: {"t":"robis","v":"LL?S","why":"Six databases and clear entry rules; the quality checks are not in the abstract; studies disagreed widely and the leads come from subgroups.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://doi.org/10.51224/srxiv.401",
   },
   "pmid:31904714": {
     title: "Relationship Between Muscle Swelling and Hypertrophy Induced by Resistance Training",
@@ -5899,6 +6010,7 @@ papers: {
     fund: "Not stated in the abstract",
     coi: "Not stated in the abstract",
     rob: {"t":"robins","v":"S??????","why":"A correlation in one group, so other differences between the men could explain it; the rest is not in the abstract.","by":"claude","at":"2026-12-28","src":"abstract"},
+    free: "https://repository.kulib.kyoto-u.ac.jp/bitstreams/24689cc9-bd47-46a9-a2ad-2ecf21442ef4/download",
   },
   "pmid:33156414": {
     title: "Eccentric exercise per se does not affect muscle damage biomarkers: early and late phase adaptations",
@@ -6082,7 +6194,7 @@ papers: {
   },
   "doi:10.5281/zenodo.20718399": {
     title: "Optimizing Muscle Hypertrophy and Strength Development in Competitive Bodybuilders: A Comparative Experimental Analysis of Callisthenic, Free-Weight, and Machine-Based Resistance Training",
-    authors: "Author not listed (Pakistan Journal of Social Sciences Review)",
+    authors: "Chishti ZH et al.",
     year: 2026,
     journal: "Pakistan Journal of Social Science Review",
     kind: "trial",
@@ -6092,12 +6204,13 @@ papers: {
     cites: 0,
     url: "https://doi.org/10.5281/zenodo.20718399",
     doi: "10.5281/zenodo.20718399",
-    find: "Twelve weeks of bodyweight, free-weight or machine training. All three groups improved, and the authors report the greatest gains in size and strength with free weights, then machines. The abstract gives no figures.",
-    limits: ["The abstract gives no numbers for any group","Does not say how the 86 were put into groups","A social science journal, and no authors are named in the record"],
-    lay: {"did":"Eighty-six competitive bodybuilders in Pakistan were split into three groups for 12 weeks: bodyweight training, free weights or machines.","found":"All three groups got bigger and stronger. The authors say free weights came out on top, with machines second. The summary does not give the size of the gap.","means":"This is the one study here that sides with free weights for size. Without any numbers, it is hard to know if the gap was real or big enough to matter.","cav":["The summary gives no figures.","It does not say people were randomly split.","The record lists no authors to check with."],"by":"claude","at":"2026-12-28"},
-    fund: "Not stated in the abstract",
-    coi: "Not stated in the abstract",
-    rob: {"t":"robins","v":"H??????","why":"Not randomised as far as the abstract says: people were \"divided\" into groups with nothing done to make them alike. No authors are named on the record, and nothing else is described.","by":"claude","at":"2026-12-28","src":"abstract"},
+    find: "Twelve weeks of bodyweight, free-weight or machine training. Lean mass rose 3.3 kg with free weights, 2.8 kg with machines and 1.8 kg with bodyweight; free weights did not beat machines (p = 0.091). Bench press 1RM rose 15.2, 11.4 and 7.4 kg, and there free weights did beat machines (p = 0.021).",
+    limits: ["Does not say how the 86 were put into groups","Diet, sleep and supplements only partly controlled","Dropouts not reported","A social science journal; the bench test is itself a free-weight lift"],
+    lay: {"did":"Eighty-six competitive bodybuilders in Pakistan were split into three groups for 12 weeks: bodyweight training, free weights or machines.","found":"All three groups got bigger and stronger. Lean mass went up 3.3 kg with free weights and 2.8 kg with machines, a gap that could be chance. The bench press went up more with free weights, 15 kg against 11.","means":"Free weights beat bodyweight training for size here, but not machines. The stronger bench is what you would expect from practising the bench.","cav":["It does not say people were randomly split.","How many dropped out is not reported.","Diet and supplements were only partly controlled."],"by":"claude","at":"2026-12-29"},
+    fund: "Not stated",
+    coi: "Not stated",
+    rob: {"t":"robins","v":"HSS??S?","why":"How lifters were put into the three groups is not said, and randomisation is not mentioned; gyms' own members, diet and supplements only partly controlled; no figures for withdrawals; blinding not reported.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://pjssrjournal.com/index.php/Journal/article/download/297/293",
   },
   "pmid:41316673": {
     title: "Resistance training performed in the fasted state compared to the fed state on body composition and strength in adults: A systematic review with meta-analysis",
@@ -6129,13 +6242,14 @@ papers: {
     cites: 18,
     url: "https://doi.org/10.3390/jfmk2040043",
     doi: "10.3390/jfmk2040043",
-    find: "Five studies with 96 participants compared exercise after an overnight fast with exercise after a standard meal. The difference between the two was trivial for body mass, and trivial for % body fat and lean mass in females.",
-    limits: ["Only five small studies","Included non-randomised comparisons","Body fat could be pooled in females only, and the abstract prints no effect sizes"],
+    find: "Five studies with 96 participants compared exercise after an overnight fast with exercise after a standard meal. The difference between the two was trivial for body mass (g = 0.02, 95% CI -0.36 to 0.41), and trivial for % body fat and lean mass in females.",
+    limits: ["Only five small studies","Included non-randomised comparisons","Body fat could be pooled in females only"],
     lay: {"did":"Two researchers searched seven databases and pooled five small studies, 96 healthy adults in all. Each compared exercise before any food in the morning with exercise after a set meal.","found":"Across the 5 studies, the gap between fasted and fed exercise was trivial for body weight. In women it was also trivial for body fat and lean mass.","means":"When the early studies are put together, skipping food before exercise did not clearly speed up fat loss. The authors say to read this with caution, because there was so little to pool.","cav":["Only 96 people in total","Body fat was only pooled for women","Not every study was randomised"],"by":"claude","at":"2026-12-28"},
-    fund: "Not stated in the abstract",
-    coi: "Not stated in the abstract",
+    fund: "Not stated",
+    coi: "None declared",
     inc: ["pmid:25429252","pmid:23723099","pmid:20837645"],
-    rob: {"t":"robis","v":"LL?S","why":"How the review judged the quality of its studies is not in the abstract. The pool mixes randomised and non-randomised studies, and has only five of them.","by":"claude","at":"2026-12-28","src":"abstract"},
+    rob: {"t":"robis","v":"LLSL","why":"Seven databases to October 2017, two people screened and extracted; blinding rated high risk in all five trials and allocation unclear; I2 0%, no publication bias test; no registered protocol named.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://www.mdpi.com/2411-5142/2/4/43/pdf?version=1511868513",
   },
   "pmid:25429252": {
     title: "Body composition changes associated with fasted versus non-fasted aerobic exercise",
@@ -6176,6 +6290,7 @@ papers: {
     fund: "Not stated in the abstract",
     coi: "Not stated in the abstract",
     rob: {"t":"rob2","v":"?S??S","why":"The abstract does not say how groups were assigned, whether anyone dropped out or whether assessors were blinded. Food timing cannot be hidden from participants, and no registration is mentioned.","src":"abstract","by":"claude","at":"2026-12-28"},
+    free: "https://onlinelibrary.wiley.com/doi/pdfdirect/10.1002/oby.20379",
   },
   "pmid:36447628": {
     title: "The Effects of Six Weeks of Fasted Aerobic Exercise on Body Shape and Blood Biochemical Index in Overweight and Obese Young Adult Males",
@@ -6216,6 +6331,7 @@ papers: {
     fund: "Not stated in the abstract",
     coi: "Not stated in the abstract",
     rob: {"t":"rob2","v":"?S??S","why":"The abstract does not give the randomisation method, dropouts or blinding of the body fat test. Meal timing cannot be hidden from participants, and no registration is mentioned.","src":"abstract","by":"claude","at":"2026-12-28"},
+    free: "https://cris.maastrichtuniversity.nl/en/publications/330ab889-c07f-49cb-ac0f-c6ace248e1c0",
   },
   "pmid:39838548": {
     title: "Effects of time-restricted feeding and meal timing on an 8-week fat oxidation exercise training program-A randomized controlled trial",
@@ -6275,6 +6391,7 @@ papers: {
     fund: "Not stated in the abstract",
     coi: "Not stated in the abstract",
     rob: {"t":"robis","v":"LL?L","why":"Three databases and reference lists were searched and two reviewers extracted data. How study quality was judged is not in the abstract.","src":"abstract","by":"claude","at":"2026-12-28"},
+    free: "https://www.cambridge.org/core/services/aop-cambridge-core/content/view/0EA2328A0FF91703C95FD39A38716811/S0007114516003160a.pdf/div-class-title-effects-of-aerobic-exercise-performed-in-fasted-span-class-italic-v-span-fed-state-on-fat-and-carbohydrate-metabolism-in-adults-a-systematic-review-and-meta-analysis-div.pdf",
   },
   "pmid:20837645": {
     title: "Training in the fasted state improves glucose tolerance during fat-rich diet",
@@ -6290,11 +6407,12 @@ papers: {
     pmid: "20837645",
     doi: "10.1113/jphysiol.2010.196493",
     find: "Young men were overfed by about 30% on a fat-rich diet for 6 weeks. Body weight rose 3.0 kg without training and 1.4 kg with training after carbohydrate (P < 0.01), but the 0.7 kg rise with fasted training was not significant (P = 0.13).",
-    limits: ["Overfeeding, so it is about gaining less, not losing fat","Body weight is reported in the abstract, not body fat","The abstract gives no direct test of weight between the two training groups"],
+    limits: ["Overfeeding, so it is about gaining less, not losing fat","Body weight is reported in the abstract, not body fat","The abstract gives no direct test of weight between the two training groups","Controls were overfed more than the training groups"],
     lay: {"did":"Twenty-seven healthy young men were overfed on a fatty diet for 6 weeks. Ten trained 4 days a week before eating. Ten did the same training with carbs before and during. Seven did not train.","found":"The men who did not train gained 3.0 kg. Those who trained with carbs gained 1.4 kg. Those who trained fasted gained 0.7 kg, too little to be sure it was a real gain.","means":"Fasted training may help limit weight gain when you overeat. It was not a fat loss study, and the summary does not show body fat.","cav":["Everyone was overeating on purpose","Only 7 to 10 men in each group","Body weight, not body fat, is what the summary reports"],"by":"claude","at":"2026-12-28"},
-    fund: "Not stated in the abstract",
-    coi: "Not stated in the abstract",
-    rob: {"t":"rob2","v":"?S??S","why":"The abstract does not say the men were randomised or how, or mention dropouts, blinding or registration. The groups knew their feeding plan.","src":"abstract","by":"claude","at":"2026-12-28"},
+    fund: "Public: KU Leuven and FWO-Vlaanderen",
+    coi: "None declared",
+    rob: {"t":"rob2","v":"S?LSS","why":"Matched in threes then randomised, method and concealment not described; 1 of 28 dropped out and one outlier was cut from the glucose analysis; blinding not reported; no registered plan named.","src":"full","by":"claude","at":"2026-12-29"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC3002457/",
   },
   "pmid:30488422": {
     title: "Omega-6 fats for the primary and secondary prevention of cardiovascular disease",
@@ -6315,6 +6433,7 @@ papers: {
     coi: "Not stated in the abstract",
     inc: ["pmid:23386268"],
     rob: {"t":"robis","v":"LLLL","why":"Cochrane methods: broad search, duplicate screening and extraction, bias assessed per trial and GRADE applied, with sensitivity analyses.","src":"abstract","by":"claude","at":"2026-12-28"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6516799/",
   },
   "pmid:25161045": {
     title: "Dietary linoleic acid and risk of coronary heart disease: a systematic review and meta-analysis of prospective cohort studies",
@@ -6451,6 +6570,7 @@ papers: {
     fund: "Not stated in the abstract (an American Heart Association paper)",
     coi: "Not stated in the abstract",
     rob: {"t":"robis","v":"HHSS","why":"An expert narrative advisory with selected core trials and no systematic search described in the abstract. The headline figure depends on which trials were kept.","src":"abstract","by":"claude","at":"2026-12-28"},
+    free: "https://www.ahajournals.org/doi/pdf/10.1161/CIR.0000000000000510",
   },
   "pmid:40048719": {
     title: "Butter and Plant-Based Oils Intake and Mortality",
@@ -6470,6 +6590,7 @@ papers: {
     fund: "Public: NIH",
     coi: "Not stated in the abstract",
     rob: {"t":"robins","v":"SSSSSLS","why":"Oil users may differ in ways adjustment misses, and people were healthy at the start. Intake is self-reported and changes over time, missing data are not described in the abstract, and no registered plan is mentioned. Deaths were confirmed from records.","src":"abstract","by":"claude","at":"2026-12-28"},
+    free: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11886867/",
   },
   "pmid:43092919": {
     title: "Seed Oils, Dietary Linoleic Acid, and Omega-6 Biomarkers in Adult Health: An Umbrella Review of Systematic Reviews and Meta-Analyses",
@@ -6909,7 +7030,7 @@ evid: {
   "common-free-weights|pmid:39740659": {"dir":-1,"why":"Thigh and chest growth was comparable with a free bar and a Smith machine.","by":"claude"},
   "common-free-weights|pmid:41316621": {"dir":-1,"why":"Leg press and lunges grew the thigh comparably, though with only 8 women.","by":"claude"},
   "common-free-weights|pmid:36814958": {"dir":-1,"why":"At the heavier loading the machine group gained more chest girth and fat-free mass; the authors favour machines.","by":"claude"},
-  "common-free-weights|doi:10.5281/zenodo.20718399": {"dir":1,"why":"Reports the greatest size gains with free weights, though its abstract gives no figures.","by":"claude"},
+  "common-free-weights|doi:10.5281/zenodo.20718399": {"dir":0,"why":"Free weights gained the most lean mass, but not significantly more than machines (3.3 against 2.8 kg, p = 0.091).","by":"claude"},
   "common-free-weights|c:acsm2026": {"dir":0,"why":"The position stand found equipment type did not consistently matter overall, but had too little data (one review, 123 people) to call it for growth.","by":"claude"},
   "common-fasted-training|pmid:41316673": {"dir":1,"why":"Pooled fat loss was greater when lifting was done fasted, though from only four trials, three at high risk of bias.","by":"claude"},
   "common-fasted-training|doi:10.3390/jfmk2040043": {"dir":-1,"why":"Across five studies the difference between fasted and fed exercise was trivial for body weight, and for body fat in women.","by":"claude"},
