@@ -17,6 +17,7 @@
 <script src="goals.js"></script>
 <script src="tasks.js"></script>
 <script src="flow.js"></script>
+<script src="strip.js"></script>
 <script src="muscles.js"></script>
 <script src="muscle-key.js"></script>
 <script src="mobile.js"></script>
@@ -477,6 +478,73 @@ async function run() {
       readyHalf && w.ok === true && !!R._rows[bigId]);
     fr.remove();
     Rec.del(stamp, null, bigK);
+
+    /* A PAGE'S OWN LIST, 2026-12-29 (STATUS). Tom: every speed-up "works
+       initially, and then eventually it gets bogged down again", because an
+       open read every other app's rows. A page with MB_READS must not hold one
+       row of a type it did not name, however many there are; must still get
+       them the moment it asks; and must lose nothing by not having looked. */
+    const pgT = stamp + 'pg', pgU = stamp + 'pu', pgN = 40;
+    for (let i = 0; i < pgN; i++) Rec.set(pgT, null, 'k' + i, { a: i, b: 'keep' });
+    Rec.set(pgU, null, 'x', { a: 1 });
+    await Rec.saved();
+    const list = '<scr' + 'ipt>window.MB_READS=["note"];window.MB_LATER=["' + pgU + '"];</scr' + 'ipt>';
+    const inMem = (R2, t) => Object.keys(R2._rows).filter(id => id.indexOf('local|' + t + '|') === 0).length;
+    fr = await lazyFrame('', list); R = fr.contentWindow.Rec;
+    const others = Object.keys(R._rows).filter(id => ['note', 'setting'].indexOf(id.split('|')[1]) < 0);
+    ok('list: a page that names its types opens holding no row of any other', !others.length && !R.loaded(pgT), others.length + ' held, such as ' + others[0]);
+    ok('list: every row of the types it named is there', inMem(R, 'note') === inMem(Rec, 'note') && inMem(R, 'setting') === inMem(Rec, 'setting'));
+    const pHeld = R.patch(pgT, null, 'k1', { a: 99 });
+    R.merge([Object.assign({}, Rec.row(pgT, null, 'k2'), { payload: { a: -1 }, updated_at: '2001-01-01T00:00:00.000Z' })]);
+    await R.need(pgT);
+    const p1 = R.get(pgT, null, 'k1') || {};
+    ok('list: a patch or an older copy that comes before the type is read loses nothing',
+      pHeld === null && p1.a === 99 && p1.b === 'keep' && (R.get(pgT, null, 'k2') || {}).a === 2 && inMem(R, pgT) === pgN);
+    ok('list: the fast half keeps another app\'s rows, which it paints from', !!localStorage.getItem('mb.r.' + Rec.idOf(pgT, null, 'k3')));
+    ok('list: a type read and not named is a stray; one named for later is not',
+      R.all(pgU).length <= 1 && R.all(pgT).length === pgN && R.strays().join() === pgT);
+    fr.remove();
+    /* what live sync and a backup wait on brings in everything, tombstones too */
+    fr = await lazyFrame('', list); R = fr.contentWindow.Rec;
+    await R.need(R.lazySync); const lw = await R.whole();
+    const mine = Rec.export().map(r => r.id), theirs = Object.create(null);
+    R.export().forEach(r => { theirs[r.id] = 1; });
+    const short = mine.filter(id => !theirs[id]);
+    ok('list: live sync and a backup on such a page still see every row', lw.ok && !short.length && mine.length > pgN, short.length + ' of ' + mine.length + ' missing, such as ' + short[0]);
+    R.reload(); await new Promise(r => setTimeout(r, 400));
+    ok('list: a re-read of the store keeps them', inMem(R, pgT) === pgN && inMem(R, pgU) === 1);
+    fr.remove();
+    Rec.clear([pgT, pgU]);
+
+    /* WHAT A PAGE SHOWS FIRST, 2026-12-29 (COACH's clients came six seconds
+       after the page on Tom's iPad). A row the fast half lost must be put back
+       by the first open that names its type, and a dated type must bring its
+       last days before the big read answers. */
+    const ftA = stamp + 'fa', ftB = stamp + 'fb', dayOf = n => Day.shift(Day.today(), -n);
+    Rec.set(ftA, null, 'c1', { a: 1 }); Rec.set(ftB, dayOf(2), 'n', { a: 1 }); Rec.set(ftB, dayOf(90), 'o', { a: 1 });
+    await Rec.saved();
+    const ftK = 'mb.r.' + Rec.idOf(ftA, null, 'c1');
+    [ftK, 'mb.r.' + Rec.idOf(ftB, dayOf(2), 'n'), 'mb.r.' + Rec.idOf(ftB, dayOf(90), 'o')].forEach(k => localStorage.removeItem(k));
+    const fl = '<scr' + 'ipt>window.MB_READS=["' + ftA + '","' + ftB + '"];window.MB_FIRST={"' + ftA + '":0,"' + ftB + '":30};' +
+      /* the big read never answers: only the first look does */
+      'var one=IDBObjectStore.prototype.getAll;IDBObjectStore.prototype.getAll=function(r){return window.__hold&&(!r||r.lower==="local|setting|")?{}:one.apply(this,arguments);};window.__hold=true;</scr' + 'ipt>';
+    fr = document.createElement('iframe'); fr.style.cssText = 'position:absolute;left:-9999px;width:400px;height:300px';
+    fr.srcdoc = '<!DOCTYPE html><base href="' + location.href + '">' + fl + '<scr' + 'ipt src="day.js"></scr' + 'ipt><scr' + 'ipt src="records.js"></scr' + 'ipt>';
+    document.body.appendChild(fr);
+    let early = null;
+    for (let i = 0; i < 40 && !early; i++) {
+      await new Promise(r => setTimeout(r, 25));
+      const R3 = fr.contentWindow && fr.contentWindow.Rec;
+      if (R3 && R3.get(ftA, null, 'c1')) early = { all: R3.all(ftB).length, answered: R3.answered, hyd: R3.hydrated };
+    }
+    ok('first: the rows a page names come before the big read, and only the days it asked for',
+      !!early && early.all === 1 && early.answered === false && early.hyd === false, JSON.stringify(early));
+    fr.remove();
+    fr = await lazyFrame('', '<scr' + 'ipt>window.MB_READS=["' + ftA + '","' + ftB + '"];window.MB_FIRST={"' + ftA + '":0,"' + ftB + '":30};</scr' + 'ipt>');
+    for (let i = 0; i < 40 && !localStorage.getItem(ftK); i++) await new Promise(r => setTimeout(r, 25));
+    ok('first: a row the fast half had lost is put back, so the next open paints it at once', !!localStorage.getItem(ftK) && fr.contentWindow.Rec.answered === true);
+    fr.remove();
+    Rec.clear([ftA, ftB]);
 
     /* todoist.js, 2026-11-16: a Todoist row that has been through live sync
        comes back with its keys sorted and its empty lists and nulls gone. It
@@ -4870,6 +4938,35 @@ async function run() {
     ok('phone: a place lands as its own dated row', pl === 1 && pr.lat === 14.59951 && pr.lon === 120.98422);
     Rec.del('pplace', D, String(t0));
     ok('phone: a parcel it does not know changes nothing', P._take({ k: 'safari', v: 'x' }, t0) === 0 && P._take(null, t0) === 0);
+  }
+
+  /* ---- STATUS's desktop strip (shared/strip.js, 2026-12-29) ----
+     One rule for what the strip says and what Play does, read by STATUS and by
+     the Windows program. On rows of its own, set aside and put back. */
+  {
+    const D0 = Day.today(), S0 = window.Strip;
+    ok('strip: loaded', !!S0 && typeof S0.play === 'function');
+    const kept = Rec.all('note').filter(r => r.payload && r.payload.run && !r.payload.dur).map(r => [r.date, r.key, r.payload]);
+    kept.forEach(k => Rec.patch('note', k[0], k[1], { run: undefined }));
+    const wasAuto = Rec.setting('status', 'desk.autoclock');
+    Rec.setting('status', 'desk.autoclock', 0);
+    const mine = [], w = S0.write('Smoke strip line');
+    mine.push(w);
+    const l = S0.last();
+    ok('strip: a line written is the last line', l && l.key === w && l.payload.kind === S0.kind(), l && l.payload.text);
+    ok('strip: nothing timed, the clock is idle and Play offers to time that line', S0.clock().idle && S0.playIs(false).does === (S0.startable() ? 'time' : ''));
+    ok('strip: words in the box make Play a write', S0.playIs(true).does === 'write');
+    const did = S0.play('Smoke strip timed'), r = S0.running();
+    if (r) mine.push(r.key);
+    ok('strip: Play writes the words and times them', did === 'write' && r && r.payload.text === 'Smoke strip timed' && !S0.clock().idle && S0.playIs(false).does === 'stop');
+    const did2 = S0.play(''), e = r && Rec.get('note', D0, r.key);
+    ok('strip: Play again stops it and leaves its length', did2 === 'stop' && !S0.running() && e && e.dur >= 1 && e.run === undefined);
+    ok('strip: a line starts from its own time, never from the future', S0.runFrom(D0, '00:00') === new Date(D0 + 'T00:00:00').getTime() && Math.abs(S0.runFrom(Day.shift(D0, 1), '09:00') - Date.now()) < 1000);
+    ok('strip: the clock reads hours, minutes, seconds', S0.clockText(3725000) === '1:02:05' && S0.clockText(-5) === '0:00:00');
+    mine.forEach(k => Rec.del('note', D0, k));
+    kept.forEach(k => Rec.patch('note', k[0], k[1], { run: k[2].run }));
+    Rec.setting('status', 'desk.autoclock', wasAuto == null ? 0 : wasAuto);
+    Journal.publishNotes(D0, 'status');
   }
 
   /* every promised check settles before anything is counted */

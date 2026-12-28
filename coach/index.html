@@ -4,13 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.40, 2026-12-28">
+<meta name="mb-version" content="1.0.41, 2026-12-29">
 <title>COACH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
 <link href="../shared/fonts/fonts.css" rel="stylesheet">
 <script src="../shared/skins.js"></script>
 <script src="../shared/day.js"></script>
+<!-- What an open reads (shared/records.js, A PAGE'S OWN LIST and WHAT A PAGE
+     SHOWS FIRST): only COACH's own types, and before those the clients and
+     their last six weeks. A type COACH starts reading goes on the list. -->
+<script>
+window.MB_READS = ['setting', 'cperson', 'client', 'sesh', 'cset', 'cex', 'cphase', 'csession', 'cprog', 'cexcat', 'csgroup',
+  'cgoal', 'cprogram', 'cprogday', 'cprogex', 'ckeep', 'cval', 'checkin', 'cmark', 'skin', 'device', 'conflict'];
+window.MB_LATER = ['cphoto', 'cref'];
+window.MB_FIRST = { cperson: 0, client: 0, cphase: 0, cex: 0, cset: 42, csession: 42 };
+</script>
 <script src="../shared/records.js"></script>
 <script src="../shared/mobile.js"></script>
 <script src="../shared/sound.js"></script>
@@ -545,8 +554,12 @@ function syncPending() {
   if (wait && !syncPoll) syncPoll = setTimeout(() => { syncPoll = 0; draw(); }, 1000);
   return wait;
 }
+/* still on its way, not missing: the store has not answered yet. Until it has,
+   nothing here says "none", nothing is made up, and the pick is not dropped. */
+const coming = () => Rec.answered === false;
+const LOADING = '<p class="empty">Loading…</p>';
 function link() {
-  if (linking || !Rec.hydrated || syncPending()) return;
+  if (linking || !Rec.hydrated || coming() || syncPending()) return;
   linking = true;
   try {
     const ws = Rec.map('client'), ps = people();
@@ -1175,8 +1188,9 @@ function drawBox(col) {
   card.appendChild(head);
 
   const grid = document.createElement('div'); grid.className = 'grid';
-  const decoys = box === 'one' && decoysOn() ? DECOYS.slice(0, Math.max(0, SLOTS - list.length)) : [];
-  t.querySelector('span').textContent = (list.length + decoys.length) + ' of ' + SLOTS;
+  /* never ahead of the real ones (Tom, 2026-12-29) */
+  const decoys = box === 'one' && decoysOn() && (list.length || !(coming() || (!Object.keys(people()).length && syncPending()))) ? DECOYS.slice(0, Math.max(0, SLOTS - list.length)) : [];
+  t.querySelector('span').textContent = !Object.keys(people()).length && coming() ? 'Loading…' : (list.length + decoys.length) + ' of ' + SLOTS;
   /* a second client on a taken number waits past the last slot, never on a
      number that may be someone's: list.length + i overwrote the third of
      three on 2026-10-08, and that client vanished from the box */
@@ -1579,7 +1593,7 @@ function drawRecent(col, pid, ss) {
       const row = document.createElement('div'); row.className = 'lift';
       row.innerHTML = '<span class="ln">' + esc(L.name) + '</span><span class="ls">' + txt + '</span>';
       /* a lift opens its own sets on that day, where one is fixed or
-         deleted (1.0.40): until then only a right click got there */
+         deleted (1.0.41): until then only a right click got there */
       row.classList.add('mb-press');
       row.tabIndex = 0; row.setAttribute('role', 'button');
       row.setAttribute('aria-label', 'Edit ' + L.name + ', ' + Day.label(s.date));
@@ -2072,6 +2086,11 @@ const andCard = id => { const it = cardItems(id); return it.length ? ['-'].conca
 function drawClientIn(put) {
   const p = people()[sel];
   const card = document.createElement('div'); card.className = 'card';
+  if (!p && sel && coming()) {
+    card.innerHTML = LOADING;
+    put('name').appendChild(card);
+    return false;
+  }
   if (!p) {
     card.innerHTML = '<h2>CLIENT</h2><p class="empty">Pick a client in the box, or press an empty slot to add one. ' +
       'You log a 1:1 yourself with <b>Log Session</b>. An online client presses <b>Send To Coach</b> in TRAIN and it lands under <b>Sends</b> above. ' +
@@ -2122,9 +2141,9 @@ function drawClientIn(put) {
   const vol = ss.reduce((a, s) => a + s.vol, 0);
   const stats = document.createElement('div'); stats.className = 'stats';
   const stat = (k, v) => '<div class="stat"><span>' + k + '</span><b>' + v + '</b></div>';
-  stats.innerHTML = stat('SESSIONS', ss.length.toLocaleString()) +
+  stats.innerHTML = stat('SESSIONS', coming() ? '…' : ss.length.toLocaleString()) +
     stat('LAST 4 WEEKS', ss.filter(s => s.date >= month).length) +
-    stat('VOLUME', Math.round(unit() === 'lb' ? vol * KG_LB : vol).toLocaleString() + ' <small>' + unit() + '</small>');
+    stat('VOLUME', coming() ? '…' : Math.round(unit() === 'lb' ? vol * KG_LB : vol).toLocaleString() + ' <small>' + unit() + '</small>');
   card.appendChild(stats);
   put('name').appendChild(card);
   if (logDay) drawLog(put('week'), sel, p);
@@ -2134,6 +2153,14 @@ function drawClientIn(put) {
      answer. */
   drawWeek(put('week'), sel, ss);
   drawCheckin(put('checkin'), sel, p);
+  /* six weeks are in first; what is worked out from all of it waits */
+  if (coming()) {
+    ['strength', 'range'].concat(ss.length ? [] : ['sessions']).forEach(id => {
+      const e = document.createElement('div'); e.className = 'card'; e.innerHTML = LOADING; put(id).appendChild(e);
+    });
+    if (ss.length) drawRecent(put('sessions'), sel, ss);
+    return true;
+  }
   if (!ss.length) {
     const e = document.createElement('div'); e.className = 'card';
     /* Tom, 2026-09-23: "My 1:1s don't track their own sets at ALL." So a 1:1
@@ -2570,7 +2597,7 @@ function draw() {
   const keep = m.parentElement ? m.parentElement.scrollTop : 0;
   const act = document.activeElement;
   if (act && act.tagName === 'INPUT' && m.contains(act)) return;   /* never redraw under a finger that is typing */
-  if (sel && !people()[sel]) sel = '';
+  if (sel && !people()[sel] && !coming()) sel = '';
   const c1 = document.createElement('div'); c1.className = 'col boxcol'; drawBox(c1);
   const c2 = document.createElement('div'); c2.className = 'col clientcol'; drawClient(c2);
   const c3 = document.createElement('div'); c3.className = 'col progcol'; drawProg(c3);

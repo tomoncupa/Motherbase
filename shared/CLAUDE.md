@@ -645,6 +645,25 @@ and 2.05 s once TRAIN had opened once; TRAIN's first paint 0.87 s to 0.47 s.
   Read only by name (SPEAK declares them) or by a whole `Rec.need()`; a sweep
   with no types (export, newerThan, types, stats) leaves them out, and
   `cloud.js` 0.2.13 and `claude.js` wait on `Rec.need(Rec.lazySync)`.
+- **A page can name the types its open reads** (2026-12-29, `records.js`, A
+  PAGE'S OWN LIST): `window.MB_READS = [...]` before `records.js` loads.
+  Every other type is then read by name when asked for, or all of them, one
+  type at a time, by `Rec.need()`, `Rec.need(Rec.lazySync)` or an export; the
+  fast half keeps its copies, since the owning app paints from them.
+  `MB_LATER` are types shown a moment later, which never hold up Rec.ready.
+  `Rec.strays()` lists types read and not named, and `_review.html` fails on
+  one. STATUS and COACH have a list; a page without one is unchanged.
+- **`window.MB_FIRST`, beside it, names what the first screen is made of**
+  (2026-12-29, COACH, `records.js`, WHAT A PAGE SHOWS FIRST). `0`: the whole
+  type, put back in the fast half when a full localStorage lost it (`write`
+  drops the fast copy then, and nothing used to restore it). A number: that
+  many days, read and announced before the big read. `Rec.answered` is false
+  until IndexedDB really answers; ask it, not `Rec.hydrated`, before a screen
+  says "none". Two `first:` smoke checks.
+  On such a page anything that must see a type it did not name waits on
+  `Rec.need(type)` first, as for sets. `Rec.drawn()` marks an app's first
+  usable screen; `report.js` keeps the last ten in `open.<app>.log`.
+  Seven `list:` smoke checks.
 - **Sets are kept out of the open** (`records.js`, KEPT OUT; the root brief's
   data model has the rules). Rec.ready waits for a kept-out type only when
   something touched it before ready. `cloud.js` 0.2.3 starts nothing until

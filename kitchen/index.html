@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.10, 2026-12-19">
+<meta name="mb-version" content="1.0.11, 2026-12-29">
 <title>KITCHEN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -47,7 +47,7 @@ header{
 .logo b{color:var(--accent)}
 .spacer{flex:1}
 
-/* ── the three tabs: plain buttons, the suite's idiom (CHECK IN, SPEAK) ── */
+/* ── the four tabs: plain buttons, the suite's idiom (CHECK IN, SPEAK) ── */
 nav.kx-tabs{flex:0 0 auto;display:flex;gap:var(--s-1);padding:var(--s-2) var(--s-4);background:var(--surface-1);overflow-x:auto}
 nav.kx-tabs button{flex:1;min-height:var(--tap);border:0;border-radius:var(--radius-md);background:none;color:var(--text-muted);
   font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold);letter-spacing:var(--track-cap);
@@ -120,6 +120,20 @@ a.kx-src{color:var(--text-2)}
 .kx-foot .mb-btn{flex:1}
 
 /* ── SHELF ── */
+.kx-still{display:flex;align-items:center;gap:var(--s-2);padding:var(--s-2) var(--s-3);border-radius:var(--radius-md)}
+.kx-stillnm{flex:1;min-width:0;min-height:var(--tap);background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.kx-stillnm .nm{display:block;font-family:var(--font-display);font-weight:var(--w-bold);letter-spacing:var(--track-body);overflow-wrap:anywhere}
+.kx-stillnm .sub{display:block;font-size:var(--f-2);color:var(--text-2);line-height:var(--lh-body)}
+
+/* ── GROCERIES ── */
+.kx-cnt{display:inline-block;margin-left:var(--s-2);font-family:var(--font-mono);letter-spacing:0;color:var(--text-1)}
+.kx-cnt[hidden]{display:none}
+.kx-addln{display:flex;align-items:center;gap:var(--s-2)}
+.kx-addln .mb-input{flex:1;min-width:0}
+.kx-addln .mb-btn{flex:0 0 auto}
+.kx-dim .nm{color:var(--text-muted)}
+.kx-warn{font-size:var(--f-2);color:var(--text-2);line-height:var(--lh-body)}
+.kx-warn ul{margin:var(--s-1) 0 0 var(--s-4)}
 .kx-out{display:flex;align-items:center;gap:var(--s-2);background:none;border:0;cursor:pointer;min-height:var(--tap);
   color:var(--text-2);font-size:var(--f-2);text-align:left;padding:0}
 /* the words that say a line leads somewhere */
@@ -221,6 +235,7 @@ a.kx-src{color:var(--text-2)}
 </header>
 <nav class="kx-tabs" aria-label="KITCHEN">
   <button type="button" class="mb-press" data-tab="shelf">SHELF</button>
+  <button type="button" class="mb-press" data-tab="groc">GROCERIES<span class="kx-cnt" id="nCheck" hidden></span></button>
   <button type="button" class="mb-press" data-tab="plan">PLAN</button>
   <button type="button" class="mb-press" data-tab="guide">GUIDE</button>
 </nav>
@@ -235,7 +250,7 @@ a.kx-src{color:var(--text-2)}
 const APP = {
   id: 'kitchen', name: 'KITCHEN', icon: '',
   blurb: 'Plan what you eat from what you have.',
-  types: ['kcount', 'kfood', 'kplan', 'kdish', 'kskip', 'kcook'],
+  types: ['kcount', 'kfood', 'kplan', 'kdish', 'kskip', 'kcook', 'kwant'],
 };
 
 /* ══════════════ the reference intakes ══════════════
@@ -829,8 +844,11 @@ const dishList = () => Rec.all('kdish').map(r => Object.assign({ key: r.key }, r
   .sort((a, b) => (num(a.ord, 0) - num(b.ord, 0)) || String(a.name || '').localeCompare(String(b.name || '')));
 
 /* ══════════════ view state (not data) ══════════════ */
-const TABS = ['shelf', 'plan', 'guide'];
+const TABS = ['shelf', 'groc', 'plan', 'guide'];
 let TAB = S.get('tab', 'shelf');
+/* a link may name a tab (RECEIPTS does), for this open only */
+const LINKED = new URLSearchParams(location.search).get('tab');
+if (TABS.indexOf(LINKED) >= 0) TAB = LINKED;
 if (TABS.indexOf(TAB) < 0) TAB = 'shelf';
 let SQ = '';               /* the shelf search */
 let OUT_OPEN = false;      /* the "foods out" fold */
@@ -852,11 +870,15 @@ function draw() {
     b.classList.toggle('on', on);
     b.setAttribute('aria-selected', on ? 'true' : 'false');
   });
+  const n = toCheck(), nb = $('#nCheck');
+  nb.hidden = !n;
+  nb.textContent = n ? String(n) : '';
+  nb.setAttribute('aria-label', n + ' to check');
   wideNow = innerWidth >= 1100;
   v.classList.toggle('kx-wide', wideNow);
   /* every scroll place kept through the redraw (Tom, 2026-12-19: a click
      must never move where he is); a new tab starts at the top */
-  const paint = () => { v.innerHTML = ''; (TAB === 'plan' ? drawPlan : TAB === 'guide' ? drawGuide : drawShelf)(v); };
+  const paint = () => { v.innerHTML = ''; (TAB === 'plan' ? drawPlan : TAB === 'guide' ? drawGuide : TAB === 'groc' ? drawGroceries : drawShelf)(v); };
   if (window.Mobile && Mobile.keepScroll) Mobile.keepScroll(v, TAB, paint); else paint();
   v.dataset.drawn = '1';
   LIVE.forEach(fn => fn());
@@ -910,37 +932,13 @@ function menu(e, items, title) {
 function drawShelf(v) {
   const w = W(), ids = Object.keys(w.foods);
   const inK = ids.filter(id => stock(id).inKitchen);
-  const buy = toBuy();
-
-  /* 1. what to buy, only when something is needed */
-  let buyC = null;
-  if (buy.length) {
-    const c = card('To buy', String(buy.length));
-    const list = el('div', 'kx-list');
-    buy.forEach(x => {
-      const off = needOffer(x.fd, x.need);
-      const r = el('button', 'kx-row mb-plate mb-press');
-      r.type = 'button';
-      r.innerHTML = '<span class="tx"><span class="nm">' + esc(nameOf(x.fd)) + '</span>' +
-        '<span class="sub">' + esc(x.have > EPS ? 'have ' + amtText(x.fd, x.have, true) : stock(x.id).unknown ? 'have an amount not counted' : 'have none') + '</span></span>' +
-        '<span class="num">need ' + esc(off.text) + '</span>';
-      r.onclick = () => boughtSheet(x.id, off);
-      Mobile.hold(r, e => shelfMenu(x.id, e), { dots: true, dotsLabel: 'More for ' + nameOf(x.fd) });
-      list.appendChild(r);
-    });
-    c.appendChild(list);
-    const sh = button('SHARE LIST', 'quiet', () => shareList(buy));
-    sh.insertAdjacentHTML('afterbegin', ico('share', 16) + ' ');
-    c.appendChild(el('div', 'kx-btns')).appendChild(sh);
-    buyC = c;
-    /* on a wide window it heads the shelf's columns instead */
-    if (!wideNow || !inK.length) v.appendChild(c);
-  }
+  /* foods nothing has been heard of for a week head the shelf */
+  const lead = stillCard();
 
   /* nothing in the kitchen yet: say what the shelf is and fill it */
   if (!inK.length) {
     const c = card('The shelf');
-    c.appendChild(el('p', 'kx-empty', 'The shelf is what is in your kitchen now. Nothing is on it yet.'));
+    c.appendChild(el('p', 'kx-empty', 'Nothing is on the shelf yet.'));
     c.appendChild(el('div', 'kx-btns')).appendChild(button('ADD FOOD', 'go', addToShelf));
     v.appendChild(c);
     return;
@@ -950,7 +948,6 @@ function drawShelf(v) {
   const search = UI.field('search', { placeholder: 'Search the shelf', value: SQ });
   search.setAttribute('aria-label', 'Search the shelf');
   const box = el('div', 'kx-form');
-  const lead = wideNow ? buyC : null;
   search.addEventListener('input', () => { SQ = search.value; paintShelf(box, inK, lead); });
   v.appendChild(search);
   v.appendChild(box);
@@ -976,9 +973,9 @@ function paintShelf(box, inK, lead) {
   const on = inK.filter(id => onShelf(id) && match(id));
   const out = inK.filter(id => !onShelf(id) && match(id));
   box.innerHTML = '';
-  /* a wide window: To buy and the groups flow side by side in columns */
+  /* a wide window: the groups flow side by side in columns */
   const host = wideNow ? box.appendChild(el('div', 'kx-mason')) : box;
-  if (lead) host.appendChild(lead);
+  if (lead && !q) host.appendChild(lead);
   if (!on.length) box.appendChild(el('p', 'kx-empty', q ? 'Nothing on the shelf matches.' : 'Everything in the kitchen is used up.'));
   /* grouped the way the person's own foods fall, most used first */
   const groups = {};
@@ -1044,11 +1041,12 @@ const canUseUp = id => { const s = stock(id); return s.inKitchen && (s.q > EPS |
 const addToShelf = () => pickFood({ title: 'ADD FOOD' }, fid => (isRecipe(food(fid)) ? foodSheet(fid) : boughtSheet(fid)));
 
 /* The list as plain text, for a phone note or a chat. */
-function shareList(buy) {
-  const text = 'To buy\n' + buy.map(x => nameOf(x.fd) + ': ' + needOffer(x.fd, x.need).text).join('\n');
+function shareList(buy, extra) {
+  const text = 'To buy\n' + buy.map(x => nameOf(x.fd) + ': ' + needOffer(x.fd, x.need).text)
+    .concat((extra || []).map(r => r.payload.text)).join('\n');
   const show = () => UI.dialog({
     title: 'TO BUY', width: 460,
-    body: b => { const t = UI.field('note', { rows: Math.min(12, buy.length + 2) }); t.value = text; b.appendChild(t); setTimeout(() => t.select(), 0); },
+    body: b => { const t = UI.field('note', { rows: Math.min(12, buy.length + (extra || []).length + 2) }); t.value = text; b.appendChild(t); setTimeout(() => t.select(), 0); },
     actions: [{ label: 'DONE', kind: 'go' }],
   });
   if (navigator.share) { navigator.share({ title: 'To buy', text }).catch(() => {}); return; }
@@ -1138,7 +1136,7 @@ function eventRow(fd, e) {
     const p = e.p || {};
     const what = e.q != null ? amtText(fd, e.q, true) : [known(p.qty) ? fx(num(p.qty), 2) : '', p.unit || ''].join(' ').trim() || 'an amount not given';
     text = 'Bought <b>' + esc(what) + '</b>' + (p.shop ? ' · ' + esc(p.shop) : '') + ' · ' + esc(dd(e.date)) + (e.q == null ? ' · not counted' : '');
-    /* only a purchase typed here can go; a receipt's lines belong to RECEIPTS */
+    /* only a purchase typed here can go; a receipt's line is changed on GROCERIES, under Bought */
     if (p.src === 'kitchen') items = [{ label: 'Remove', kind: 'bad', fn: () => removeBuy(e.date, e.key) }];
   } else {
     const p = e.p || {};
@@ -1427,8 +1425,9 @@ function writeBuy(fid, qty, unit, day) {
   const at = date === t ? Date.now() : noonMs(date);
   /* never a spend: money is STATUS's and WEALTH's */
   Rec.set('buy', date, key, { food: fid, text: nameOf(fd), qty, unit, t: at, src: 'kitchen' });
+  const back = clearWants([fid]);
   Mobile.feedback('success');
-  UI.undo('Bought <b>' + esc(amtText(fd, toBase(fd, qty, unit).v || 0, true)) + '</b> of ' + esc(nameOf(fd)) + '.', () => Rec.del('buy', date, key));
+  UI.undo('Bought <b>' + esc(amtText(fd, toBase(fd, qty, unit).v || 0, true)) + '</b> of ' + esc(nameOf(fd)) + '.', () => { Rec.del('buy', date, key); back(); });
 }
 function boughtSheet(fid, offer) {
   const fd = food(fid);
@@ -2312,6 +2311,685 @@ function newFood(name, cb, scan) {
     if (cb) cb(id);
   }
   if (h && h.body) UI.focusSoon(name ? (got ? null : f.amt) || f.name : f.name);
+}
+
+/* ══════════════ GROCERIES ══════════════
+   What to get, the receipts waiting for a look, and what was bought. Tom,
+   2026-12-29: groceries and the kitchen are "just different parts of the
+   same beast", so a shop receipt or a nutrition label read on his PC is
+   checked here, beside the shelf it fills. RECEIPTS keeps the GCash and bank
+   slips. A receipt is a `receipt` row the PC's reader made
+   (tools/receipts/read_receipt.py); a client has none, so the cards for them
+   never show there.
+
+   The one hard part: a shop prints CHKN BRST FRZ and the food is "Chicken
+   breast". His tap joins them once, kept as an `alias` row, and that wording
+   never asks again. A guess is drawn with a "?" and never saves by itself. */
+const RECENT = 14;          /* days: older receipts wait folded away */
+const FRESH = 10;           /* days: a receipt this new is on the shelf unless told not */
+const STALE_DAYS = 7;       /* days with nothing heard of a food before SHELF asks */
+let OLD_OPEN = false;       /* the rest of To check */
+const DRAFT = Object.create(null);   /* what is chosen on an open card, per receipt */
+
+const daysAgo = d => Math.round((noonMs(Day.today()) - noonMs(d)) / 864e5);
+const money = (v, cur) => (v == null ? 'No amount' : (!cur || cur === 'PHP' ? '₱' : cur + ' ') +
+  Number(v).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+const linesOf = r => (Array.isArray(r.lines) ? r.lines : []);
+const slips = () => Rec.all('receipt').map(r => Object.assign({ key: r.key }, r.payload));
+const slipDay = r => (/^\d{4}-\d{2}-\d{2}$/.test(String(r.date || '')) ? r.date : Day.today());
+/* shop receipts and labels only: a GCash or bank slip is RECEIPTS' */
+const waiting = () => slips().filter(r => r.state === 'new' && (r.src === 'receipt' || r.src === 'label'))
+  .sort((a, b) => (slipDay(b) + (b.time || '')).localeCompare(slipDay(a) + (a.time || '')));
+const isOld = r => daysAgo(slipDay(r)) > RECENT;
+const toCheck = () => groups(waiting()).filter(g => !isOld(g[0])).length;
+
+/* ── a shop's wording against the person's foods ──
+   The alias keys are this norm(), so it must never change what it gives for
+   a wording already taught. */
+const SIZE = /\b\d+(\.\d+)?\s*(kg|g|gr|grams?|l|ml|lt|liters?|litres?|pcs?|pc|s|x)\b/gi;
+const NOISE = /\b(frz|frozen|fresh|chilled|pack|packs|packet|asstd|assorted|brand|the|and|of|w)\b/gi;
+const norm = t => String(t || '').toLowerCase().replace(SIZE, ' ').replace(/[^a-z0-9 ]+/g, ' ')
+  .replace(NOISE, ' ').replace(/\s+/g, ' ').trim();
+const wordsIn = t => norm(t).split(' ').filter(w => w.length > 2);
+/* how much of each side the other explains, 0 to 1 */
+function likeness(text, fd) {
+  const a = wordsIn(text), b = wordsIn((fd.name || '') + ' ' + (fd.brand || ''));
+  if (!a.length || !b.length) return 0;
+  const hit = a.filter(w => b.some(x => x === w || (x.length > 4 && w.length > 4 && (x.startsWith(w) || w.startsWith(x))))).length;
+  return Math.min(1, (2 * hit) / (a.length + b.length));
+}
+/* the wording as printed, or the reader's plain-words reading of it */
+const lineScore = (ln, fd) => Math.max(likeness(ln.text, fd), ln.plain ? likeness(ln.plain, fd) : 0);
+/* a wording of only sizes and symbols has no key of its own */
+const aliasKey = ln => norm(ln.text) || String(ln.text || '').toLowerCase().trim();
+/* {off} not food · {food, taught} known · {food} a guess · {} no idea */
+function lineIs(ln) {
+  if (ln.edible === false) return { off: true };
+  const k = aliasKey(ln), al = k ? Rec.get('alias', null, k) : null;
+  /* live sync drops a null, so a taught "not food" may arrive with no food */
+  if (al && !al.food) return { off: true };
+  if (al && food(al.food)) return { food: al.food, taught: true };
+  let best = null, bs = 0;
+  const F = W().foods;
+  Object.keys(F).forEach(id => { if (isRecipe(F[id])) return; const s = lineScore(ln, F[id]); if (s > bs) { bs = s; best = id; } });
+  return bs >= 0.5 ? { food: best } : {};
+}
+function teach(ln, fid) {
+  const k = aliasKey(ln), was = Rec.get('alias', null, k);
+  Rec.set('alias', null, k, { text: ln.text, food: fid || null, off: fid ? 0 : 1, at: Date.now() });
+  return () => { if (was) Rec.set('alias', null, k, was); else Rec.del('alias', null, k); };
+}
+/* the pack size printed in the wording: "Tang 19g" is 19 g a piece */
+function packSize(text) {
+  const m = /(\d+(?:\.\d+)?)\s*(kg|g|ml|l)(?![a-z])/i.exec(String(text || ''));
+  if (!m || !(num(m[1]) > 0)) return null;
+  const u = m[2].toLowerCase(), big = u === 'kg' || u === 'l';
+  return { amt: num(m[1]) * (big ? 1000 : 1), unit: u === 'kg' || u === 'g' ? 'g' : 'ml' };
+}
+const plainName = ln => {
+  if (ln.plain) return String(ln.plain).trim();
+  const t = String(ln.text || '').replace(/\d+(\.\d+)?\s*(kg|g|ml|l|pcs?)(?![a-z])/gi, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\s+/g, ' ').trim().toLowerCase() || String(ln.text || '').trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+/* a food made from a receipt line: its name and how it is counted, and no
+   figure at all, since a receipt prints none */
+function foodFromLine(ln, name) {
+  const u = String(ln.unit || '').toLowerCase(), pack = packSize(ln.text), id = uid();
+  const base = u === 'kg' || u === 'g' ? { amt: 100, unit: 'g' } : u === 'l' || u === 'ml' ? { amt: 100, unit: 'ml' }
+    : pack ? { amt: 100, unit: pack.unit } : { amt: 1, unit: 'piece' };
+  const row = { id, name: name || plainName(ln), brand: '', base, uses: 0 };
+  if (pack && isMV(row)) row.serves = [{ label: '1 piece', mult: pack.amt / 100 }];
+  Rec.set('food', null, id, row);
+  return id;
+}
+/* the purchase a line becomes. A pack size printed on it weighs the pieces
+   of a food that has no piece weight of its own */
+function buyOf(r, ln, fid) {
+  const fd = food(fid), pack = packSize(ln.text);
+  let qty = known(ln.qty) ? num(ln.qty) : null, unit = ln.unit || '';
+  if (qty != null && !unit && Number.isInteger(qty)) unit = 'pc';
+  if (qty == null) { qty = 1; unit = 'pc'; }
+  if (unit === 'pc' && fd && pack && pack.unit === unitOf(fd) && !(pieceAmt(fd) > 0)) { qty = qty * pack.amt; unit = pack.unit; }
+  const p = { food: fid, text: ln.text, qty, unit, shop: r.merchant || '', receipt: r.key };
+  if (known(ln.each)) p.each = num(ln.each);
+  if (known(ln.amount)) p.amount = num(ln.amount);
+  return p;
+}
+
+/* ── money already logged ──
+   He types spends in STATUS as they happen, so the receipt for one must not
+   log it again: the same amount within three days, not already claimed by
+   another receipt. */
+function spentAlready(r, total) {
+  if (!(total > 0)) return null;
+  const d = slipDay(r), taken = {};
+  slips().forEach(x => { if (x.state === 'filed' && x.spend) taken[x.spend] = 1; });
+  return Rec.all('spend', { from: Day.shift(d, -3), to: Day.shift(d, 3) })
+    .filter(s => s.payload && Math.abs(num(s.payload.amt, 0) - total) < 1 && !taken[s.key])
+    .sort((a, b) => Math.abs(noonMs(a.date) - noonMs(d)) - Math.abs(noonMs(b.date) - noonMs(d)))[0] || null;
+}
+const acctList = () => Rec.all('acct').map(r => r.payload).filter(a => a && a.name).sort((a, b) => num(a.order, 0) - num(b.order, 0));
+function draftOf(r) {
+  if (DRAFT[r.key]) return DRAFT[r.key];
+  /* a shop he has answered for keeps that answer; otherwise a fresh receipt
+     fills the shelf and an old one does not, since that food is long eaten */
+  const before = slips().filter(x => x.state === 'filed' && x.merchant && x.merchant === r.merchant && x.shelf != null)
+    .sort((a, b) => num(b.filed_at, 0) - num(a.filed_at, 0))[0];
+  const fresh = daysAgo(slipDay(r)) <= FRESH;
+  const names = acctList().map(a => String(a.name)), want = String(r.account || '').toLowerCase();
+  return DRAFT[r.key] = {
+    shelf: fresh && (before ? !!before.shelf : true),
+    acct: names.find(n => n.toLowerCase() === want) || names[0] || 'Cash',
+    again: false, total: '',
+  };
+}
+
+function drawGroceries(v) {
+  const host = wideNow ? el('div', 'kx-mason') : v;
+  [waitCard(), listCard(), tripsCard()].forEach(c => { if (c) host.appendChild(c); });
+  if (wideNow) { v.appendChild(host); mason(host); }
+}
+
+/* ── to check ──
+   One short row for each receipt or label the PC read, so the list to buy
+   is never pushed off the screen by them. A row opens the whole thing. */
+const labelIn = r => r.src === 'label' && r.label;
+/* the same pack photographed three times is one label */
+function groups(rows) {
+  const at = {}, out = [];
+  rows.forEach(r => {
+    const L = labelIn(r);
+    const k = L ? [L.amt, L.unit, L.kcal, L.p, L.c, L.f, L.na].map(x => (known(x) ? x : '')).join('|') : '';
+    if (!L || !/\d/.test(k)) { out.push([r]); return; }
+    if (at[k]) at[k].push(r); else out.push(at[k] = [r]);
+  });
+  /* the photo that shows the product's name speaks for the rest */
+  out.forEach(g => g.sort((a, b) => (labelIn(b) && b.label.name ? 1 : 0) - (labelIn(a) && a.label.name ? 1 : 0)));
+  return out.sort((a, b) => (labelIn(a[0]) ? 1 : 0) - (labelIn(b[0]) ? 1 : 0));
+}
+function waitCard() {
+  const all = groups(waiting()), now = all.filter(g => !isOld(g[0]));
+  if (!all.length) return null;
+  /* three on a phone, so the list to buy is one thumb away; older ones and
+     the rest behind one button, and only what is on show can be skipped */
+  const first = wideNow ? now : now.slice(0, 3), rest = all.length - first.length;
+  const shown = OLD_OPEN ? now.concat(all.filter(g => isOld(g[0]))) : first;
+  const c = card('To check', now.length ? String(now.length) : ''), list = el('div', 'kx-list');
+  shown.forEach(g => list.appendChild(waitRow(g)));
+  if (shown.length) c.appendChild(list);
+  const acts = el('div', 'kx-btns');
+  if (rest) {
+    const t = button(OLD_OPEN ? 'SHOW LESS' : 'SHOW ' + rest + (first.length < now.length ? ' MORE' : ' OLDER'), 'quiet', () => { OLD_OPEN = !OLD_OPEN; draw(); });
+    t.setAttribute('aria-expanded', OLD_OPEN ? 'true' : 'false');
+    acts.appendChild(t);
+  }
+  if (shown.length > 1 && (OLD_OPEN || first.length === now.length)) {
+    const flat = [].concat.apply([], shown);
+    acts.appendChild(button('SKIP ALL ' + shown.length, 'quiet', () => skipSlips(flat, shown.length)));
+  }
+  if (acts.firstChild) c.appendChild(acts);
+  return c;
+}
+function waitRow(g) {
+  const r = g[0], L = labelIn(r);
+  const n = L ? 0 : linesOf(r).filter(ln => ln.edible !== false).length;
+  const sub = L ? ['Label', L.brand, known(L.kcal) ? fx(num(L.kcal)) + ' kcal' : '', known(L.p) ? nf(num(L.p)) + ' g protein' : '']
+    : [dayName(slipDay(r)), n ? n + (n === 1 ? ' food' : ' foods') : ''];
+  const b = el('button', 'kx-row mb-plate mb-press', '<span class="tx"><span class="nm">' +
+    esc(L ? L.name || 'No name on the pack' : r.merchant || 'Receipt') + '</span><span class="sub">' + esc(sub.filter(Boolean).join(' · ')) + '</span></span>' +
+    '<span class="num">' + esc(L ? (L.amt > 0 ? 'per ' + fx(num(L.amt), 1) + ' ' + (L.unit || 'g') : '') : money(r.total, r.currency)) + '</span>');
+  b.type = 'button';
+  b.onclick = () => slipSheet(g);
+  return b;
+}
+/* the whole receipt or label. Saved or skipped, it closes by itself */
+function slipSheet(g) {
+  const r = g[0], L = labelIn(r);
+  liveSheet({ title: L ? 'NUTRITION LABEL' : String(r.merchant || 'Receipt').toUpperCase(), width: 520 }, (b, h) => {
+    const p = Rec.get('receipt', null, r.key);
+    if (!p || p.state !== 'new') { setTimeout(() => h.close(), 0); return; }
+    const c = b.appendChild(el('div', 'kx-form'));
+    c.dataset.slip = r.key;
+    const row = Object.assign({ key: r.key }, p);
+    if (L) labelBody(c, row, g); else slipBody(c, row);
+  });
+}
+
+/* ── the list: what the plan and the minimums need, and what was typed ── */
+const wants = () => Rec.all('kwant').filter(r => r.payload && r.payload.text)
+  .sort((a, b) => num(a.payload.t, 0) - num(b.payload.t, 0) || a.key.localeCompare(b.key));
+const foodNamed = t => { const ids = W().byName[String(t || '').trim().toLowerCase()] || []; return ids.length === 1 && !isRecipe(food(ids[0])) ? ids[0] : null; };
+function addWant(text) {
+  const t = String(text || '').trim();
+  if (!t) return false;
+  if (wants().some(r => r.payload.text.toLowerCase() === t.toLowerCase())) { UI.toast('Already on the list.'); return true; }
+  const p = { text: t, t: Date.now() }, f = foodNamed(t);
+  if (f) p.food = f;
+  Rec.set('kwant', null, uid(), p);
+  Mobile.feedback('success');
+  return true;
+}
+function dropWant(r, words) {
+  Rec.del('kwant', null, r.key);
+  Mobile.feedback('success');
+  UI.undo(words + ' <b>' + esc(r.payload.text) + '</b>.', () => Rec.set('kwant', null, r.key, r.payload));
+}
+function listCard() {
+  const need = toBuy(), typed = wants(), needIds = need.map(x => x.id);
+  /* a typed food the plan already asks for is one line, not two */
+  const extra = typed.filter(r => !(r.payload.food && needIds.indexOf(r.payload.food) >= 0));
+  const n = need.length + extra.length;
+  const c = card('To buy', n ? String(n) : '');
+  const add = el('div', 'kx-addln');
+  const box = UI.field('text', { placeholder: 'Add to the list' });
+  box.setAttribute('aria-label', 'Add to the list');
+  box.setAttribute('enterkeyhint', 'done');
+  const put = () => {
+    if (!box.value.trim()) { UI.focusSoon(box, true); return; }
+    if (addWant(box.value)) { box.value = ''; repaintList(c); }
+  };
+  box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); put(); } });
+  add.appendChild(box);
+  add.appendChild(button('ADD', '', put));
+  c.appendChild(add);
+  const list = el('div', 'kx-list');
+  need.forEach(x => {
+    const off = needOffer(x.fd, x.need);
+    const r = el('button', 'kx-row mb-plate mb-press');
+    r.type = 'button';
+    r.innerHTML = '<span class="tx"><span class="nm">' + esc(nameOf(x.fd)) + '</span>' +
+      '<span class="sub">' + esc(x.have > EPS ? 'have ' + amtText(x.fd, x.have, true) : stock(x.id).unknown ? 'have an amount not counted' : 'have none') + '</span></span>' +
+      '<span class="num">need ' + esc(off.text) + '</span>';
+    r.onclick = () => boughtSheet(x.id, off);
+    Mobile.hold(r, e => shelfMenu(x.id, e), { dots: true, dotsLabel: 'More for ' + nameOf(x.fd) });
+    list.appendChild(r);
+  });
+  extra.forEach(r => {
+    const fid = r.payload.food && food(r.payload.food) ? r.payload.food : null;
+    const b = el('button', 'kx-row mb-plate mb-press');
+    b.type = 'button';
+    b.innerHTML = '<span class="tx"><span class="nm">' + esc(r.payload.text) + '</span></span>';
+    /* a food goes on the shelf by its amount; anything else is just got */
+    b.onclick = () => (fid ? boughtSheet(fid) : dropWant(r, 'Got'));
+    Mobile.hold(b, e => menu(e, [
+      { label: 'Got it', fn: () => dropWant(r, 'Got') },
+      { label: 'Remove', kind: 'bad', fn: () => dropWant(r, 'Removed') },
+    ], r.payload.text), { dots: true, dotsLabel: 'More for ' + r.payload.text });
+    list.appendChild(b);
+  });
+  if (n) c.appendChild(list);
+  else c.appendChild(el('p', 'kx-empty', 'Nothing to buy.'));
+  if (n) {
+    const sh = button('SHARE LIST', 'quiet', () => shareList(need, extra));
+    sh.insertAdjacentHTML('afterbegin', ico('share', 16) + ' ');
+    c.appendChild(el('div', 'kx-btns')).appendChild(sh);
+  }
+  return c;
+}
+/* the box keeps its caret, so several things can be typed in a row: a
+   redraw waits while a box has the caret, so this one card draws itself */
+function repaintList(c) {
+  if (!c.isConnected) return;
+  const n = listCard();
+  c.replaceWith(n);
+  const host = n.closest('.kx-mason');
+  if (host && host._cards) host._cards = host._cards.map(x => (x === c ? n : x));
+  const i = n.querySelector('input');
+  if (i) i.focus();
+}
+/* what was just bought leaves the list */
+function clearWants(fids) {
+  const gone = wants().filter(r => r.payload.food && fids.indexOf(r.payload.food) >= 0);
+  gone.forEach(r => Rec.del('kwant', null, r.key));
+  return () => gone.forEach(r => Rec.set('kwant', null, r.key, r.payload));
+}
+
+/* ── one receipt, to be looked at ── */
+function warnList(r) {
+  if (!Array.isArray(r.unsure) || !r.unsure.length) return null;
+  return el('div', 'kx-warn', '<span class="kx-flag">Check the photo</span><ul>' + r.unsure.map(u => '<li>' + esc(u) + '</li>').join('') + '</ul>');
+}
+function slipBody(c, r) {
+  const d = draftOf(r), day = slipDay(r);
+  c.appendChild(el('p', 'kx-note', (known(r.total) ? '<b>' + esc(money(r.total, r.currency)) + '</b> · ' : '') + esc(dayName(day) + (/^\d{1,2}:\d{2}$/.test(r.time || '') ? ', ' + UI.clockLabel(r.time) : ''))));
+  const w = warnList(r);
+  if (w) c.appendChild(w);
+  const totalOf = () => (known(r.total) ? num(r.total) : num(String(d.total).replace(/[^0-9.]/g, '')));
+  if (!known(r.total)) {
+    const i = UI.field('decimal', { placeholder: 'Total on the receipt', value: d.total });
+    i.addEventListener('input', () => { d.total = i.value; });
+    const l = el('label', 'kx-lab', '<span>Total</span>');
+    l.appendChild(i);
+    c.appendChild(l);
+  }
+
+  /* the money: already logged, or logged now from an account */
+  const had = spentAlready(r, totalOf());
+  if (had) {
+    c.appendChild(el('p', 'kx-note', 'Already in your spending: <b>' + esc(money(had.payload.amt)) + '</b>' +
+      (had.payload.note ? ', ' + esc(had.payload.note) : '') + ', ' + esc(dd(had.date)) + '.'));
+    c.appendChild(UI.segmented([{ id: 'same', name: 'Same purchase' }, { id: 'again', name: 'Log it too' }], d.again ? 'again' : 'same', x => { d.again = x === 'again'; draw(); }));
+  }
+  const accts = acctList();
+  if ((!had || d.again) && accts.length > 1) {
+    const l = el('div', 'kx-lab', '<span>Paid from</span>');
+    l.appendChild(UI.segmented(accts.map(a => ({ id: a.name, name: a.name })), d.acct, x => { d.acct = x; }));
+    c.appendChild(l);
+  }
+
+  const lines = linesOf(r), eat = lines.filter(ln => ln.edible !== false);
+  if (eat.length) {
+    c.appendChild(UI.row('Put on the shelf', d.shelf ? null : 'Only the money is saved.', UI.toggle(d.shelf, on => { d.shelf = !!on; draw(); })));
+    if (d.shelf) {
+      const box = el('div', 'kx-list');
+      lines.forEach((ln, i) => box.appendChild(lineRow(r, ln, i)));
+      c.appendChild(box);
+      const open = openLines(lines);
+      if (open.length > 1) {
+        const b = button('ADD ' + open.length + ' AS NEW FOODS', 'quiet', () => addAllNew(open));
+        c.appendChild(el('div', 'kx-btns')).appendChild(b);
+      }
+    }
+  }
+  const acts = el('div', 'kx-btns');
+  acts.appendChild(button('SAVE', 'go', () => saveSlip(r, totalOf())));
+  acts.appendChild(button('SKIP', 'quiet', () => skipSlips([r])));
+  c.appendChild(acts);
+}
+/* lines with no food and no guess, each wording once */
+function openLines(lines) {
+  const seen = {};
+  return lines.filter(ln => {
+    const g = lineIs(ln), k = aliasKey(ln);
+    if (g.off || g.food || seen[k]) return false;
+    return (seen[k] = 1);
+  });
+}
+const lineQty = ln => (known(ln.qty) ? (ln.unit && ln.unit !== 'pc' ? fx(num(ln.qty), 3) + ' ' + ln.unit : fx(num(ln.qty), 2) + (ln.unit === 'pc' ? ' pc' : '')) : '');
+function lineRow(r, ln, i, filed) {
+  const g = filed ? (ln.food && food(ln.food) ? { food: ln.food, taught: true } : ln.off || ln.edible === false ? { off: true } : {}) : lineIs(ln);
+  const b = el('button', 'kx-row mb-plate mb-press' + (g.off ? ' kx-dim' : ''));
+  b.type = 'button';
+  const name = g.food ? (g.taught ? '' : 'Is it ') + nameOf(food(g.food)) + (g.taught ? '' : '?') : g.off ? 'Not food' : 'Which food?';
+  b.innerHTML = '<span class="tx"><span class="nm">' + esc(name) + '</span><span class="sub">' +
+    esc([ln.text, lineQty(ln)].filter(Boolean).join(' · ')) + '</span></span>' +
+    (known(ln.amount) ? '<span class="num">' + esc(money(ln.amount, r.currency)) + '</span>' : '');
+  b.onclick = () => lineSheet(r, ln, i, g, filed);
+  return b;
+}
+/* What is this line? The likeliest foods first, a new one by name, or not
+   food at all. One answer covers every line with the same wording. */
+function lineSheet(r, ln, i, g, filed) {
+  let name;
+  UI.dialog({
+    title: 'WHICH FOOD?', width: 520,
+    body: (b, h) => {
+      const answer = (fid, undoFood) => {
+        h.close();
+        const back = [teach(ln, fid)];
+        if (undoFood) back.push(undoFood);
+        if (filed) back.push(refile(r.key, i, fid));
+        Mobile.feedback('success');
+        UI.undo('<b>' + esc(ln.text) + '</b> is ' + (fid ? esc(nameOf(food(fid))) : 'not food') + '.', () => back.reverse().forEach(f => f()));
+      };
+      b.appendChild(el('p', 'kx-note', esc([ln.text, lineQty(ln), known(ln.amount) ? money(ln.amount, r.currency) : ''].filter(Boolean).join(' · '))));
+      const F = W().foods;
+      const near = Object.keys(F).filter(id => !isRecipe(F[id])).map(id => ({ id, s: lineScore(ln, F[id]) }))
+        .filter(x => x.s > 0.2 || x.id === g.food).sort((x, y) => (y.id === g.food) - (x.id === g.food) || y.s - x.s).slice(0, 5);
+      const list = el('div', 'kx-list');
+      list.style.marginTop = 'var(--s-3)';
+      near.forEach(x => {
+        const o = el('button', 'kx-row mb-plate mb-press', '<span class="tx"><span class="nm">' + esc(nameOf(F[x.id])) + (F[x.id].brand ? ' <small>' + esc(F[x.id].brand) + '</small>' : '') + '</span></span>');
+        o.type = 'button';
+        o.onclick = () => answer(x.id);
+        list.appendChild(o);
+      });
+      if (near.length) b.appendChild(list);
+      const nl = el('label', 'kx-lab', '<span>New food</span>'), ln2 = el('div', 'kx-addln');
+      nl.style.marginTop = 'var(--s-4)';
+      name = UI.field('text', { value: plainName(ln) });
+      name.setAttribute('aria-label', 'Name of the new food');
+      const mk = () => {
+        const n = name.value.trim();
+        if (!n) { UI.focusSoon(name, true); return; }
+        const same = foodNamed(n);
+        if (same) return answer(same);
+        const id = foodFromLine(ln, n);
+        answer(id, () => Rec.del('food', null, id));
+      };
+      ln2.appendChild(name);
+      ln2.appendChild(button('ADD', near.length ? '' : 'go', mk));
+      nl.appendChild(ln2);
+      b.appendChild(nl);
+      Mobile.form(ln2, mk);
+      const more = el('div', 'kx-btns');
+      more.style.marginTop = 'var(--s-4)';
+      more.appendChild(button('SEARCH ALL FOODS', 'quiet', () => { h.close(); pickFood({ title: 'WHICH FOOD?', noRecipes: true }, fid => answer(fid)); }));
+      more.appendChild(button('NOT FOOD', 'quiet', () => answer(null)));
+      b.appendChild(more);
+    },
+    actions: [{ label: 'CANCEL' }],
+  });
+}
+function addAllNew(lines) {
+  const back = [];
+  let n = 0;
+  lines.forEach(ln => {
+    const same = foodNamed(plainName(ln)), id = same || foodFromLine(ln);
+    if (!same) { back.push(() => Rec.del('food', null, id)); n++; }
+    back.push(teach(ln, id));
+  });
+  Mobile.feedback('success');
+  UI.undo('Added <b>' + n + '</b> ' + (n === 1 ? 'food' : 'foods') + '.', () => back.reverse().forEach(f => f()));
+}
+/* One press writes everything the receipt means, one UNDO takes it back.
+   The money is first: if anything after it fails, that part is right. */
+function saveSlip(r, total) {
+  const was = Rec.get('receipt', null, r.key);
+  if (!was || was.state !== 'new') return;
+  if (!(total > 0)) {
+    UI.toast('No total.', { bad: 1 });
+    const i = document.querySelector('[data-slip="' + CSS.escape(r.key) + '"] input');
+    if (i) UI.focusSoon(i, true);
+    return;
+  }
+  const d = draftOf(r), day = slipDay(r), back = [], had = spentAlready(r, total);
+  const inn = r.direction === 'in';
+  let mkey;
+  if (had && !d.again) mkey = had.key;
+  else {
+    mkey = uid();
+    const t = atMs(day, /^\d{1,2}:\d{2}$/.test(r.time || '') ? r.time : '12:00');
+    const note = [r.merchant, r.note].filter(Boolean).join(' · ') || 'Groceries';
+    const type = inn ? 'paid' : 'spend';
+    Rec.set(type, day, mkey, inn ? { amt: total, acct: d.acct, client: '', note, t } : { amt: total, acct: d.acct, note, t, via: 'receipt' });
+    back.push(() => Rec.del(type, day, mkey));
+  }
+  const got = [];
+  let left = 0;
+  const lines = linesOf(r).map((ln, i) => {
+    if (!d.shelf) return ln;
+    const g = lineIs(ln);
+    if (g.off) return Object.assign({}, ln, { off: true });
+    /* a guess nobody confirmed is not an answer */
+    if (!g.food || !g.taught) { left++; return ln; }
+    const key = r.key + '-' + i;
+    Rec.set('buy', day, key, buyOf(r, ln, g.food));
+    back.push(() => Rec.del('buy', day, key));
+    got.push(g.food);
+    return Object.assign({}, ln, { food: g.food });
+  });
+  if (got.length) back.push(clearWants(got));
+  Rec.set('receipt', null, r.key, Object.assign({}, was, {
+    state: 'filed', filed_at: Date.now(), acct: d.acct, spend: mkey, total, lines, shelf: d.shelf ? 1 : 0,
+  }));
+  back.push(() => Rec.set('receipt', null, r.key, was));
+  Mobile.feedback('success');
+  const n = got.filter((f, i) => got.indexOf(f) === i).length;
+  UI.undo((had && !d.again ? 'Matched ' : 'Saved ') + '<b>' + esc(money(total, r.currency)) + '</b>' +
+    (n ? ', ' + n + (n === 1 ? ' food' : ' foods') + ' on the shelf' : '') +
+    (left ? ', ' + left + ' unnamed' : '') + '.', () => back.reverse().forEach(f => f()));
+}
+function skipSlips(list, n) {
+  n = n || list.length;
+  const back = list.map(r => {
+    const was = Rec.get('receipt', null, r.key);
+    if (!was) return () => {};
+    Rec.set('receipt', null, r.key, Object.assign({}, was, { state: 'skipped', filed_at: Date.now() }));
+    return () => Rec.set('receipt', null, r.key, was);
+  });
+  Mobile.haptic('warn');
+  UI.undo('Skipped ' + (n === 1 ? (list[0].src === 'label' ? 'the label' : 'the receipt') : n) + '.', () => back.forEach(f => f()));
+}
+/* a line named after the receipt was saved: its purchase follows */
+function refile(key, i, fid) {
+  const was = Rec.get('receipt', null, key);
+  if (!was) return () => {};
+  const day = slipDay(was), bk = key + '-' + i, bw = Rec.get('buy', day, bk);
+  const lines = linesOf(was).map((ln, k) => (k === i ? Object.assign({}, ln, { food: fid || null, off: !fid }) : ln));
+  Rec.set('receipt', null, key, Object.assign({}, was, { lines }));
+  if (fid) Rec.set('buy', day, bk, buyOf(Object.assign({ key }, was), was.lines[i], fid));
+  else if (bw) Rec.del('buy', day, bk);
+  return () => {
+    Rec.set('receipt', null, key, was);
+    if (bw) Rec.set('buy', day, bk, bw); else Rec.del('buy', day, bk);
+  };
+}
+
+/* ── what was bought, by trip ── */
+function trips() {
+  const out = slips().filter(r => r.state === 'filed' && r.src !== 'label' && linesOf(r).length)
+    .map(r => ({ key: r.key, date: slipDay(r), t: num(r.filed_at, 0), slip: r }));
+  const byDay = {};
+  Rec.all('buy').forEach(b => { if (b.payload && b.payload.src === 'kitchen') (byDay[b.date] = byDay[b.date] || []).push(b); });
+  Object.keys(byDay).forEach(d => out.push({ key: 'hand-' + d, date: d, t: 0, buys: byDay[d] }));
+  return out.sort((a, b) => b.date.localeCompare(a.date) || b.t - a.t);
+}
+function tripsCard() {
+  const all = trips().slice(0, 8);
+  if (!all.length) return null;
+  const c = card('Bought'), list = el('div', 'kx-list');
+  all.forEach(x => {
+    const n = x.slip ? linesOf(x.slip).filter(ln => ln.edible !== false && !ln.off).length : x.buys.length;
+    const b = el('button', 'kx-row mb-plate mb-press', '<span class="tx"><span class="nm">' + esc(x.slip ? x.slip.merchant || 'Receipt' : 'Typed in') + '</span>' +
+      '<span class="sub">' + esc(dayName(x.date) + ' · ' + n + (n === 1 ? ' food' : ' foods')) + '</span></span>' +
+      (x.slip ? '<span class="num">' + esc(money(x.slip.total, x.slip.currency)) + '</span>' : ''));
+    b.type = 'button';
+    b.onclick = () => tripSheet(x);
+    list.appendChild(b);
+  });
+  c.appendChild(list);
+  return c;
+}
+function tripSheet(x) {
+  liveSheet({ title: x.slip ? String(x.slip.merchant || 'Receipt').toUpperCase() : 'TYPED IN', width: 520, actions: [{ label: 'DONE', kind: 'go' }] }, b => {
+    const list = el('div', 'kx-list');
+    if (x.slip) {
+      const r = Rec.get('receipt', null, x.slip.key);
+      if (!r || r.state !== 'filed') { b.appendChild(el('p', 'kx-empty', 'This receipt is back in the ones to check.')); return; }
+      b.appendChild(el('p', 'kx-note', esc(dayName(x.date) + ' · ' + money(r.total, r.currency))));
+      const row = Object.assign({ key: x.slip.key }, r);
+      linesOf(r).forEach((ln, i) => list.appendChild(lineRow(row, ln, i, true)));
+    } else {
+      b.appendChild(el('p', 'kx-note', esc(dayName(x.date))));
+      x.buys.forEach(y => {
+        const p = Rec.get('buy', y.date, y.key), fd = p && food(p.food);
+        if (!fd) return;
+        const q = toBase(fd, p.qty, p.unit);
+        const o = el('button', 'kx-row mb-plate mb-press', '<span class="tx"><span class="nm">' + esc(nameOf(fd)) + '</span></span><span class="num">' +
+          esc(q.v != null ? amtText(fd, q.v, true) : 'not counted') + '</span>');
+        o.type = 'button';
+        o.onclick = () => foodSheet(p.food);
+        list.appendChild(o);
+      });
+    }
+    list.style.marginTop = 'var(--s-3)';
+    b.appendChild(list);
+  });
+}
+
+/* ── a nutrition label: the figures become a food ──
+   A food he already has keeps its own amount and the label is scaled to it,
+   since its servings and price are stored against that amount. A figure the
+   label does not print leaves what the food had. */
+const FIGS = [['kcal', 'Calories', ''], ['p', 'Protein', 'g'], ['c', 'Carbs', 'g'], ['f', 'Fat', 'g'],
+  ['na', 'Sodium', 'mg'], ['k', 'Potassium', 'mg'], ['ca', 'Calcium', 'mg'], ['caff', 'Caffeine', 'mg']];
+const twinOf = n => { const ids = W().byName[String(n || '').trim().toLowerCase()] || []; return ids.find(id => !isRecipe(food(id))) || null; };
+function labelBody(c, r, g) {
+  const L = r.label, d = DRAFT[r.key] || (DRAFT[r.key] = { name: L.name || '', amt: '' });
+  c.appendChild(el('p', 'kx-note', esc([L.amt > 0 ? 'Per ' + fx(num(L.amt), 1) + ' ' + (L.unit || 'g') : '', L.brand, dayName(slipDay(r)), g.length > 1 ? g.length + ' photos' : ''].filter(Boolean).join(' · '))));
+  const save = button('SAVE', 'go', () => saveLabel(r, d, g));
+  const say = () => { save.textContent = twinOf(d.name) ? 'UPDATE FOOD' : 'ADD FOOD'; };
+  const nm = UI.field('text', { placeholder: 'Name', value: d.name });
+  nm.addEventListener('input', () => { d.name = nm.value; say(); });
+  const l = el('label', 'kx-lab', '<span>Name</span>');
+  l.appendChild(nm);
+  c.appendChild(l);
+  if (!(L.amt > 0)) {
+    const a = UI.field('decimal', { placeholder: L.unit || 'g', value: d.amt });
+    a.addEventListener('input', () => { d.amt = a.value; });
+    const al = el('label', 'kx-lab', '<span>The figures are for how many ' + esc(L.unit || 'g') + '?</span>');
+    al.appendChild(a);
+    c.appendChild(al);
+  }
+  const w = warnList(r);
+  if (w) c.appendChild(w);
+  const more = L.more && typeof L.more === 'object' ? L.more : {};
+  const bits = FIGS.filter(x => known(L[x[0]])).map(x => x[1] + ' ' + fx(num(L[x[0]]), 1) + (x[2] ? ' ' + x[2] : ''))
+    .concat(NLIST.filter(n => known(more[n.k])).map(n => n.label + ' ' + fx(num(more[n.k]), 2) + ' ' + n.unit));
+  c.appendChild(el('p', 'kx-note', esc(bits.join(' · ') || 'No figures read.')));
+  const acts = el('div', 'kx-btns');
+  acts.appendChild(save);
+  acts.appendChild(button('SKIP', 'quiet', () => skipSlips(g, 1)));
+  c.appendChild(acts);
+  say();
+}
+function saveLabel(r, d, g) {
+  const L = r.label, name = String(d.name || '').trim(), unit = L.unit === 'ml' ? 'ml' : 'g';
+  const inputs = document.querySelectorAll('[data-slip="' + CSS.escape(r.key) + '"] input');
+  if (!name) { UI.toast('No name.', { bad: 1 }); if (inputs[0]) UI.focusSoon(inputs[0], true); return; }
+  const amt = L.amt > 0 ? num(L.amt) : UI.amount(d.amt, unit);
+  if (!(amt > 0)) { UI.toast('No amount.', { bad: 1 }); if (inputs[1]) UI.focusSoon(inputs[1], true); return; }
+  const twin = twinOf(name);
+  if (!twin) return writeLabel(r, name, amt, unit, null, g);
+  const to = UI.UNITS[unitOf(food(twin))];
+  if (!to || to[0] !== UI.UNITS[unit][0]) {
+    UI.toast(esc(nameOf(food(twin))) + ' is kept per ' + esc(unitText(food(twin))) + ', and this label is per ' + esc(unit) + '.', { bad: 1 });
+    return;
+  }
+  UI.confirm('Update ' + nameOf(food(twin)) + '?', 'Its figures become the ones on this label.').then(ok => { if (ok) writeLabel(r, name, amt, unit, twin, g); });
+}
+function writeLabel(r, name, amt, unit, twin, g) {
+  const L = r.label, read = {}, more = L.more && typeof L.more === 'object' ? L.more : {};
+  FIGS.forEach(x => { if (known(L[x[0]])) read[x[0]] = num(L[x[0]]); });
+  NLIST.forEach(n => { if (known(more[n.k])) read[n.k] = num(more[n.k]); });
+  const wasSlip = Rec.get('receipt', null, r.key), id = twin || uid();
+  if (!wasSlip || wasSlip.state !== 'new') return;
+  const was = twin ? Rec.get('food', null, twin) : null;
+  if (was) {
+    /* its own amount, in the label's unit: a food kept per 1 Kg is 1000 g */
+    const k = baseAmt(was) * UI.UNITS[unitOf(was)][1] / UI.UNITS[unit][1] / amt, ch = { 'base.src': 'label' };
+    Object.keys(read).forEach(n => { ch['base.' + n] = Math.round(read[n] * k * 100) / 100; });
+    if (!was.brand && L.brand) ch.brand = L.brand;
+    if (L.pc > 0 && !pieceServe(was)) ch.serves = servesList(was).concat([{ label: '1 piece', mult: num(L.pc) * k / (baseAmt(was) * UI.UNITS[unitOf(was)][1] / UI.UNITS[unit][1]) }]);
+    Rec.patch('food', null, twin, ch);
+  } else {
+    const row = { id, name, brand: L.brand || '', base: Object.assign({ amt, unit, src: 'label' }, read), uses: 0 };
+    if (L.pc > 0) row.serves = [{ label: '1 piece', mult: num(L.pc) / amt }];
+    Rec.set('food', null, id, row);
+  }
+  Rec.set('receipt', null, r.key, Object.assign({}, wasSlip, { state: 'filed', filed_at: Date.now(), food: id, label: Object.assign({}, L, { name }) }));
+  /* the other photos of the same pack are answered with it */
+  const rest = (g || []).filter(x => x.key !== r.key).map(x => {
+    const w = Rec.get('receipt', null, x.key);
+    if (!w || w.state !== 'new') return () => {};
+    Rec.set('receipt', null, x.key, Object.assign({}, w, { state: 'skipped', filed_at: Date.now() }));
+    return () => Rec.set('receipt', null, x.key, w);
+  });
+  Mobile.feedback('success');
+  UI.undo((was ? 'Updated' : 'Added') + ' <b>' + esc(name) + '</b>.', () => {
+    if (was) Rec.set('food', null, id, was); else Rec.del('food', null, id);
+    Rec.set('receipt', null, r.key, wasSlip);
+    rest.forEach(f => f());
+  });
+}
+
+/* ── still there? ──
+   Stock drifts when meals are not logged (not every day is), so
+   SHELF names a few foods nothing has been heard of for a week. One tap
+   says it is still there at that amount, or gone. */
+function staleFoods() {
+  const cut = Date.now() - STALE_DAYS * 864e5, w = W();
+  return Object.keys(w.foods).map(id => ({ id, s: stock(id) }))
+    .filter(x => x.s.inKitchen && (x.s.q > EPS || x.s.unknown))
+    .map(x => Object.assign(x, { t: x.s.events.reduce((m, e) => Math.max(m, e.t), 0) }))
+    .filter(x => x.t < cut).sort((a, b) => a.t - b.t);
+}
+function stillCard() {
+  const all = staleFoods();
+  if (!all.length) return null;
+  const c = card('Still there?', String(all.length)), list = el('div', 'kx-list');
+  all.slice(0, 5).forEach(x => {
+    const fd = food(x.id), days = Math.floor((Date.now() - x.t) / 864e5);
+    const r = el('div', 'kx-still mb-plate');
+    const nm = el('button', 'kx-stillnm mb-press', '<span class="nm">' + esc(nameOf(fd)) + '</span><span class="sub">' +
+      esc((x.s.q > EPS ? amtText(fd, x.s.q, true) : 'not counted') + ' · ' + days + ' days ago') + '</span>');
+    nm.type = 'button';
+    nm.onclick = () => countSheet(x.id);
+    r.appendChild(nm);
+    r.appendChild(button('YES', '', () => {
+      if (!(x.s.q > EPS)) { countSheet(x.id); return; }
+      const d = Day.today(), was = Rec.get('kcount', d, x.id);
+      Rec.set('kcount', d, x.id, { q: x.s.q, t: Date.now() });
+      Mobile.feedback('success');
+      UI.undo('<b>' + esc(nameOf(fd)) + '</b> still there.', () => { if (was) Rec.set('kcount', d, x.id, was); else Rec.del('kcount', d, x.id); });
+    }));
+    r.appendChild(button('GONE', 'quiet', () => usedUp(x.id)));
+    list.appendChild(r);
+  });
+  c.appendChild(list);
+  return c;
 }
 
 /* ══════════════ PLAN ══════════════ */
@@ -3206,8 +3884,8 @@ Rec.declare(APP.id, APP.types);
    sheet tab and backup. The reads bring other apps' rows to a device where
    those apps were never opened. */
 IO.register({
-  app: APP.id, name: APP.name, types: APP.types.concat(['buy']),
-  reads: { status: ['food', 'meal'], portion: ['food'], receipts: ['buy', 'receipt'] },
+  app: APP.id, name: APP.name, types: APP.types.concat(['buy', 'receipt', 'alias']),
+  reads: { status: ['food', 'meal', 'spend', 'acct'], portion: ['food'], receipts: ['buy', 'receipt', 'alias'], wealth: ['spend', 'acct'] },
 });
 
 document.querySelectorAll('nav.kx-tabs button').forEach(b => {

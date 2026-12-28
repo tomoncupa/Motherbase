@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.39, 2026-12-29">
+<meta name="mb-version" content="1.0.40, 2026-12-29">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -55,6 +55,12 @@ header{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-
 /* Below this width the header's controls need the logo's room to stay on one
    row; the browser tab already says LOG. Measured at 1280 wide, 2026-09-14. */
 @media (max-width: 1359px){ .logo{display:none} }
+/* Calendar has one more button, Month / Week / Day, and still fits one row at
+   1536, the width List fits one row at. */
+@media (max-width: 1620px){
+  header:has(#calModeBtn:not([hidden])) .logo{display:none}
+  header:has(#calModeBtn:not([hidden])){gap:var(--s-1)}
+}
 .spacer{flex:1}
 /* ── SPLIT: on a very wide window, the timeline on one half and one day on
    the other (Tom, 2026-10-06). The other half is LOG again, `?pane=1`. ── */
@@ -450,32 +456,169 @@ body.split .cal.list:not(.pair) .lday{display:none}
 body.split .cal.list:not(.pair) .dlist{width:100%}
 
 
-/* ── CALENDAR: a month as a wall calendar (2026-12-03) ──
-   Seven columns, a week a row. A row is at least a sixth of the screen and
-   grows to its busiest day; every bullet wraps, never "...". */
-.cal.grid{display:block}
-.mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:100%;
-  height:var(--sh);grid-template-rows:auto repeat(var(--wks, 5), minmax(0, 1fr))}
-.mgrid .wd{position:sticky;top:0;z-index:2;background:var(--surface-1);grid-row:1;align-self:start;
-  padding:var(--s-2) var(--s-3);font-size:var(--f-2);color:var(--text-muted);letter-spacing:var(--track-cap);
-  text-transform:uppercase;box-shadow:inset 0 calc(var(--border-width) * -1) 0 var(--border)}
-.cd{min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:var(--s-1);padding:var(--s-2) var(--s-3) var(--s-3);
-  box-shadow:inset calc(var(--border-width) * -1) calc(var(--border-width) * -1) 0 var(--border)}
-.cd.live{cursor:pointer}
-.cd.live:hover{background:var(--surface-2)}
-.cd.out{background:var(--surface-1);opacity:.5}
-.cd .cn{align-self:flex-start;background:none;border:0;padding:0 var(--s-1);color:var(--text-2);cursor:pointer;
-  font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--td, var(--f-4));line-height:var(--lh-tight)}
-.cd .cn:hover{text-decoration:underline}
-.cd.off .cn{color:var(--text-muted);opacity:.6;cursor:default}
-.cd.today{background:var(--surface-2);box-shadow:inset 0 var(--s-1) 0 var(--accent),inset calc(var(--border-width) * -1) calc(var(--border-width) * -1) 0 var(--border)}
-.cd.today .cn{color:var(--accent)}
-.cd .cs{flex:0 0 auto;font-size:var(--f-3);line-height:var(--lh-tight);color:var(--text-2);overflow-wrap:anywhere;
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.cd .bls{display:flex;flex-direction:column;gap:var(--s-1);padding:0;margin:0;max-width:none}
-.cd .bl{font-size:var(--f-3);gap:var(--s-2);padding:0;margin:0}
-.cd .bl .k{align-self:auto}
-.cd .bl .tx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ── CALENDAR: Google Calendar's month, week and day (2026-12-29) ──
+   Tom: "very close to Google Calendar. In appearance and functionality ...
+   everything is equally weighted. The color contrast is quite poor."
+   Weight, loudest first: an event, a P1 or a span is a solid bar; a todo is a
+   tinted bar with its circle; an entry or idea a quiet bar; anything with a
+   time in the month is a dot, the time and the words with no bar at all; the
+   day's line is small print; a done todo fades. The solid colours and the ink
+   on them (--gf-, --gi-) are worked out from the theme by `calInks`, so the
+   words read at 4.5 to 1 in every theme. */
+.cal.grid{display:flex;align-items:stretch;height:var(--sh);width:100%;cursor:default}
+.gmain{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg);container-type:inline-size}
+/* a line's height, the gap under it and its text; a wide calendar reads a step larger */
+.gmain>*{--gh:calc(var(--s-5) - var(--border-width) * 2);--gg:calc(var(--border-width) * 2);--gt:var(--f-1)}
+@container (min-width:1500px){ .gmain>*{--gt:var(--f-2);--gh:var(--s-5)} }
+.gside{flex:0 0 calc(var(--s-10) * 1.75);min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:var(--s-5);
+  padding:var(--s-4) var(--s-3) var(--s-5) var(--s-4);box-shadow:inset calc(var(--border-width) * -1) 0 0 var(--border)}
+.gmini .mh{display:flex;align-items:center;gap:var(--s-1);margin-bottom:var(--s-2)}
+.gmini .mh b{flex:1;font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-2);color:var(--text-1)}
+.gmini .mh button{display:grid;place-items:center;width:var(--s-6);height:var(--s-6);background:none;border:0;border-radius:var(--radius-full);color:var(--text-2);cursor:pointer}
+.gmini .mg{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.gmini .mw{font-size:var(--f-1);color:var(--text-muted);line-height:var(--s-5)}
+.gmini .md{aspect-ratio:1;min-width:0;display:grid;place-items:center;background:none;border:0;border-radius:var(--radius-full);
+  font:inherit;font-size:var(--f-1);color:var(--text-2);cursor:pointer}
+.gmini .md.o{color:var(--text-muted)}
+.gmini .md.s{background:var(--surface-3);color:var(--text-1)}
+.gmini .md.t{background:var(--accent);color:var(--accent-fg);font-weight:var(--w-bold)}
+.gmini .mh button:hover,.gmini .md:not(.t):hover{background:var(--surface-2)}
+.gchk{display:flex;flex-direction:column}
+.gchk .gk,.gside .gk{font-size:var(--f-1);color:var(--text-muted);margin-bottom:var(--s-1)}
+.gchk button{display:flex;align-items:center;gap:var(--s-3);min-height:var(--s-6);padding:0 var(--s-2);background:none;border:0;border-radius:var(--radius-sm);
+  font:inherit;font-size:var(--f-2);color:var(--text-1);text-align:left;cursor:pointer}
+.gchk button:hover{background:var(--surface-2)}
+.gchk .cb{flex:0 0 auto;display:grid;place-items:center;width:var(--s-4);height:var(--s-4);border:calc(var(--border-width) * 2) solid var(--c);border-radius:var(--radius-sm)}
+.gchk button[aria-checked=true] .cb{background:var(--c);color:var(--i)}
+.gchk .cb svg{visibility:hidden}
+.gchk button[aria-checked=true] .cb svg{visibility:visible}
+
+/* the colours, one per kind */
+.k-event{--c:var(--data-1);--f:var(--gf-event);--i:var(--gi-event)}
+.k-todo{--c:var(--data-2);--f:var(--gf-todo);--i:var(--gi-todo)}
+.k-idea{--c:var(--data-5);--f:var(--gf-idea);--i:var(--gi-idea)}
+.k-entry{--c:var(--data-6);--f:var(--gf-entry);--i:var(--gi-entry)}
+.k-p1{--c:var(--danger);--f:var(--gf-p1);--i:var(--gi-p1)}
+
+.gwds{flex:0 0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.gwds span{padding:var(--s-2) 0 0;text-align:center;font-size:var(--f-1);color:var(--text-muted);letter-spacing:var(--track-cap);text-transform:uppercase;
+  box-shadow:inset calc(var(--border-width) * -1) 0 0 var(--border)}
+.gwk{position:relative;flex:1 1 0;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.gwk+.gwk .cd{box-shadow:inset calc(var(--border-width) * -1) var(--border-width) 0 var(--border)}
+.cd{position:relative;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:var(--gg);cursor:pointer;
+  padding:0 var(--s-2) var(--s-1) 0;box-shadow:inset calc(var(--border-width) * -1) 0 0 var(--border)}
+.cd .cn{align-self:center;flex:0 0 auto;display:grid;place-items:center;min-width:var(--s-5);height:var(--s-5);margin:var(--s-1) 0;padding:0 var(--s-1);background:none;border:0;
+  border-radius:var(--radius-full);font-family:var(--font-body);font-weight:var(--w-body);font-size:var(--f-2);line-height:1;color:var(--text-1);cursor:pointer;white-space:nowrap}
+.cd .cn:hover{background:var(--surface-3)}
+.cd.o .cn{color:var(--text-muted)}
+.today>.cn{background:var(--accent);color:var(--accent-fg);font-weight:var(--w-bold)}
+.today>.cn:hover{background:var(--accent-hover)}
+.cd.over,.gtc.over{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.cd .cs{flex:0 0 auto;padding-left:var(--s-2);font-size:var(--gt);line-height:var(--gh);color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gpad{flex:0 0 auto;height:calc((var(--gh) + var(--gg)) * var(--l) - var(--gg))}
+.gls{flex:0 0 auto;display:flex;flex-direction:column;gap:var(--gg);min-width:0}
+
+/* one line of the journal */
+.gc,.gsp{position:relative;z-index:1;display:flex;align-items:center;gap:var(--s-1);min-width:0;height:var(--gh,calc(var(--s-5) - var(--border-width) * 2));padding:0 var(--s-2);
+  border-radius:var(--radius-sm);font-size:var(--gt,var(--f-2));line-height:1;color:var(--text-1);cursor:pointer;user-select:none;-webkit-user-select:none}
+.gc .t,.gsp .t{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:var(--lh-tight);font-weight:var(--w-body)}
+.gc .h{flex:0 0 auto;color:var(--text-2)}
+.gc .d{flex:0 0 auto;width:var(--s-2);height:var(--s-2);border-radius:var(--radius-full);background:var(--c)}
+.gc .k{position:relative;flex:0 0 auto;display:grid;place-items:center;width:var(--s-3);height:var(--s-3);padding:0;background:none;border:calc(var(--border-width) * 2) solid var(--c);border-radius:var(--radius-full);cursor:pointer}
+.gc .k::before{content:'';position:absolute;inset:calc(var(--s-1) * -1.5)}
+.gc.k-todo.done .k,.gc.done .k{background:var(--c)}
+.gc .pr{flex:0 0 auto;font-weight:var(--w-bold)}
+.gc.p2 .pr{color:var(--text-2);box-shadow:inset 0 calc(var(--border-width) * -2) 0 var(--warn)}
+.gc.p3 .pr{color:var(--text-2);box-shadow:inset 0 calc(var(--border-width) * -2) 0 var(--info)}
+.gc.fl{background:color-mix(in srgb,var(--c) 22%,var(--bg))}
+.gc.fl.solid,.gsp{background:var(--f);color:var(--i)}
+.gc.fl.solid .h{color:var(--i)}
+.gc.fl.solid .k{border-color:var(--i)}
+.gc.fl.k-entry,.gc.fl.k-idea{box-shadow:inset var(--s-1) 0 0 var(--c);padding-left:var(--s-3)}
+.gc.tm:hover{background:var(--surface-2)}
+.gc.fl:hover,.gsp:hover{filter:brightness(1.12)}
+.gc.done,.gc.cancelled{color:var(--text-2)}
+.gc.done .t,.gc.cancelled .t{text-decoration:line-through}
+.gc.fl.done{background:var(--surface-2);color:var(--text-2)}
+.gc.lift,.gsp.lift{opacity:.35}
+.gc.draft{outline:calc(var(--border-width) * 2) solid var(--accent);outline-offset:calc(var(--border-width) * -1)}
+.gfly{position:fixed;z-index:40;pointer-events:none;box-shadow:var(--e-3)}
+.gsp{position:absolute;left:calc(100% / 7 * var(--a));width:calc(100% / 7 * var(--n) - var(--s-2));
+  top:calc(var(--s-6) + var(--gg) + (var(--gh) + var(--gg)) * var(--l));--f:var(--gf-s);--i:var(--gi-s);font-weight:var(--w-bold)}
+.gsp.cl{border-top-left-radius:0;border-bottom-left-radius:0}
+.gsp.cr{border-top-right-radius:0;border-bottom-right-radius:0;width:calc(100% / 7 * var(--n))}
+.gmo{flex:0 0 auto;height:var(--gh);padding:0 var(--s-2);background:none;border:0;border-radius:var(--radius-sm);font:inherit;font-size:var(--gt);line-height:1;
+  font-weight:var(--w-bold);color:var(--text-2);text-align:left;cursor:pointer;white-space:nowrap}
+.gmo:hover{background:var(--surface-2);color:var(--text-1)}
+
+/* the week and the day: hours down the side */
+.gth,.gta{flex:0 0 auto;display:grid;grid-template-columns:var(--s-8) minmax(0,1fr);scrollbar-gutter:stable;overflow:hidden}
+.gth>div,.gta>div,.gtb{position:relative;display:grid;grid-template-columns:repeat(var(--dn),minmax(0,1fr))}
+.gdh{display:flex;flex-direction:column;align-items:center;gap:var(--s-1);padding:var(--s-2) 0;min-width:0}
+.gdh span{font-size:var(--f-1);color:var(--text-muted);letter-spacing:var(--track-cap);text-transform:uppercase}
+.gdh .cn{display:grid;place-items:center;width:var(--tap);height:var(--tap);background:none;border:0;border-radius:var(--radius-full);font-family:var(--font-body);font-weight:var(--w-body);
+  font-size:var(--f-6);line-height:1;color:var(--text-1);cursor:pointer}
+.gdh .cn:hover{background:var(--surface-3)}
+.gdh.today .cn{background:var(--accent);color:var(--accent-fg)}
+.gta{box-shadow:inset 0 calc(var(--border-width) * -1) 0 var(--border-strong)}
+.gta .cd{min-height:var(--s-6);padding-top:var(--gg);padding-bottom:var(--s-2)}
+.gta .gsp{left:calc(100% / var(--dn) * var(--a));width:calc(100% / var(--dn) * var(--n) - var(--s-2));top:calc(var(--gg) + (var(--gh) + var(--gg)) * var(--l))}
+.gta .gsp.cr{width:calc(100% / var(--dn) * var(--n))}
+.gts{flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;display:grid;grid-template-columns:var(--s-8) minmax(0,1fr);--hh:var(--s-7);overscroll-behavior:contain}
+.ghr{position:relative;height:calc(var(--hh) * 24)}
+.ghr span{position:absolute;right:var(--s-2);top:calc(var(--hh) * var(--h));transform:translateY(-50%);font-size:var(--f-1);line-height:1;color:var(--text-muted);white-space:nowrap}
+.gtb{height:calc(var(--hh) * 24)}
+.gtc{position:relative;min-width:0;cursor:pointer;box-shadow:inset var(--border-width) 0 0 var(--border);
+  background-image:linear-gradient(to bottom,var(--border) var(--border-width),transparent var(--border-width));background-size:100% var(--hh)}
+.gc.bk{position:absolute;top:calc(var(--hh) * var(--s) / 60);height:max(calc(var(--hh) * var(--m) / 60 - var(--border-width) * 2),calc(var(--s-5) - var(--border-width) * 2));
+  left:calc((100% - var(--s-3)) * var(--co) / var(--cs) + var(--border-width));width:calc((100% - var(--s-3)) / var(--cs) - var(--border-width) * 2);
+  align-items:flex-start;padding-top:var(--s-1);overflow:hidden;box-shadow:0 0 0 var(--border-width) var(--bg)}
+/* a time with no room under the words wraps out of sight rather than half show */
+.gc.bk .w{flex:1;min-width:0;align-self:stretch;overflow:hidden;display:flex;flex-flow:column wrap;align-content:flex-start;column-gap:var(--s-5);row-gap:var(--border-width)}
+.gc.bk .t{white-space:normal;overflow-wrap:anywhere;font-weight:var(--w-bold);flex:0 0 auto;width:100%;max-height:100%;max-height:round(down,100%,1lh);overflow:hidden}
+.gc.bk .h{white-space:nowrap;width:100%;overflow:hidden;text-overflow:ellipsis}
+.gc.bk.sh .w{flex-flow:row nowrap;column-gap:var(--s-2)}
+.gc.bk.sh .t,.gc.bk.sh .h{width:auto}
+.gc.bk.sh .t{flex:0 1 auto}
+.gc.bk.sh .t{white-space:nowrap}
+.gc.bk.fl.k-entry,.gc.bk.fl.k-idea{box-shadow:inset var(--s-1) 0 0 var(--c),0 0 0 var(--border-width) var(--bg)}
+.grz{position:absolute;left:0;right:0;bottom:0;height:var(--s-2);cursor:ns-resize}
+.gnow{position:absolute;left:0;right:0;top:calc(var(--hh) * var(--s) / 60);height:calc(var(--border-width) * 2);background:var(--danger);z-index:3;pointer-events:none}
+.gnow::before{content:'';position:absolute;left:calc(var(--s-1) * -1.5);top:50%;width:var(--s-3);height:var(--s-3);transform:translateY(-50%);border-radius:var(--radius-full);background:var(--danger)}
+
+/* the box that opens on a line, on "more", or on blank space */
+.gpop{position:fixed;z-index:60;width:calc(var(--s-10) * 3.5);max-width:calc(100vw - var(--s-5));max-height:calc(100vh - var(--s-5));overflow-y:auto;padding:var(--s-3) var(--s-4) var(--s-4);
+  background:var(--surface-1);border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-lg);box-shadow:var(--e-4)}
+.gpop.day{width:calc(var(--s-10) * 2)}
+.gpt{display:flex;justify-content:flex-end;gap:var(--s-1);margin-right:calc(var(--s-2) * -1)}
+.gpt button{display:grid;place-items:center;width:var(--tap);height:var(--tap);background:none;border:0;border-radius:var(--radius-full);color:var(--text-2);cursor:pointer}
+.gpt button:hover{background:var(--surface-3);color:var(--text-1)}
+.gsh{display:grid;grid-template-columns:var(--s-4) minmax(0,1fr);gap:var(--s-2) var(--s-4);align-items:start}
+.gsh i{width:var(--s-4);height:var(--s-4);margin-top:var(--s-1);border-radius:var(--radius-sm);background:var(--c)}
+.gsh h3{font-family:var(--font-body);font-size:var(--f-5);font-weight:var(--w-body);line-height:var(--lh-tight);color:var(--text-1);overflow-wrap:anywhere}
+.gsh.done h3,.gsh.cancelled h3{text-decoration:line-through;color:var(--text-2)}
+.gsh p{grid-column:2;font-size:var(--f-2);color:var(--text-2);line-height:var(--lh-tight)}
+.gact{display:flex;align-items:center;justify-content:flex-end;gap:var(--s-2);margin-top:var(--s-4)}
+.gact .sp{flex:1}
+.gform{display:flex;flex-direction:column;gap:var(--s-3)}
+.gform .ti{width:100%;padding:var(--s-2) 0;background:none;border:0;border-bottom:calc(var(--border-width) * 2) solid var(--border-strong);border-radius:0;outline:0;
+  font-family:var(--font-body);font-size:var(--f-5);line-height:var(--lh-tight);color:var(--text-1);resize:none;field-sizing:content}
+.gform .ti:focus{border-bottom-color:var(--accent)}
+.gform .ti::placeholder{color:var(--text-muted)}
+.gform .wh{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-1);color-scheme:var(--g-scheme,normal)}
+.gform .wh .mb-input{width:auto;flex:1 0 auto;font-size:var(--f-2);min-width:0;padding-left:var(--s-2);padding-right:var(--s-2)}
+.gform .mb-seg{max-width:100%}
+.gdl{display:flex;flex-direction:column;gap:var(--s-1)}
+.gdl .gc,.gdl .gsp{position:relative;left:0;top:0;width:auto;height:auto;min-height:var(--s-6)}
+.gdl .t{white-space:normal;overflow-wrap:anywhere;padding:var(--s-1) 0}
+.gdt{text-align:center;margin-bottom:var(--s-3)}
+.gdt span{display:block;font-size:var(--f-1);color:var(--text-muted);letter-spacing:var(--track-cap);text-transform:uppercase}
+.gdt b{font-size:var(--f-6);font-weight:var(--w-body)}
+@media (max-width:899px){
+  .gc.tm .h{display:none}
+  .cd{padding-right:0}
+  .gth,.gta,.gts{grid-template-columns:var(--s-7) minmax(0,1fr)}
+}
 /* QUESTS's priority colours, on the mark and a small tag before the words */
 .bl.p1 .nm-box{border-color:var(--danger)} .bl.p2 .nm-box{border-color:var(--warn)} .bl.p3 .nm-box{border-color:var(--info)}
 .bl.p1 .nm-ch{color:var(--danger)} .bl.p2 .nm-ch{color:var(--warn)} .bl.p3 .nm-ch{color:var(--info)}
@@ -602,9 +745,10 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
     <button id="nextBtn" class="mb-btn mb-press mb-tap" onclick="goStep(1)" aria-label="Forward" data-icon="next"></button>
   </div>
   <button class="mb-btn mb-press mb-tap" onclick="toToday()">TODAY</button>
+  <button id="calModeBtn" class="mb-btn mb-press mb-tap nopane" onclick="calModeMenu(this)" title="Month, week or day" hidden></button>
   <div id="levels" class="nopane"></div>
   <button id="filterBtn" class="mb-btn mb-press mb-tap" aria-label="Filters" aria-expanded="false" data-icon="filter"></button>
-  <button class="mb-btn go mb-press mb-tap" onclick="noteDialog({}, addTarget(), { cal: !!LEVELS[level].grid })">ADD</button>
+  <button class="mb-btn go mb-press mb-tap" onclick="addPress()">ADD</button>
   <button id="spanBtn" class="mb-btn mb-press mb-tap nopane" onclick="spanDialog(null, { from: tlFocus() })" title="Something that ran over several days" hidden>NEW SPAN</button>
   <button id="listsBtn" class="mb-btn mb-press mb-tap nopane" onclick="qlToggle(!qlOpen())" aria-expanded="false" title="Quick lists, tied to no day">LISTS</button>
   <span class="quiet" id="state"></span>
@@ -1536,37 +1680,6 @@ function listPick(d) {
   showFocus();
 }
 
-/* ── the Calendar view's month ──
-   Sunday or Monday first, a setting. Days outside the month, before the
-   first record or after today are drawn as empty squares, so the grid keeps
-   its shape. */
-const CAL_FROM = [{ id: 'sun', name: 'Sunday first' }, { id: 'mon', name: 'Monday first' }];
-const calFrom = () => S.get('calFrom', 'sun') === 'mon' ? 'mon' : 'sun';
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-function gridHTML() {
-  const m0 = focus.slice(0, 8) + '01', mon = calFrom() === 'mon' ? 1 : 0;
-  const len = new Date(+m0.slice(0, 4), +m0.slice(5, 7), 0).getDate();
-  const lead = (Day.dow(m0) - mon + 7) % 7, start = Day.shift(m0, -lead);
-  const n = Math.ceil((lead + len) / 7) * 7;
-  let out = '<div class="mgrid" style="--wks:' + n / 7 + '">';
-  for (let i = 0; i < 7; i++) out += '<div class="wd">' + WEEKDAYS[(i + mon) % 7].slice(0, 3) + '</div>';
-  for (let i = 0; i < n; i++) {
-    const d = Day.shift(start, i), inM = d.slice(0, 7) === m0.slice(0, 7);
-    if (!inM) { out += '<div class="cd out" aria-hidden="true"></div>'; continue; }
-    const live = d >= FIRST && d <= TODAY;
-    if (!live) { out += '<div class="cd off"><span class="cn">' + +d.slice(8) + '</span></div>'; continue; }
-    /* Tom, 2026-12-04: the calendar shows the lines written from it, and
-       every P1, not the whole journal. */
-    const list = (byDay.get(d) || []).filter(x => x.p && (x.p.cal || +x.p.pri === 1));
-    const note = (Rec.get('day', d, '') || {}).note || '';
-    out += '<div class="cd live' + (d === TODAY ? ' today' : '') + '" data-from="' + d + '">' +
-      '<button type="button" class="cn mb-tap" aria-label="Open ' + attr(Day.label(d, { weekday: 'long', day: 'numeric', month: 'long' })) + '">' + +d.slice(8) + '</button>' +
-      (note ? '<div class="cs">' + esc(note) + '</div>' : '') +
-      (list.length ? '<div class="bls">' + list.map(bulletHTML).join('') + '</div>' : '') + '</div>';
-  }
-  return out + '</div>';
-}
-
 /* ══════════════════════ TIMELINE ══════════════════════
    Tom, 2026-12-11, with a sketch: the days left to right along one line,
    each with its line and bullets under it, and above the line a bar for
@@ -1623,7 +1736,7 @@ function tlSpansHTML() {
   const all = periods(), hide = tlHidden(), W = tlW();
   if (!all.length) return { lanes: 1, html: '<div class="tl-empty">No spans' +
     '<button type="button" class="mb-btn mb-press mb-tap" data-act="newspan">NEW SPAN</button></div>' };
-  const list = all.filter(p => hide.indexOf(p.key) < 0 && pEnd(p) >= FIRST)
+  const list = all.filter(p => hide.indexOf(p.key) < 0 && pEnd(p) >= FIRST && p.from <= TODAY)
     .sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : pDays(b) - pDays(a));
   const lanes = tlLanes(list, W);
   const html = list.map(p => {
@@ -1772,11 +1885,11 @@ function spanDialog(p, opts) {
     const nm = name.value.trim(), a = from.value, z = still.on ? '' : to.value;
     if (!nm) { UI.toast('Give it a name', { bad: true }); UI.focusSoon(name); return; }
     if (!DATE_OK.test(a)) { UI.toast('Pick the day it started', { bad: true }); return; }
-    if (a > TODAY) { UI.toast('Tomorrow isn’t here yet', { bad: true }); return; }
+    if (a > TODAY && !z) { UI.toast('Pick the day it ends', { bad: true }); return; }
     if (z && z < a) { UI.toast('It ends before it starts', { bad: true }); return; }
     const key = isNew ? 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) : p.key;
     const cur = isNew ? null : Rec.get('period', null, key);
-    Rec.set('period', null, key, Object.assign({}, cur || {}, { name: nm, from: a, to: z > TODAY ? TODAY : z, slot, t: (cur && cur.t) || Date.now() }));
+    Rec.set('period', null, key, Object.assign({}, cur || {}, { name: nm, from: a, to: z, slot, t: (cur && cur.t) || Date.now() }));
     if (tlHidden().indexOf(key) > -1) S.set('tlHide', tlHidden().filter(k => k !== key));
     Mobile.feedback('success');
     h.close();
@@ -1797,7 +1910,7 @@ function spanDialog(p, opts) {
         sw.appendChild(bt);
       });
       const dates = UI.el('div', 'spdates');
-      const dateBox = v => { const i = document.createElement('input'); i.type = 'date'; i.className = 'mb-input'; i.max = TODAY; i.min = '2000-01-01'; i.value = v || ''; return i; };
+      const dateBox = v => { const i = document.createElement('input'); i.type = 'date'; i.className = 'mb-input'; i.min = '2000-01-01'; i.value = v || ''; return i; };
       from = dateBox(p.from || opts.from || TODAY);
       to = dateBox(p.to || opts.to || (isNew ? '' : TODAY));
       const lf = UI.el('label', null, 'From'); lf.appendChild(from);
@@ -1883,10 +1996,12 @@ let renderedKey = '';
 function render(force) {
   const list = listMode();
   if (list) focus = focus < T.first ? T.first : focus > T.last ? T.last : focus;
-  const key = level + '|' + isBook() + '|' + desc() + '|' + T.first + '|' + T.last + (list && !isTl() ? '|' + focus : '');
+  const key = level + '|' + isBook() + '|' + desc() + '|' + T.first + '|' + T.last + (list && !isTl() ? '|' + focus : '') + (isGrid() ? '|' + calDay() + calMode() : '');
   if (!force && key === renderedKey) return;
   renderedKey = key;
   const cal = $('cal'), book = isBook();
+  $('calModeBtn').hidden = !isGrid();
+  if (!isGrid()) calClose();
   const oldList = $('dlist'), listTop = oldList ? oldList.scrollTop : null;
   const pageDay = ONE_PAGE || !!LEVELS[level].pair || !!LEVELS[level].wk;
   cal.classList.toggle('book', book || pageDay);
@@ -1908,6 +2023,7 @@ function render(force) {
       cal.innerHTML = gridHTML();
       blocks = []; aggCols = []; flows = []; dayCol = null;
       dayEls = [...cal.querySelectorAll('.cd.live')];
+      $('calModeBtn').textContent = CAL_MODES.find(m => m.id === calMode()).name.toUpperCase();
     } else if (L.pair || ONE_PAGE) {
       cal.innerHTML = '<div class="pair' + (ONE_PAGE ? ' one' : '') + '">' + (ONE_PAGE ? [focus] : pairDays()).map(d => '<div class="pg">' + dayHTML(T.dayList[ascIdx(d)], true) + '</div>').join('') + '</div>';
       blocks = []; aggCols = []; flows = []; dayCol = null;
@@ -2027,6 +2143,7 @@ function applySizes() {
   cal.classList.toggle('tiny', dayHeight < 3);
   cal.classList.toggle('one', oneMode());
   cal.style.setProperty('--headh', headH() + 'px');
+  if (isGrid()) gridFit();
   layoutAgg();
 }
 
@@ -2160,7 +2277,7 @@ function stepLevel(dir) {
 function toToday() {
   if (!T) return;
   if (rollDay()) rebuild();
-  focus = TODAY;
+  focus = calAt = TODAY; miniAt = null;
   placeFocus();
   showFocus();
 }
@@ -2172,7 +2289,7 @@ function openBox(box) {
   touched = true;
   const from = box.dataset.from, to = box.dataset.to || from;
   /* split: a day opens on the other half, and this half stays as it is */
-  const isDay = box.classList.contains('day') || box.classList.contains('cd') || box.classList.contains('tl-day');
+  const isDay = box.classList.contains('day') || box.classList.contains('cd') || box.classList.contains('gdh') || box.classList.contains('gtc') || box.classList.contains('tl-day');
   if (splitOn() && isDay) { showInPane(from); Mobile.feedback('open'); return; }
   let id = 'd1';
   if (!isDay) {
@@ -2232,6 +2349,7 @@ function nextStart(u) {
 /* Where an arrow would put the focus. The same date back means it cannot go. */
 function arrowTarget(dir) {
   if (!T) return focus;
+  if (isGrid()) return '';
   /* Timeline: a screen of days at a time */
   if (isTl()) {
     const el = $('tl'), n = el ? Math.max(1, Math.floor(el.clientWidth / tlW())) : 7;
@@ -2261,6 +2379,7 @@ function arrowTarget(dir) {
   return u < FIRST ? FIRST : u;
 }
 function goStep(dir) {
+  if (isGrid()) { calStep(dir); return; }
   const t = arrowTarget(dir);
   if (t === focus) return;
   touched = true;
@@ -2275,7 +2394,12 @@ function goStep(dir) {
 function focusLabel() {
   const yr = d => d.slice(0, 4), mon = d => MONTHS[+d.slice(5, 7) - 1];
   const one = d => Day.label(d, { weekday: 'short' }) + ' ' + +d.slice(8) + ' ' + mon(d).slice(0, 3) + ' ' + yr(d);
-  if (LEVELS[level].grid) return MONTHS[+focus.slice(5, 7) - 1] + ' ' + focus.slice(0, 4);
+  if (isGrid()) {
+    const d = calDay(), [a, z] = calSpan(), my = x => MONTHS[+x.slice(5, 7) - 1].slice(0, 3);
+    if (calMode() === 'day') return one(d);
+    if (calMode() === 'month' || a.slice(0, 7) === z.slice(0, 7)) return MONTHS[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4);
+    return my(a) + (a.slice(0, 4) === z.slice(0, 4) ? '' : ' ' + a.slice(0, 4)) + ' – ' + my(z) + ' ' + z.slice(0, 4);
+  }
   if (isTl()) { const v = tlVisible(); return span(v[0], v[1]); }
   if (LEVELS[level].wk || LEVELS[level].pair) {
     const s = LEVELS[level].pair ? pairDays() : weekDays().sort();
@@ -2557,7 +2681,7 @@ function drawBar() {
 
   /* Two orders that used to share the word "newest": the lines inside a
      day, and the days themselves. Named apart. */
-  if (lines) {
+  if (lines && !L.grid) {
     const g2 = UI.el('div', 'grp');
     g2.appendChild(UI.el('span', 'k', 'Sort'));
     g2.appendChild(UI.segmented(SORTS, sortMode(), v => { setPerView('sort', v); }));
@@ -2618,6 +2742,8 @@ function drawBar() {
 const markFilters = () => $('filterBtn').classList.toggle('on', shown().length < NOTE_KINDS.length ||
   (!!LEVELS[level].tl && (tlParts().length < TL_PARTS.length || tlHidden().some(k => periods().some(p => p.key === k)))));
 function openFilters(on) {
+  /* the calendar's filters are its side panel, where there is room for one */
+  if (on && isGrid() && sideFits()) { S.set('calSide', !S.get('calSide', true)); $('bar').hidden = true; render(true); applySizes(); return; }
   const bar = $('bar'), btn = $('filterBtn');
   if (on && LEVELS[level].tl) drawBar();
   bar.hidden = !on;
@@ -3022,6 +3148,7 @@ const bulletOf = el => byKey.get(el.dataset.d + '|' + el.dataset.k);
    line and the text columns take the cursor themselves. */
 $('cal').addEventListener('click', e => {
   if (Date.now() - heldAt < 800) return;
+  if (isGrid()) { gridClick(e); return; }
   const lrow = e.target.closest('.lrow');
   if (lrow) { listPick(lrow.dataset.d); return; }
   if (e.target.closest('.sum, .cell, .rz, .heads')) return;
@@ -3039,15 +3166,6 @@ $('cal').addEventListener('click', e => {
     const b = e.target.closest('.bl');
     if (b) { const x = bulletOf(b); if (x) noteDialog(x, x.day); return; }
     noteDialog({}, td.dataset.from);
-    return;
-  }
-  /* A calendar day: its number opens it, a bullet edits, blank space adds. */
-  const cd = e.target.closest('.cd.live');
-  if (cd) {
-    if (e.target.closest('.cn')) { openBox(cd); return; }
-    const b = e.target.closest('.bl');
-    if (b) { const x = bulletOf(b); if (x) noteDialog(x, x.day); return; }
-    noteDialog({}, cd.dataset.from, { cal: true });
     return;
   }
   const box = e.target.closest('.day, .agg .blk');
@@ -3075,6 +3193,22 @@ $('cal').addEventListener('keydown', e => {
 });
 $('cal').addEventListener('focusout', e => { if (typingIn(e.target)) leaveField(e.target); });
 
+/* What can be done to a line: its right click, and More in the calendar. */
+function lineMenu(x, X, Y, first) {
+  if (first) first();
+  UI.menu(X, Y, [
+    { label: 'Edit', fn: () => isGrid() ? calEdit(x, { left: X, right: X, top: Y, bottom: Y, width: 0, height: 0 }) : noteDialog(x, x.day) },
+    x.kind === 'todo' ? { label: x.p.done ? 'Untick' : 'Tick', fn: () => tick(x) } : null,
+    /* Move to tomorrow and Cancel it, the same as STATUS and QUESTS */
+    ...Journal.menuItems(Object.assign({}, x.p, { kind: x.kind, date: x.date, key: x.key }), null, APP.id),
+    { label: 'Priority…', fn: () => setTimeout(() => UI.menu(X, Y, [1, 2, 3, 0].map(n => ({
+      label: (n ? 'P' + n : 'No priority') + ((+x.p.pri || 0) === n ? ', now' : ''), fn: () => patchLine(x, { pri: n }) })), { title: 'Priority' }), 0) },
+    { label: x.p.cal ? 'Take off the calendar' : 'Put on the calendar', fn: () => patchLine(x, { cal: x.p.cal ? 0 : 1 }) },
+    '-',
+    { label: 'Delete', kind: 'bad', fn: () => removeLine(x) },
+  ].filter(Boolean), { title: x.p.text || '' });
+}
+
 /* A right click without a drag, or a hold with a finger: a menu. On a column
    heading, the columns; on a bullet, the bullet; on a box, the box. */
 Mobile.hold($('cal'), e => {
@@ -3082,31 +3216,20 @@ Mobile.hold($('cal'), e => {
   heldAt = Date.now();
   const head = e.target.closest('.heads .c');
   if (head || e.target.closest('.heads')) { columnsMenu(e, head || null); return; }
-  const bl = e.target.closest('.bl');
+  const bl = e.target.closest('.bl, .gc');
   if (bl) {
     const x = bulletOf(bl);
-    if (!x) return;
-    UI.menu(e.clientX, e.clientY, [
-      { label: 'Edit', fn: () => noteDialog(x, x.day) },
-      x.kind === 'todo' ? { label: x.p.done ? 'Untick' : 'Tick', fn: () => tick(x) } : null,
-      /* Move to tomorrow and Cancel it, the same as STATUS and QUESTS */
-      ...Journal.menuItems(Object.assign({}, x.p, { kind: x.kind, date: x.date, key: x.key }), null, APP.id),
-      { label: 'Priority…', fn: () => setTimeout(() => UI.menu(e.clientX, e.clientY, [1, 2, 3, 0].map(n => ({
-        label: (n ? 'P' + n : 'No priority') + ((+x.p.pri || 0) === n ? ', now' : ''), fn: () => patchLine(x, { pri: n }) })), { title: 'Priority' }), 0) },
-      { label: x.p.cal ? 'Take off the calendar' : 'Put on the calendar', fn: () => patchLine(x, { cal: x.p.cal ? 0 : 1 }) },
-      '-',
-      { label: 'Delete', kind: 'bad', fn: () => removeLine(x) },
-    ].filter(Boolean), { title: x.p.text || '' });
+    if (x) lineMenu(x, e.clientX, e.clientY);
     return;
   }
-  const sp = e.target.closest('.tl-sp:not(.ghost)');
+  const sp = e.target.closest('.tl-sp:not(.ghost), .gsp');
   if (sp) {
     const p = spanOf(sp);
     if (!p) return;
     UI.menu(e.clientX, e.clientY, [
       { label: 'Edit', fn: () => spanDialog(p) },
       pOpen(p) ? { label: 'Ended today', fn: () => Rec.patch('period', null, p.key, { to: TODAY }) } : null,
-      { label: 'Hide on the timeline', fn: () => S.set('tlHide', tlHidden().concat(p.key)) },
+      isGrid() ? null : { label: 'Hide on the timeline', fn: () => S.set('tlHide', tlHidden().concat(p.key)) },
       '-',
       { label: 'Delete', kind: 'bad', fn: () => removeSpan(p.key) },
     ].filter(Boolean), { title: (p.name || '') + ', ' + pSays(p) });
@@ -3122,13 +3245,14 @@ Mobile.hold($('cal'), e => {
     ].filter(Boolean), { title: Day.label(d, { weekday: 'short', day: 'numeric', month: 'long' }) });
     return;
   }
-  const cd = e.target.closest('.cd.live');
+  const cd = isGrid() && e.target.closest('[data-from]');
   if (cd) {
-    const d = cd.dataset.from;
+    const d = cd.dataset.from, m = cd.classList.contains('gtc') ? Math.floor(minAt(cd, e.clientY) / 30) * 30 : null;
     UI.menu(e.clientX, e.clientY, [
-      { label: 'Open', fn: () => openBox(cd) },
-      Day.editable(d) ? { label: 'Add a bullet', fn: () => noteDialog({}, d, { cal: true }) } : null,
-    ].filter(Boolean), { title: Day.label(d, { weekday: 'short', day: 'numeric', month: 'long' }) });
+      { label: 'Open', fn: () => d > TODAY || d < FIRST ? calSetMode('day', d) : openBox(cd) },
+      { label: 'Add', fn: () => calNew(d, cd.getBoundingClientRect(), m == null ? {} : { at: hmOf(m), m: 60 }) },
+      { label: 'Start a span here', fn: () => spanDialog(null, { from: d }) },
+    ], { title: Day.label(d, { weekday: 'short', day: 'numeric', month: 'long' }) });
     return;
   }
   const box = e.target.closest('.day, .agg .blk');
@@ -3138,7 +3262,7 @@ Mobile.hold($('cal'), e => {
   if (box.classList.contains('day') && Day.editable(d)) items.push({ label: 'Add a bullet', fn: () => noteDialog({}, d) });
   const lab = box.querySelector('.lab');
   UI.menu(e.clientX, e.clientY, items, { title: lab ? lab.textContent : Day.label(d) });
-}, { skip: '.sum,.cell,button.k,.rz' });
+}, { skip: '.sum,.cell,button.k,.rz,.gside' });
 
 /* ══════════════════════ MOVING AROUND ══════════════════════
    The wheel scrolls. Mouse 4 zooms out and Mouse 5 in, toward the pointer,
@@ -3175,6 +3299,7 @@ sc.addEventListener('touchmove', () => { userAt = Date.now(); touched = true; },
 window.addEventListener('keydown', e => { if (!typingIn(e.target)) userAt = Date.now(); });
 sc.addEventListener('pointerdown', e => {
   userAt = Date.now();
+  if (isGrid()) return;
   if (e.pointerType !== 'mouse' || (e.button !== 0 && e.button !== 2)) return;
   if (e.target.closest('button,input,select,textarea,a,.rz')) return;
   if (e.button === 0 && isTl() && e.target.closest('.tl-lanes') && !e.target.closest('.tl-sp,.tl-empty')) { mkStart(e); return; }
@@ -3224,6 +3349,615 @@ sc.addEventListener('scroll', () => {
   snapSoon();
 }, { passive: true });
 
+/* ══════════════════════ THE CALENDAR ══════════════════════
+   Tom, 2026-12-29: "I would like the log calendar view to actually be very
+   close to Google Calendar. In appearance and functionality."
+
+   Month, Week and Day (`calMode`), a side panel with a small month and the
+   kinds as coloured checkboxes, solid bars for what matters and quiet lines
+   for the rest, "2 more" where a day overflows, a small box to write in where
+   he pressed, a details box on a line, dragging to move, dragging an edge to
+   change how long it ran, and Google's keys.
+
+   WHAT SHOWS is unchanged (Tom, 2026-12-04): lines written from here
+   (`note.cal`) and every P1, plus the day's line and LOG's spans.
+
+   THE FUTURE. Days after today used to be blank. A calendar that cannot hold
+   Friday's dentist is not one, so a todo (its `due`) or an event (its date)
+   can go on a day to come. Entries and ideas still cannot: they are records.
+   Only this view does it; the rest of LOG ends at today.
+
+   `calAt` is the date this view is on. It can be past today, where `focus`,
+   the day every other view shares, cannot. */
+const CAL_FROM = [{ id: 'sun', name: 'Sunday first' }, { id: 'mon', name: 'Monday first' }];
+const calFrom = () => S.get('calFrom', 'sun') === 'mon' ? 'mon' : 'sun';
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const CAL_MODES = [{ id: 'month', name: 'Month', key: 'M' }, { id: 'week', name: 'Week', key: 'W' }, { id: 'day', name: 'Day', key: 'D' }];
+const calMode = () => { const v = S.get('calMode', 'month'); return CAL_MODES.some(m => m.id === v) ? v : 'month'; };
+const isGrid = () => !ONE_PAGE && !!LEVELS[level].grid;
+const SIDE_MIN = 1100;
+const sideFits = () => sc.clientWidth >= SIDE_MIN;
+const calHide = () => { const v = S.get('calHide', null); return Array.isArray(v) ? v : []; };
+let calAt = null, calDraft = null, calTop = null, miniAt = null;
+const inFocusRange = d => d < FIRST ? FIRST : d > TODAY ? TODAY : d;
+const calDay = () => { if (!calAt || inFocusRange(calAt) !== focus) calAt = focus; return calAt; };
+const wkStart = d => Day.shift(d, -((Day.dow(d) - (calFrom() === 'mon' ? 1 : 0) + 7) % 7));
+const calSpan = () => {
+  const d = calDay(), m = calMode();
+  if (m === 'day') return [d, d];
+  if (m === 'week') return [wkStart(d), Day.shift(wkStart(d), 6)];
+  const a = d.slice(0, 8) + '01', z = Day.shift(monthOn(a, 1), -1);
+  return [wkStart(a), Day.shift(wkStart(z), 6)];
+};
+function calGo(d) {
+  touched = true;
+  calAt = d; focus = inFocusRange(d); miniAt = null;
+  calClose();
+  render(); applySizes(); showFocus();
+}
+const calStep = dir => { const d = calDay(), m = calMode(); calGo(m === 'day' ? Day.shift(d, dir) : m === 'week' ? Day.shift(d, 7 * dir) : monthOn(d, dir)); };
+function calSetMode(id, d) {
+  calClose();
+  S.set('calMode', id);
+  if (d) { calAt = d; focus = inFocusRange(d); }
+  touched = true;
+  calTop = null;
+  render(true); applySizes(); showFocus();
+}
+
+/* ── the colours ──
+   A solid bar is the kind's chart colour, a little toward the page, and its
+   ink is whichever of the theme's own light and dark reads best on it. If
+   neither reaches 4.5 to 1 the bar moves away from the ink until it does. */
+let inkedFor = '';
+function calInks() {
+  const cs = getComputedStyle(document.body), v = n => cs.getPropertyValue(n).trim();
+  const src = { event: '--data-1', todo: '--data-2', idea: '--data-5', entry: '--data-6', p1: '--danger', s1: '--data-1', s2: '--data-2', s3: '--data-3', s4: '--data-4', s5: '--data-5' };
+  const key = ['--bg', '--text-1', '--danger', '--data-1', '--data-2', '--data-3', '--data-4', '--data-5', '--data-6'].map(v).join();
+  if (key === inkedFor) return;
+  inkedFor = key;
+  const cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const rgb = c => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const lum = c => { const f = c.map(x => { x /= 255; return x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+  const con = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
+  const css = c => 'rgb(' + c.join(' ') + ')';
+  const bg = rgb(v('--bg')), tx = rgb(v('--text-1'));
+  /* so the browser's own calendar and clock marks show on a dark theme */
+  document.body.style.setProperty('--g-scheme', lum(tx) > lum(bg) ? 'dark' : 'light');
+  Object.keys(src).forEach(k => {
+    let f = mix(rgb(v(src[k])), bg, .12);
+    /* a mid grey page is no ink for anything: only one with room to reach it */
+    const W = [255, 255, 255], B = [0, 0, 0], far = i => con(i, W) > con(i, B) ? W : B;
+    const inks = [bg, tx, W, B].filter((i, n) => con(i, far(i)) > 7 && (n < 2 || con(bg, far(bg)) <= 7 && con(tx, far(tx)) <= 7));
+    const ink = inks.sort((p, q) => con(f, q) - con(f, p))[0], away = far(ink);
+    for (let i = 0; i < 20 && con(f, ink) < 4.6; i++) f = mix(f, away, .08);
+    document.body.style.setProperty('--gf-' + k, css(f));
+    document.body.style.setProperty('--gi-' + k, css(ink));
+  });
+}
+
+/* ── what a day holds ── */
+const mins = hm => { const a = String(hm || '').split(':'); return +a[0] * 60 + (+a[1] || 0); };
+const hmOf = m => p2(Math.floor(m / 60) % 24) + ':' + p2(m % 60);
+/* "3pm", "3:30pm", the way Google writes it */
+const shortClock = hm => clockLabel(hm).replace(':00', '');
+/* a line's end in minutes past its day's midnight, or null when it has none */
+const endOf = p => { if (!p.at) return null; const a = mins(p.at); if (p.dur) return a + p.dur; const e = p.kind === 'todo' && p.by ? mins(p.by) : null; return e != null && e > a ? e : null; };
+const kindRank = x => +x.p.pri === 1 ? 0 : { event: 1, todo: 2, entry: 3, idea: 4 }[x.kind];
+const calLines = d => (byDay.get(d) || []).filter(x => x.p && !x.movedAway && (x.p.cal || +x.p.pri === 1))
+  .sort((a, b) => (a.p.at ? 1 : 0) - (b.p.at ? 1 : 0) || (a.p.at ? mins(a.p.at) - mins(b.p.at) : (a.p.done ? 1 : 0) - (b.p.done ? 1 : 0) || kindRank(a) - kindRank(b)));
+const dayLine = d => calHide().indexOf('sum') > -1 ? '' : (Rec.get('day', d, '') || {}).note || '';
+const whenSays = p => { const e = endOf(p); return p.at ? shortClock(p.at) + (e ? ' – ' + shortClock(hmOf(e)) : '') : ''; };
+
+const chipCls = x => {
+  const pr = +x.p.pri, p1 = pr === 1 && !x.p.done;
+  return 'k-' + (p1 ? 'p1' : x.kind) + (pr >= 2 && pr <= 3 ? ' p' + pr : '') + (p1 || (x.kind === 'event') ? ' solid' : '') + (x.p.done ? ' done' : '') + (x.p.cancelled ? ' cancelled' : '');
+};
+const tickHTML = x => x.kind === 'todo' ? '<button class="k" type="button" aria-label="' + (x.p.done ? 'Untick' : 'Tick') + '"></button>' : '';
+const priHTML = x => +x.p.pri >= 2 && +x.p.pri <= 3 ? '<span class="pr">P' + +x.p.pri + '</span>' : '';
+function chipHTML(x) {
+  const at = x.p.at;
+  return '<div class="gc ' + (at ? 'tm ' : 'fl ') + chipCls(x) + '" data-k="' + attr(x.key) + '" data-d="' + x.date + '" title="' + attr((at ? whenSays(x.p) + ' ' : '') + (x.p.text || '')) + '">' +
+    (tickHTML(x) || (at ? '<span class="d"></span>' : '')) + (at ? '<span class="h">' + esc(shortClock(at)) + '</span>' : '') + priHTML(x) +
+    '<span class="t">' + esc(x.p.text || '') + '</span></div>';
+}
+const draftHTML = () => '<div class="gc fl draft k-' + calDraft.kind + (calDraft.kind === 'event' ? ' solid' : '') + '"><span class="t">' + esc(calDraft.text || 'New') + '</span></div>';
+
+/* LOG's spans as bars across the days, in rows, drawn week by week */
+function spanBars(a, z) {
+  if (calHide().indexOf('spn') > -1) return { html: '', lanes: {} };
+  const n = Day.diff(z, a) + 1, ends = [], lanes = {};
+  const html = periods().filter(p => p.from <= z && pEnd(p) >= a).sort((x, y) => x.from < y.from ? -1 : x.from > y.from ? 1 : pDays(y) - pDays(x)).map(p => {
+    const i = Math.max(0, Day.diff(p.from, a)), j = Math.min(n - 1, Day.diff(pEnd(p), a));
+    let l = ends.findIndex(e => e < i);
+    if (l < 0) l = ends.length;
+    ends[l] = j;
+    for (let k = i; k <= j; k++) lanes[k] = Math.max(lanes[k] || 0, l + 1);
+    return spanBar(p, '--a:' + i + ';--n:' + (j - i + 1) + ';--l:' + l, (p.from < a ? ' cl' : '') + (pEnd(p) > z ? ' cr' : ''));
+  }).join('');
+  return { html, lanes };
+}
+const slotOf = p => SLOTS.indexOf(+p.slot) > -1 ? +p.slot : 1;
+const spanBar = (p, css, cls) => '<div class="gsp' + (cls || '') + '" data-p="' + attr(p.key) + '" style="--gf-s:var(--gf-s' + slotOf(p) + ');--gi-s:var(--gi-s' + slotOf(p) + ');' + (css || '') +
+  '" title="' + attr((p.name || '') + ', ' + span(p.from, pEnd(p)) + ', ' + pSays(p)) + '"><span class="t">' + esc(p.name || '') + '</span></div>';
+
+const longDay = d => Day.label(d, { weekday: 'long', day: 'numeric', month: 'long' });
+const pad = n => n ? '<div class="gpad" style="--l:' + n + '"></div>' : '';
+const cellInner = (d, lanes, list) => pad(lanes) + (dayLine(d) ? '<div class="cs" title="' + attr(dayLine(d)) + '">' + esc(dayLine(d)) + '</div>' : '') +
+  '<div class="gls">' + (calDraft && calDraft.d === d && (!calDraft.at || calMode() === 'month') ? draftHTML() : '') + list.map(chipHTML).join('') + '</div>';
+
+function monthHTML() {
+  const [a, z] = calSpan(), m = calDay().slice(0, 7);
+  let out = '<div class="gwds">';
+  for (let i = 0; i < 7; i++) out += '<span>' + WEEKDAYS[Day.dow(Day.shift(a, i))].slice(0, 3) + '</span>';
+  out += '</div>';
+  for (let w = a; w <= z; w = Day.shift(w, 7)) {
+    const bars = spanBars(w, Day.shift(w, 6));
+    out += '<div class="gwk">';
+    for (let i = 0; i < 7; i++) {
+      const d = Day.shift(w, i);
+      out += '<div class="cd live' + (d === TODAY ? ' today' : '') + (d.slice(0, 7) !== m ? ' o' : '') + '" data-from="' + d + '">' +
+        '<button type="button" class="cn mb-tap" aria-label="Open ' + attr(longDay(d)) + '">' + +d.slice(8) + (d.slice(8) === '01' ? ' ' + MONTHS[+d.slice(5, 7) - 1].slice(0, 3) : '') + '</button>' +
+        cellInner(d, bars.lanes[i] || 0, calLines(d)) + '</div>';
+    }
+    out += bars.html + '</div>';
+  }
+  return out;
+}
+
+/* Two lines at the same time stand side by side: each run of overlapping
+   lines shares its width between as many columns as it needs. */
+function blocksOf(list) {
+  const min = 24, bs = list.map(x => { const s = mins(x.p.at), e = endOf(x.p); return { x, s, e: Math.min(1440, e || s + 30), v: Math.min(1440, Math.max(s + min, e || s + 30)) }; }).sort((a, b) => a.s - b.s || b.v - a.v);
+  let run = [], cols = [], end = -1;
+  const close = () => { run.forEach(b => { b.cs = cols.length; }); run = []; cols = []; };
+  bs.forEach(b => {
+    if (b.s >= end) close();
+    let c = cols.findIndex(e => e <= b.s);
+    if (c < 0) c = cols.length;
+    cols[c] = b.v; b.co = c; run.push(b); end = Math.max(end, b.v);
+    if (run.length === 1) end = b.v;
+  });
+  close();
+  return bs;
+}
+const blockCss = (s, m, co, cs) => '--s:' + s + ';--m:' + m + ';--co:' + (co || 0) + ';--cs:' + (cs || 1);
+function blockHTML(b) {
+  const x = b.x, m = b.e - b.s;
+  return '<div class="gc fl bk ' + chipCls(x) + (m < 45 ? ' sh' : '') + '" data-k="' + attr(x.key) + '" data-d="' + x.date + '" style="' + blockCss(b.s, m, b.co, b.cs) + '" title="' + attr(whenSays(x.p) + ' ' + (x.p.text || '')) + '">' +
+    tickHTML(x) + '<div class="w"><span class="t">' + priHTML(x) + (priHTML(x) ? ' ' : '') + esc(x.p.text || '') + '</span><span class="h">' + esc(whenSays(x.p)) + '</span></div><i class="grz"></i></div>';
+}
+function hoursHTML() {
+  const [a, z] = calSpan(), n = Day.diff(z, a) + 1, bars = spanBars(a, z);
+  let hd = '', top = '', body = '', hrs = '';
+  for (let i = 0; i < n; i++) {
+    const d = Day.shift(a, i), all = calLines(d), t = d === TODAY ? ' today' : '';
+    hd += '<div class="gdh' + t + '" data-from="' + d + '"><span>' + WEEKDAYS[Day.dow(d)].slice(0, 3) + '</span><button type="button" class="cn" aria-label="Open ' + attr(longDay(d)) + '">' + +d.slice(8) + '</button></div>';
+    top += '<div class="cd live" data-from="' + d + '">' + cellInner(d, bars.lanes[i] || 0, all.filter(x => !x.p.at)) + '</div>';
+    body += '<div class="gtc" data-from="' + d + '">' + blocksOf(all.filter(x => x.p.at)).map(blockHTML).join('') +
+      (calDraft && calDraft.d === d && calDraft.at ? '<div class="gc fl bk draft k-' + calDraft.kind + (calDraft.kind === 'event' ? ' solid' : '') + '" style="' + blockCss(mins(calDraft.at), calDraft.m || 30) + '"><div class="w"><span class="t">' + esc(calDraft.text || 'New') + '</span></div></div>' : '') +
+      (t ? '<div class="gnow"></div>' : '') + '</div>';
+  }
+  for (let h = 1; h < 24; h++) hrs += '<span style="--h:' + h + '">' + (h % 12 || 12) + (h < 12 ? 'am' : 'pm') + '</span>';
+  return '<div class="gth"><i></i><div>' + hd + '</div></div><div class="gta"><i></i><div>' + top + bars.html + '</div></div>' +
+    '<div class="gts mb-scroll" id="gts"><div class="ghr">' + hrs + '</div><div class="gtb">' + body + '</div></div>';
+}
+
+/* ── the side panel: a small month, and what shows ── */
+function miniHTML() {
+  const m0 = (miniAt || calDay()).slice(0, 8) + '01', a = wkStart(m0), [s, e] = calSpan(), wide = calMode() !== 'month';
+  let g = '';
+  for (let i = 0; i < 7; i++) g += '<span class="mw">' + WEEKDAYS[Day.dow(Day.shift(a, i))][0] + '</span>';
+  for (let i = 0; i < 42; i++) {
+    const d = Day.shift(a, i);
+    g += '<button type="button" class="md' + (d.slice(0, 7) !== m0.slice(0, 7) ? ' o' : '') + (d === TODAY ? ' t' : wide && d >= s && d <= e ? ' s' : '') + '" data-go="' + d + '" aria-label="' + attr(longDay(d)) + '">' + +d.slice(8) + '</button>';
+  }
+  const ar = (dir, name) => '<button type="button" data-mini="' + dir + '" aria-label="' + name + '">' + Icons.svg(dir < 0 ? 'prev' : 'next', { size: 16 }) + '</button>';
+  return '<div class="gmini"><div class="mh"><b>' + MONTHS[+m0.slice(5, 7) - 1] + ' ' + m0.slice(0, 4) + '</b>' + ar(-1, 'The month before') + ar(1, 'The month after') + '</div><div class="mg">' + g + '</div></div>';
+}
+function sideHTML() {
+  const chk = (id, name, on, cls, css) => '<button type="button" role="checkbox" aria-checked="' + on + '" data-chk="' + id + '" class="' + (cls || '') + '"' + (css ? ' style="' + css + '"' : '') + '>' +
+    '<span class="cb">' + Icons.svg('done', { size: 12 }) + '</span>' + name + '</button>';
+  const hid = calHide(), plain = '--c:var(--text-2);--i:var(--bg)';
+  return '<aside class="gside mb-scroll" id="gside" aria-label="Calendar panel">' + miniHTML() +
+    '<div class="gchk">' + ['event', 'todo', 'entry', 'idea'].map(k => chk(k, NOTE_KINDS.find(x => x.id === k).plural, shown().indexOf(k) > -1, 'k-' + k)).join('') +
+    chk('spn', 'Spans', hid.indexOf('spn') < 0, '', plain) + chk('sum', 'Day line', hid.indexOf('sum') < 0, '', plain) + '</div>' +
+    '<div class="gchk">' + chk('mon', 'Week starts Monday', calFrom() === 'mon', '', plain) + '</div></aside>';
+}
+function gridHTML() {
+  calInks();
+  return (sideFits() && S.get('calSide', true) ? sideHTML() : '') + '<div class="gmain" style="--dn:' + (calMode() === 'day' ? 1 : 7) + '">' + (calMode() === 'month' ? monthHTML() : hoursHTML()) + '</div>';
+}
+/* Each day shows the lines that fit and counts the rest, everything measured
+   before anything is changed. The hours keep where he scrolled to; the first
+   time they open two hours before now, or at 7am. */
+function gridFit() {
+  calInks();
+  const cal = $('cal'), month = calMode() === 'month';
+  if (!!cal.querySelector('.gside') !== (sideFits() && !!S.get('calSide', true))) { render(true); }
+  cal.querySelectorAll('.gmo').forEach(e => e.remove());
+  cal.querySelectorAll('.gls .gc[hidden]').forEach(e => { e.hidden = false; e.style.display = ''; });
+  const rows = [...cal.querySelectorAll('.cd')].map(c => {
+    const ls = c.querySelector('.gls'), k = ls.children;
+    if (!k.length) return null;
+    const h = k[0].offsetHeight + 2, room = month ? c.clientHeight - ls.offsetTop - 2 : h * 6;
+    return { ls, k: [...k], fit: Math.max(0, Math.floor(room / h)) };
+  }).filter(Boolean);
+  rows.forEach(r => {
+    if (r.k.length <= r.fit) return;
+    const keep = Math.max(0, r.fit - 1);
+    r.k.slice(keep).forEach(e => { e.hidden = true; e.style.display = 'none'; });
+    const b = UI.el('button', 'gmo', (r.k.length - keep) + ' more');
+    b.type = 'button';
+    r.ls.appendChild(b);
+  });
+  nowLine();
+  const ts = $('gts');
+  if (ts) {
+    const hh = ts.querySelector('.ghr').offsetHeight / 24, n = new Date();
+    if (calTop == null) calTop = Math.max(0, (calSpan()[0] <= TODAY && calSpan()[1] >= TODAY ? Math.min(17, n.getHours() - 2) : 7) * hh - hh / 4);
+    ts.scrollTop = calTop;
+    ts.onscroll = () => { calTop = ts.scrollTop; };
+  }
+}
+/* only its own place moves, never the page */
+function nowLine() {
+  const l = document.querySelector('.gnow');
+  if (l && !document.hidden) { const n = new Date(); l.style.setProperty('--s', n.getHours() * 60 + n.getMinutes()); }
+}
+
+/* ══════════════ MOVING AND CHANGING A LINE ══════════════
+   `ch` is merged into the row and the line is put on day `d`; returns the way
+   back, or null when it cannot go there. Which field says the day depends on
+   the line: an open todo has a due day (Journal.movedAfter, the suite's rule
+   for one pushed later), a done one the day it was done, and anything else is
+   the row's own date, which is part of its id, so it is written on the new
+   day and removed from the old. */
+function putLine(x, ch, d) {
+  const cur = Rec.get('note', x.date, x.key);
+  if (!cur) { UI.toast('That line is gone', { bad: true }); return null; }
+  const next = Object.assign({}, cur, ch), todo = next.kind === 'todo', open = todo && !next.done && !next.cancelled;
+  if (d > TODAY && !open && next.kind !== 'event') { UI.toast('Only open todos and events go on a day to come', { bad: true }); return null; }
+  let date = x.date;
+  if (open) {
+    if (d !== x.day || (x.kind !== 'todo' && d !== x.date)) { next.moved = Journal.movedAfter(cur, x.date, d, TODAY); next.due = d; if (!next.moved.length) delete next.moved; }
+  } else if (todo && next.done) next.doneOn = d;
+  else {
+    date = d;
+    if (!todo) ['due', 'moved', 'by', 'byWas', 'byAuto', 'rep'].forEach(k => { delete next[k]; });
+  }
+  const mood = (from, to) => { if (cur.mood == null || cur.mood === '') return; Journal.moodToDay(from, x.key, null); Journal.moodToDay(to, x.key, +cur.mood, next.at, cur.t); };
+  Rec.set('note', date, x.key, next);
+  if (date !== x.date) { Rec.del('note', x.date, x.key); mood(x.date, date); }
+  publishNotes(x.date);
+  if (date !== x.date) publishNotes(date);
+  return () => {
+    Rec.set('note', x.date, x.key, cur);
+    if (date !== x.date) { Rec.del('note', date, x.key); mood(date, x.date); publishNotes(date); }
+    publishNotes(x.date);
+  };
+}
+/* A start and an end in minutes, as this kind of line keeps them. */
+function timesFor(kind, cur, at, end) {
+  if (at == null) return kind === 'todo' ? Object.assign({ at: null, dur: null }, (cur || {}).done ? {} : { by: null }) : { at: null, dur: null, notime: 1 };
+  const m = end != null && end !== at ? (end > at ? end - at : end + 1440 - at) : null;
+  if (kind !== 'todo') return { at: hmOf(at), dur: m, notime: 0 };
+  return Object.assign({ at: hmOf(at), dur: null }, (cur || {}).done && m == null ? {} : { by: m == null ? null : hmOf(at + m) });
+}
+const saidDay = d => Day.label(d, { weekday: 'short', day: 'numeric', month: 'short' });
+
+/* ══════════════ THE BOXES ══════════════ */
+let pop = null;
+function calClose() { if (pop) { const p = pop; pop = null; p.el.remove(); window.removeEventListener('pointerdown', p.away, true); if (p.gone) p.gone(); } }
+/* A box beside `r`, the thing pressed; on a narrow window, the suite's sheet.
+   A press outside closes it (`leave` first, so typed words are kept). */
+function calPop(r, cls, build, leave, gone) {
+  calClose();
+  if (innerWidth < 900) { const h = UI.dialog({ title: cls === 'day' ? 'DAY' : 'CALENDAR', body: (b, hh) => { build(b, () => hh.close()); }, onClose: gone }); return h; }
+  const el = UI.el('div', 'gpop ' + cls);
+  el.setAttribute('role', 'dialog');
+  el.style.visibility = 'hidden';
+  document.body.appendChild(el);
+  const away = e => {
+    if (el.contains(e.target) || e.target.closest('.mb-menu,.mb-toast,.mb-sheet,.mb-veil')) return;
+    if (sc.contains(e.target)) { e.stopPropagation(); swallowClick = true; const off = () => setTimeout(() => { swallowClick = false; }, 0); window.addEventListener('pointerup', off, { once: true }); }
+    if (leave) leave(); else calClose();
+  };
+  pop = { el, away, gone };
+  build(el, calClose);
+  const w = el.offsetWidth, h = el.offsetHeight, g = 8, main = $('cal').getBoundingClientRect();
+  let x = r.right + g;
+  if (x + w > Math.min(innerWidth, main.right) - g) x = r.left - w - g;
+  if (x < g) x = Math.max(g, Math.min(innerWidth - w - g, r.left + r.width / 2 - w / 2));
+  el.style.left = x + 'px';
+  el.style.top = Math.max(g, Math.min(innerHeight - h - g, r.top - g)) + 'px';
+  el.style.visibility = '';
+  window.addEventListener('pointerdown', away, true);
+  return pop;
+}
+const popBtn = (role, name, fn) => { const b = UI.el('button', '', Icons.svg(role, { size: 18 })); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name); b.onclick = fn; return b; };
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && pop && !document.querySelector('.mb-menu')) { e.preventDefault(); calClose(); } });
+
+/* What a line says, with Edit, Delete and the rest above it. */
+function calShow(x, r) {
+  const p = x.p;
+  calPop(r, 'show', (b, close) => {
+    const t = UI.el('div', 'gpt');
+    t.appendChild(popBtn('edit', 'Edit', () => { close(); calEdit(x, r); }));
+    t.appendChild(popBtn('delete', 'Delete', () => { close(); removeLine(x); }));
+    t.appendChild(popBtn('more', 'More', e => lineMenu(x, e.clientX, e.clientY, close)));
+    t.appendChild(popBtn('close', 'Close', close));
+    b.appendChild(t);
+    const kind = NOTE_KINDS.find(k => k.id === x.kind).label, pr = +p.pri;
+    b.appendChild(UI.el('div', 'gsh ' + chipCls(x), '<i></i><h3>' + (p.link && UI.linkHTML ? UI.linkHTML(p.link, esc(p.text || '')) : esc(p.text || '')) + '</h3>' +
+      '<p>' + esc(longDay(x.day) + (p.at ? ', ' + whenSays(p) : '')) + '</p>' +
+      '<p>' + esc(kind + (pr >= 1 && pr <= 3 ? ', P' + pr : '') + (p.rep && p.rep.txt ? ', ' + p.rep.txt : '') + (p.done ? ', done' : p.cancelled ? ', cancelled' : '') + (p.feel ? ', ' + p.feel : '')) + '</p>'));
+    if (x.kind === 'todo') {
+      const a = UI.el('div', 'gact'), k = UI.el('button', 'mb-btn go mb-press mb-tap', p.done ? 'NOT DONE' : 'MARK DONE');
+      k.type = 'button';
+      k.onclick = () => { close(); tick(x); };
+      a.appendChild(k); b.appendChild(a);
+    }
+  });
+}
+/* Every line of a day, behind "2 more". */
+function calDayList(d, r) {
+  calPop(r, 'day', (b, close) => {
+    b.appendChild(UI.el('div', 'gdt', '<span>' + WEEKDAYS[Day.dow(d)].slice(0, 3) + '</span><b>' + +d.slice(8) + '</b>'));
+    const l = UI.el('div', 'gdl', (calHide().indexOf('spn') > -1 ? '' : periods().filter(p => p.from <= d && pEnd(p) >= d).map(p => spanBar(p)).join('')) + calLines(d).map(chipHTML).join(''));
+    l.onclick = e => {
+      const s = e.target.closest('.gsp'), c = e.target.closest('.gc');
+      if (s) { const p = spanOf(s); close(); if (p) spanDialog(p); return; }
+      const x = c && bulletOf(c);
+      if (!x) return;
+      if (e.target.closest('.k')) { close(); tick(x); return; }
+      const rr = c.getBoundingClientRect(); calShow(x, rr);
+    };
+    b.appendChild(l);
+  });
+}
+
+/* Write a line, or change one. `o`: {d, at, m, r} to write, {x, r} to change.
+   While a new one is open its place is held in the calendar by a draft. */
+function calEdit(x, r, o) {
+  o = o || {};
+  const p = x ? x.p : {}, d0 = x ? x.day : o.d;
+  let kind = x ? x.kind : 'event', pri = +p.pri || 0, ti, dt, a, z, done = false;
+  const startAt = x ? p.at || '' : o.at || '', e0 = x ? endOf(p) : o.at ? mins(o.at) + (o.m || 30) : null;
+  const was = () => [ti.value.trim(), kind, pri, dt.value, a.value, z.value].join('|');
+  let first = '';
+  const undraft = () => { if (calDraft) { calDraft = null; render(true); applySizes(); } };
+  const save = close => {
+    if (done) return;
+    const rp = readPri(ti.value.trim()), d = dt.value;
+    if (rp.pri != null) pri = rp.pri;
+    if (!DATE_OK.test(d)) { UI.toast('Pick a day', { bad: true }); return; }
+    let text = rp.text, at = a.value ? mins(a.value) : null, end = a.value && z.value ? mins(z.value) : null;
+    if (!text) { UI.toast('Nothing to save', { bad: true }); UI.focusSoon(ti); return; }
+    /* a time typed at the end of the words, "Dentist 3pm" */
+    if (Journal.timesOn()) {
+      const pz = Journal.readLine(text, d);
+      if (pz.at && (at == null || (!x && a.value === startAt))) { text = pz.text; at = mins(pz.at); end = pz.dur ? at + pz.dur : null; }
+    }
+    if (d > TODAY && kind !== 'todo' && kind !== 'event') { UI.toast('Only todos and events go on a day to come', { bad: true }); return; }
+    if (x) {
+      const same = at === (p.at ? mins(p.at) : null) && (end == null ? null : end % 1440) === (e0 == null ? null : e0 % 1440) && kind === x.kind;
+      const back = putLine(x, Object.assign({ kind, text, pri }, same ? {} : timesFor(kind, p, at, end)), d);
+      if (!back) return;
+      UI.undo('Saved', back);
+    } else {
+      const future = kind === 'todo' && d > TODAY, tm = timesFor(kind, null, at, end), on = future ? TODAY : d;
+      const ex = Object.assign({ parsed: true, cal: 1 }, tm, pri ? { pri } : {}, future ? { due: d } : {});
+      if (at == null) delete ex.notime;
+      const key = Journal.add(on, kind, text, ex, APP.id);
+      UI.undo('Added to ' + saidDay(d), () => { Rec.del('note', on, key); publishNotes(on); });
+    }
+    done = true;
+    Mobile.feedback('success');
+    close();
+  };
+  if (!x) { calDraft = { d: o.d, at: o.at || '', m: o.m, kind, text: '' }; render(true); applySizes(); const el = document.querySelector('.gc.draft'); if (el && el.offsetParent) r = el.getBoundingClientRect(); }
+  r = r || $('cal').querySelector('.gmain').getBoundingClientRect();
+  let shut = calClose;
+  calPop(r, 'edit', (b, close) => {
+    shut = close;
+    const t = UI.el('div', 'gpt'); t.appendChild(popBtn('close', 'Close', close)); b.appendChild(t);
+    const f = UI.el('div', 'gform');
+    ti = document.createElement('textarea');
+    ti.className = 'ti'; ti.rows = 1; ti.placeholder = 'Add title'; ti.setAttribute('aria-label', 'Title'); ti.value = x ? p.text || '' : '';
+    ti.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); save(close); } };
+    ti.oninput = () => { const el = document.querySelector('.gc.draft .t'); if (calDraft) { calDraft.text = ti.value; if (el) el.textContent = ti.value || 'New'; } };
+    f.appendChild(ti);
+    f.appendChild(UI.segmented(['event', 'todo', 'entry', 'idea'].map(id => ({ id, name: NOTE_KINDS.find(k => k.id === id).label })), kind, v => {
+      kind = v;
+      const el = document.querySelector('.gc.draft');
+      if (calDraft) calDraft.kind = v;
+      if (el) el.className = el.className.replace(/ k-\w+| solid/g, '') + ' k-' + v + (v === 'event' ? ' solid' : '');
+    }));
+    const w = UI.el('div', 'wh'), box = (type, v, name) => { const i = document.createElement('input'); i.type = type; i.className = 'mb-input'; i.value = v || ''; i.setAttribute('aria-label', name); i.title = name;
+      i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(close); } }; return i; };
+    dt = box('date', d0, 'Day'); a = box('time', startAt, 'Start'); z = box('time', e0 == null ? '' : hmOf(e0 % 1440), 'End');
+    /* moving the start carries the end with it, as Google does */
+    let wasA = a.value;
+    a.onchange = () => { if (wasA && z.value && a.value) z.value = hmOf((mins(z.value) - mins(wasA) + mins(a.value) + 1440) % 1440); if (!a.value) z.value = ''; wasA = a.value; };
+    w.appendChild(dt); w.appendChild(a); w.appendChild(UI.el('span', null, '–')); w.appendChild(z);
+    f.appendChild(w);
+    f.appendChild(UI.segmented([{ id: 0, name: 'No priority' }, { id: 1, name: 'P1' }, { id: 2, name: 'P2' }, { id: 3, name: 'P3' }], pri, v => { pri = +v; }));
+    const ac = UI.el('div', 'gact'), s = UI.el('button', 'mb-btn go mb-press mb-tap', 'SAVE');
+    if (x) { const del = UI.el('button', 'mb-btn bad mb-press mb-tap', 'DELETE'); del.type = 'button'; del.onclick = () => { done = true; close(); removeLine(x); }; ac.appendChild(del); }
+    ac.appendChild(UI.el('span', 'sp'));
+    s.type = 'button'; s.onclick = () => save(close);
+    ac.appendChild(s); f.appendChild(ac);
+    b.appendChild(f);
+    first = was();
+    UI.focusSoon(ti);
+  }, () => { if (!done && ti.value.trim() && was() !== first) save(shut); else shut(); }, undraft);
+}
+const calNew = (d, r, o) => calEdit(null, r, Object.assign({ d }, o || {}));
+function addPress() {
+  if (!isGrid()) { noteDialog({}, addTarget()); return; }
+  rollDay();
+  const [a, z] = calSpan();
+  calNew(a <= TODAY && TODAY <= z ? TODAY : calDay());
+}
+function calModeMenu(b) {
+  const r = b.getBoundingClientRect();
+  UI.menu(r.left, r.bottom + 4, CAL_MODES.map(m => ({ label: m.name, on: m.id === calMode(), fn: () => calSetMode(m.id) })), { title: 'Calendar' });
+}
+
+/* ── a press on the calendar ── */
+function gridClick(e) {
+  const t = e.target, go = t.closest('[data-go]'), mini = t.closest('[data-mini]'), chk = t.closest('[data-chk]');
+  if (go) { calGo(go.dataset.go); return; }
+  if (mini) { miniAt = monthOn((miniAt || calDay()).slice(0, 8) + '01', +mini.dataset.mini); const el = $('cal').querySelector('.gmini'); if (el) el.outerHTML = miniHTML(); return; }
+  if (chk) {
+    const id = chk.dataset.chk, on = chk.getAttribute('aria-checked') !== 'true', kinds = NOTE_KINDS.map(k => k.id);
+    if (kinds.indexOf(id) > -1) setPerView('show', orNone(kinds.filter(v => v === id ? on : shown().indexOf(v) > -1)));
+    else if (id === 'mon') S.set('calFrom', on ? 'mon' : 'sun');
+    else S.set('calHide', orNone(on ? calHide().filter(v => v !== id) : calHide().filter(v => v !== 'none').concat(id)));
+    Mobile.feedback('toggle');
+    if (indexKey() !== indexedFor) indexJournal();
+    render(true); applySizes(); markFilters();
+    return;
+  }
+  const c = t.closest('.gc'), sp = t.closest('.gsp'), cell = t.closest('[data-from]');
+  if (sp) { const p = spanOf(sp); if (p) spanDialog(p); return; }
+  if (c) {
+    const x = bulletOf(c);
+    if (!x) return;
+    if (t.closest('.k')) { tick(x); return; }
+    calShow(x, c.getBoundingClientRect());
+    return;
+  }
+  if (!cell) return;
+  const d = cell.dataset.from;
+  if (t.closest('.gmo')) { calDayList(d, cell.getBoundingClientRect()); return; }
+  /* LOG's own Day view ends at today, so a day to come opens here */
+  if (t.closest('.cn')) { if (d > TODAY || d < FIRST) calSetMode('day', d); else openBox(cell); return; }
+  if (cell.classList.contains('gtc')) { const m = Math.floor(minAt(cell, e.clientY) / 30) * 30; calNew(d, null, { at: hmOf(m), m: 60 }); return; }
+  if (cell.classList.contains('cd')) calNew(d, cell.getBoundingClientRect());
+}
+const minAt = (col, y) => { const r = col.getBoundingClientRect(); return clamp((y - r.top) / r.height * 1440, 0, 1439); };
+
+/* ── dragging, a mouse or a pen ──
+   A line to another day or time, its bottom edge to change when it ended, a
+   span to other days, across blank days for a new span, down blank hours for
+   a line that long. */
+$('cal').addEventListener('pointerdown', e => {
+  if (!isGrid() || e.button !== 0 || e.pointerType === 'touch' || e.target.closest('button,input,.gside,.gdh')) return;
+  const cal = $('cal'), on = e.target, c = on.closest('.gc:not(.draft)'), sp = on.closest('.gsp'), col = on.closest('.gtc'), cd = on.closest('.cd');
+  if (!c && !sp && !col && !cd) return;
+  const at = (els, ev) => els.find(q => { const r = q.getBoundingClientRect(); return ev.clientX >= r.left && ev.clientX < r.right && ev.clientY >= r.top && ev.clientY < r.bottom; });
+  const cells = [...cal.querySelectorAll('.cd')], cols = [...cal.querySelectorAll('.gtc')];
+  const mark = (a, z) => cells.forEach(q => q.classList.toggle('over', !!a && q.dataset.from >= a && q.dataset.from <= z));
+  const ends = () => { swallowClick = true; setTimeout(() => { swallowClick = false; }, 0); };
+  let ghost = null, to = null;
+  const clean = () => { mark(null); if (ghost) ghost.remove(); cal.querySelectorAll('.lift').forEach(q => q.classList.remove('lift')); if (document.body.classList.contains('moving')) document.body.classList.remove('moving'); };
+  const place = (into, s, m, words) => {
+    if (ghost.parentNode !== into) into.appendChild(ghost);
+    ghost.className = ghost.dataset.c + ' bk fl' + (m < 45 ? ' sh' : ''); ghost.style.cssText = blockCss(s, m);
+    ghost.innerHTML = '<div class="w"><span class="t">' + esc(words) + '</span><span class="h">' + esc(shortClock(hmOf(s)) + ' – ' + shortClock(hmOf((s + m) % 1440))) + '</span></div>';
+  };
+  const make = cls => { ghost = UI.el('div', cls); ghost.dataset.c = cls; };
+
+  if (c && on.closest('.grz')) {
+    const x = bulletOf(c), s = x && mins(x.p.at);
+    if (!x) return;
+    Mobile.drag(e, {
+      move: ev => { to = clamp(Math.round(minAt(col, ev.clientY) / 15) * 15, s + 15, 1440); c.style.setProperty('--m', to - s); const h = c.querySelector('.h'); if (h) h.textContent = shortClock(x.p.at) + ' – ' + shortClock(hmOf(to % 1440)); },
+      drop: () => { ends(); const back = to && putLine(x, timesFor(x.kind, null, s, to), x.day); if (back) UI.undo('Now ' + shortClock(x.p.at) + ' to ' + shortClock(hmOf(to % 1440)), back); else redraw(); },
+      cancel: () => redraw(),
+    });
+    return;
+  }
+  if (c) {
+    const x = bulletOf(c);
+    if (!x) return;
+    const len = x.p.at && endOf(x.p) ? endOf(x.p) - mins(x.p.at) : 30, grab = c.classList.contains('bk') ? minAt(col, e.clientY) - mins(x.p.at) : 0;
+    Mobile.drag(e, {
+      start: () => { c.classList.add('lift'); document.body.classList.add('moving'); make('gc ' + chipCls(x)); },
+      move: ev => {
+        const tc = at(cols, ev), hrs = $('gts');
+        const seen = !hrs || ev.clientY >= hrs.getBoundingClientRect().top;
+        if (tc && seen) { const s = clamp(Math.round((minAt(tc, ev.clientY) - grab) / 15) * 15, 0, 1440 - 15); mark(null); to = { d: tc.dataset.from, s }; place(tc, s, len, x.p.text || ''); return; }
+        const q = at(cells, ev);
+        to = q ? { d: q.dataset.from, day: true } : null;
+        mark(q && q.dataset.from, q && q.dataset.from);
+        if (ghost.parentNode !== document.body) document.body.appendChild(ghost);
+        ghost.className = ghost.dataset.c + ' fl gfly'; ghost.innerHTML = '<span class="t">' + esc(x.p.text || '') + '</span>';
+        ghost.style.cssText = 'left:' + (ev.clientX + 8) + 'px;top:' + (ev.clientY + 8) + 'px;max-width:' + cells[0].offsetWidth + 'px';
+      },
+      drop: () => {
+        ends(); clean();
+        if (!to) return;
+        const ch = to.day ? (cols.length && x.p.at ? timesFor(x.kind, x.p, null) : {}) : timesFor(x.kind, x.p.done && !endOf(x.p) ? x.p : null, to.s, endOf(x.p) ? to.s + len : null);
+        if (to.d === x.day && !Object.keys(ch).some(k => (ch[k] || null) !== (x.p[k] || null))) return;
+        const back = putLine(x, ch, to.d);
+        if (back) { Mobile.feedback('success'); UI.undo('Moved to ' + saidDay(to.d) + (to.day ? '' : ', ' + shortClock(hmOf(to.s))), back); }
+      },
+      cancel: clean,
+    });
+    return;
+  }
+  if (sp) {
+    const p = spanOf(sp), from = at(cells, e);
+    if (!p || !from) return;
+    let by = 0;
+    Mobile.drag(e, {
+      start: () => { cal.querySelectorAll('.gsp').forEach(q => q.classList.toggle('lift', q.dataset.p === p.key)); document.body.classList.add('moving'); },
+      move: ev => { const q = at(cells, ev); by = q ? Day.diff(q.dataset.from, from.dataset.from) : 0; mark(Day.shift(p.from, by), Day.shift(pEnd(p), pOpen(p) ? 0 : by)); },
+      drop: () => {
+        ends(); clean();
+        if (!by) return;
+        if (pOpen(p) && Day.shift(p.from, by) > TODAY) { UI.toast('It is still going, so it started by today', { bad: true }); return; }
+        const keep = Rec.get('period', null, p.key);
+        Rec.patch('period', null, p.key, Object.assign({ from: Day.shift(p.from, by) }, pOpen(p) ? {} : { to: Day.shift(p.to, by) }));
+        UI.undo('Moved <b>' + esc(p.name || '') + '</b>', () => Rec.set('period', null, p.key, keep));
+      },
+      cancel: clean,
+    });
+    return;
+  }
+  if (col) {
+    const s0 = Math.floor(minAt(col, e.clientY) / 15) * 15;
+    Mobile.drag(e, {
+      start: () => make('gc solid k-event'),
+      move: ev => { const m = Math.round(minAt(col, ev.clientY) / 15) * 15; to = { s: Math.min(s0, m), m: Math.max(15, Math.abs(m - s0)) }; place(col, to.s, to.m, 'New'); },
+      drop: () => { ends(); clean(); if (to) calNew(col.dataset.from, null, { at: hmOf(to.s), m: to.m }); },
+      cancel: clean,
+    });
+    return;
+  }
+  const a0 = cd.dataset.from;
+  Mobile.drag(e, {
+    move: ev => { const q = at(cells, ev); if (!q) return; const b = q.dataset.from; to = a0 < b ? [a0, b] : [b, a0]; mark(to[0], to[1]); },
+    drop: () => { ends(); clean(); if (!to) return; if (to[0] === to[1]) calNew(a0, cd.getBoundingClientRect()); else spanDialog(null, { from: to[0], to: to[1] }); },
+    cancel: clean,
+  });
+});
+const redraw = () => { render(true); applySizes(); };
+
+/* In the month the wheel turns the months, one at a time. */
+let wheelAt = 0;
+$('cal').addEventListener('wheel', e => {
+  if (!isGrid() || calMode() !== 'month' || e.ctrlKey || e.target.closest('.gside') || !e.deltaY || pop) return;
+  e.preventDefault();
+  if (Date.now() - wheelAt < 280 || Mobile.dragging()) return;
+  wheelAt = Date.now();
+  calStep(e.deltaY > 0 ? 1 : -1);
+}, { passive: false });
+/* Google's keys: T today, J or N on, K or P back, M W D, C to write. */
+window.addEventListener('keydown', e => {
+  if (!T || !isGrid() || pop || e.altKey || e.ctrlKey || e.metaKey || Mobile.dragging()) return;
+  if ((e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) || document.querySelector('[aria-modal="true"], .mb-menu, .mb-sheet.on')) return;
+  const k = e.key.toLowerCase();
+  const f = { t: toToday, j: () => calStep(1), n: () => calStep(1), k: () => calStep(-1), p: () => calStep(-1), m: () => calSetMode('month'), w: () => calSetMode('week'), d: () => calSetMode('day'), c: addPress }[k];
+  if (!f) return;
+  e.preventDefault();
+  f();
+});
+
 /* ── start, and keep up ── */
 function rebuild() {
   rollDay();
@@ -3250,9 +3984,9 @@ function rebuild() {
   if (reveal) {
     const d = reveal;
     reveal = null;
-    const i = domIdx(d), top = dayY(i), bot = top + dayHt(i);
-    if (bot > sc.scrollTop + screenH()) setTop(bot - screenH());
-    if (top < sc.scrollTop + headH()) setTop(top - headH());
+    const i = domIdx(d), top = isGrid() ? 0 : dayY(i), bot = isGrid() ? 0 : top + dayHt(i);
+    if (isGrid()) { /* one screen: nothing to scroll to */ } else if (bot > sc.scrollTop + screenH()) setTop(bot - screenH());
+    if (!isGrid() && top < sc.scrollTop + headH()) setTop(top - headH());
   }
   showFocus();
 }
@@ -3260,7 +3994,7 @@ let rebuildT = null, pendingRebuild = false;
 const typing = () => typingIn(document.activeElement);
 const soon = () => {
   clearTimeout(rebuildT);
-  rebuildT = setTimeout(() => { if (typing()) { pendingRebuild = true; return; } rebuild(); }, 60);
+  rebuildT = setTimeout(() => { if (typing()) { pendingRebuild = true; return; } if (Mobile.dragging()) { soon(); return; } rebuild(); }, 60);
 };
 
 /* ══════════════════════ SPLIT ══════════════════════
@@ -3336,7 +4070,7 @@ if (PANE) {
 if (!PANE) addEventListener('message', e => {
   const d = e.source === parent && e.data && e.data.lifeos === 1 ? e.data.show : '';
   if (!T || !/^\d{4}-\d\d-\d\d$/.test(d || '')) return;
-  focus = d;
+  focus = d; calAt = null;
   touched = true;
   placeFocus();
   showFocus();
@@ -3565,7 +4299,7 @@ qlShow();
 
 Rec.ready(() => { soon(); qlDraw(); });
 /* The day turning over writes nothing, so nothing above hears it. */
-const dayTurned = () => { if (!document.hidden && Day.today() !== TODAY) soon(); };
+const dayTurned = () => { nowLine(); if (!document.hidden && Day.today() !== TODAY) soon(); };
 setInterval(dayTurned, 30000);
 document.addEventListener('visibilitychange', dayTurned);
 /* Only a write LOG draws from redraws it: a tick in BLOCK or a device row

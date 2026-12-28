@@ -558,7 +558,7 @@ Each is short here; its story is under the heading named.
   name and moves no exercise; movements change group through the SORT
   sheet, Tidy, and Edit Exercise's main muscle (1.0.104). Plates ride the WEIGHT label on barbell lifts. Add Warmups writes
   `warm: 1, plan: 1`. Swipe a set left to delete; a set tapped into the
-  steppers puts DELETE beside UPDATE and CLEAR (1.0.110, Tom 2026-12-28: "still
+  steppers puts DELETE beside UPDATE and CLEAR (1.0.111, Tom 2026-12-28: "still
   having a hard time deleting sets"), the one delete a mouse can see. **The comment box has a
   Warmup switch** (1.0.82, Tom 2026-11-09): it starts as TRAIN reads the
   set and writes `warm` 1 or 0. Weight and reps on a TRACK row stand
@@ -715,3 +715,10 @@ open, including the line this app had in the root brief until 2026-09-22.
 - **LOG ALL still writes its placeholder set** (0 kg x 0, `plan: 1`) for an exercise with no history, because a day is built from its sets, **but nothing draws it** (`TRAIN.blankSet`): not the day, not TRACK, not the drawer's count. SAVE on that exercise fills it, picked or not, so no empty set is left behind and the button never says UPDATE for it. Any new list of a day's sets must skip `blankSet` too.
 - With no set there is no comment box, so on TRACK the coach's line ("Coach · ...") stands under SAVE until the first set, then goes back to the comment box.
 - `nr`, FORGE's set range, was dropped by `useForgeProgram` and COACH's `fileOf`, so "3-4 × 8-15" reached a client as "3 × 8-15". Both `PLAN` lists carry it now; a field FORGE adds must go in both.
+
+## Supersets are seen and split (1.0.110, 2026-12-28)
+
+- Tom: "I should be able to see if a movement is in a super set, I should be able to disassemble that super set". Until then TRACK and the day drawer said nothing, and the only way apart was an unlabelled bin in the sheet.
+- **A lift in a superset says so with who it is with** (`ssLine`): under its name on the day, last on TRACK (after the sets, so nothing goes above WEIGHT or between SAVE and the sets), and as a mark with the superset's name in the drawer. The line opens the SUPERSETS sheet.
+- **Split Superset** (all of it) and **Take Out Of Superset** (one lift, only at three or more) are in the lift's menu, TRACK's More and the sheet, each with UNDO. They change the `sgroup` row only, never a set.
+- **Read a day's supersets with `TRAIN.liveGroups` or `TRAIN.groupOf`, not `groupsOn`**: `live` is the members still in the day, and fewer than two is not a superset. Removing a lift leaves its id in the row, and SAVE used to jump to it.

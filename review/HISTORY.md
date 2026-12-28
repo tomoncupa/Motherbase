@@ -139,3 +139,26 @@ the prompt builds, the paste parser reads verdicts, a summary and MISSING and
 skips junk, PRESENT moves and leaves, no sideways scroll at 390.
 `_review.html` 249 / 249 at 1280. **Not watched:** WebKit, the real Europe
 PMC, Claude's real reply, his screens.
+
+## Public copies, sixth pass (2026-12-29, 1.0.10)
+
+All 201 studies graded from an abstract were looked up in OpenAlex and Europe
+PMC by id and by exact title: 110 had a public copy listed. The weightiest of
+the rest were searched on the web too (one found, Lacerda 2020, in the lead
+author's thesis). 25 were read from the copy and regraded, so 136 of 312 are
+now `src: 'full'`. They were read through a web reader that answers set
+questions about the paper (allocation, blinding, losses, registration,
+results, limits, money), not line by line. 77 more have a link but their
+sites turn programs away; Tom's browser opens them. Four listed copies were
+shut (two embargoed at Pablo de Olavide, one abstract page, one conference
+abstract).
+
+What the papers changed: Refalo 2024's ultrasound was not blinded; Hermann
+2025 was concealed, blinded and registered; Robinson 2025's 0 to 3 RIR group
+had its leg training changed mid-study; Chishti 2026 prints its figures, and
+free weights did not beat machines on lean mass (p = 0.091), so its verdict
+went from for to mixed; Rantila 2026 was randomised, so it is an RCT here.
+No conclusion moved.
+
+PubMed Central is blocked from the cloud container, and the 22 studies held
+there were left for a session that can reach it.

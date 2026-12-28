@@ -12,6 +12,7 @@ stays small enough for per-module sessions.
 
 - Counting calories is a switch (Settings, Track, Count calories, per device). Off, the calorie and protein pillars leave the grade and the `sentfood` field takes their place; the Food tab and the Protein tile go with them.
 - The desktop half exists only with `?desktop=1` (STATUS.exe): the widget strip, the status check and desk time (`screen`, `deskon`). A phone or browser tab writes none of it.
+- What the strip says and does is `shared/strip.js` (1.0.139), asked by the page and by the native strip, `desktop/native/Widget.cs`. Change a rule there, never in either drawing; a change to how the strip looks is made in both until STATUS.exe hands the strip over.
 - The status check never goes away until answered: whole screen unless he picks Red dot or Pop up, no close, no Skip, no give-up timer; SAVE is the only exit. One per night in quiet hours; the phone check is a setting, off by default.
 - The pushed check (1.0.133) is per phone, off until switched on in TRACK, and goes by the DESKTOP timer's settings and `check.at`; the sender is `tools/push-send.js` (CLOUD.md, The status check on the iPhone, pushed). A tap opens `status/?check=1` or messages an open STATUS (`pushOpen`).
 - A food label is read in the unit it is printed in (`UI.amount`, `NUT_UNIT`); a box is rewritten on leaving so the conversion is seen.
@@ -74,6 +75,8 @@ From the build stories 1.0.66 to 1.0.136, moved to `HISTORY.md` on 2026-12-29. T
 **Speed**
 - No start screen. The first draw waits for the theme, and the redraw after it for DOMContentLoaded (1.0.71, 1.0.73, 1.0.75). TRAIN's sets are read through `setsOn`, which is empty until the store is in (1.0.73).
 - A write drops only the days it touched (`tdHeard`, `KEPT`). Take a type out of `QUIET` the day STATUS starts to show it; a setting goes in `VIEWSET` only if it is display only. Nothing draws while the widget is up (1.0.136).
+- **An open reads only the types in `MB_READS`** (top of the file, 1.0.139). A type STATUS or a shared file in it starts reading goes on that list, or on `MB_LATER` if it may show a moment late; never one only another app needs. Tom: every speed-up wore off because each open read every other app's rows.
+- **Nothing he types into may wait for `Rec.ready`.** Before asking him to time an open, read `open.status` on his device rows: `d` is when the journal was up, `log` the last ten.
 
 **Journal**
 - LOG's day summary is always the first row and is the day row's `note` (1.0.79).

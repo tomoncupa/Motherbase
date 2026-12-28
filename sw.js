@@ -81,6 +81,7 @@ const PRECACHE = [
   'shared/tasks.js',
   'shared/chapter.js',
   'shared/flow.js',
+  'shared/strip.js',
   'shared/skins.js',
   'shared/boot.js',
   'shared/skins.json',
