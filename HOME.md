@@ -894,3 +894,12 @@ because he opens neither; the PC opens HOME every day.
   above the bottom of the window, so it was left alone.
 - If it is still unused on 2027-01-11, the place was never the problem: stop
   building on it.
+
+## 1.0.157, 2026-12-28: LOG CALENDAR
+
+Tom: "I want a calendar widget from LOG". LOG's Calendar view as a card (`logcal`), under LOG in + WIDGET, 8 x 7; the older CALENDAR (dots, training, any bullet) stays.
+- **LOG's rules, copied: change both.** Which day a line sits on is `indexJournal`, what shows is `gridHTML` (the day's line, bullets with `cal`, every P1), the sheets write as `noteDialog` and `removeLine` do. Sunday or Monday first and the kinds shown are read from LOG's settings. Days after today are blank, as in LOG. Only `cal` and P1 lines are placed, so a redraw stays cheap.
+- **Presses**: a date opens LOG on it, a box ticks, a bullet opens to edit, blank space opens the day with its whole lines and a box to add (added with `cal: 1`, "p1" read).
+- **Cutting is its own** (`WIDGETS.logcal.cut`, `data-own-cut`): a square shows whole lines and "+N" for the rest; `cutCards`, `cutTexts` leave it alone.
+- **Under 38rem wide** (any phone) it shows marks only and the whole square opens the day; a CSS container query sets `--slim`, which the code reads.
+[TESTED] headless Chromium at 1920x1000 and 390x844: the same lines on the same days as LOG's own Calendar on seeded rows, tick, add, edit, delete and undo, months, a date opening LOG. [UNTESTED] his board.

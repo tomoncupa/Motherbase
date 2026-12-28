@@ -322,24 +322,20 @@ opened on the iPhone, asks for the code once and holds steps and sleep (`k` =
 iPhone needs it signed, so it went through HubSign (hubsign.routinehub.services,
 form fields `shortcutName` and `shortcut`, the file as XML) with Tom's yes, and the signed copy was
 unpacked and matched ours action for action. Never put a code in the file.
-Not watched on the iPhone, so YOUR IPHONE does not offer it yet (`SHORTCUT`).
+YOUR IPHONE offers it (`SHORTCUT`, the file beside `phone.js`) since 2026-12-28, when
+Tom's iPhone sent nine days of steps through it. Its sleep parcel arrived with
+no night in it; he types his sleep, so Health may hold none.
 
-Then **Automation**, +, **Charger**, Is Connected, this Shortcut, **Run
-Immediately**, Notify When Run off. Every time the phone goes on charge, the
-week's steps come in.
+Then **Automation**, +, **App**, one opened every day, Is Opened, **Run
+Immediately**, Notify When Run off, this Shortcut. Not Charger: Health data is
+reported locked while the phone is, and a phone is often plugged in locked.
 
 Time in an app (optional, two automations per app): **App**, pick Instagram,
 Is Opened, Run Immediately, one **Get Contents of URL** with `k` = `app`,
 `v` = `Instagram open`. The same with Is Closed and `Instagram close`.
 
-To hand it to clients, share the Shortcut as an iCloud link, turn the Text
-in step 1 into an import question, and put the link in `SHORTCUT` at the
-top of the YOUR IPHONE part of `shared/phone.js`.
-
-**Not watched yet:** any of it on the iPhone, and the claim against the real
-database (the smoke checks drive the reader without one). Health data is
-locked while the phone is locked, so a run with the screen off may send
-nothing until the next charge.
+**Watched on Tom's iPhone:** steps, by hand, 2026-12-28. **Not watched yet:**
+a night of sleep, the automation, places and app time.
 
 ---
 
