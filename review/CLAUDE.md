@@ -2,6 +2,8 @@
 
 Governs `review/` only. The root `CLAUDE.md` and `DOCTRINE.md` still apply.
 
+`HISTORY.md` beside it is the diary.
+
 ## What it is (2026-12-11)
 
 Tom: *"I want some manner of belief database regarding my fitness practices.
@@ -118,14 +120,17 @@ Europe PMC's REST search (covers PubMed, free, no key):
 `resultType=core`, 25 results, four modes (REVIEWS, TRIALS, NULL RESULTS,
 ANYTHING). NULL RESULTS adds "no significant" / "did not" / "no difference";
 for a claim like "failure is not needed" a null result supports, so it is
-named for what it finds, not "against". **The live call has not been
-watched:** this session's network did not allow www.ebi.ac.uk, so the parse
-was tested against a stand-in answer shaped like Europe PMC's documented
-JSON. Check it on the PC the first time FIND STUDIES runs.
+named for what it finds, not "against". Titles and abstracts are asked
+first (`TITLE_ABS:`), since Europe PMC otherwise matches words anywhere in a
+paper; whole papers only fill a list shorter than 10, under a line saying so,
+and never the NEW studies. A field typed by hand (`AUTH:`) goes as typed. An
+answer to an earlier press is dropped (`asked`). Watched against the live
+Europe PMC, five claims in all four modes, 2026-12-29.
 
 ## Claude
 
-CHECK WITH CLAUDE copies a prompt (the belief, every study with its abstract
+In Main Menu.exe a press asks Claude straight from the page (1.0.8 below).
+Anywhere else CHECK WITH CLAUDE copies a prompt (the belief, every study with its abstract
 or finding and its current verdict); PASTE VERDICTS reads lines
 `KEY :: +1|0|-1 :: why :: shortcoming; shortcoming :: finding`, a `SUMMARY ::
 text :: strong|moderate|mixed|weak|against` line and `MISSING ::` lines
@@ -143,30 +148,9 @@ Asks for full screen; leaving full screen leaves PRESENT.
 ## Phone
 
 Under 900px: the list over the belief, studies with shortcomings folded,
-no FIND, CLAUDE, PASTE, EDIT or PRESENT (class `desk`). Not checked against
+no FIND, CLAUDE, PASTE, EDIT or PRESENT (class `desk`). MAKE CONTENT and
+PRACTISE are there. Not checked against
 STANDARDS.md beyond the 44px targets that `_review.html` measures.
-
-## The bank graded (2026-12-19, 1.0.3)
-
-Tom: "do all these for me". Claude read all 42 abstracts (Europe PMC by
-exact title, three from OpenAlex that Europe PMC does not index), added
-`pmid` and `doi` to 41 bank papers and a `rob` grade to all 42
-(`by: 'claude'`, abstract only). Seven came out High: Refalo 2022
-scoping review (no appraisal by design), Ko 2020 and Antonio 2021
-(narrative), Kreider 2025 and Gonzalez 2026 (side effects as reported,
-not as looked for), Robinson 2025 (failure groups could not train as
-assigned), Letocart 2021 (young versus old not randomised). One Low:
-Remer 2023. The rest Some concerns, mostly for what the abstract does
-not say. Shares for after the halving: proximity 36 to 38, age 24 to
-20 (against 48 to 51), protein 69 to 71, creatine 86 to 83. None of the
-42 is in Retraction Watch by DOI or PubMed id. Verdicts and summaries
-were left as they were: the abstracts did not change a direction.
-**Not done:** grading against full texts. Before a slide, read the
-methods of any study on it.
-
-The session's network needed www.ebi.ac.uk and api.openalex.org allowed
-(Tom approved both on 2026-12-19); node's fetch reaches them with
-`NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`.
 
 ## Argument system (2026-12-23, 1.0.4)
 
@@ -209,18 +193,8 @@ hostile expert, or make a video, and say only what the evidence carries.
   `SCRIPT` and `ES` lines, and funding and conflicts as verdict fields 8
   and 9; one Undo for the lot.
 
-The bank's third pass: 90 more studies through Europe PMC, 132 in all, 232
-verdicts over 8 beliefs. Shares for: proximity 42 (38 studies, 15 counted
-inside meta-analyses), 1 to 3 RIR is enough 50 (Moderate), far from failure
-grows less 43 (Low), age decline negligible 30 against 42 (Low), older
-adults still grow 75 (Moderate), equal gains 28 against 60 (Low), protein
-57 (Moderate), creatine 77 (Moderate). Graded from full text where Europe
-PMC had it (`rob.src`), else the abstract. Not done: full texts of the
-paywalled trials (Pareja-Blanco 2017 and 2020, Lasevicius 2022, Kreider
-2025); `inc` for Wu 2026, Robinson 2024, Vieira 2021, Silva 2026, Remer
-2023. Watched in headless Chromium: t8 (23 checks), t4, t5 (updated for 31
-creatine studies), phone 390 with no sideways scroll or words under 12px,
-`_review.html`.
+Before a slide: `HISTORY.md` has what each bank pass found and which papers
+were never read in full.
 
 ## An academic tool (2026-12-28, 1.0.6)
 
@@ -255,28 +229,13 @@ Tom's own.
 - **PRESENT** in COMMON CLAIMS is Figure 1, then one abstract a claim;
   PRESENT THIS is one claim with everything under it.
 
-The evidence: 120 new studies and 136 verdicts over 15 claims, 252 studies
-in the bank. Each new paper's title matched its Europe PMC or OpenAlex
-record by id, the numbers in each abstract-only finding were found in its
-abstract, none is in Retraction Watch. Conclusions that day: Supported, creatine
-works (Moderate). Contradicted, the 8 to 12 zone and every set to failure
-(Moderate). Weakly supported, 20+ sets and progressive overload (Low), muscle memory
-and growing in sleep (Very low). Mixed, 30 g cap, 1 g per pound,
-cardio, the stretch (Low), mind-muscle (Very low). Weakly contradicted, the anabolic
-window, eating every 2 to 3 hours, muscle confusion (Low).
 **Know before a slide:** 20+ sets shows nothing against because the six
 trials, three of them null, are counted inside Baz-Valle 2022 (mixed).
 Most `inc` lists for the newer meta-analyses could not be read, so some
-trials count twice. Steele 2026 is a preprint. Most grades are from
-abstracts.
+trials count twice. Steele 2026 is a preprint. Of the 312 studies, 201 are
+graded from the abstract.
 
-`plain()` stripped from any `<` to the next `>`, which cut "(P < 0.05 ..."
-out of abstracts; it now strips real tags only (abstracts already saved on
-a device keep the cut text).
-
-Watched in headless Chromium: t10 (19 checks), t4, t5, t8 (updated for the
-new layout), 1440, 1280 and 390 wide with no sideways scroll, `_review.html`
-249 / 249. Not watched: WebKit, his screens.
+`plain()` strips real tags only, never from a bare `<` ("P < 0.05").
 
 ## Search, pictures, plain words (2026-12-28, 1.0.7)
 
@@ -316,20 +275,63 @@ laymen, put the caveats, and whatever else you can think of."
   `over` or `no`). On the record, copied with the caveats and reference, and
   a PRESENT slide after the study's own. More, "Ask Claude for plain words on
   every study" does a whole claim; PASTE VERDICTS reads its `PLAIN ::` lines.
-  Only Sato 2026 has them so far.
 - `kindOf` reads "randomly assigned" in an abstract as a randomised trial:
   Europe PMC tags a new paper only "Journal Article" for months.
-- **Sato 2026** (PMID 43237337) is in the bank under the stretch: against,
-  indirect (25 against 50 degrees, both near a straight elbow; nobody did a
-  full rep). Net lean went from +7 to +1, still Mixed, Low. Graded from the
-  abstract; the paper is paywalled.
 
-Watched in headless Chromium with the real reader, real Europe PMC and
-OpenAlex: t11 (Tom's own slide dropped, updated, then added as new, Claude's
-reply applied), t12 (iPhone 13 size, four pictures at once, no network, no
-reader), t4, t5, t8, t10, `_review.html`. **Not watched:** jsDelivr itself
-(this session could not reach it, so its files came from npm), WebKit, a real
-reply from Claude.
+## Straight to Claude, content, practice (2026-12-28, 1.0.8)
+
+Tom: "How else can we improve this?", then "Do all 6".
+
+- **Claude from the page** (`runClaude`): Main Menu.exe's bridge
+  (`desktop/ClaudeBridge.cs`, the CLAUDE panel's own) takes `ask` from any
+  suite page, so no program changed. `files: null` (sending files replaces the
+  panel's copy of his rows), and the words come back in the panel's chat as
+  "REVIEW: ...". A fresh conversation is started only when that chat holds
+  nothing of his own. One question at a time, STOP on every wait. Without the
+  bridge (phone, browser, a client copy) `claudeOn()` is false and
+  everything copies and pastes as before. ADD, CHECK WITH CLAUDE and plain
+  words use it, a claim in dozens of studies (`claudeBatches`: the window
+  stops an answer at 6 minutes), one Undo for the lot (`applyVerdicts`).
+- **The whole paper** (`fullText`, `readPDF`): Europe PMC's open text, or a
+  **PDF dropped on REVIEW** (pdf.js from jsDelivr, 60 pages, references cut,
+  60,000 characters). Kept in memory only, never stored: it is the
+  publisher's. A grade made with it is `rob.src: 'full'`. "See which" under
+  Risk of bias, or More, Papers not read in full, lists what is still graded
+  from an abstract, heaviest first, with a link to each.
+- **MAKE CONTENT** (`contentText`): reel script, carousel or caption, built
+  only from the claim's case, the key study's plain words, its caveats and the
+  references; the hook follows the conclusion, so a draft cannot say more than
+  the verdict. REWORD IT sends it to Claude. **Every number in the box is
+  looked for in the claim's records** (`strays`) and one that is not there
+  is named. A study's More menu has Copy as a post.
+- **PRACTISE** (`rounds`): the objections on file, then the three heaviest
+  studies on the other side that no objection names (the other side of a
+  common claim he argues against is the studies for it). He answers; the
+  answer on file, the studies and numbers his left out (`missed`), and with
+  the bridge Claude's marking and a follow-up. SPEAK only in a browser that
+  hears: WebView2 has no speech-to-text, so in Main Menu.exe the box says
+  Windows key and H. Nothing is stored.
+- **Never say** "no more side effects than placebo" of creatine: Gonzalez
+  2026 has gut complaints at OR 2.58 and cramps at OR 3.31. The fifth pass and
+  what reading the full papers corrected are in `HISTORY.md`.
+- **Known before a slide:** the one study for free weights on size (Zenodo,
+  2026) names no authors and prints no figures, graded High. Soreness and junk
+  volume are Very low. Remmert 2026 was read as an abstract.
+
+**Watched in a signed-out test build of Main Menu.exe on Tom's PC,
+2026-12-29** (`AutoSign` left out so nothing could sync, REVIEW 1.0.8 from the
+real address): a real PDF dropped (by script), read and matched in 2 s, the
+real Claude's verdict, RoB grade, limitations and plain words in 17 s, Undo
+took them back. Not watched: his voice through SPEAK, WebKit.
+
+What that run changed in 1.0.9:
+
+- **`evid.off: 1`, "Not tested"**: Claude may answer `none`. The study
+  weighs nothing, instead of padding Mixed. A press on FOR, MIXED or AGAINST
+  clears it.
+- The box says what a reply left out (`studyGaps`), and empties on Undo.
+- Two slips of the real Claude are read as meant: "who | the finding" as one
+  STUDY field, and caveats written as sentences (`cavs`).
 
 ## Needs from the foundation
 
@@ -337,29 +339,7 @@ reply from Claude.
   body exists when `cloud.js` answers fast, and throws "Cannot read
   properties of null (reading 'appendChild')" (3 of 84 loads, 2026-12-28).
   Wait for DOMContentLoaded when there is no body.
-
-## Watched (2026-12-17, 1.0.2)
-
-t4 and t5 in headless Chromium (31 checks): the fingerprints agree with
-Python's; Barbalho 2019 found by DOI and by PubMed id (retracted Apr 2020);
-Soria-Gila's retraction wins over its earlier correction; an unknown DOI
-clear; no bank study flagged; a retracted study adds nothing, sorts last,
-is counted in the list; a title match reads POSSIBLY and "a different
-paper" clears it, keeping the row; RoB 2 offered for an RCT, saved,
-halving the weight; ROBIS letters read from a pasted line and a wrong count
-dropped; the prompt names tools and domains; FIND flags the retracted
-result; Europe PMC's mark kept; PRESENT carries both; abstracts filled by
-exact title only, the bank's finding and shortcomings kept, a second press
-asks only for what is missing. Phone 390: no sideways scroll, no words
-under 12px. `_review.html` 249 / 249. **Not watched:** the real Europe PMC
-and Claude's real reply, as before.
-
-## Watched (2026-12-11)
-
-Headless Chromium, 1440x900 and 390x844: the bank draws (share for: proximity
-36, age 24 with 48 against, protein 69, creatine 86 with 11 against), a FOR press and the confidence slider write rows, the
-filter, a stand-in Europe PMC search adds a paper and an unjudged verdict,
-the prompt builds, the paste parser reads verdicts, a summary and MISSING and
-skips junk, PRESENT moves and leaves, no sideways scroll at 390.
-`_review.html` 249 / 249 at 1280. **Not watched:** WebKit, the real Europe
-PMC, Claude's real reply, his screens.
+- `shared/mobile.js`, line 1149: "saved on this phone. it opens now with no
+  signal" also shows on the PC, over the foot of a dialog. Say "this device".
+- `desktop/ClaudeBridge.cs`, `Done`: logs "claude: failed, code 0" before a
+  plain-text answer that worked. Log it only on the failing branch.
