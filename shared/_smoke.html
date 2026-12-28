@@ -384,6 +384,15 @@ async function run() {
   const setKey = 'smoke-' + stamp;
   Rec.set('set', d, setKey, { kg: 1 });
   Rec.set('set', d, setKey, { kg: 2 });
+  ok('mobile: a place kept on this device comes back, and an old or cleared one does not', (() => {
+    Mobile.placeSet('smoke', { a: 1 });
+    const back = (Mobile.placeGet('smoke') || {}).a === 1;
+    const k = 'mb.place.smoke', o = JSON.parse(localStorage.getItem(k));
+    o.at -= Mobile.PLACE_MS + 1000; localStorage.setItem(k, JSON.stringify(o));
+    const old = Mobile.placeGet('smoke') === null;
+    Mobile.placeSet('smoke', null);
+    return back && old && localStorage.getItem(k) === null;
+  })());
   ok('rec: a TRAIN set stays a whole row with no field times', !Rec.row('set', d, setKey).ft);
   Rec.del('set', d, setKey);
 

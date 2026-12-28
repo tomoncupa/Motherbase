@@ -508,3 +508,7 @@ client, and Tom's own `set`, `exercise` and `tick` counts did not move.
 - **`MB_READS` / `MB_LATER` / `MB_FIRST`** at the top of the file (`shared/CLAUDE.md`). A type COACH starts reading goes in `MB_READS`, always one `link()` or `keepAll` reads: they write when they find nothing. Clients, blocks and lifts stay in the fast half; the last 42 days of sets and sessions are read before the rest.
 - **`coming()`** is true until IndexedDB has answered. While it is: no decoys unless a real client is on screen, the pick is kept, all-time numbers show `…`, Strength and the range say Loading, `link()` pairs nothing.
 - Watched in headless Chromium at 6x slower, on made-up rows in the counts of his backup (30,875) with the client rows missing from the fast half: before, decoys at 0.5 s, clients at 1.2 s and the picked client lost; after, clients, decoys and the picked client in the first paint (0.5 s), last sessions at 1.0 s, everything at 1.4 s. **Not timed on his iPad**: read `open.coach` on its `device` row.
+
+## Where he was (1.0.42, 2026-12-29)
+
+- Tom: "minimize for a few minutes and we're already losing place". `placeSave` keeps the client, view, scroll and an open TRAIN on this device as the page goes to the back; `placeBack` puts them back on an open within two hours, TRAIN with `&place=1` so it takes its own place back too. TRAIN closed by hand stays closed, and Log Session starts fresh. Tried in headless Chromium at iPad size with a reload; not yet seen on his iPad.
