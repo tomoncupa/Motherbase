@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.40, 2026-12-29">
+<meta name="mb-version" content="1.0.41, 2026-12-29">
 <title>COACH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -235,6 +235,11 @@ table.lifts td.n{text-align:right;font-variant-numeric:tabular-nums}
 .lift .ln{flex:0 0 40%;min-width:0;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lift .ls{flex:1;min-width:0;font-size:var(--f-2);font-variant-numeric:tabular-nums;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sesh .lift{cursor:pointer;border-radius:var(--radius-sm)}
+/* a finger gets the full target; a mouse keeps the list short */
+@media (pointer:coarse){ .sesh .lift{min-height:var(--tap);justify-content:center} }
+@media (pointer:coarse) and (min-width:421px){ .sesh .lift{align-items:center;justify-content:flex-start} }
+.sesh .lift:hover{background:var(--surface-2)}
 .lift .ls em{font-style:normal;color:var(--accent)}
 @media (max-width:420px){ .lift{flex-direction:column;gap:0} .lift .ln{flex:0 0 auto;width:100%} }
 
@@ -1587,6 +1592,13 @@ function drawRecent(col, pid, ss) {
         (L.sets.length > shown.length ? ' +' + (L.sets.length - shown.length) : '');
       const row = document.createElement('div'); row.className = 'lift';
       row.innerHTML = '<span class="ln">' + esc(L.name) + '</span><span class="ls">' + txt + '</span>';
+      /* a lift opens its own sets on that day, where one is fixed or
+         deleted (1.0.41): until then only a right click got there */
+      row.classList.add('mb-press');
+      row.tabIndex = 0; row.setAttribute('role', 'button');
+      row.setAttribute('aria-label', 'Edit ' + L.name + ', ' + Day.label(s.date));
+      row.onclick = () => openTrain(pid, { date: s.date, ex: L.id, sn: L.sets[0].s.sn });
+      row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click(); } };
       box.appendChild(row);
     });
     menuOn(box, [
@@ -2800,7 +2812,8 @@ function openTrain(pid, o2) {
     const go = () => {
       const w = f.contentWindow;
       if (!w || !w.TRAIN || !w.TRAIN.go || !w.Rec) return setTimeout(go, 150);
-      w.Rec.ready(() => { w.TRAIN.show('workout'); w.TRAIN.go(o2.date); });
+      w.Rec.ready(() => { w.TRAIN.show('workout'); w.TRAIN.go(o2.date);
+        if (o2.ex) { w.TRAIN.pickSn(o2.date, o2.sn); w.TRAIN.openExercise(o2.ex); } });
     };
     if (f.contentWindow && f.contentWindow.TRAIN) go(); else f.addEventListener('load', go, { once: true });
   }

@@ -557,7 +557,9 @@ Each is short here; its story is under the heading named.
   groups; a group's colour is `TRAIN.CAT_SLOT`; `fillCats` finds a group by
   name and moves no exercise; movements change group through the SORT
   sheet, Tidy, and Edit Exercise's main muscle (1.0.104). Plates ride the WEIGHT label on barbell lifts. Add Warmups writes
-  `warm: 1, plan: 1`. Swipe a set left to delete. **The comment box has a
+  `warm: 1, plan: 1`. Swipe a set left to delete; a set tapped into the
+  steppers puts DELETE beside UPDATE and CLEAR (1.0.111, Tom 2026-12-28: "still
+  having a hard time deleting sets"), the one delete a mouse can see. **The comment box has a
   Warmup switch** (1.0.82, Tom 2026-11-09): it starts as TRAIN reads the
   set and writes `warm` 1 or 0. Weight and reps on a TRACK row stand
   `--s-4` apart (the columns are inline, so their min-widths never apply). (HISTORY.md: The training screen, as Tom rebuilt it on 2026-09-24)

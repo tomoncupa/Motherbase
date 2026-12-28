@@ -750,29 +750,45 @@ function swipe(row, opts) {
   const left = opts.left ? make(opts.left, 'l') : null;
   const W = 96;
 
-  let x0 = 0, dx = 0, on = false, live = false;
+  /* `from` is where the row stood when the finger landed: 0, or a button's
+     width when it is already open. A finger that lands on the button itself
+     is a press, never a swipe (2026-12-28): lifting it used to slide the row
+     shut before the click arrived, so the click hit the row instead of
+     DELETE, always with Reduce Motion on and sometimes without. */
+  let x0 = 0, dx = 0, from = 0, on = false, live = false, mine = false;
   const set = v => { face.style.transform = v ? 'translateX(' + v + 'px)' : ''; };
   const reset = () => { on = false; face.style.transition = ''; set(0); };
 
   row.addEventListener('touchstart', e => {
-    if (e.touches.length !== 1) return;
-    x0 = e.touches[0].clientX; dx = 0; live = false;
+    mine = e.touches.length === 1 && !back.contains(e.target);
+    if (!mine) return;
+    from = !on ? 0 : face.style.transform.indexOf('-') > -1 ? -W : W;
+    x0 = e.touches[0].clientX; dx = from; live = false;
     face.style.transition = 'none';
   }, { passive: true });
   row.addEventListener('touchmove', e => {
-    dx = e.touches[0].clientX - x0;
-    if (!live) { if (Math.abs(dx) < 10) return; live = true; }
+    if (!mine) return;
+    const go = e.touches[0].clientX - x0;
+    if (!live) { if (Math.abs(go) < 10) return; live = true; }
+    dx = from + go;
     if (dx < 0 && !right) dx = dx / 5;
     if (dx > 0 && !left) dx = dx / 5;
     set(Math.max(-W * 1.4, Math.min(W * 1.4, dx)));
   }, { passive: true });
-  row.addEventListener('touchend', () => {
+  const settle = () => {
+    if (!mine) return;
+    mine = false;
     face.style.transition = '';
+    /* a tap on an open row puts it away */
+    if (!live) dx = 0;
     if (dx < -W * .55 && right) { on = true; set(-W); Mobile.haptic('select'); }
     else if (dx > W * .55 && left) { on = true; set(W); Mobile.haptic('select'); }
     else reset();
     live = false;
-  }, { passive: true });
+  };
+  row.addEventListener('touchend', settle, { passive: true });
+  /* the browser took the finger for a scroll: still one ending */
+  row.addEventListener('touchcancel', settle, { passive: true });
 
   /* one row open at a time, and a tap anywhere else puts it away. The
      listener lets go of itself once the row has left the page: a list that
