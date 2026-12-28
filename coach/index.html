@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.42, 2026-12-29">
+<meta name="mb-version" content="1.0.43, 2026-12-29">
 <title>COACH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -230,7 +230,7 @@ table.lifts td.n{text-align:right;font-variant-numeric:tabular-nums}
   font-variant-numeric:tabular-nums}
 .sesh .sh span{flex:1;min-width:0;color:var(--text-muted);font-size:var(--f-1);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* its number, as WEALTH counts it (1.0.42) */
+/* its number, as WEALTH counts it (1.0.43) */
 .card>.left{color:var(--text-2);font-size:var(--f-2)}
 .sesh .sh em{flex:0 0 auto;font-style:normal;color:var(--text-1);font-size:var(--f-2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .sesh .sh i{font-style:normal;color:var(--text-muted);font-size:var(--f-2);font-variant-numeric:tabular-nums}
@@ -1578,7 +1578,7 @@ function setText(s) {
   if (s.dur > 0) return Math.round(s.dur / 60) + ' min';
   return kg !== 0 ? show(kg) + ' ' + unit() : '—';
 }
-/* ── which session it was (1.0.42, 2026-12-29) ──
+/* ── which session it was (1.0.43, 2026-12-29) ──
    Tom: "show the session number when I'm looking at the history". He was
    opening the client in WEALTH to see how many were left. So this is
    WEALTH's count, by WEALTH's rule (seshOf, packBlocks and seshBlocks in
@@ -2845,7 +2845,7 @@ function openTrain(pid, o2) {
     f.dataset.pid = pid;
     f.dataset.want = want;
     f.title = (p.name || 'Client') + ' in TRAIN';
-    f.src = '../train/index.html?client=' + encodeURIComponent(pid) + (want === '1' ? '&import=1' : '') +
+    f.src = '../train/index.html?client=' + encodeURIComponent(pid) + (want === '1' ? '&import=1' : '') + (o2 && o2.place ? '&place=1' : '') +
       (bk ? '&block=' + encodeURIComponent(bk) : '');
     o.appendChild(f);
   }
@@ -2910,7 +2910,36 @@ Rec.on(rows => {
   clearTimeout(rt); rt = setTimeout(() => { draw(); forgeOut(); }, 60);
   if ((rows || []).some(r => r && (r.type === 'cperson' || r.type === 'cex' || r.type === 'cset'))) keepSoon();
 });
-Rec.ready(() => { draw(); setTimeout(forgeOut, 2500); });
+/* ── where he was, after the device dropped the page (1.0.42) ──
+   Tom: "minimize for a few minutes and we're already losing place". A
+   minimized page is thrown out of an iPad's memory, and COACH then opened on
+   the box with the client's TRAIN shut mid-session. The client, the scroll
+   and an open TRAIN are kept on this device (Mobile.placeSet) and put back on
+   an open within two hours; TRAIN keeps its own place on that client. */
+let placeOn = false, touchedYet = false;
+addEventListener('pointerdown', () => { touchedYet = true; }, true);
+function placeSave() {
+  if (!placeOn) return;
+  const o = document.getElementById('over'), f = o.classList.contains('on') && o.querySelector('iframe');
+  const w = f && f.contentWindow;
+  /* the frame hears the page go too; asked here as well, so the order the
+     two are told in cannot matter */
+  try { if (w && w.TRAIN && w.TRAIN.placeSave) w.TRAIN.placeSave(); } catch (e) {}
+  Mobile.placeSet('coach', { sel, tab, view, train: f ? f.dataset.pid : '', scroll: document.querySelector('main').scrollTop });
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) placeSave(); });
+addEventListener('pagehide', placeSave);
+function placeBack() {
+  placeOn = true;
+  const p = Mobile.placeGet('coach');
+  if (!p || touchedYet) return;
+  if (p.sel && people()[p.sel]) sel = p.sel;
+  tab = p.tab || tab; view = p.view || view;
+  draw();
+  if (p.scroll) document.querySelector('main').scrollTop = p.scroll;
+  if (p.train && people()[p.train]) openTrain(p.train, { place: 1 });
+}
+Rec.ready(() => { draw(); placeBack(); setTimeout(forgeOut, 2500); });
 draw();
 /* After the first paint, never before it: the shelf needs the network and a
    paint must not. */

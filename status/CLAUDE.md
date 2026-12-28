@@ -15,6 +15,7 @@ stays small enough for per-module sessions.
 - What the strip says and does is `shared/strip.js` (1.0.139), asked by the page and by the native strip, `desktop/native/Widget.cs`. Change a rule there, never in either drawing; a change to how the strip looks is made in both until STATUS.exe hands the strip over.
 - The status check never goes away until answered: whole screen unless he picks Red dot or Pop up, no close, no Skip, no give-up timer; SAVE is the only exit. One per night in quiet hours; the phone check is a setting, off by default.
 - The pushed check (1.0.133) is per phone, off until switched on in TRACK, and goes by the DESKTOP timer's settings and `check.at`; the sender is `tools/push-send.js` (CLOUD.md, The status check on the iPhone, pushed). A tap opens `status/?check=1` or messages an open STATUS (`pushOpen`).
+- When a check is due, what it asks, what SAVE writes, the week look-back, desk time and the overlay's settings are `shared/check.js` (1.0.141), asked by the page and by `desktop/native/`. Change a rule there. The `deskBack`, `deskHeld`, `lookFactors` and `lookSaid` named below live in it now.
 - A food label is read in the unit it is printed in (`UI.amount`, `NUT_UNIT`); a box is rewritten on leaving so the conversion is seen.
 - A blank food figure is not known, never 0: left off the meal and the food, shown as `-`.
 - A bullet has Start and End (stored as `at` and `dur`) and a mood; BULLETS settings switch times and mood off whole or per kind (`Journal.asks`). A bullet mood is also a Mood reading.

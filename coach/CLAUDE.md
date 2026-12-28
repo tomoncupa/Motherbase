@@ -509,7 +509,11 @@ client, and Tom's own `set`, `exercise` and `tick` counts did not move.
 - **`coming()`** is true until IndexedDB has answered. While it is: no decoys unless a real client is on screen, the pick is kept, all-time numbers show `…`, Strength and the range say Loading, `link()` pairs nothing.
 - Watched in headless Chromium at 6x slower, on made-up rows in the counts of his backup (30,875) with the client rows missing from the fast half: before, decoys at 0.5 s, clients at 1.2 s and the picked client lost; after, clients, decoys and the picked client in the first paint (0.5 s), last sessions at 1.0 s, everything at 1.4 s. **Not timed on his iPad**: read `open.coach` on its `device` row.
 
-## Session numbers (1.0.42, 2026-12-29)
+## Where he was (1.0.42, 2026-12-29)
+
+- Tom: "minimize for a few minutes and we're already losing place". `placeSave` keeps the client, view, scroll and an open TRAIN on this device as the page goes to the back; `placeBack` puts them back on an open within two hours, TRAIN with `&place=1` so it takes its own place back too. TRAIN closed by hand stays closed, and Log Session starts fresh. Tried in headless Chromium at iPad size with a reload; not yet seen on his iPad.
+
+## Session numbers (1.0.43, 2026-12-29)
 
 - Tom: "update coach to show the session number when I'm looking at the history". He was opening the client in WEALTH to see how many were left. Each day in RECENT SESSIONS says "Session 12 of 30", and a line under the heading says what is left.
 - **WEALTH's count, by WEALTH's rule** (`sessionNumbers`): `sesh` rows in date order, filling packages oldest first (`packBlocks`), or blocks of `every` for a client billed after (`seshBlocks`). Change one, change both. A day with no `sesh` gets no number rather than a guess; a day with two gets both; past the last package it says "no package". A client billed by the month has no count in WEALTH, so theirs is days trained, as SESSIONS is.
