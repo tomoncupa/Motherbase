@@ -94,6 +94,40 @@
     }).filter(t => t[0] && t[1] > 0);
   }
 
+  /* ── what counts as a reading ──
+     0 is a real reading for most measures (0 hours of sleep), never for a
+     weight. An empty or 0 weigh-in got into STATUS on 2026-12-20 and every
+     average took it for a body of 0 lb. Nothing here counts one, and no box
+     in the suite saves one. */
+  const real = (fid, v) => {
+    const n = v === '' || v == null ? NaN : Number(v);
+    return isFinite(n) && (fid === 'weight' ? n > 0 : n >= 0);
+  };
+
+  /* ── the days between two readings ──
+     Tom, 2026-12-29: "Any weigh-in that is not entered, just average it
+     between". `vals` is one value a day, oldest first, null for a day with
+     none. Back comes the same list with each missing day on the straight line
+     between the weigh-ins either side. Three limits, on purpose:
+       - weigh-ins more than FILL_MAX days apart are not joined: a line across
+         a month nobody weighed in is a guess, not an average;
+       - nothing before the first or after the last, there is no other side;
+       - it is worked out on every draw and never saved, and a reader says how
+         many days were estimated. */
+  const FILL_MAX = 14;
+  function fill(vals) {
+    const out = vals.slice();
+    let a = -1;
+    for (let b = 0; b < vals.length; b++) {
+      if (vals[b] == null) continue;
+      if (a >= 0 && b - a > 1 && b - a <= FILL_MAX) {
+        for (let i = a + 1; i < b; i++) out[i] = vals[a] + (vals[b] - vals[a]) * (i - a) / (b - a);
+      }
+      a = b;
+    }
+    return out;
+  }
+
   /* ── the one rule ──
      `rows(type)` hands back the rows to read, so one day and every day run
      exactly the same code. */
@@ -106,8 +140,7 @@
         ((r.payload && r.payload.e) || []).forEach(e => {
           /* A typed 0 is a reading (0 hours of sleep, 0 steps), not nothing.
              Tom, 2026-11-09: "status should let me log 0 hours of sleep". */
-          const v = e.v === '' || e.v == null ? NaN : Number(e.v);
-          if (e.t && isFinite(v) && v >= 0) out.push({ t: onDay(e.t, r.date), et: e.t, v: v, src: 'reading', date: r.date });
+          if (e.t && real(x.field, e.v)) out.push({ t: onDay(e.t, r.date), et: e.t, v: Number(e.v), src: 'reading', date: r.date });
         });
       });
       if (F.from) rows('meal').forEach(r => {
@@ -167,5 +200,5 @@
   /* every dose there is, oldest first */
   function all(x) { return build(x, type => g.Rec.all(type)); }
 
-  g.Dose = { VERSION: '1.0.1', trackers: trackers, forField: forField, day: day, all: all, _onDay: onDay };
+  g.Dose = { VERSION: '1.1.0', real: real, fill: fill, FILL_MAX: FILL_MAX, trackers: trackers, forField: forField, day: day, all: all, _onDay: onDay };
 })(typeof window !== 'undefined' ? window : this);
