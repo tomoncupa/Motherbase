@@ -626,13 +626,16 @@ Each is short here; its story is under the heading named.
 - **A split set's later parts count by the rest before them** (80, 50, 0%,
   `train.split*`, guesses). (HISTORY.md: Split sets in strength (1.0.70, 2026-10-18))
 - **A block can carry its days** (`phase.program`: a routine, a FORGE
-  program, or a client's own); the empty day leads with Next in the rotation
-  (`nextBlockDay`), set one loaded by `suggestFill`. (HISTORY.md: A block's days, in rotation (1.0.71, 2026-10-18))
+  program, or a client's own). **No Next button** (Tom, 2026-12-29: "I don't
+  want a next button in train"; 1.0.113): the app never names the next day. The
+  empty day offers Start New Session, then Pick A Day Of <block>, a menu of its
+  days in the routine's order (`blockDays`, `pickBlockDay`). A picked day still
+  loads set one by `suggestFill`. (HISTORY.md: A block's days, in rotation (1.0.71, 2026-10-18))
 
 ## The next-weight rule (Tom's answer, 2026-10-22; 1.0.77)
 
 Tom: *"Most sets is always a step higher, since we're meant to travel down
-the range."* Next sets set one's load from last time's first working set,
+the range."* Picking a block's day sets set one's load from last time's first working set,
 read against set one's band (the top of the range: 13-15 of 8-15 over three
 sets, the Algrowrithm doc's own "a weight we think we can do 13-15 times"):
 
