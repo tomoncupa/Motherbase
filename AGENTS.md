@@ -14,4 +14,5 @@ in step. Tom, 2026-09-14.
 Claude sessions and Codex sessions work in this folder at the same time and
 cannot see each other. The section "Working alongside other sessions" in
 `CLAUDE.md` applies to both: stay in your folder, look before you write, add
-files to a commit by name, and commit early.
+files to a commit by name, commit early, and leave a timestamped update in
+`updates/` for the next session.
