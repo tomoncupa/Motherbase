@@ -1546,7 +1546,7 @@ const IO = {
     let u = null;
     if (!cfg.url) {
       u = el('input', 'mb-input');
-      u.type = 'text'; u.placeholder = 'Paste the sync link';
+      u.type = 'text'; u.placeholder = 'Sync link';
       u.setAttribute('aria-label', 'Sync link');
       /* on input, not change: pressing DONE straight after pasting would lose
          a change event */
@@ -1632,7 +1632,7 @@ const IO = {
         line.innerHTML = 'Not set up on this device. Paste the Firebase config once and every app here has it.';
         const t = el('textarea', 'mb-input');
         t.rows = 3;
-        t.placeholder = 'Paste the Firebase config';
+        t.placeholder = 'Firebase config';
         t.setAttribute('aria-label', 'Firebase config');
         t.oninput = () => {
           const v = t.value.trim();
