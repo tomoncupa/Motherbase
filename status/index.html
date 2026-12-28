@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.135, 2026-12-19">
+<meta name="mb-version" content="1.0.136, 2026-12-28">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1212,7 +1212,9 @@ Skins.load('../shared/skins.json').then(() => {
      later script blocks existed: "kcalDir is not defined" (2026-10-13). */
   /* And the first paint itself waits for the colours, never for the store:
      drawn before them, the page flashes unstyled (2026-10-18). */
-  const later = () => { if (!booted && Rec.count('field')) draw(); Rec.ready(draw); };
+  /* before the store is in, draw what there is; Rec.ready draws again itself.
+     After it, this is the draw that has the colours. Never both (1.0.136). */
+  const later = () => { if (booted || Rec.count('field')) draw(); };
   if (document.readyState === 'loading') addEventListener('DOMContentLoaded', later, { once: true });
   else later();
 });
@@ -2342,26 +2344,46 @@ const TD = {
     return Math.max(14, Math.min(1825, Day.diff(Day.today(), first) + 1));
   },
 
-  frame(P, end, len) {
-    const days = Day.last(len || P.lookback || TD.span(), end || Day.today());
-    const last = days.length - 1;
-    return days.map((d, i) => ({
-      d: d, i: i, age: last - i,
-      rw: Math.exp(-Math.LN2 * (last - i) / P.halfLife),
-      /* the weigh-in less the water WM can account for (zero until it has
-         learned enough, and zero for a day it cannot read) */
-      w: WM.clean(d),
+  /* ── one day's figures, kept until that day changes (1.0.136) ──
+     The estimate reads every day since the first weigh-in, and every tap threw
+     all of it away and read it again. A day is now read once and dropped only
+     when a row of that day is written (tdHeard, below). */
+  _row: Object.create(null),
+  row(d) {
+    let o = TD._row[d];
+    if (!o) {
       /* A day he marked as not fully tracked has no usable intake, so it is
          null here and every reader already knows what null means: the day is
          skipped for intake and its weigh-in still counts toward the trend.
-         Done at the frame rather than at each reader, so a rule added later
-         cannot forget it. */
-      kcal: dayUntracked(d) ? null : dayKcal(d),
-      kerr: dayUntracked(d) ? null : dayKerr(d),
-      steps: value(d, 'steps'),
-      sleep: value(d, 'sleep'),
-      train: value(d, 'train'),
-    }));
+         Done here rather than at each reader, so a rule added later cannot
+         forget it. */
+      const un = dayUntracked(d);
+      o = TD._row[d] = {
+        w: value(d, 'weight'),
+        kcal: un ? null : dayKcal(d),
+        kerr: un ? null : dayKerr(d),
+        steps: value(d, 'steps'),
+        sleep: value(d, 'sleep'),
+        train: value(d, 'train'),
+      };
+    }
+    return o;
+  },
+
+  frame(P, end, len) {
+    const days = Day.last(len || P.lookback || TD.span(), end || Day.today());
+    const last = days.length - 1;
+    return days.map((d, i) => {
+      const o = TD.row(d);
+      return {
+        d: d, i: i, age: last - i,
+        rw: Math.exp(-Math.LN2 * (last - i) / P.halfLife),
+        /* the weigh-in less the water WM can account for (zero until it has
+           learned enough, and zero for a day it cannot read) */
+        w: WM.clean(d),
+        kcal: o.kcal, kerr: o.kerr, steps: o.steps, sleep: o.sleep, train: o.train,
+      };
+    });
   },
 
   /* ── a smoothed weight signal, never raw day-to-day change ──
@@ -2690,7 +2712,6 @@ const TD = {
   },
 };
 TD._dirty = true;
-Rec.on(() => { TD._dirty = true; });
 Day.on(() => { TD._dirty = true; });
 
 /* ══════════════ WATER AND GUESSES ══════════════
@@ -2723,7 +2744,7 @@ const WM = {
   /* kilos per unit, converted to the weight unit in prior() */
   PRIOR: { late: 0.0005, carb: 0.004, na: 0.15, hour: 0.08 },
   MIN_DAYS: 21, PRIOR_DAYS: 14,
-  _m: null, _day: {},
+  _m: null, _day: Object.create(null), _x: Object.create(null),
   /* each day's carbs, sodium and whether food was logged, read once per fit */
   day(d) {
     let o = WM._day[d];
@@ -2766,6 +2787,9 @@ const WM = {
 
   /* the three numbers for one day, each against his own normal */
   x(d, e) {
+    return d in WM._x ? WM._x[d] : (WM._x[d] = WM.x0(d, e));
+  },
+  x0(d, e) {
     if (!WM.fed(Day.shift(d, -1)) && !WM.fed(d)) return null;
     const back = n => Day.last(n, Day.shift(d, -1));
     const c3 = WM.mean(back(3), WM.carb), c28 = WM.mean(back(28), WM.carb);
@@ -2784,15 +2808,16 @@ const WM = {
   },
 
   fit(days) {
-    const ws = days.map(d => { const e = WM.ev(d); return e ? { d: d, e: e, w: num(e.v) } : null; }).filter(o => o && o.w != null);
+    /* `days` is a run of days with none missing, so places in it are days apart */
+    const ws = days.map((d, i) => { const e = WM.ev(d); return e ? { d: d, i: i, e: e, w: num(e.v) } : null; }).filter(o => o && o.w != null);
     const P = WM.prior();
     const out = { k: P, n: 0, use: false, sdRaw: null, sdClean: null, share: 0, lateMean: 0, need: WM.MIN_DAYS };
     /* the local trend: a straight line through the weigh-ins a week either side */
     const pts = [];
     ws.forEach(o => {
-      const near = ws.filter(q => Math.abs(Day.diff(q.d, o.d)) <= 7);
+      const near = ws.filter(q => Math.abs(q.i - o.i) <= 7);
       if (near.length < 5) return;
-      const f = TD.wls(near.map(q => ({ i: Day.diff(q.d, o.d), y: q.w })), null);
+      const f = TD.wls(near.map(q => ({ i: q.i - o.i, y: q.w })), null);
       const x = WM.x(o.d, o.e);
       if (x) pts.push({ d: o.d, r: o.w - f.b, x: x });
     });
@@ -2848,7 +2873,7 @@ const WM = {
       (x.hour == null ? 0 : m.k.hour * (x.hour - m.hourMean));
   },
   clean(d) {
-    const w = value(d, 'weight');
+    const w = TD.row(d).w;
     if (w == null || WM._busy) return w;
     WM._busy = true;            /* fit() reads raw weights; never recurse */
     try { return w - WM.water(d); } finally { WM._busy = false; }
@@ -2914,8 +2939,52 @@ const WM = {
     return n;
   },
 };
-Rec.on(() => { WM._m = null; WM._day = {}; });
-Day.on(() => { WM._m = null; WM._day = {}; });
+
+/* ══ what a write changes (1.0.136, 2026-12-28) ══
+   Tom: "yo we need status to speed up". Every write, from any app, threw away
+   the whole estimate and redrew the screen. Now a dated row drops that day
+   only, an undated one (a field, a setting) drops everything, and the rows in
+   QUIET, which no screen of STATUS shows, drop nothing and draw nothing.
+   A type STATUS starts to show comes OUT of QUIET. */
+const QUIET = {};
+('screen deskon device phone pplace papp cset cex cphase csession cexcat csgroup cgoal cprogram cprogday cprogex ' +
+ 'cprog ckeep cperson cfield cval cphoto cmark cref checkin fprog ftag fday fex take topic answer splan story smodel ' +
+ 'speaker draft tclip script postspeech draftmade map node link card crev attempt belief paper evid kpiece ' +
+ 'lpick lentry lcard ltap skin feat msg').split(' ').forEach(t => { QUIET[t] = 1; });
+/** true when nothing in the list can change what STATUS shows. An empty list
+    is a re-read of the whole store, so it never is. */
+const quiet = list => !!(list && list.length) && list.every(r => r && QUIET[r.type]);
+/* settings that change what is drawn but never what a past day adds up to */
+const VIEWSET = /^status\.(desk\.|check\.|lookback$|rankDays$|tdeeState$|tileOrder$)/;
+const KEPT = { days: null, good: null };      /* daysLoggedAll, goodDays */
+function tdWipe() {
+  TD._row = Object.create(null); WM._day = Object.create(null); WM._x = Object.create(null);
+  KEPT.days = KEPT.good = null;
+}
+function tdHeard(list) {
+  if (quiet(list)) return;
+  TD._dirty = true; WM._m = null;
+  if (!list || !list.length) return tdWipe();
+  const dates = {};
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i];
+    if (!r || QUIET[r.type]) continue;
+    if (r.type === 'setting' && VIEWSET.test(r.key)) continue;
+    if (!r.date) return tdWipe();
+    dates[r.date] = 1;
+  }
+  const ds = Object.keys(dates);
+  if (!ds.length) return;
+  if (ds.length > 40) return tdWipe();         /* live sync catching up */
+  KEPT.days = KEPT.good = null;
+  ds.forEach(d => {
+    delete TD._row[d]; delete WM._day[d];
+    /* a day's water looks back at the 28 days before it */
+    for (let i = 0; i <= 29; i++) delete WM._x[Day.shift(d, i)];
+  });
+}
+Rec.on(tdHeard);
+Day.on(() => { WM._m = null; KEPT.days = KEPT.good = null; });
 
 /* ══════════════ THE ENTRY SHEET ══════════════
    Everything you log slides up from the bottom, within thumb reach, and
@@ -6834,12 +6903,13 @@ function touched(date) {
 }
 /* Every day ever touched, counted. Only grows; a fresh start leaves it be. */
 function daysLoggedAll() {
+  if (KEPT.days != null) return KEPT.days;
   const seen = {};
   ['ev', 'meal', 'spend', 'set', 'session'].forEach(t => (t !== 'set' || Rec.hydrated || Rec.loaded('set') ? Rec.all(t) : []).forEach(r => { if (r.date) seen[r.date] = 1; }));
   Rec.all('day').forEach(r => { if (r.date && r.payload && (r.payload.note || r.payload.rest)) seen[r.date] = 1; });
   Rec.all('note').forEach(r => { if (r.date && !NOT_YOU[(r.payload || {}).src]) seen[r.date] = 1; });
   const t = Day.today();
-  return Object.keys(seen).filter(d => d <= t).length;
+  return (KEPT.days = Object.keys(seen).filter(d => d <= t).length);
 }
 function lastTouched() {
   const t = Day.today();
@@ -7244,13 +7314,14 @@ function rankBadge(date) {
    best days of weeks 2 to 13 take turns. */
 let goodPick = 0;
 function goodDays() {
+  if (KEPT.good) return KEPT.good;
   const t = Day.today(), out = [];
   for (let i = 14; i <= 92; i++) {
     const d = Day.shift(t, -i), s = scoreFor(d);
     /* B or better: the best of a thin month can be a C, and a C is not a good day */
     if (s && s.pct != null && s.rank && rankIndex(s.rank.k) <= rankIndex('B')) out.push({ d: d, s: s });
   }
-  return out.sort((a, b) => b.s.pct - a.s.pct || (a.d < b.d ? 1 : -1)).slice(0, 5);
+  return (KEPT.good = out.sort((a, b) => b.s.pct - a.s.pct || (a.d < b.d ? 1 : -1)).slice(0, 5));
 }
 function goodDayCard() {
   const list = goodDays();
@@ -8047,6 +8118,9 @@ function wireDaySwipe() {
    under it. So a draw that arrives mid-draw is held and run once after. */
 let drawing = false, drawAgain = false;
 function draw() {
+  /* STATUS.exe as the widget: the whole app is not on the screen, and opening
+     it (deskSetSmall) draws it */
+  if (document.body.classList.contains('deskmini')) return;
   /* the Food table is being typed in: it redraws when the caret leaves */
   if (TAB === 'food' && foodBusy()) { foodPending = true; return; }
   if (drawing) { drawAgain = true; return; }
@@ -9696,7 +9770,7 @@ Rec.ready(() => {
      in a while"). Live sync and the nightly backup cover it. */
 });
 wireDaySwipe();
-Rec.on(draw);
+Rec.on(list => { if (!quiet(list)) draw(); });
 Rec.on(jfSoon);
 Day.on(() => { TD.tick(); draw(); });
 
@@ -11430,7 +11504,7 @@ if (DESK) {
     handle(bar);
     handle(document.querySelector('header'));
   }
-  Rec.on(() => { if (deskSmall && !deskPanel) deskBar(); });
+  Rec.on(list => { if (deskSmall && !deskPanel && !quiet(list)) deskBar(); });
   /* ── catching up while open all day ──
      Tom, 2026-11-16, after a fix was live and his STATUS.exe still showed the
      old status check: the program stays open for days and a page only takes
@@ -11496,7 +11570,7 @@ if (DESK) {
   setInterval(() => { if (deskSmall && !deskPanel && !checkOn) deskBar(); }, 5 * 60 * 1000);
   /* the overlay redraws on the same beats, in the widget or the whole app */
   if (HOSTED) {
-    Rec.on(ovSoon); Day.on(ovSoon);
+    Rec.on(list => { if (!quiet(list)) ovSoon(); }); Day.on(ovSoon);
     setInterval(ovSend, 5 * 60 * 1000);
     Rec.ready(ovSend);
     ovSend();
