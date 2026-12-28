@@ -97,7 +97,7 @@ function morning(span) {
     const e = (R().get('ev', y, st.id) || {}).e || [], was = e.length ? +e[e.length - 1].v : null;
     out.push(Object.assign({}, st, { id: st.id + '@y', fid: st.id, date: y, was: was, label: 'Steps yesterday' }));
   }
-  if (!String((R().get('day', y, '') || {}).note || '').trim()) out.push({ id: 'sum@y', yday: 'sum', date: y, measure: 'text', label: "Yesterday's summary", was: '' });
+  if (D().line && !String((R().get('day', y, '') || {}).note || '').trim()) out.push({ id: 'sum@y', yday: 'sum', date: y, measure: 'text', label: "Yesterday's summary", was: '' });
   if (G().countCal()) out.push({ id: 'trk@y', yday: 'pct', date: y, measure: 'number', unit: '%', label: "Yesterday's food tracked, %", was: tracked(y) });
   return out;
 }
@@ -475,7 +475,7 @@ function lookPress(x, d) {
 function lookHint(x) {
   if (!x.head.m.yes || !quick('trained')) return '';
   const s = lookDays(x.w).filter(lookSaid);
-  return s.length ? s.map(long).join(' and ') + (s.length > 1 ? ' come' : ' comes') + ' from your summary. Press a day to change it.'
+  return s.length ? s.map(long).join(' and ') + (s.length > 1 ? ' come' : ' comes') + ' from what you wrote that day. Press a day to change it.'
     : 'Press a day you trained but did not log.';
 }
 /** what he wrote made the difference, a day at a time: [day, words] */

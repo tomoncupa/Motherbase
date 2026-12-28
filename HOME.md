@@ -912,3 +912,29 @@ Tom: "What I want is a practical, I know what to do with my life at a glance. I 
 - **LOG WEEK has a Time frame**: 7 days as before, or 3 days with every entry and event he wrote under its day.
 - **WORK DONE can show the last 3 days**, and its header reads "last 3, 7, 30 days".
 - A wrapped line in a card may run to three lines before its words are left off (was two).
+
+## 1.0.160, 2026-12-29: that board at his window's real size
+
+His Main Menu window is 1918 by 993 inside, not 1080. LOG 3 DAYS keeps all
+three days: the day showing the most entries gives up its earliest until the
+card fits, and its name says how many more LOG has (`logweek.cut`). The empty
+space kept under the cards gives way when the cards themselves fit, so the
+page no longer scrolls by it (`fitGrid`). A section heading in TODAY with no
+row left under it goes too. A linked todo in NEXT reads in the card's colour,
+not the browser's blue. Test a 1920 board at 1918 by 993.
+
+- A wrapped line in a card may run to three lines before its words are left off (was two).
+
+## 1.0.161, 2026-12-29: LOG CALENDAR takes LOG 1.0.40's look
+
+The card is drawn as LOG's rebuilt Calendar (Tom: "very close to Google Calendar", for LOG): events, P1s and spans solid, other todos tinted, a timed line a dot and its words, the day's line grey, today a filled circle, the days either side of the month shown. LOG's `period` spans are bars (a new Show part, Spans). The arrows go past this month.
+- **Days to come** hold todos (written today, `due` then), events and spans; entries and ideas are not offered. A press on one opens its sheet here, since LOG's other views end at today.
+- **Copied from LOG, change both:** `lcInks` is `calInks`, the order is `calLines`, the lanes are `spanBars`. A todo's earlier days no longer show it, as in LOG.
+- The day's line still takes two lines here (LOG gives it one): most of his days hold nothing else.
+
+## 1.0.162, 2026-12-29: the day line hidden, spans called contexts
+
+Tom: "rename span to contexts" and "Delete the dayline concept entirely from everywhere I think or just hide it completely for now". `Day.line` in `shared/day.js` is the one switch (`log/CLAUDE.md` has the list).
+- **LOG CALENDAR** has no day line and no Show part for it; Spans reads Contexts.
+- **LOG WEEK and LOG 3 DAYS** are the entries and events each day holds, beside its name. Short of room, a day gives up its earliest lines but keeps one (two at 7 days), then the oldest day goes whole. The week recaps stay on LOG WEEK.
+- **RECAP**'s Today is What got done only.

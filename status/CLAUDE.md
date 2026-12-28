@@ -15,7 +15,7 @@ stays small enough for per-module sessions.
 - What the strip says and does is `shared/strip.js` (1.0.139), asked by the page and by the native strip, `desktop/native/Widget.cs`. Change a rule there, never in either drawing; a change to how the strip looks is made in both until STATUS.exe hands the strip over.
 - The status check never goes away until answered: whole screen unless he picks Red dot or Pop up, no close, no Skip, no give-up timer; SAVE is the only exit. One per night in quiet hours; the phone check is a setting, off by default.
 - The pushed check (1.0.133) is per phone, off until switched on in TRACK, and goes by the DESKTOP timer's settings and `check.at`; the sender is `tools/push-send.js` (CLOUD.md, The status check on the iPhone, pushed). A tap opens `status/?check=1` or messages an open STATUS (`pushOpen`).
-- When a check is due, what it asks, what SAVE writes, the week look-back, desk time and the overlay's settings are `shared/check.js` (1.0.140), asked by the page and by `desktop/native/`. Change a rule there. The `deskBack`, `deskHeld`, `lookFactors` and `lookSaid` named below live in it now.
+- When a check is due, what it asks, what SAVE writes, the week look-back, desk time and the overlay's settings are `shared/check.js` (1.0.141), asked by the page and by `desktop/native/`. Change a rule there. The `deskBack`, `deskHeld`, `lookFactors` and `lookSaid` named below live in it now.
 - A food label is read in the unit it is printed in (`UI.amount`, `NUT_UNIT`); a box is rewritten on leaving so the conversion is seen.
 - A blank food figure is not known, never 0: left off the meal and the food, shown as `-`.
 - A bullet has Start and End (stored as `at` and `dur`) and a mood; BULLETS settings switch times and mood off whole or per kind (`Journal.asks`). A bullet mood is also a Mood reading.
@@ -80,7 +80,7 @@ From the build stories 1.0.66 to 1.0.136, moved to `HISTORY.md` on 2026-12-29. T
 - **Nothing he types into may wait for `Rec.ready`.** Before asking him to time an open, read `open.status` on his device rows: `d` is when the journal was up, `log` the last ten.
 
 **Journal**
-- LOG's day summary is always the first row and is the day row's `note` (1.0.79).
+- LOG's day summary was always the first row (the day row's `note`, 1.0.79). Hidden since 1.0.140 with every other day line, by `Day.line` in `shared/day.js`; What made the difference is the first row now.
 - An emptied Start saves `notime: 1` and shows no time (1.0.77). "Tasks in the journal" off hides todos and leaves the rows alone (1.0.121).
 - No "no backup in a while" toast (1.0.91).
 
@@ -92,7 +92,7 @@ From the build stories 1.0.66 to 1.0.136, moved to `HISTORY.md` on 2026-12-29. T
 
 **Status check**
 - The day's first check goes up the moment he sits down after 3 hours or more away, from 4am on (`deskBack`), and waits for nothing else, live sync included (1.0.81, 1.0.108, 1.0.132). SAVE sets `desk.newday`.
-- It asks sleep and weight if not logged, yesterday's steps, yesterday's summary if empty and percent of food tracked, and shows today's `brief` (1.0.76, 1.0.99, 1.0.110).
+- It asks sleep and weight if not logged, yesterday's steps, yesterday's summary if empty (hidden with `Day.line`) and percent of food tracked, and shows today's `brief` (1.0.76, 1.0.99, 1.0.110).
 - A question answered elsewhere leaves an open check unless he has typed in it (`checkShown`) (1.0.108).
 - `deskHeld` holds a timed check while he is away or a full-screen app is in front; one he opens himself is never held and restarts the timer (1.0.107, 1.0.134).
 - `desk.how` is Whole screen, Red dot or Pop up; the dot stays until the check is answered (1.0.94, 1.0.95).
