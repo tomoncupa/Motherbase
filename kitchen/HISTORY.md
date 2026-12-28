@@ -163,3 +163,20 @@ grams box at 390, GUIDE with the marks at 1280.
 Not watched: the iPhone; GUIDE's Fill blanks list for a recipe (it lists
 the ingredients); COUNT on a recipe; a recipe on a device still syncing
 (the follow skips it by design).
+
+## GROCERIES watched (2026-12-29, 1.0.11)
+
+Headless Chromium, 375x812 (touch), 1920x1080 and 3840x1080, on Tom's own
+finished reader files, foods and spends, in a throwaway store. Watched:
+the September supermarket receipt (20 lines) finding the spend he had typed
+for it three days earlier; Same purchase adding no spend and Log it too
+adding one; 10 lines added as new foods and undone; 11 purchases written,
+undone, written again; a filed line renamed and undone; a label saved as a
+food and undone; three photos of one can answered as one; SKIP ALL, the older
+ones, the typed list with the caret kept, Got it and its undo; YES and GONE
+on Still there; no scroll on opening or skipping from halfway down; the empty
+store. The first build drew each receipt and label whole and put To buy under
+13 cards on a phone, so they became rows. `deliver()` in the reader run
+against a made-up rows.db: 23 sent once, none twice, a deleted one never sent
+again, nothing without a full store. Not watched: a fresh receipt going from
+the iPhone camera to the phone's GROCERIES.
