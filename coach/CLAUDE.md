@@ -512,3 +512,10 @@ client, and Tom's own `set`, `exercise` and `tick` counts did not move.
 ## Where he was (1.0.42, 2026-12-29)
 
 - Tom: "minimize for a few minutes and we're already losing place". `placeSave` keeps the client, view, scroll and an open TRAIN on this device as the page goes to the back; `placeBack` puts them back on an open within two hours, TRAIN with `&place=1` so it takes its own place back too. TRAIN closed by hand stays closed, and Log Session starts fresh. Tried in headless Chromium at iPad size with a reload; not yet seen on his iPad.
+
+## Session numbers (1.0.43, 2026-12-29)
+
+- Tom: "update coach to show the session number when I'm looking at the history". He was opening the client in WEALTH to see how many were left. Each day in RECENT SESSIONS says "Session 12 of 30", and a line under the heading says what is left.
+- **WEALTH's count, by WEALTH's rule** (`sessionNumbers`): `sesh` rows in date order, filling packages oldest first (`packBlocks`), or blocks of `every` for a client billed after (`seshBlocks`). Change one, change both. A day with no `sesh` gets no number rather than a guess; a day with two gets both; past the last package it says "no package". A client billed by the month has no count in WEALTH, so theirs is days trained, as SESSIONS is.
+- `pack` is on `MB_READS` and in `reads` for it. Numbers wait for `coming()`, since half the rows count wrong.
+- Watched on the demo in headless Chromium against WEALTH's own `packState`, `packBlocks` and `seshDues` on the same rows: two packages, a double day, more delivered than bought, every 15, monthly; 390, 1200 and 1928 wide.
