@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
-<meta name="mb-version" content="1.0.15, 2026-11-16">
+<meta name="mb-version" content="1.0.16, 2026-12-29">
 <title>ARC — Mind Canvas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&family=Caveat:wght@500;700&family=Patrick+Hand&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
@@ -688,7 +688,7 @@ body.theme-doodle .elabel{font-family:'Caveat',cursive;font-size:15px}
 
 <div id="notespop">
   <div class="mhead" style="font-family:var(--f-mono);font-size:9.5px;letter-spacing:.12em;color:var(--dim)">SPEAKER NOTES</div>
-  <textarea id="notesta" placeholder="Only you see this — shown in the presenter HUD."></textarea>
+  <textarea id="notesta" placeholder="Notes" aria-label="Speaker notes"></textarea>
 </div>
 
 <div id="zoomhud">
@@ -797,7 +797,7 @@ body.theme-doodle .elabel{font-family:'Caveat',cursive;font-size:15px}
 <div id="crumb"></div>
 <canvas id="mini" width="190" height="126"></canvas>
 <div class="modal" id="modal-k"><div class="sheet">
-  <input id="k-in" type="text" placeholder="Jump to node… (↑↓ · Enter)" autocomplete="off">
+  <input id="k-in" type="text" placeholder="Jump to" aria-label="Jump to a node" autocomplete="off">
   <div id="k-list"></div>
 </div></div>
 <div class="modal" id="modal-md"><div class="sheet">
@@ -2718,7 +2718,7 @@ function buildSkillPop(id){
   const n=M().nodes[id]; if(!n||!n.sk)return;
   const s=n.sk, pop=$('#skpop'), r=nodeRect(id), si=skInfo(M(),n);
   pop.dataset.for=id; pop._snapped=false;
-  const ta=(f,label,ph)=>`<label>${label}</label><textarea data-skf="${f}" placeholder="${esc(ph)}">${esc(s[f]||'')}</textarea>`;
+  const ta=(f,label)=>`<label>${label}</label><textarea data-skf="${f}" aria-label="${esc(label)}">${esc(s[f]||'')}</textarea>`;
   const acts=[];
   if(si.status==='open')acts.push('<button class="tb-btn" data-skdo="train">Start training</button>');
   if(s.train&&si.status==='training')acts.push('<button class="tb-btn" data-skdo="park">Park it</button>');
@@ -2727,11 +2727,11 @@ function buildSkillPop(id){
 <div class="epad seg"><button data-skflag="boss" class="${s.boss?'on':''}">BOSS</button><button data-skflag="base" class="${s.base?'on':''}">COULD ALREADY DO</button></div>
 <label>KIND</label>
 <div class="epad seg">${SK_KINDS.map(k=>`<button data-skkind="${k[0]}" class="${s.kind===k[0]?'on':''}">${k[1]}</button>`).join('')}</div>
-${ta('test','TEST · WHAT YOU DO, AND THE LINE YOU HAVE TO HIT','30-second hook, no pause over 1.5 seconds')}
+${ta('test','TEST · WHAT YOU DO, AND THE LINE YOU HAVE TO HIT')}
 <div class="rpgrow">PASS ON <button data-skneed="-1">−</button><b>${si.need}</b><button data-skneed="1">+</button> SEPARATE DAYS</div>
-${ta('practice','PRACTICE','The drill, how long, how often')}
-${ta('feedback','FEEDBACK','How you will know: SPEAK’s numbers, a rewatch, one fix per run')}
-${ta('errs','COMMON MISTAKES','One per line: the mistake → the fix')}
+${ta('practice','PRACTICE')}
+${ta('feedback','FEEDBACK')}
+${ta('errs','COMMON MISTAKES · ONE A LINE, MISTAKE → FIX')}
 <label>ESTIMATE</label><input data-skf="est" value="${esc(s.est||'')}" placeholder="1-2 weeks">
 <div class="skhint">A guess until you have done it. Twice this long in training and ARC offers a smaller step.</div>
 <label>MEASURED BY SPEAK</label>
@@ -3994,8 +3994,8 @@ function cdEditorHTML(){
   const m=M(), key=CARDV.editing, card=key?cdCard(key):null;
   const node=card?card.node:(sel&&m.nodes[sel]?sel:null);
   return '<div class="cd-stage"><div class="cd-edit">'+
-    '<label>FRONT · THE QUESTION</label><textarea data-cf="q" placeholder="What does creatine refill between sets?">'+esc(card?card.q||'':'')+'</textarea>'+
-    '<label>BACK · THE ANSWER</label><textarea data-cf="a" placeholder="Phosphocreatine">'+esc(card?card.a||'':'')+'</textarea>'+
+    '<label>FRONT · THE QUESTION</label><textarea data-cf="q" aria-label="Front, the question">'+esc(card?card.q||'':'')+'</textarea>'+
+    '<label>BACK · THE ANSWER</label><textarea data-cf="a" aria-label="Back, the answer">'+esc(card?card.a||'':'')+'</textarea>'+
     (node&&m.nodes[node]
       ? '<div class="cd-hint">From <b>'+esc(oneLine(m.nodes[node].text).slice(0,40))+'</b>, so it shows under that skill.</div>'
       : '<div class="cd-hint">Not tied to a node. Select a node on the map before adding, to tie it to one.</div>')+
@@ -5844,7 +5844,7 @@ function openEdgeMenu(pid,x,y){
     :'';
   const m=$('#menu-edge');
   m.innerHTML=`<div class="mhead">CONNECTION</div>
-<div class="epad"><input id="elabel-in" type="text" placeholder="Label this line…" value="${esc(label||'')}"></div>
+<div class="epad"><input id="elabel-in" type="text" placeholder="Label" aria-label="Label this line" value="${esc(label||'')}"></div>
 <div class="mhead">LABEL POSITION</div>
 <div class="epad seg" data-k="lpos">${['start','mid','end'].map(v=>`<button data-v="${v}" class="${v===lpos?'on':''}">${v}</button>`).join('')}</div>
 ${relBlock}${dirBlock}`+
@@ -6920,7 +6920,7 @@ function buildRpgPop(id){
 &nbsp;&nbsp;CURRENT <button data-rk="lv" data-d="-1">−</button><b>${g.lv}</b><button data-rk="lv" data-d="1">+</button></div>
 <div class="epad seg" data-k="kind"><button data-kk="active" class="${g.kind==='active'?'on':''}">⚡ ACTIVE</button><button data-kk="passive" class="${g.kind==='passive'?'on':''}">◈ PASSIVE</button></div>
 <button class="tb-btn" id="rpg-gen" style="margin:4px 0" data-icon="auto" data-icon-size="13">Generate levels from children (1 small AI call)</button>`+
-  g.tiers.map((t,i)=>`<label>LV ${i+1}${i<g.lv?' — unlocked':''}</label><textarea data-ti="${i}" placeholder="What this level grants…">${esc(t||'')}</textarea>`).join('')+
+  g.tiers.map((t,i)=>`<label>LV ${i+1}${i<g.lv?' — unlocked':''}</label><textarea data-ti="${i}" aria-label="What level ${i+1} grants">${esc(t||'')}</textarea>`).join('')+
   `<button class="tb-btn" id="rpg-off" style="margin-top:8px">Remove RPG mode</button>`;
   pop.classList.add('show');
   if(r){

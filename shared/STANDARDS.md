@@ -203,6 +203,26 @@ Where a field is already filled in correctly, put the cursor on the FIRST
 field that still needs work instead. Logging a one-off meal fills the name in
 from what you searched, so the cursor lands on the calories.
 
+### 15. A hint inside a box is a word or two, or nothing
+
+Set by Tom on 2026-12-29: "As far as text entry fields go, I'd like the
+prompts to be as minimal as possible."
+
+- **A label above or beside the box:** no hint at all.
+- **No label:** name the thing in a word or two. "Quest", "Next step",
+  "Search". Never a question, an instruction or an example sentence.
+- **A format he has to match is the exception.** "9:30 or 930 or 9pm" and
+  "8-15" stay, because without them the box refuses what he types.
+- **The full name still goes on the box** for a screen reader: `label:` on
+  `UI.field`, or an `aria-label`.
+
+**Asking about something that went wrong is two boxes, Why and Plan,** and
+nothing more. "So rather than something like, what went wrong and how can we
+fix this? I'd rather just do a why and then plan." STATUS's week look-back is
+the example.
+
+`_smoke.html` fails a hint of four words or more that shows no format.
+
 ---
 
 ## Where the parts live

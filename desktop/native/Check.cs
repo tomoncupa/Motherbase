@@ -370,7 +370,7 @@ class CheckWindow : Window
         var wrote = Desk.List(v.Get("wrote")).ToList();
         if (wrote.Count > 0)
         {
-            Quiet(list, "What you wrote made the difference");
+            Quiet(list, "What you wrote");
             foreach (ObjectInstance w in wrote)
             {
                 TextBlock t = Text("", F2, ink["ink"]);
@@ -388,9 +388,8 @@ class CheckWindow : Window
             Choice(list, new[] { "That's it", "Something else" }, new[] { "1", "0" }, Desk.Str(v, "ok"), k => { desk.Ask("nLookSet", "ok", k); check(); if (k == "0") boxes[0].Focus(); });
             Space(list, 12);
         }
-        string what = why == "" ? "What made the difference?" : "What was it?";
-        other.Children.Add(Text(what, F2, ink["ink"]));
-        Area(other, what, Desk.Str(v, "whyText"), "why", () => check());
+        other.Children.Add(Text("Why", F2, ink["ink"]));
+        Area(other, "Why", Desk.Str(v, "whyText"), "why", () => check());
         list.Children.Add(other);
         Space(list, 32);
 

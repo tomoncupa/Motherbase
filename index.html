@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.164, 2026-12-29">
+<meta name="mb-version" content="1.0.165, 2026-12-29">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -1761,10 +1761,10 @@ function weightPlanSheet() {
   UI.dialog({
     title: 'PLAN A CUT', width: 440,
     body: b => {
-      goal = UI.field('decimal', { placeholder: 'e.g. 180', value: was.goal != null ? was.goal : '' });
+      goal = UI.field('decimal', { label: 'Goal weight', value: was.goal != null ? was.goal : '' });
       to = dateBox(was.to);
       from = dateBox(was.from || LifeOS.day());
-      start = UI.field('decimal', { placeholder: 'the weigh-in nearest the start day', value: was.start != null ? was.start : '' });
+      start = UI.field('decimal', { placeholder: 'Nearest weigh-in', label: 'Start weight, blank uses the weigh-in nearest the start day', value: was.start != null ? was.start : '' });
       b.appendChild(UI.row('Goal weight', 'Same unit as your weigh-ins', goal));
       b.appendChild(UI.row('By', 'The day the plan ends', to));
       b.appendChild(UI.row('Starting', 'The day the plan starts', from));
@@ -4282,7 +4282,7 @@ const WIDGETS = {
       const name = cfg && cfg.sk ? 'sticky.' + cfg.sk : 'sticky';
       const ta = document.createElement('textarea');
       ta.value = Rec.setting('lifeos', name) || '';
-      ta.placeholder = 'Anything.';
+      ta.placeholder = '';
       ta.spellcheck = false;
       ta.setAttribute('aria-label', 'Sticky note');
       /* The card's own type, except on a touch screen, where mobile.js sets
@@ -4533,7 +4533,7 @@ const WIDGETS = {
       const span = Number(Rec.setting('lifeos', 'span') || 80);
       if (!born) {
         body.appendChild(el('div', 'empty', 'No birth year'));
-        const inp = UI.field('number', { placeholder: 'Birth year, e.g. 1994' });
+        const inp = UI.field('number', { placeholder: 'Birth year', label: 'Birth year' });
         inp.style.cssText = 'flex:1;min-width:0';
         const go = tbtn('SET', () => {
           const v = parseInt(inp.value, 10);
@@ -6566,7 +6566,7 @@ const WIDGETS = {
         title: was ? 'CHANGE THE ALARM' : 'NEW ALARM', width: 380,
         body: b => {
           tm = document.createElement('input'); tm.type = 'time'; tm.className = 'mb-input'; tm.value = was ? was.at : '07:00';
-          lb = UI.field('text', { value: was ? was.label || '' : '', placeholder: 'Train, leave for the gym' });
+          lb = UI.field('text', { value: was ? was.label || '' : '', label: 'Label' });
           b.appendChild(UI.row('Time', '', tm));
           b.appendChild(UI.row('Label', '', lb));
           const days = el('div', 'dayrow');
@@ -6662,7 +6662,7 @@ const WIDGETS = {
         UI.dialog({
           title: 'COUNT DOWN TO', width: 360,
           body: b => {
-            nm = UI.field('text', { placeholder: 'What it is' });
+            nm = UI.field('text', { label: 'Name' });
             dt = document.createElement('input'); dt.type = 'date'; dt.className = 'mb-input'; dt.value = LifeOS.shift(t, 30);
             b.appendChild(UI.row('Name', '', nm)); b.appendChild(UI.row('Date', '', dt));
           },
@@ -7367,7 +7367,7 @@ function logDaySheet(d) {
       const ps = UI.segmented(PRI_SEG, pri, v => { pri = +v; });
       ps.classList.add('lcgap');
       b.appendChild(ps);
-      box = UI.field('text', { placeholder: 'Add to this day' });
+      box = UI.field('text', { placeholder: 'Add' });
       box.setAttribute('aria-label', 'Add to this day');
       box.classList.add('lcgap');
       enterAdds(box, add);
@@ -8824,7 +8824,7 @@ const PLANDAY = {
           b.appendChild(el('p', 'pdsay', s.block === 'yes' ? 'Anything out of the ordinary? A client moved, travel, an appointment, feeling off.'
                                                            : 'What is different from BLOCK?'));
           box = document.createElement('textarea'); box.className = 'mb-input pdodd'; box.rows = 4;
-          box.placeholder = 'Nothing, or say what';
+          box.setAttribute('aria-label', 'Anything different');
           b.appendChild(box);
           if (UI.focusSoon) UI.focusSoon(box);
         },

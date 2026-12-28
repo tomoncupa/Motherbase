@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.11, 2026-12-29">
+<meta name="mb-version" content="1.0.12, 2026-12-29">
 <title>REVIEW</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#080B10">
@@ -361,7 +361,7 @@ a.mb-btn { display: inline-flex; align-items: center; justify-content: center; t
 <header class="rv-top">
   <h1 class="logo">RE<b>VIEW</b></h1>
   <div class="seg" id="tabs"><button class="mb-btn mb-press mb-tap on" data-t="beliefs">MY CLAIMS</button><button class="mb-btn mb-press mb-tap" data-t="common">COMMON CLAIMS</button></div>
-  <div class="qbox" role="search"><i data-icon="search" aria-hidden="true"></i><input class="mb-input" id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search claims and studies" aria-label="Search claims and studies"><button class="mb-btn mb-press mb-tap" id="qx" aria-label="Clear the search" data-icon="close" hidden></button></div>
+  <div class="qbox" role="search"><i data-icon="search" aria-hidden="true"></i><input class="mb-input" id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search" aria-label="Search claims and studies"><button class="mb-btn mb-press mb-tap" id="qx" aria-label="Clear the search" data-icon="close" hidden></button></div>
   <button class="mb-btn mb-press mb-tap" id="addBtn">ADD STUDY</button>
   <button class="mb-btn mb-press mb-tap desk" id="presentBtn">PRESENT</button>
   <button class="mb-btn mb-press mb-tap" onclick="UI.settings(APP.id)">SETTINGS</button>
@@ -783,12 +783,12 @@ function setTab(t) {
 }
 function editCommon(bk) {
   const b = bk ? D.belief[bk] : {}, l = b.common || {};
-  const F = [['Short name', 't', UI.field('text', { value: l.t || '', placeholder: 'Anabolic window' })],
-    ['Often stated as', 'said', UI.field('note', { rows: 2, value: l.said || '', placeholder: 'Get protein in within 30 minutes or the session is wasted.' })],
+  const F = [['Short name', 't', UI.field('text', { value: l.t || '', label: 'Short name' })],
+    ['Often stated as', 'said', UI.field('note', { rows: 2, value: l.said || '', label: 'Often stated as' })],
     ['Key finding (Claude can fill this)', 'found', UI.field('note', { rows: 2, value: l.found || '' })],
     ['As a claim a study can test (blank uses the words above)', 'claim', UI.field('note', { rows: 2, value: b.claim || '' })],
-    ['Area', 'area', UI.field('text', { value: b.area || '', placeholder: 'training, nutrition, recovery, supplements' })],
-    ['Search terms', 'q', UI.field('text', { value: b.q || '', placeholder: 'protein timing hypertrophy' })]];
+    ['Area', 'area', UI.field('text', { value: b.area || '', label: 'Area' })],
+    ['Search terms', 'q', UI.field('text', { value: b.q || '', label: 'Search terms' })]];
   UI.dialog({ title: bk ? 'EDIT COMMON CLAIM' : 'NEW COMMON CLAIM', width: 640, focus: true,
     body: bd => F.forEach(x => { const c = document.createElement('div'); c.className = 'cap'; c.textContent = x[0]; c.style.marginTop = 'var(--s-3)'; bd.appendChild(c); bd.appendChild(x[2]); }),
     actions: [{ label: 'CANCEL' }, { label: bk ? 'SAVE' : 'ADD', kind: 'go', fn: () => {
@@ -1224,9 +1224,9 @@ function editBelief(bk, of) {
   const b = bk ? D.belief[bk] : (of ? { of: of, area: D.belief[of].area } : {});
   UI.dialog({ title: bk ? 'EDIT CLAIM' : 'NEW CLAIM', width: 640, focus: true,
     body: (bd) => {
-      const c = UI.field('note', { rows: 3, value: b.claim || '', placeholder: 'Creatine monohydrate is safe at normal doses.' });
-      const a = UI.field('text', { value: b.area || '', placeholder: 'training, nutrition, recovery, supplements' });
-      const q = UI.field('text', { value: b.q || '', placeholder: 'creatine safety kidney' });
+      const c = UI.field('note', { rows: 3, value: b.claim || '', label: 'Claim' });
+      const a = UI.field('text', { value: b.area || '', label: 'Area' });
+      const q = UI.field('text', { value: b.q || '', label: 'Search terms' });
       [['The claim', c], ['Area', a], ['Search terms', q]].forEach(x => {
         const l = document.createElement('div'); l.className = 'cap'; l.textContent = x[0]; l.style.marginTop = 'var(--s-3)';
         bd.appendChild(l); bd.appendChild(x[1]); });
@@ -1791,7 +1791,7 @@ function makeContent(bk) {
     a.addEventListener('input', check);
     const tools = () => {
       r.innerHTML = '<div class="look"></div>';
-      const q = UI.field('text', { placeholder: 'Shorter, a question as the hook, for beginners…' }); q.setAttribute('aria-label', 'How to change it');
+      const q = UI.field('text', { placeholder: 'Change' }); q.setAttribute('aria-label', 'How to change it');
       const b = document.createElement('button'); b.className = 'mb-btn mb-press mb-tap'; b.textContent = claudeOn() ? 'REWORD IT' : 'COPY FOR CLAUDE';
       const c = document.createElement('button'); c.className = 'mb-btn mb-press mb-tap go'; c.textContent = 'COPY';
       r.firstChild.append(q, b, c);
@@ -1845,7 +1845,7 @@ function practise(bk) {
     const top = () => { const s = bd.closest('.mb-sheet'); bd.scrollTop = 0; if (s) s.scrollTop = 0; };
     const ask = r => {
       bd.innerHTML = '<p class="muted">' + esc(nameOf(D.belief[bk])) + ' · Objection ' + (i + 1) + ' of ' + list.length + '</p><p class="opp">' + esc(cites(r.q)) + '</p><div data-a></div><div class="acts" data-b></div>';
-      const a = UI.field('note', { rows: 5, placeholder: wv ? 'Answer it. Windows key and H types what you say.' : 'Answer it as you would out loud.' }); a.setAttribute('aria-label', 'Your answer'); bd.querySelector('[data-a]').appendChild(a);
+      const a = UI.field('note', { rows: 5, placeholder: 'Answer' }); a.setAttribute('aria-label', 'Your answer'); bd.querySelector('[data-a]').appendChild(a);
       const B = bd.querySelector('[data-b]');
       B.innerHTML = '<button class="mb-btn mb-press mb-tap go" data-go2="1">CHECK MY ANSWER</button>' + (Hear ? '<button class="mb-btn mb-press mb-tap" data-mic="1">SPEAK</button>' : '') + '<button class="mb-btn mb-press mb-tap" data-skip="1">SHOW ME THE ANSWER</button>';
       const mic = B.querySelector('[data-mic]');
@@ -2275,7 +2275,7 @@ function addStudy(start, files) {
       bd.innerHTML = '<label class="drop"><b>' + (narrow() ? 'Choose a picture of the study or post, or its PDF' : 'Drop a picture of the study or the post, or the paper’s PDF, or press to choose one') + '</b><span class="muted">It is read on this device and not kept.</span><input type="file" accept="image/*,application/pdf" multiple></label>' +
         '<div class="look"></div><div class="res"></div>';
       const inp = bd.querySelector('input[type=file]'), lk = bd.querySelector('.look'), res = bd.querySelector('.res');
-      const q = UI.field('text', { placeholder: 'A DOI, PubMed link, title or a few words', value: start || '' }); q.setAttribute('aria-label', 'DOI, PubMed link, title or words');
+      const q = UI.field('text', { placeholder: 'DOI or title', value: start || '' }); q.setAttribute('aria-label', 'DOI, PubMed link, title or words');
       const go = document.createElement('button'); go.className = 'mb-btn mb-press mb-tap'; go.textContent = 'LOOK IT UP';
       lk.appendChild(q); lk.appendChild(go);
       const card = () => { const c = document.createElement('div'); c.className = 'r'; res.insertBefore(c, res.firstChild); bd.classList.add('busy'); return c; };
@@ -2337,7 +2337,7 @@ function addStudy(start, files) {
           '<div class="acts"><button class="mb-btn mb-press mb-tap go" data-add="1">' + (at0 ? 'UPDATE' : 'ADD') + '</button><button class="mb-btn mb-press mb-tap" data-no="1">NOT THIS ONE</button></div>' +
           (f.p.abstract ? '<details class="lim"><summary class="cap">Read the abstract</summary><p class="heard">' + esc(f.p.abstract) + '</p></details>' : '<div class="muted">No abstract to read.</div>') + heard(text, post);
         let tx, who;
-        if (post) { tx = UI.field('note', { rows: 2, value: head }); tx.setAttribute('aria-label', 'What the post says'); who = UI.field('text', { value: by, placeholder: 'Who posted it' }); who.setAttribute('aria-label', 'Who posted it'); const w = c.querySelector('.pf'); w.appendChild(tx); w.appendChild(who); }
+        if (post) { tx = UI.field('note', { rows: 2, value: head }); tx.setAttribute('aria-label', 'What the post says'); who = UI.field('text', { value: by, placeholder: 'Poster' }); who.setAttribute('aria-label', 'Who posted it'); const w = c.querySelector('.pf'); w.appendChild(tx); w.appendChild(who); }
         const picks = c.querySelector('.picks');
         const paint = () => { picks.innerHTML = sug.slice(0, all ? 999 : 4).map(x => '<label class="pick"><input type="checkbox" value="' + esc(x.k) + '"' + (pick.has(x.k) ? ' checked' : '') + '><span>' + esc(D.belief[x.k].claim) + '</span></label>').join('') + (all || sug.length <= 4 ? '' : '<button class="linkb">All ' + sug.length + ' claims</button>');
           picks.querySelectorAll('input').forEach(i => i.onchange = () => { if (i.checked) pick.add(i.value); else pick.delete(i.value); });

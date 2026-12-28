@@ -42,7 +42,7 @@ window starts the desktop. The desktop views get no phone-width fixes.
   A day to come takes an event or a todo only, `cal: 1`, a todo written today
   and due then, as Calendar does.
 
-**How it is drawn** (LOG 1.0.44). Tom, 2026-12-29: *"take into account actual
+**How it is drawn** (LOG 1.0.45). Tom, 2026-12-29: *"take into account actual
 user interface practices ... The kerning, the spacing, the relevance, the
 value, the weight. The user joy, convenience, all that"*, and Apple's Human
 Interface Guidelines are the standard. Keep these:
@@ -55,8 +55,9 @@ Interface Guidelines are the standard. Keep these:
   carries the priority's colour, so its P1 has no box.
 - A tab keeps its place when he leaves it and comes back; a new day starts at
   the top. Pressing the tab he is on goes to the top (Day: to today).
-- What is done to a whole list is behind its three dots. A prompt is two words
-  ("New line"); the full name is in the aria-label.
+- What is done to a whole list is behind its three dots. The write box's hint is
+  only the day the line goes to ("Today") or "Item"; the plus beside it says
+  add, and the full name is in the aria-label.
 - The month turns by arrows or a sideways swipe on its grid.
 - Motion is the shared layer's job, not this block's.
 
@@ -317,7 +318,7 @@ Spent) is read and never written.
 | **Calendar's text grows with the room** (`gridText`): four sizes, the largest one that hides no line and cuts no name the smallest would have shown. | Tom's Todoist: "give it dynamic font adjustment" |
 | **List keeps its place.** It scrolls to the open day only when another day is chosen; every save or sync used to throw it back there. | Tom's Todoist: "list view bounces me out of seeing the last date when I scroll" |
 | **The day line is hidden everywhere** (LOG 1.0.41). Tom, 2026-12-29: "Delete the dayline concept entirely from everywhere I think or just hide it completely for now". One switch, `Day.line` in `shared/day.js`, false: LOG's Summary column, the Timeline's and Calendar's Day line, "Write about it" on a day and Find in the journal; HOME's LOG CALENDAR, LOG WEEK and RECAP; STATUS's Day summary and the morning's "Yesterday's summary"; BLOCK's Plan log. `day.note` is never deleted and still counts a day as logged. Any new screen reads it through `noteOf`, never the row. While hidden, List and Week name a day by three of its own lines (`dayHolds`). Rules above that speak of the summary hold again when it is back. Week, month, quarter and year recaps and What made the difference stay. | Tom, 2026-12-29 |
-| **What made the difference**: one line a day on why it went the way it did. `why` on STATUS's `day` row, beside `note`. STATUS writes it under the Day summary (its Journal, the phone); LOG shows it as a day column beside Summary, shown until hidden, and can write it. LOG 1.0.39, STATUS 1.0.137. Tom's own "Trained/ Why Not Trained" column is separate and untouched. | Tom, 2026-12-29 |
+| **Why** (the column said What made the difference until 1.0.44): one line a day on why it went the way it did. `why` on STATUS's `day` row, beside `note`. STATUS writes it under the Day summary (its Journal, the phone); LOG shows it as a day column beside Summary, shown until hidden, and can write it. LOG 1.0.39, STATUS 1.0.137. Tom's own "Trained/ Why Not Trained" column is separate and untouched. | Tom, 2026-12-29 |
 | LOG left open past midnight moves to the new day (`rollDay`); a side block's summary is dated on the real first day of its week, month, quarter or year (`p0`), and one saved on a clipped date is still found (`recapRow`); an all-off switch list is saved as `['none']`, since live sync drops an empty one. LOG 1.0.39, the rest of the 2026-10-08 audit. | Claude, 2026-12-29 |
 
 ## Found in STATUS, not fixed

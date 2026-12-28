@@ -532,7 +532,8 @@ to track a metric that's not currently in the system"):
 - **Checkpoints** grow and shrink: a cross on each, Add checkpoint under them
   (30 days past the last).
 - **What stops it** says the plan is for the obstacle, not the win, with a
-  worked example in the If and Then boxes, and a label over every box so a
+  worked example in that line (beside the boxes since 2026-12-29, when hints
+  were cut to a word or two), and a label over every box so a
   filled one still says what it is. All three of his first plans read "If <the
   goal is reached>, then <the reward>".
 - **Own number:** in Finish line, A measure, a name no measure has opens Now

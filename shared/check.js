@@ -481,14 +481,15 @@ function lookHint(x) {
 }
 /** what he wrote made the difference, a day at a time: [day, words] */
 const lookWrote = w => lookDays(w).map(d => [long(d), String((R().get('day', d, '') || {}).why || '').trim()]).filter(a => a[1]);
-const lookAsk = x => x.head.dir > 0 ? 'What will you keep doing next week?' : 'What will you change next week?';
+/* Why, then Plan, and no question (Tom, 2026-12-29) */
+const lookAsk = () => 'Plan';
 const lookSpan = w => { const o = { day: 'numeric', month: 'long' }; return D().label(w.from, o) + ' to ' + D().label(w.to, o); };
 /* `a` is what he answered: {ok: 1, 0 or null, why, fix, did} */
 /** what is still missing, in words, or '' */
 function lookNeed(x, a) {
   return x.why && a.ok == null ? 'Pick a reason first'
-    : (!x.why || !a.ok) && !String(a.why || '').trim() ? 'Write what it was first'
-    : !String(a.fix || '').trim() ? 'Write one thing for next week first' : '';
+    : (!x.why || !a.ok) && !String(a.why || '').trim() ? 'Why is empty'
+    : !String(a.fix || '').trim() ? 'Plan is empty' : '';
 }
 function lookSave(x, a) {
   const w = x.w, at = lookRow(w), cur = R().get('recap', at, 'week') || {}, tf = quick('trained');
@@ -497,7 +498,7 @@ function lookSave(x, a) {
   const look = { head: x.head.say, m: x.head.m.id, why: why, fix: fix, ok: x.why ? a.ok : 1 };
   if (x.why) look.f = x.why.f.id;
   /* his own words for the week, if LOG already has some, stay on top */
-  R().patch('recap', at, 'week', { text: (cur.text ? cur.text + '\n' : '') + 'Why: ' + why + '\nNext week: ' + fix, look: look });
+  R().patch('recap', at, 'week', { text: (cur.text ? cur.text + '\n' : '') + 'Why: ' + why + '\nPlan: ' + fix, look: look });
   if (x.last && a.did) {
     const p = R().get('recap', x.last.date, 'week');
     if (p && p.look) R().patch('recap', x.last.date, 'week', { look: Object.assign({}, p.look, { did: a.did }) });
