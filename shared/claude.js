@@ -353,7 +353,7 @@ function build() {
     '<div class="hd"><b>CLAUDE</b><button type="button" data-a="new" title="Start a new conversation">NEW</button>' +
     '<button type="button" data-a="close" aria-label="Close" title="Close (Esc)">✕</button></div>' +
     '<div class="log"></div>' +
-    '<div class="ft"><textarea rows="1" placeholder="Ask about your data, or tell me what to log"></textarea>' +
+    '<div class="ft"><textarea rows="1" placeholder="Ask or log" aria-label="Ask about your data, or say what to log"></textarea>' +
     '<button type="button" class="send">SEND</button></div>' +
     '<div class="ver">CLAUDE ' + VERSION + ' · reads a copy of your rows on this PC</div>';
   logEl = panel.querySelector('.log');

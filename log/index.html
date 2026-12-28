@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.43, 2026-12-29">
+<meta name="mb-version" content="1.0.44, 2026-12-29">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -1128,7 +1128,7 @@ function xDefs() {
   /* Tom, 2026-10-18: "I want the date and the summary of the day to be
      different columns." The day's line was a box beside the date inside the
      Days column; it is a column of its own now, still `day.note`. */
-  xDefCache = (Day.line ? [{ key: 'sum', kind: 'sum', name: 'Summary' }] : []).concat([{ key: 'why', kind: 'text', name: 'What made the difference' },
+  xDefCache = (Day.line ? [{ key: 'sum', kind: 'sum', name: 'Summary' }] : []).concat([{ key: 'why', kind: 'text', name: 'Why' },
     { key: 'done', kind: 'text', name: 'What got done today' }])
     /* Tom, 2026-09-19: "Give me the option to add columns in LOG". Text
        columns of his own, each day's box a `cell` row like What got done. */
@@ -2075,7 +2075,7 @@ function spanDialog(p, opts) {
   UI.dialog({
     title: isNew ? 'NEW CONTEXT' : 'CONTEXT', width: 520,
     body: (b, h) => {
-      name = UI.field('text', { value: p.name || '', placeholder: 'Sick, shoulder injury, a trip' });
+      name = UI.field('text', { value: p.name || '', placeholder: 'Name', label: 'Name' });
       name.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); save(h); } };
       name.oninput = () => { if (!finderTouched) { finder.value = name.value.trim().split(/\s+/)[0] || ''; runs(); } };
       b.appendChild(name);
@@ -2103,7 +2103,7 @@ function spanDialog(p, opts) {
       sw.style.marginTop = 'var(--s-3)';
       /* Backwards: the days the journal already mentions it. */
       b.appendChild(UI.el('div', 'spk', 'Find it in the journal'));
-      finder = UI.field('text', { value: '', placeholder: 'A word in your bullets, such as sick' });
+      finder = UI.field('text', { value: '', placeholder: 'Word', label: 'A word in your bullets' });
       finder.setAttribute('data-keep-caret', '');
       finder.oninput = () => { finderTouched = true; runs(); };
       b.appendChild(finder);
@@ -2768,7 +2768,7 @@ function addCol() {
     title: 'ADD A COLUMN', width: 420,
     body: (b, h) => {
       b.appendChild(UI.el('p', 'muted', 'A box beside every day to write in, like What got done today.'));
-      inp = UI.field('text', { placeholder: 'What I learned today' });
+      inp = UI.field('text', { placeholder: 'Name', label: 'Column name' });
       inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(h); } };
       b.appendChild(inp);
       UI.focusSoon(inp);
@@ -4437,7 +4437,7 @@ function qlDraw() {
         '<button type="button" class="k mb-tap" aria-label="' + (i.done ? 'Untick' : 'Tick') + '">' + Journal.markHTML('todo') + '</button>' +
         '<span class="tx">' + esc(i.text || '') + '</span>' +
         '<button type="button" class="qx mb-tap" aria-label="Remove" data-icon="close"></button></div>').join('') + '</div>' +
-      '<input class="qadd" type="text" maxlength="200" placeholder="' + (l ? 'Add an item' : 'Start a list: type an item') + '" aria-label="Add an item">' +
+      '<input class="qadd" type="text" maxlength="200" placeholder="' + 'Item' + '" aria-label="Add an item">' +
       (ticked ? '<button type="button" class="mb-btn mb-press mb-tap qclear">CLEAR ' + ticked + ' TICKED</button>' : '') +
       (l ? '<button type="button" class="qdel">Delete this list</button>' : '') +
     '</div>';
@@ -4751,8 +4751,8 @@ function phBar() {
   const d = phOn(), ks = phKindsFor(d), item = phTab === 'lists';
   if (ks.indexOf(phKind) < 0) phKind = ks[0];
   $('phWrite').classList.toggle('item', item);
-  phText.placeholder = item ? 'Add an item' : d === TODAY ? 'Write a line for today' : 'Write a line for ' + phSay(d);
-  phText.setAttribute('aria-label', phText.placeholder);
+  phText.placeholder = item ? 'Item' : d === TODAY ? 'Today' : phSay(d);
+  phText.setAttribute('aria-label', item ? 'Add an item' : d === TODAY ? 'Write a line for today' : 'Write a line for ' + phSay(d));
   $('phKinds').innerHTML = ks.map(k => '<button type="button" data-k="' + k + '" class="' + (k === phKind ? 'on' : '') + '" aria-pressed="' + (k === phKind) + '">' + esc(NOTE_KINDS.find(n => n.id === k).label) + '</button>').join('');
 }
 function phAdd() {

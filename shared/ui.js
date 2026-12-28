@@ -769,6 +769,9 @@ const UI = {
     const m = M();
     if (m) m.field(i, kind, opts); else i.type = 'text';
     if (opts.placeholder) i.placeholder = opts.placeholder;
+    /* the hint in a box is a word or two (STANDARDS rule 15), so the full name
+       of the box goes here, for a screen reader */
+    if (opts.label) i.setAttribute('aria-label', opts.label);
     if (opts.value != null) i.value = opts.value;
     return i;
   },

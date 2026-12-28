@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.11, 2026-12-29">
+<meta name="mb-version" content="1.0.12, 2026-12-29">
 <title>KITCHEN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -945,7 +945,7 @@ function drawShelf(v) {
   }
 
   /* 2. the search, then the shelf */
-  const search = UI.field('search', { placeholder: 'Search the shelf', value: SQ });
+  const search = UI.field('search', { placeholder: 'Search', value: SQ });
   search.setAttribute('aria-label', 'Search the shelf');
   const box = el('div', 'kx-form');
   search.addEventListener('input', () => { SQ = search.value; paintShelf(box, inK, lead); });
@@ -1305,7 +1305,7 @@ function recipeSheet(fid, name, cb) {
       form.appendChild(lab('Name', f.name));
       const two = el('div', 'kx-two');
       f.makes = UI.field('decimal', { placeholder: 'servings', value: was && makesOf(was) ? String(makesOf(was)) : null });
-      f.cooked = UI.field('decimal', { placeholder: 'g, if weighed', value: was && num(was.recipe.cooked, 0) > 0 ? String(num(was.recipe.cooked)) : null });
+      f.cooked = UI.field('decimal', { placeholder: 'g', value: was && num(was.recipe.cooked, 0) > 0 ? String(num(was.recipe.cooked)) : null });
       two.appendChild(lab('Makes', f.makes));
       two.appendChild(lab('Cooked weight', f.cooked));
       form.appendChild(two);
@@ -1492,7 +1492,7 @@ function countSheet(fid) {
     title: 'COUNT', width: 460,
     body: (b, hh) => {
       b.appendChild(el('p', 'kx-note', esc(nameOf(fd)) + '. How much is there now?'));
-      box = amountBox(fd, 'Amount there now');
+      box = amountBox(fd, 'Amount');
       b.appendChild(box.node);
       Mobile.form(b, () => save(hh));
     },
@@ -1523,7 +1523,7 @@ function keepSheet(fid) {
       b.appendChild(el('p', 'kx-note', esc(nameOf(fd)) + ' goes on the list under this amount.'));
       const ln = el('div', 'kx-amt');
       const row = el('div', 'ln');
-      i = UI.field('decimal', { placeholder: 'Blank for none', value: cur > 0 ? String(Math.round(cur * 1000) / 1000) : '' });
+      i = UI.field('decimal', { placeholder: 'None', value: cur > 0 ? String(Math.round(cur * 1000) / 1000) : '' });
       i.setAttribute('aria-label', 'Keep at least');
       row.appendChild(i);
       row.appendChild(el('span', 'u', esc(u === 'serving' ? 'servings' : unitText(fd))));
@@ -1560,7 +1560,7 @@ function pieceSheet(fid, done) {
     body: (b, hh) => {
       b.appendChild(el('p', 'kx-note', esc(nameOf(fd)) + '. How much one piece weighs.'));
       const row = el('div', 'ln');
-      i = UI.field('decimal', { placeholder: u === 'ml' ? 'Millilitres per piece' : 'Grams per piece' });
+      i = UI.field('decimal', { placeholder: 'Per piece' });
       i.setAttribute('aria-label', 'Per piece');
       row.appendChild(i);
       row.appendChild(el('span', 'u', esc(u)));
@@ -1727,7 +1727,7 @@ function fillFood(fid) {
       b.appendChild(el('div', 'kx-btns')).appendChild(sc);
       if (!T) return;
       b.appendChild(el('div', 'kx-gh', 'Or the food table'));
-      input = UI.field('search', { placeholder: 'Search the food table', value: nameOf(fd) });
+      input = UI.field('search', { placeholder: 'Search', value: nameOf(fd) });
       input.setAttribute('aria-label', 'Search the food table');
       const say = el('p', 'kx-q'), list = el('div', 'kx-list');
       say.style.marginTop = 'var(--s-2)';
@@ -1991,7 +1991,7 @@ function pickFood(o, cb) {
   const h = UI.dialog({
     title: o.title || 'PICK A FOOD', width: 520,
     body: (b, hh) => {
-      input = UI.field('search', { placeholder: 'Search your foods' });
+      input = UI.field('search', { placeholder: 'Search' });
       input.setAttribute('aria-label', 'Search your foods');
       const list = el('div', 'kx-list');
       list.style.marginTop = 'var(--s-3)';
@@ -2198,7 +2198,7 @@ function newFood(name, cb, scan) {
         gl.appendChild(chips);
         form.appendChild(gl);
       }
-      f.cat = UI.field('text', { placeholder: groups.length ? 'Or a new group' : 'Group' });
+      f.cat = UI.field('text', { placeholder: groups.length ? 'New group' : 'Group', label: 'Group' });
       form.appendChild(groups.length ? f.cat : lab('Group', f.cat));
       /* the amount the numbers below are for */
       f.amt = UI.field('decimal', { placeholder: '100', value: got ? String(got.amt) : null });
@@ -2542,7 +2542,7 @@ function listCard() {
   const n = need.length + extra.length;
   const c = card('To buy', n ? String(n) : '');
   const add = el('div', 'kx-addln');
-  const box = UI.field('text', { placeholder: 'Add to the list' });
+  const box = UI.field('text', { placeholder: 'Add' });
   box.setAttribute('aria-label', 'Add to the list');
   box.setAttribute('enterkeyhint', 'done');
   const put = () => {
@@ -2617,7 +2617,7 @@ function slipBody(c, r) {
   if (w) c.appendChild(w);
   const totalOf = () => (known(r.total) ? num(r.total) : num(String(d.total).replace(/[^0-9.]/g, '')));
   if (!known(r.total)) {
-    const i = UI.field('decimal', { placeholder: 'Total on the receipt', value: d.total });
+    const i = UI.field('decimal', { label: 'Total on the receipt', value: d.total });
     i.addEventListener('input', () => { d.total = i.value; });
     const l = el('label', 'kx-lab', '<span>Total</span>');
     l.appendChild(i);

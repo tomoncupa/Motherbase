@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.46, 2026-12-19">
+<meta name="mb-version" content="1.0.47, 2026-12-29">
 <title>QUESTS</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -576,7 +576,7 @@ function openSettings() {
     sw('A main quest on Today', 'One of your main quests, a different one each day', 'showAim');
     /* Todoist: the key is pasted once and reaches every signed-in device. A
        password box, so it is never on screen for a camera or a share. */
-    const k = UI.field('text', { placeholder: 'Paste your Todoist key', value: TD.key() });
+    const k = UI.field('text', { placeholder: 'Todoist key', label: 'Todoist key', value: TD.key() });
     k.type = 'password'; k.autocomplete = 'off'; k.spellcheck = false;
     /* Saved as it is pasted, not when the box is left: Tom pasted and closed
        Settings, the box never lost focus, and nothing was kept (1.0.27). */
@@ -1161,10 +1161,10 @@ Rec.ready(() => setTimeout(cueCheck, 1500));
 /* The if-then plan is for the obstacle, not the win. On 2026-11-24 all three
    of Tom's first quests read "If <the goal is reached>, then <the reward>",
    because the boxes only said "the moment it shows up". A worked example
-   under each box says which moment. */
-const IFTHEN_HINT = 'The plan is for the obstacle, not the win: the moment it shows up, and what you do right then.';
-const IF_PH = 'If: it is 9pm and I want takeout';
-const THEN_PH = 'Then: I eat the meal I prepped first';
+   beside the boxes says which moment. */
+const IFTHEN_HINT = 'The plan is for the obstacle, not the win. If it is 9pm and I want takeout, then I eat the meal I prepped first.';
+const IF_PH = 'If';
+const THEN_PH = 'Then';
 /* typed outcome, obstacle, if, then and odds, merged into what the goal has */
 function woopFields(b, w0) {
   const w = Object.assign({}, w0 || {});
@@ -1174,8 +1174,8 @@ function woopFields(b, w0) {
     i.setAttribute('aria-label', label); i.setAttribute('autocapitalize', 'sentences');
     b.appendChild(i); return i;
   };
-  const out = mk('outcome', 'The best result, pictured: what you see and feel', 'Outcome', 2);
-  const obs = mk('obstacle', 'What in you is most likely to stop it', 'Obstacle', 2);
+  const out = mk('outcome', 'Outcome', 'Outcome', 2);
+  const obs = mk('obstacle', 'Obstacle', 'Obstacle', 2);
   const nudge = el('p', 'woopnudge'); b.appendChild(nudge);
   const sayN = () => { nudge.textContent = Goals.inner(obs.value); nudge.hidden = !nudge.textContent; };
   obs.addEventListener('input', sayN); sayN();
@@ -1205,7 +1205,7 @@ function woopFields(b, w0) {
 function typeNum(a) {
   const of = a.src.of, mem = of === 'members';
   UI.dialog({ title: mem ? 'SKOOL MEMBERS' : 'REVENUE TODAY', width: 400, body: b => {
-    const i = UI.field('text', { value: '', placeholder: mem ? 'Members now' : 'Money in today' });
+    const i = UI.field('text', { value: '', placeholder: mem ? 'Members' : 'Money in' });
     i.inputMode = 'decimal'; i.setAttribute('aria-label', mem ? 'Members now' : 'Money in today');
     b.appendChild(i); UI.focusSoon(i);
   }, actions: [{ label: 'CANCEL' }, { label: 'SAVE', kind: 'go', fn: h => {
@@ -1251,7 +1251,7 @@ function putOnToday(x) {
 function addAimTask(a) {
   UI.dialog({ title: 'NEXT TASK', width: 520, body: b => {
     b.appendChild(el('p', 'dq', esc(a.text)));
-    const i = UI.field('text', { placeholder: 'The next task, with a day if it has one' });
+    const i = UI.field('text', { placeholder: 'Next task', label: 'Next task, with a day if it has one' });
     i.setAttribute('autocapitalize', 'sentences');
     b.appendChild(i);
     UI.focusSoon(i);
@@ -1369,7 +1369,7 @@ function drawDraft(list, force) {
       const body = el('div', 'body');
       if (it.op === 'step') {
         body.appendChild(el('div', 'for', '<span class="hat">^</span> ' + esc(it.a.text)));
-        const i = UI.field('text', { value: DRAFT.txt[it.id] || '', placeholder: 'Its next step this week' });
+        const i = UI.field('text', { value: DRAFT.txt[it.id] || '', placeholder: 'Next step' });
         i.setAttribute('autocapitalize', 'sentences');
         i.setAttribute('aria-label', 'Next step for ' + it.a.text);
         i.oninput = () => { DRAFT.txt[it.id] = i.value; row.classList.toggle('keep', kept(it)); count(); };
@@ -2110,7 +2110,7 @@ function checkInAim(a) {
   const old = (Rec.get('aim', null, a.key) || {}).log || [];
   UI.dialog({ title: 'CHECK IN', width: 520, body: b => {
     b.appendChild(el('p', 'dq', esc(a.text)));
-    const i = UI.field('note', { placeholder: 'Where it stands, in a line or two' });
+    const i = UI.field('note', { placeholder: 'Where it stands', label: 'Where it stands' });
     i.setAttribute('autocapitalize', 'sentences');
     b.appendChild(i);
     old.slice(-3).reverse().forEach(n => b.appendChild(el('p', 'oldnote', esc(dayWord(n.d) + ': ' + n.text))));
@@ -2188,20 +2188,20 @@ function srcPicker(b, cur, bare) {
       const s2 = cur && cur.kind === kind && cur.of === of;
       if (of === 'pot') {
         more.appendChild(list('srcpots', pots, 'name'));
-        f2 = UI.field('text', { value: s2 ? nameOf(pots, cur.pot, 'name') : '', placeholder: 'Which pot' });
+        f2 = UI.field('text', { value: s2 ? nameOf(pots, cur.pot, 'name') : '', placeholder: 'Pot' });
         f2.setAttribute('list', 'srcpots'); f2.setAttribute('aria-label', 'Which pot');
         more.appendChild(f2);
       }
-      f1 = num(s2 ? cur.target : '', of === 'pot' ? 'Balance to reach' : 'Income a month to reach', 'Target in pesos');
+      f1 = num(s2 ? cur.target : '', of === 'pot' ? 'Balance' : 'Monthly income', of === 'pot' ? 'Balance to reach, in pesos' : 'Income a month to reach, in pesos');
       more.appendChild(f1);
     } else if (kind === 'pro') {
       ofChips(Goals.PRO_OF, 'members');
       const s2 = cur && cur.kind === kind && cur.of === of;
       if (of === 'posts') { f1 = num(s2 ? cur.n : 5, 'Posts a week', 'Posts a week'); more.appendChild(el('span', 'hint', 'Posts a week, from OUTER HEAVEN')); }
-      else f1 = num(s2 ? cur.target : '', of === 'members' ? 'Members to reach' : 'Revenue a month to reach', of === 'members' ? 'Members to reach' : 'Revenue a month to reach');
+      else f1 = num(s2 ? cur.target : '', of === 'members' ? 'Members' : 'Monthly revenue', of === 'members' ? 'Members to reach' : 'Revenue a month to reach');
       more.appendChild(f1);
       if (of === 'members' && Goals.startOf({ kind: 'pro', of: 'members' }) == null) {
-        f3 = num('', 'Members now', 'Members now'); more.appendChild(f3);
+        f3 = num('', 'Now', 'Members now'); more.appendChild(f3);
       }
     }
     if (kind === 'train') {
@@ -2209,24 +2209,24 @@ function srcPicker(b, cur, bare) {
       more.appendChild(el('span', 'hint', 'Sessions a week')); more.appendChild(f1);
     } else if (kind === 'tick') {
       more.appendChild(list('srcacts', acts, 'name'));
-      f2 = UI.field('text', { value: same ? nameOf(acts, cur.act, 'name') : '', placeholder: 'Which habit' });
+      f2 = UI.field('text', { value: same ? nameOf(acts, cur.act, 'name') : '', placeholder: 'Habit' });
       f2.setAttribute('list', 'srcacts'); f2.setAttribute('aria-label', 'Which habit');
       f1 = num(same ? cur.n : 5, 'Days a week', 'Days a week');
       more.appendChild(f2); more.appendChild(el('span', 'hint', 'Days a week')); more.appendChild(f1);
     } else if (kind === 'lift') {
       more.appendChild(list('srcexs', exs, 'name'));
-      f2 = UI.field('text', { value: same ? nameOf(exs, cur.ex, 'name') : '', placeholder: 'Which lift' });
+      f2 = UI.field('text', { value: same ? nameOf(exs, cur.ex, 'name') : '', placeholder: 'Lift' });
       f2.setAttribute('list', 'srcexs'); f2.setAttribute('aria-label', 'Which lift');
       const tv = same && cur.target ? Math.round((unit === 'lb' ? cur.target * Goals.LB : cur.target) * 10) / 10 : '';
-      f1 = num(tv, 'Estimated 1RM to reach', 'Estimated one rep max to reach');
+      f1 = num(tv, 'Target 1RM', 'Estimated one rep max to reach');
       const u = el('button', 'chip set', unit); u.type = 'button';
       u.onclick = () => { unit = unit === 'lb' ? 'kg' : 'lb'; u.textContent = unit; };
       more.appendChild(f2); more.appendChild(f1); more.appendChild(u);
     } else if (kind === 'ev') {
       more.appendChild(list('srcflds', flds, 'label'));
-      f2 = UI.field('text', { value: same ? nameOf(flds, cur.field, 'label') : '', placeholder: 'Which measure, or a new one' });
+      f2 = UI.field('text', { value: same ? nameOf(flds, cur.field, 'label') : '', placeholder: 'Measure' });
       f2.setAttribute('list', 'srcflds'); f2.setAttribute('aria-label', 'Which measure');
-      f1 = num(same ? cur.target : '', 'Number to reach', 'Number to reach');
+      f1 = num(same ? cur.target : '', 'Target', 'Number to reach');
       more.appendChild(f2); more.appendChild(f1);
       /* A number nothing tracks yet (Tom, 2026-11-24: "Sometimes I'll always
          want to track a metric that's not currently in the system"). A name
@@ -2234,8 +2234,8 @@ function srcPicker(b, cur, bare) {
          other daily number is and the quest reads it like any measure. */
       const nw = el('div', 'srcnew');
       nw.appendChild(el('span', 'hint', 'New measure: it shows in STATUS to log each day.'));
-      fNow = num('', 'Where it is now', 'Where it is now');
-      fUnit = UI.field('text', { value: '', placeholder: 'Unit (optional)' });
+      fNow = num('', '', 'Where it is now');
+      fUnit = UI.field('text', { value: '', placeholder: '' });
       fUnit.setAttribute('aria-label', 'Unit');
       const lab = (t, i) => { const w = el('label', 'srcl'); w.appendChild(el('span', 'qf-l', esc(t))); w.appendChild(i); nw.appendChild(w); };
       lab('Now', fNow); lab('Unit', fUnit);
@@ -2311,7 +2311,7 @@ function aimSheet(a, hid, toWoop) {
   UI.dialog({
     title: a ? 'MAIN QUEST' : 'NEW MAIN QUEST', width: 560,
     body: (b, hd) => {
-      text = UI.field('text', { value: st.text, placeholder: 'What you want to be true' });
+      text = UI.field('text', { value: st.text, placeholder: 'Quest', label: 'The main quest' });
       text.setAttribute('autocapitalize', 'sentences');
       text.oninput = () => { if (!tagTouched) tag.value = aimTag(text.value, a && a.key); };
       text.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (save()) hd.close(); } };
@@ -2352,7 +2352,7 @@ function aimSheet(a, hid, toWoop) {
       tw.appendChild(tag);
       tw.appendChild(el('span', 'hint', 'Daily quests carry this name after ^.'));
       b.appendChild(tw);
-      why = UI.field('note', { value: st.why || '', placeholder: 'Why it matters (optional)', rows: 2 });
+      why = UI.field('note', { value: st.why || '', placeholder: 'Why', label: 'Why it matters', rows: 2 });
       b.appendChild(why);
       srcUI = srcPicker(b, st.src || null);
       cpUI = cpFields(b, st.cp || [], 'Checkpoints');
@@ -2429,7 +2429,7 @@ function cpFields(b, cp, title) {
       d.type = 'button'; paint();
       d.setAttribute('aria-label', 'Checkpoint ' + (i + 1) + ' date');
       d.onclick = () => dateMenu(d, { due: c.d }, v => { c.d = v.due || ''; paint(); }, { bulk: true, title: 'CHECKPOINT ' + (i + 1) });
-      const t = UI.field('text', { value: c.text || '', placeholder: i === rows.length - 1 ? 'The finish' : 'Where it stands by then' });
+      const t = UI.field('text', { value: c.text || '', placeholder: i === rows.length - 1 ? 'Finish' : 'Checkpoint' });
       t.setAttribute('aria-label', 'Checkpoint ' + (i + 1));
       t.setAttribute('autocapitalize', 'sentences');
       c.t = t;
@@ -2460,9 +2460,9 @@ function cpFields(b, cp, title) {
    starts with one box and grows a new one as the last is filled. A line
    repeats at its tier's pace unless its own words say a day or a repeat. */
 const TIERS = [
-  { id: 'm', head: 'Monthly', ph: 'Run one Skool live call', rep: { unit: 'month', every: 1, txt: 'every month' } },
-  { id: 'w', head: 'Weekly', ph: 'Film 3 Skool lessons', rep: { unit: 'week', every: 1, txt: 'every week' } },
-  { id: 'd', head: 'Daily', ph: 'Post one Story', rep: { unit: 'day', every: 1, txt: 'every day' } },
+  { id: 'm', head: 'Monthly', rep: { unit: 'month', every: 1, txt: 'every month' } },
+  { id: 'w', head: 'Weekly', rep: { unit: 'week', every: 1, txt: 'every week' } },
+  { id: 'd', head: 'Daily', rep: { unit: 'day', every: 1, txt: 'every day' } },
 ];
 const tiersEmpty = () => ({ m: [''], w: [''], d: [''] });
 const tierCount = t => TIERS.reduce((n, x) => n + (t[x.id] || []).filter(v => v.trim()).length, 0);
@@ -2476,7 +2476,7 @@ function tierFields(b, st) {
     const vals = st.tiers[tr.id];
     const draw = () => {
       list.innerHTML = ''; ins[tr.id] = [];
-      vals.forEach((v, i) => add(UI.field('text', { value: v, placeholder: i === 0 ? tr.ph : 'Another, or leave it' }), i));
+      vals.forEach((v, i) => add(UI.field('text', { value: v, placeholder: i === 0 ? '' : 'Another' }), i));
     };
     /* a box; typing into the last one adds an empty one under it */
     const add = (t, i) => {
@@ -2484,7 +2484,7 @@ function tierFields(b, st) {
       t.setAttribute('autocapitalize', 'sentences');
       t.oninput = () => {
         vals[i] = t.value;
-        if (i === vals.length - 1 && t.value.trim()) { vals.push(''); add(UI.field('text', { value: '', placeholder: 'Another, or leave it' }), vals.length - 1); }
+        if (i === vals.length - 1 && t.value.trim()) { vals.push(''); add(UI.field('text', { value: '', placeholder: 'Another' }), vals.length - 1); }
       };
       list.appendChild(t); ins[tr.id].push(t);
     };
@@ -2541,7 +2541,7 @@ function questAccept(st, hd) {
 /* THE QUEST's boxes: words, horizon, date, ^name; hands back {read(forward)} */
 function questHead(b, st, onEnter) {
   const made = st.made;
-  const text = UI.field('text', { value: st.text, placeholder: 'Skool at 100 paying members' });
+  const text = UI.field('text', { value: st.text, placeholder: 'Quest' });
   text.setAttribute('aria-label', 'The main quest');
   text.setAttribute('autocapitalize', 'sentences');
   text.oninput = () => { if (!st.tagTouched) tag.value = aimTag(text.value); };
@@ -2599,14 +2599,14 @@ function questWoop(b, st) {
     b.appendChild(el('span', 'qf-l', esc(label)));
     b.appendChild(i); ui[k] = i; return i;
   };
-  mk('outcome', 'Pictured done: the best part', 'Outcome');
-  mk('obstacle', 'What in you is most likely to stop it', 'Obstacle');
+  mk('outcome', '', 'Outcome');
+  mk('obstacle', '', 'Obstacle');
   const nudge = el('p', 'woopnudge'); b.appendChild(nudge);
   const sayN = () => { nudge.textContent = Goals.inner(ui.obstacle.value); nudge.hidden = !nudge.textContent; };
   ui.obstacle.addEventListener('input', sayN); sayN();
   b.appendChild(el('p', 'qf-sub qf-hint', esc(IFTHEN_HINT)));
-  mk('if', IF_PH, 'If');
-  mk('then', THEN_PH, 'Then');
+  mk('if', '', 'If');
+  mk('then', '', 'Then');
   return { first: ui.outcome, read() { ['outcome', 'obstacle', 'if', 'then'].forEach(k => { st.woop[k] = ui[k].value.trim(); }); } };
 }
 /* The whole quest on one screen, any order (Tom, 2026-11-24: "It feels a
@@ -2848,7 +2848,7 @@ function chapterSheet() {
     drawWins();
     if (Rec.loaded && !Rec.loaded('set')) Rec.need('set').then(drawWins);
     b.appendChild(wbox);
-    const nm = UI.field('text', { placeholder: 'Its name (optional)' });
+    const nm = UI.field('text', { placeholder: 'Name' });
     nm.setAttribute('aria-label', 'The chapter’s name');
     nm.oninput = () => { st.name = nm.value; };
     b.appendChild(nm);
@@ -3692,7 +3692,7 @@ function dateMenu(anchor, cur, pick, opts) {
   const top = el('div', 'dm-top');
   const inp = document.createElement('input');
   inp.type = 'text'; inp.autocomplete = 'off';
-  inp.placeholder = 'Type a date';
+  inp.placeholder = 'Date';
   inp.value = st.due ? whenLabel(st.due, st.at) : '';
   const hint = el('div', 'hint');
   inp.oninput = () => {
@@ -3839,7 +3839,7 @@ function ensureAddBar() {
   inp.type = 'text'; inp.autocomplete = 'off';
   inp.setAttribute('enterkeyhint', 'done'); inp.setAttribute('autocapitalize', 'sentences');
   inp.setAttribute('aria-label', 'Add a task');
-  inp.placeholder = 'Add a task';
+  inp.placeholder = 'Task';
   q.appendChild(hl); q.appendChild(inp);
   const chips = el('div', 'chips');
   const sug = el('div', 'sug');
