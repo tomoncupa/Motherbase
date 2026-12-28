@@ -943,7 +943,7 @@ Tom: "rename span to contexts" and "Delete the dayline concept entirely from eve
 
 As LOG 1.0.42: the body parts TRAIN has working sets for (`Muscles.trained`), a Show part called What you trained. It is the day's last line here, so on a full day it gives way before a bullet does. Kept in `logcal.tr` until a set or a lift changes.
 
-## 1.0.166, 2026-12-29: Keep it short, a card says one thing first
+## 1.0.167, 2026-12-29: Keep it short, a card says one thing first
 
 Tom, on his 1920 board: "it's quite cluttered when you look at everything in totality". Counted on a picture of it: about 105 lines of text in 8 cards, every title the same weight, gold doing seven jobs, boxes inside boxes.
 - **Keep it short** is on every card's menu (`cfg.q`, `isShort`), off until pressed, desk only. The title steps back, the side note and colour strip go, plates become thin lines. No other board and no client's changes.
