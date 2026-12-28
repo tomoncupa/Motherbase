@@ -86,7 +86,7 @@ WEALTH writes these types. It may read anything.
 | `wtag` | tag id | `{name}` — an occasion, not a category. `date`, `gift`, `travel` |
 | `mark` | `date\|spendKey` | `{cat, tag, big}` — what WEALTH thinks of one spend row |
 | `count` | date + account id | `{bal}` — a counted balance, on the day it was counted |
-| `client` | client id | `{name, rate, cycle, every, start, days, day, perWeek, status, note}` — `days` is a list of days of the month; `day` is its first, kept for rows written before the list; `perWeek` is his rough pace for a client paid by the session; `alt` `{name, price, n}` is a second kind of session at its own price (package clients), `0` for none |
+| `client` | client id | `{name, rate, cycle, every, start, days, day, perWeek, status, note}` — `days` is a list of days of the month; `day` is its first, kept for rows written before the list; `perWeek` is his rough pace for a client paid by the session; `before` `beforePaid` `payEvery` count a client from their first session; `alt` `{name, price, n}` is a second kind of session at its own price (package clients), `0` for none |
 | `sesh` | date + id | `{client, alt}` — one session delivered, for a client paid by the session; `alt` 1 is the client's other kind (in person) |
 | `pack` | date + id | `{client, n, price, note, parts, when}` — sessions sold before they happen; `parts` splits the price, `when` is `before` or `after` each block |
 | `paid` | date + id | `{amt, acct, client, note, t}` — money in. No client means a one-off |
@@ -207,6 +207,8 @@ values are read, never migrated. (HISTORY.md: The 31st)
 
 **Every session is a `sesh` row, never a counter**, chunked in date order. A
 session cycle settles payments in order, not by date. (HISTORY.md: A session is a row, not a counter)
+
+**Jay and Marc are counted from their first session** (1.0.46, 2026-12-29; Tom: "pays every multiple of 15", "Just Jay and Mark. Count them that way"). `client.before` is sessions delivered before the first `sesh` row, `beforePaid` payments made before the first `paid` row (a `sesh` client), `payEvery` a package client whose payments fall on every Nth session of the whole count, wherever a package ends. No fields, the old count. Sessions left in a package do not move. COACH's `sessionNumbers` counts by the same three; change one, change both. Set once from the PC by a `wealth-count-*.json` in the inbox (`tools/backup.html`), and by hand in the client's sheet.
 
 **A package shows what they owe and what he owes, never netted.** Payments
 apply oldest package first, never tagged to one. (HISTORY.md: Packages bought up front)
