@@ -508,3 +508,10 @@ client, and Tom's own `set`, `exercise` and `tick` counts did not move.
 - **`MB_READS` / `MB_LATER` / `MB_FIRST`** at the top of the file (`shared/CLAUDE.md`). A type COACH starts reading goes in `MB_READS`, always one `link()` or `keepAll` reads: they write when they find nothing. Clients, blocks and lifts stay in the fast half; the last 42 days of sets and sessions are read before the rest.
 - **`coming()`** is true until IndexedDB has answered. While it is: no decoys unless a real client is on screen, the pick is kept, all-time numbers show `…`, Strength and the range say Loading, `link()` pairs nothing.
 - Watched in headless Chromium at 6x slower, on made-up rows in the counts of his backup (30,875) with the client rows missing from the fast half: before, decoys at 0.5 s, clients at 1.2 s and the picked client lost; after, clients, decoys and the picked client in the first paint (0.5 s), last sessions at 1.0 s, everything at 1.4 s. **Not timed on his iPad**: read `open.coach` on its `device` row.
+
+## Session numbers (1.0.42, 2026-12-29)
+
+- Tom: "update coach to show the session number when I'm looking at the history". He was opening the client in WEALTH to see how many were left. Each day in RECENT SESSIONS says "Session 12 of 30", and a line under the heading says what is left.
+- **WEALTH's count, by WEALTH's rule** (`sessionNumbers`): `sesh` rows in date order, filling packages oldest first (`packBlocks`), or blocks of `every` for a client billed after (`seshBlocks`). Change one, change both. A day with no `sesh` gets no number rather than a guess; a day with two gets both; past the last package it says "no package". A client billed by the month has no count in WEALTH, so theirs is days trained, as SESSIONS is.
+- `pack` is on `MB_READS` and in `reads` for it. Numbers wait for `coming()`, since half the rows count wrong.
+- Watched on the demo in headless Chromium against WEALTH's own `packState`, `packBlocks` and `seshDues` on the same rows: two packages, a double day, more delivered than bought, every 15, monthly; 390, 1200 and 1928 wide.
