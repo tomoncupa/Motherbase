@@ -3,6 +3,95 @@
 Build stories moved out of `review/CLAUDE.md` on 2026-12-28. The rules stay
 there; read this only when working in that corner.
 
+# 2026-12-23 to 2026-12-28, moved here 2026-12-29
+
+## The bank's third pass (2026-12-23, 1.0.4)
+
+The bank's third pass: 90 more studies through Europe PMC, 132 in all, 232
+verdicts over 8 beliefs. Shares for: proximity 42 (38 studies, 15 counted
+inside meta-analyses), 1 to 3 RIR is enough 50 (Moderate), far from failure
+grows less 43 (Low), age decline negligible 30 against 42 (Low), older
+adults still grow 75 (Moderate), equal gains 28 against 60 (Low), protein
+57 (Moderate), creatine 77 (Moderate). Graded from full text where Europe
+PMC had it (`rob.src`), else the abstract. Not done: full texts of the
+paywalled trials (Pareja-Blanco 2017 and 2020, Lasevicius 2022, Kreider
+2025); `inc` for Wu 2026, Robinson 2024, Vieira 2021, Silva 2026, Remer
+2023. Watched in headless Chromium: t8 (23 checks), t4, t5 (updated for 31
+creatine studies), phone 390 with no sideways scroll or words under 12px,
+`_review.html`.
+
+## The common claims' evidence (2026-12-28, 1.0.6)
+
+The evidence: 120 new studies and 136 verdicts over 15 claims, 252 studies
+in the bank. Each new paper's title matched its Europe PMC or OpenAlex
+record by id, the numbers in each abstract-only finding were found in its
+abstract, none is in Retraction Watch. Conclusions that day: Supported, creatine
+works (Moderate). Contradicted, the 8 to 12 zone and every set to failure
+(Moderate). Weakly supported, 20+ sets and progressive overload (Low), muscle memory
+and growing in sleep (Very low). Mixed, 30 g cap, 1 g per pound,
+cardio, the stretch (Low), mind-muscle (Very low). Weakly contradicted, the anabolic
+window, eating every 2 to 3 hours, muscle confusion (Low).
+**Know before a slide:** 20+ sets shows nothing against because the six
+trials, three of them null, are counted inside Baz-Valle 2022 (mixed).
+Most `inc` lists for the newer meta-analyses could not be read, so some
+trials count twice. Steele 2026 is a preprint. Most grades are from
+abstracts.
+
+## Watched, 1.0.6
+
+Watched in headless Chromium: t10 (19 checks), t4, t5, t8 (updated for the
+new layout), 1440, 1280 and 390 wide with no sideways scroll, `_review.html`
+249 / 249. Not watched: WebKit, his screens.
+
+## `plain()`, 1.0.6
+
+`plain()` stripped from any `<` to the next `>`, which cut "(P < 0.05 ..."
+out of abstracts; it now strips real tags only (abstracts already saved on
+a device keep the cut text).
+
+## Sato 2026 added (1.0.7)
+
+- **Sato 2026** (PMID 43237337) is in the bank under the stretch: against,
+  indirect (25 against 50 degrees, both near a straight elbow; nobody did a
+  full rep). Net lean went from +7 to +1, still Mixed, Low. Graded from the
+  abstract; the paper is paywalled.
+
+## Watched, 1.0.7
+
+Watched in headless Chromium with the real reader, real Europe PMC and
+OpenAlex: t11 (Tom's own slide dropped, updated, then added as new, Claude's
+reply applied), t12 (iPhone 13 size, four pictures at once, no network, no
+reader), t4, t5, t8, t10, `_review.html`. **Not watched:** jsDelivr itself
+(this session could not reach it, so its files came from npm), WebKit, a real
+reply from Claude.
+
+## The bank's fifth pass, and what it corrected (1.0.8)
+
+- **The bank's fifth pass:** plain words on every study; 28 more papers read
+  in full (17 through Europe PMC, 11 through PMC's open dataset at
+  `pmc-oa-opendata.s3.amazonaws.com/<PMCID>.1/<PMCID>.1.txt`); seven common
+  claims (rest times, junk volume, deloads, soreness, free weights, fasted
+  training, seed oils) with 59 new studies and 68 verdicts. 312 studies, 438
+  verdicts, 30 claims, 111 graded from the full paper.
+- **What reading them corrected** (in `find`, `why` and the cases): creatine,
+  Gonzalez 2026 said no more side effects with dose, but gut complaints (OR
+  2.58) and cramps (OR 3.31) were higher on creatine; it and Tsiaras 2026 went
+  from for to mixed and creatine is safe went from 77 to 64 for, still
+  Supported. ACSM 2026 on proximity went from against to mixed (it suggests 2
+  to 3 reps short). Nedeltcheva 2010 is now indirect (dieters who did not
+  lift), so growing in your sleep went from Weakly supported to Mixed. Brook
+  2016's 3.5% in older men was not significant. Cheng 2024's total protein
+  figure rests on about 30,000 people, not 148,051. PREVIEW (29315212) found
+  no rise in filtration. da Silva's 3x7 group grew 2.1%, not 3.9%.
+
+## Watched, 1.0.8
+
+Watched in headless Chromium: t14 (a stand-in for the bridge with the same
+messages as ClaudeBridge.cs, a real PDF, all three formats on all 30 claims,
+practice to the tally, signed out, phone 390), t4, t5, t8, t10 to t13,
+`_review.html`. **Not watched:** Main Menu.exe itself, a real reply from
+Claude, his voice through SPEAK, jsDelivr, WebKit.
+
 ## The bank graded (2026-12-19, 1.0.3)
 
 Tom: "do all these for me". Claude read all 42 abstracts (Europe PMC by
