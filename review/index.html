@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.4, 2026-12-23">
+<meta name="mb-version" content="1.0.7, 2026-12-28">
 <title>REVIEW</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#080B10">
@@ -34,18 +34,18 @@ button { font: inherit; }
 .rv-top { flex: 0 0 auto; display: flex; align-items: center; gap: var(--s-3);
   padding: calc(var(--s-2) + var(--safe-t)) var(--s-4) var(--s-2); background: var(--surface-1);
   box-shadow: var(--e-1), var(--rim); position: relative; z-index: 2; }
-.logo { font-family: var(--font-display); font-weight: var(--w-bold); font-size: var(--f-5); letter-spacing: .18em; margin: 0; }
+.logo { font-family: var(--font-display); font-weight: var(--w-bold); font-size: var(--f-5); letter-spacing: .08em; margin: 0; }
 .logo b { color: var(--accent); }
 .rv-top .spacer { flex: 1; }
 
 #app { flex: 1; min-height: 0; display: flex; }
-#beliefs { flex: 0 0 calc(var(--s-10) * 4); min-width: 0; border-right: var(--border-width) solid var(--border);
+#beliefs { flex: 0 0 calc(var(--s-10) * 3); min-width: 0; border-right: var(--border-width) solid var(--border);
   padding: var(--s-4) var(--s-3) calc(var(--s-6) + var(--safe-b)); display: flex; flex-direction: column; gap: var(--s-2); }
 #main { flex: 1; min-width: 0; padding: var(--s-5) var(--s-5) calc(var(--s-8) + var(--safe-b)); }
 .wrap { max-width: calc(var(--s-10) * 12); margin: 0 auto; display: flex; flex-direction: column; gap: var(--s-4); }
 
 .cap { font-family: var(--font-display); font-size: var(--f-2); font-weight: var(--w-bold);
-  letter-spacing: var(--track-cap); color: var(--text-muted); text-transform: uppercase; }
+  letter-spacing: 0; color: var(--text-2); }
 .muted { color: var(--text-muted); }
 .empty { color: var(--text-muted); }
 
@@ -69,7 +69,12 @@ button { font: inherit; }
 .dot { display: inline-block; width: var(--s-2); height: var(--s-2); border-radius: var(--radius-full); margin-right: var(--s-1); vertical-align: middle; }
 .legend { display: flex; flex-wrap: wrap; gap: var(--s-4); font-size: var(--f-2); margin-bottom: var(--s-2); }
 
-.card { background: var(--surface-1); border-radius: var(--radius-lg); padding: var(--s-4); box-shadow: var(--e-1), var(--rim); }
+/* a section of the review: a rule and a numbered heading, no box */
+.card { border-top: var(--border-width) solid var(--border); padding: var(--s-4) 0 var(--s-2); }
+#view { counter-reset: sec; }
+.sec { counter-increment: sec; font-family: var(--font-display); font-size: var(--f-5); line-height: var(--lh-tight); font-weight: var(--w-bold);
+  font-style: normal; letter-spacing: 0; color: var(--text-1); margin: 0 0 var(--s-2); }
+.sec::before { content: counter(sec) '. '; }
 .claim { font-family: var(--font-display); font-size: var(--f-6); line-height: var(--lh-tight); margin: var(--s-2) 0 0; font-weight: var(--w-bold); }
 .headrow { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
 .headrow .spacer { flex: 1; }
@@ -77,7 +82,7 @@ button { font: inherit; }
   background: var(--surface-2); font-size: var(--f-2); }
 .two { display: grid; grid-template-columns: 2fr 1fr; gap: var(--s-5); align-items: start; }
 .conf { display: flex; flex-direction: column; gap: var(--s-2); }
-.conf input { width: 100%; min-height: var(--tap); accent-color: var(--accent); }
+.conf input { width: 100%; margin: 0; min-height: var(--tap); accent-color: var(--accent); }
 .conf.unset input { opacity: .45; }
 .read { line-height: var(--lh-loose); }
 .read p { margin: var(--s-2) 0 0; }
@@ -88,8 +93,8 @@ button { font: inherit; }
 .seg button.on { box-shadow: inset 0 calc(var(--s-1) * -1) 0 var(--accent); color: var(--text-1); }
 
 /* a study */
-.st { background: var(--surface-1); border-radius: var(--radius-lg); padding: var(--s-4);
-  box-shadow: var(--e-1), var(--rim); border-left: var(--s-1) solid var(--border-strong); display: flex; flex-direction: column; gap: var(--s-2); }
+.st[hidden] { display: none; }
+.st { padding: var(--s-3) var(--s-4) var(--s-4); margin-bottom: var(--s-3); border-left: var(--s-1) solid var(--border-strong); display: flex; flex-direction: column; gap: var(--s-2); }
 .st.f { border-left-color: var(--success); }
 .st.m { border-left-color: var(--warn); }
 .st.a { border-left-color: var(--danger); }
@@ -158,12 +163,136 @@ button { font: inherit; }
 .case .ctr b { display: block; }
 .case .ctr span { color: var(--text-2); }
 
+/* the conclusion's colour is --v, set per item from a theme token; the word
+   is always beside it */
+.v-yes { --v: var(--success); } .v-weakyes { --v: var(--info); } .v-mixed { --v: var(--warn); }
+.v-no { --v: var(--danger); } .v-weakno { --v: var(--text-2); } .v-none { --v: var(--border-strong); }
+.vd { display: inline-block; width: var(--s-3); height: var(--s-3); border-radius: var(--radius-full); background: var(--v); flex: 0 0 auto; }
+.con { display: inline-flex; align-items: center; gap: var(--s-2); }
+.li { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: var(--tap); padding: var(--s-2) var(--s-3); flex-shrink: 0; text-align: left;
+  border-radius: var(--radius-md); border: var(--border-width) solid transparent; background: none; color: var(--text-1); cursor: pointer; font-size: var(--f-3); }
+.li:hover { background: var(--surface-2); }
+.li.on { border-color: var(--accent); background: var(--surface-2); }
+.li .nm { flex: 1; min-width: 0; }
+.li.sum { font-weight: var(--w-bold); }
+.lname { font-family: var(--font-display); font-size: var(--f-7); line-height: var(--lh-tight); margin: var(--s-1) 0 0; font-weight: var(--w-bold);
+  font-style: normal; letter-spacing: 0; color: var(--text-1); }
+.stmt { font-size: var(--f-4); line-height: var(--lh-body); margin: var(--s-2) 0 0; color: var(--text-2); }
+
+/* the abstract: what was asked, what was found, how sure */
+.abs { display: grid; grid-template-columns: calc(var(--s-10) * 1.25) minmax(0, 1fr); margin: 0; border-top: var(--border-width) solid var(--text-1); border-bottom: var(--border-width) solid var(--text-1); }
+.abs dt, .abs dd { padding: var(--s-3) 0; margin: 0; }
+.abs dt { font-weight: var(--w-bold); padding-right: var(--s-3); }
+.abs dt:not(:first-child), .abs dt:not(:first-child) + dd { border-top: var(--border-width) solid var(--border); }
+.abs .con b { font-size: var(--f-4); }
+
+/* GRADE as four pips, the way a summary of findings prints it */
+.pips { display: inline-flex; gap: var(--s-1); margin-right: var(--s-2); }
+.pips i { width: var(--s-2); height: var(--s-2); border-radius: var(--radius-full); box-shadow: inset 0 0 0 var(--border-width) var(--text-2); }
+.pips i.y { background: var(--text-1); }
+
+/* tables: rules above and below, none between columns */
+.capt { margin: 0 0 var(--s-3); text-align: left; }
+.note { margin: var(--s-3) 0 0; font-size: var(--f-2); color: var(--text-muted); }
+.tbl { width: 100%; border-collapse: collapse; border-top: var(--border-width) solid var(--text-1); border-bottom: var(--border-width) solid var(--text-1); font-variant-numeric: tabular-nums; }
+.tbl th { text-align: left; font-size: var(--f-2); font-weight: var(--w-bold); padding: var(--s-2) var(--s-3) var(--s-2) 0; border-bottom: var(--border-width) solid var(--text-1); vertical-align: bottom; }
+.tbl td { padding: var(--s-1) var(--s-3) var(--s-1) 0; border-top: var(--border-width) solid var(--border); vertical-align: middle; }
+.tbl tbody tr[data-go] { cursor: pointer; }
+.tbl tbody tr[data-go]:hover { background: var(--surface-2); }
+.tbl .grp td { font-style: italic; padding-top: var(--s-3); }
+.tbl .rn { min-height: var(--tap); width: 100%; background: none; border: 0; padding: 0; text-align: left; color: var(--text-1); cursor: pointer; line-height: var(--lh-tight); }
+.tbl .kid .rn { padding-left: var(--s-5); }
+.tbl .num, .tbl .nw { white-space: nowrap; }
+.tbl .bar { width: var(--s-10); margin-bottom: var(--s-1); }
+
+#studs .tools { margin-bottom: var(--s-3); }
+/* the included studies: a row each, opening onto the whole record */
+.sthead, .strow { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.1fr) minmax(0, .9fr) minmax(0, 1.1fr) minmax(0, .9fr) minmax(0, 3.6fr); gap: var(--s-3); align-items: center; text-align: left; width: 100%; }
+.sthead { font-size: var(--f-2); font-weight: var(--w-bold); padding: var(--s-2) 0; border-top: var(--border-width) solid var(--text-1); border-bottom: var(--border-width) solid var(--text-1); }
+.strow { min-height: var(--tap); padding: var(--s-2) 0; border: 0; border-bottom: var(--border-width) solid var(--border); background: none; color: var(--text-1); cursor: pointer; font-size: var(--f-2); line-height: var(--lh-tight); }
+.strow:hover { background: var(--surface-2); }
+.strow b { font-size: var(--f-3); }
+.strow > span { min-width: 0; overflow-wrap: anywhere; }
+.strow .fd { color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.strow[aria-expanded=true] { border-bottom-color: transparent; }
+.strow[aria-expanded=true] .fd { visibility: hidden; }
+.strow.inside > span, .strow.gone > span { opacity: .7; }
+
+/* Figure 1: across, how certain the evidence is; up, how far it backs the
+   claim. A dot sits exactly where its numbers put it; only its name moves,
+   with a line back, when two would overlap. */
+.mapbox { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-2); }
+.mapbox .yax { writing-mode: vertical-rl; transform: rotate(180deg); display: flex; justify-content: space-between; font-size: var(--f-2); color: var(--text-muted); }
+.plotm { position: relative; height: calc(var(--s-10) * 5); border-left: var(--border-width) solid var(--border-strong); border-bottom: var(--border-width) solid var(--border-strong); }
+.plotm .col { position: absolute; top: 0; bottom: 0; border-left: var(--border-width) dashed var(--border); }
+.plotm .midb { position: absolute; left: 0; right: 0; background: var(--surface-2); }
+.plotm .zone { position: absolute; width: 50%; padding: 0 var(--s-3); font-size: var(--f-2); font-style: italic; color: var(--text-muted); }
+.plotm svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.plotm line { stroke: var(--border-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.plotm .vd { position: absolute; transform: translate(-50%, -50%); cursor: pointer; }
+.plotm .nmb { position: absolute; transform: translateY(-50%); min-height: var(--tap); display: flex; align-items: center; padding: 0 var(--s-1); border: 0; background: none;
+  color: var(--text-1); font-size: var(--f-2); line-height: var(--lh-tight); text-align: left; cursor: pointer; }
+.plotm .nmb:hover { text-decoration: underline; }
+.xax { grid-column: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); font-size: var(--f-2); color: var(--text-muted); text-align: center; }
+#present .plotm { height: 58vh; }
+#present .abs { grid-template-columns: calc(var(--s-10) * 2) minmax(0, 1fr); font-size: var(--f-5); }
+#present .abs .con b { font-size: var(--f-6); }
+#present .abs .legend { margin-bottom: var(--s-2); }
+
 /* search */
 .res { display: flex; flex-direction: column; gap: var(--s-3); max-height: 60vh; }
 .res .r { padding: var(--s-3); border-radius: var(--radius-md); background: var(--surface-2); display: flex; flex-direction: column; gap: var(--s-2); }
 .res .r .ab { font-size: var(--f-2); color: var(--text-2); }
 .res .r .acts { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .paste { width: 100%; min-height: calc(var(--s-10) * 3); font-family: var(--font-mono); font-size: var(--f-2); }
+
+/* plain words, and what a post said */
+.lay { padding: var(--s-3) 0; border-top: var(--border-width) solid var(--border); border-bottom: var(--border-width) solid var(--border); }
+.lay dl { margin: 0; display: grid; grid-template-columns: calc(var(--s-10) * 1.25) minmax(0, 1fr); gap: var(--s-2) var(--s-3); }
+.lay dt { font-weight: var(--w-bold); } .lay dd { margin: 0; }
+.lay ul { margin: 0; padding-left: var(--s-4); display: flex; flex-direction: column; gap: var(--s-1); }
+.post { padding-left: var(--s-3); border-left: var(--border-width) solid var(--border-strong); }
+
+/* the search box and what it finds */
+.qbox { flex: 1; min-width: 0; max-width: calc(var(--s-10) * 6); margin: 0 auto; position: relative; display: flex; align-items: center; }
+.qbox i { position: absolute; left: var(--s-3); display: flex; color: var(--text-muted); pointer-events: none; }
+.qbox input { width: 100%; min-width: 0; padding-left: calc(var(--s-6) + var(--s-3)); padding-right: var(--tap); }
+.qbox input::-webkit-search-cancel-button { display: none; }
+#qx { position: absolute; right: 0; border: 0; background: none; box-shadow: none; }
+#qx[hidden] { display: none; }
+.qf { margin-top: var(--s-3); }
+.qf select { width: auto; flex: 0 1 auto; font-size: var(--f-2); }
+.hit { display: flex; flex-direction: column; gap: var(--s-1); width: 100%; text-align: left; padding: var(--s-3) 0; border: 0; border-top: var(--border-width) solid var(--border); background: none; color: var(--text-1); }
+button.hit, .hs { cursor: pointer; }
+.hs { display: flex; flex-direction: column; gap: var(--s-1); width: 100%; min-height: var(--tap); text-align: left; border: 0; padding: 0; background: none; color: var(--text-1); }
+button.hit:hover .ht, .hs:hover .ht { text-decoration: underline; }
+.hit .hd { font-size: var(--f-2); color: var(--text-muted); display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-1); }
+.hit .ht { font-family: var(--font-display); font-size: var(--f-4); line-height: var(--lh-tight); }
+.hit .sn { font-size: var(--f-2); color: var(--text-2); }
+.hit .hc { display: flex; flex-wrap: wrap; gap: 0 var(--s-4); font-size: var(--f-2); }
+mark { background: var(--surface-3); color: var(--text-1); font-weight: var(--w-bold); border-radius: var(--radius-sm); }
+
+/* adding a study from a picture */
+.drop { display: flex; flex-direction: column; gap: var(--s-1); align-items: center; justify-content: center; text-align: center; min-height: var(--s-10); padding: var(--s-4); cursor: pointer; border: var(--border-width) dashed var(--border-strong); border-radius: var(--radius-md); }
+.drop:hover, .drop:focus-within, .dropping .drop { background: var(--surface-2); border-color: var(--accent); }
+/* once there is a study on screen the box is only a strip */
+.busy .drop { min-height: var(--tap); padding: var(--s-2) var(--s-3); }
+.busy .drop .muted { display: none; }
+.busy .res { max-height: none; }
+.res summary { text-decoration: underline; }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.dropping #app { outline: var(--s-1) solid var(--accent); outline-offset: calc(var(--s-1) * -1); }
+.look { display: flex; gap: var(--s-2); margin: var(--s-3) 0; }
+.look input { flex: 1; min-width: 0; }
+.look button { flex: 0 0 auto; }
+.cand { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; padding: var(--s-2) 0; border-top: var(--border-width) solid var(--border); }
+.res .src { font-size: var(--f-2); color: var(--text-muted); }
+.res .ti { font-family: var(--font-display); font-size: var(--f-4); line-height: var(--lh-tight); color: var(--text-1); }
+.res .heard { white-space: pre-line; font-size: var(--f-2); color: var(--text-2); }
+.cb { display: flex; flex-direction: column; gap: var(--s-2); }
+.pf { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: var(--s-3); align-items: start; }
+.pick { display: flex; align-items: center; gap: var(--s-3); min-height: var(--tap); cursor: pointer; }
+.pick input { flex: 0 0 auto; width: var(--s-4); height: var(--s-4); accent-color: var(--accent); }
 
 /* PRESENT: one slide a belief, then one a study */
 #present { position: fixed; inset: 0; z-index: 60; background: var(--bg); display: flex; flex-direction: column;
@@ -193,19 +322,41 @@ button { font: inherit; }
   .desk { display: none !important; }
   .two { grid-template-columns: 1fr; gap: var(--s-3); }
   .claim { font-size: var(--f-5); }
-  .fr { grid-template-columns: minmax(0, 1fr) var(--s-10); gap: var(--s-1) var(--s-2); }
+  .fr { grid-template-columns: minmax(0, 1fr) calc(var(--s-10) * 1.25); gap: var(--s-1) var(--s-2); }
   .fr .lab { grid-column: 1 / -1; }
   .fr.axis .lab { display: none; }
   .certrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .certrow .why { grid-column: 1 / -1; }
   .bl.kid { margin-left: var(--s-4); width: calc(100% - var(--s-4)); }
+  .abs { grid-template-columns: minmax(0, 1fr); }
+  .abs dt { padding-bottom: 0; }
+  .abs dt + dd, .abs dt:not(:first-child) + dd { border-top: 0; padding-top: var(--s-1); }
+  .lname { font-size: var(--f-6); }
+  .sthead { display: none; }
+  .strow { grid-template-columns: minmax(0, 1fr) auto; }
+  .strow .hd2, .strow[aria-expanded=true] .fd { display: none; }
+  .strow .fd { grid-column: 1 / -1; }
+  .rv-top { flex-wrap: wrap; }
+  .rv-top .logo { flex: 1; }
+  .qbox { order: 10; flex: 1; max-width: none; }
+  #addBtn { order: 11; }
+  .pf { grid-template-columns: minmax(0, 1fr); }
+  .qf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .qf select { width: 100%; }
+  .searching #beliefs { display: none; }
+  .lay dl { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); }
+  .cand { grid-template-columns: minmax(0, 1fr); }
+  #tabs { order: 9; flex: 1 0 100%; }
+  #tabs button { flex: 1; }
 }
 </style>
 </head>
 <body>
 <header class="rv-top">
   <h1 class="logo">RE<b>VIEW</b></h1>
-  <div class="spacer"></div>
+  <div class="seg" id="tabs"><button class="mb-btn mb-press mb-tap on" data-t="beliefs">MY CLAIMS</button><button class="mb-btn mb-press mb-tap" data-t="common">COMMON CLAIMS</button></div>
+  <div class="qbox" role="search"><i data-icon="search" aria-hidden="true"></i><input class="mb-input" id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search claims and studies" aria-label="Search claims and studies"><button class="mb-btn mb-press mb-tap" id="qx" aria-label="Clear the search" data-icon="close" hidden></button></div>
+  <button class="mb-btn mb-press mb-tap" id="addBtn">ADD STUDY</button>
   <button class="mb-btn mb-press mb-tap desk" id="presentBtn">PRESENT</button>
   <button class="mb-btn mb-press mb-tap" onclick="UI.settings(APP.id)">SETTINGS</button>
   <button class="mb-btn mb-press mb-tap" onclick="location.href='../index.html'" aria-label="Home" data-icon="app.home"></button>
@@ -224,7 +375,18 @@ const APP = {
   blurb: 'what you believe about training, and the studies for and against it',
   types: ['belief', 'paper', 'evid'],
 };
+/* Tom, 2026-12-28: "Give me an academic looking tool." So this app opens on
+   Blank page, a book face on white, and not on Block. Every device already
+   holds Block as REVIEW's theme (restoring one saves it), so it is changed
+   once per device; after that STYLE's choice for REVIEW stands. The mark sits
+   where the theme itself does, on the device, not in the store. */
 Skins.load('../shared/skins.json').then(() => { Skins.restore(APP.id);
+  try {
+    if (!localStorage.getItem('review.paper')) {
+      if (Skins.current && Skins.current.id === 'block') Skins.apply('inkpage');
+      localStorage.setItem('review.paper', '1');
+    }
+  } catch (e) {}
   if (window.Icons) Icons.paint(null, { force: true }); });
 if (window.Icons) Icons.paint();
 Sfx.init(APP.id);
@@ -273,6 +435,7 @@ function restore(type, key, payload) { Rec.set(type, null, key, payload); }
 
 /* ══════════ weighing ══════════ */
 const KIND = { meta: 'META-ANALYSIS', rct: 'RCT', trial: 'TRIAL', cohort: 'COHORT', review: 'REVIEW', study: 'STUDY' };
+const KINDT = { meta: 'Meta-analysis', rct: 'Randomised trial', trial: 'Trial', cohort: 'Cohort', review: 'Review', study: 'Study' };
 const WEIGHT = { meta: 4, rct: 3, trial: 2, cohort: 2, review: 1, study: 1 };
 const DIRN = { '1': 'For', '0': 'Mixed', '-1': 'Against' };
 const DIRC = { '1': 'f', '0': 'm', '-1': 'a' };
@@ -471,25 +634,182 @@ function legendHTML(s) {
 const byOrd = (a, b) => (D.belief[a].ord || 99) - (D.belief[b].ord || 99) || (D.belief[a].made || '').localeCompare(D.belief[b].made || '');
 const kidsOf = bk => Object.keys(D.belief).filter(k => D.belief[k].of === bk).sort(byOrd);
 const ordered = () => {
-  const top = Object.keys(D.belief).filter(k => !D.belief[k].of || !D.belief[D.belief[k].of]).sort(byOrd);
+  const top = Object.keys(D.belief).filter(k => !D.belief[k].common && (!D.belief[k].of || !D.belief[D.belief[k].of])).sort(byOrd);
   const out = [];
   top.forEach(k => { out.push(k); kidsOf(k).forEach(c => out.push(c)); });
   return out;
 };
 const dateText = d => longDate(d) || d;
 
+/* ══════════ conclusions ══════════
+   A common claim is a belief like any other, not Tom's own, so its studies,
+   weighing, GRADE and argument are the same ones; `common: {t, said, found}`
+   on it is the short name, how it is usually said and the key finding.
+   A conclusion is never stored. It is read off two numbers: which way the
+   weighted studies lean (for minus against, -100 to 100) and the GRADE
+   certainty. So the word, the figure and the bar cannot disagree, and adding
+   a study can change all three. Under Moderate certainty it says weakly. */
+const LEAN = 20;
+const VERD = {
+  yes: { w: 'Supported', say: 'The evidence favours the claim, with moderate or high certainty' },
+  weakyes: { w: 'Weakly supported', say: 'The evidence favours the claim, with low or very low certainty' },
+  mixed: { w: 'Mixed', say: 'The evidence does not clearly favour either side' },
+  weakno: { w: 'Weakly contradicted', say: 'The evidence is against the claim, with low or very low certainty' },
+  no: { w: 'Contradicted', say: 'The evidence is against the claim, with moderate or high certainty' },
+  none: { w: 'Not assessed', say: 'It needs judged studies and a GRADE certainty first' },
+};
+const commonKeys = () => Object.keys(D.belief).filter(k => D.belief[k].common).sort(byOrd);
+function verdictOf(bk) {
+  const b = D.belief[bk], s = score(bk), c = b.cert && CERT[b.cert.c] ? b.cert.c : null, net = s.pf - s.pa;
+  const good = c === 'H' || c === 'M';
+  const v = !s.total || !c ? 'none' : net >= LEAN ? (good ? 'yes' : 'weakyes') : net <= -LEAN ? (good ? 'no' : 'weakno') : 'mixed';
+  return { v: v, net: net, c: c, s: s };
+}
+const nameOf = b => (b.common && b.common.t) || b.claim || 'Untitled';
+/* the heaviest study on the side the evidence leans to */
+function keyStudy(bk, net) {
+  const d = net >= LEAN ? 1 : net <= -LEAN ? -1 : null;
+  return studiesOf(bk).filter(x => judged(x.e) && x.w > 0 && (d === null || x.e.dir === d))[0];
+}
+const conHTML = v => '<span class="con v-' + v + '"><i class="vd"></i><b>' + VERD[v].w + '</b></span>';
+const pipsHTML = c => { const n = c ? CCOL.indexOf(c) + 1 : 0; return '<span class="pips" aria-hidden="true">' + CCOL.map((x, i) => '<i' + (i < n ? ' class="y"' : '') + '></i>').join('') + '</span>'; };
+const nStudies = n => n + (n === 1 ? ' study' : ' studies');
+/* the structured abstract at the top of every claim, and on its slide */
+function absHTML(bk, slide) {
+  const b = D.belief[bk], V = verdictOf(bk), k = keyStudy(bk, V.net), rows = [];
+  rows.push(['Conclusion', conHTML(V.v) + '<div class="muted">' + VERD[V.v].say + '.</div>']);
+  if (b.common && b.common.found) rows.push(['Key finding', esc(b.common.found)]);
+  if (b.common && b.common.said && b.common.said !== b.claim) rows.push(['Often stated as', '“' + esc(b.common.said) + '”']);
+  if (slide && V.s.total) rows.push(['Direction of evidence', legendHTML(V.s) + barHTML(V.s, true)]);
+  rows.push(['Certainty (GRADE)', pipsHTML(V.c) + (V.c ? CERT[V.c] + '. <span class="muted">' + CERTSAY[V.c] + '</span>' : 'Not graded')]);
+  rows.push(['Evidence base', nStudies(V.s.n) + (k ? '; most heavily weighted: ' + esc(short(k.p)) : '')]);
+  return '<dl class="abs">' + rows.map(r => '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>').join('') + '</dl>';
+}
+const CCOL = ['VL', 'L', 'M', 'H'];
+function mapHTML() {
+  const keys = commonKeys(), at = {}, STEP = 7.2;   /* a name's row, in % of the plot: 44px and a little */
+  const Y = net => 8 + (100 - net) / 200 * 84;
+  let lines = '', pts = '', out = 0;
+  CCOL.forEach(c => { at[c] = []; });
+  keys.forEach(k => { const V = verdictOf(k); if (V.v === 'none') { out++; return; } at[V.c].push({ k: k, V: V, y: Y(V.net) }); });
+  CCOL.forEach((c, i) => {
+    const L = at[c].sort((a, b) => a.y - b.y);
+    /* names that would overlap form a stack, centred on its own dots, so a
+       name stays as near its dot as it can and never drifts one way */
+    const S = [];
+    L.forEach(p => {
+      S.push({ n: 1, sum: p.y, top: p.y, ps: [p] });
+      while (S.length > 1 && S[S.length - 2].top + S[S.length - 2].n * STEP > S[S.length - 1].top) {
+        const b = S.pop(), t = S[S.length - 1];
+        t.ps = t.ps.concat(b.ps); t.n += b.n; t.sum += b.sum;
+        t.top = Math.max(4, Math.min(96 - (t.n - 1) * STEP, t.sum / t.n - (t.n - 1) * STEP / 2));
+      }
+    });
+    S.forEach(g => g.ps.forEach((p, j) => { p.ly = g.top + j * STEP; }));
+    L.forEach((p, j) => {
+      p.dx = j && Math.abs(p.y - L[j - 1].y) < 2 ? (L[j - 1].dx + 1.6) % 4.8 : 0;   /* the same spot: side by side */
+      const x = i * 25 + 2 + p.dx, tx = i * 25 + 6, b = D.belief[p.k];
+      if (Math.abs(p.ly - p.y) > 0.5 || p.dx) lines += '<line x1="' + x + '" y1="' + p.y + '" x2="' + tx + '" y2="' + p.ly + '"/>';
+      pts += '<i class="vd v-' + p.V.v + '" data-go="' + esc(p.k) + '" style="left:' + x + '%;top:' + p.y + '%"></i>' +
+        '<button class="nmb" data-go="' + esc(p.k) + '" style="left:' + tx + '%;top:' + p.ly + '%;width:18.5%" title="' + esc(VERD[p.V.v].w + ': ' + p.V.s.pf + '% for, ' + p.V.s.pa + '% against, ' + CERT[p.V.c].toLowerCase() + ' certainty') + '">' + esc(nameOf(b)) + '</button>';
+    });
+  });
+  return '<div class="mapbox"><div class="yax"><span>Evidence against</span><span>Evidence for</span></div><div class="plotm">' +
+    '<div class="midb" style="top:' + Y(LEAN) + '%;bottom:' + (100 - Y(-LEAN)) + '%"></div>' + [25, 50, 75].map(x => '<div class="col" style="left:' + x + '%"></div>').join('') +
+    '<div class="zone" style="left:0;top:var(--s-1)">Weakly supported</div><div class="zone" style="right:0;top:var(--s-1);text-align:right">Supported</div>' +
+    '<div class="zone" style="right:0;top:' + Y(LEAN) + '%;text-align:right">Mixed</div>' +
+    '<div class="zone" style="left:0;bottom:var(--s-1)">Weakly contradicted</div><div class="zone" style="right:0;bottom:var(--s-1);text-align:right">Contradicted</div>' +
+    '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + lines + '</svg>' + pts + '</div>' +
+    '<div class="xax">' + CCOL.map(c => '<span>' + CERT[c] + '</span>').join('') + '</div></div>' +
+    (out ? '<p class="muted">' + out + ' not shown: no judged studies, or no GRADE certainty.</p>' : '');
+}
+/* Table 1, a summary of findings: a row a claim, the way a Cochrane review
+   opens. Common claims are grouped by subject; Tom's own keep his order,
+   each narrower claim under the one it came from. */
+function sofHTML(keys) {
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1), common = tab === 'common';
+  const row = k => {
+    const b = D.belief[k], V = verdictOf(k), s = V.s;
+    return '<tr data-go="' + esc(k) + '"' + (!common && b.of && D.belief[b.of] ? ' class="kid"' : '') + '><td><button class="rn">' + esc(nameOf(b)) + '</button></td><td class="num">' + s.n + '</td>' +
+      '<td class="num">' + (s.total ? barHTML(s) + s.pf + ' / ' + s.pm + ' / ' + s.pa : 'None judged') + '</td>' +
+      '<td class="nw">' + (V.c ? pipsHTML(V.c) + CERT[V.c] : 'Not graded') + '</td><td class="nw">' + conHTML(V.v) + '</td></tr>';
+  };
+  let body = '';
+  if (common) {
+    const by = {};
+    keys.forEach(k => { const a = D.belief[k].area || 'other'; (by[a] = by[a] || []).push(k); });
+    Object.keys(by).forEach(a => { body += '<tr class="grp"><td colspan="5">' + esc(cap(a)) + '</td></tr>' + by[a].map(row).join(''); });
+  } else body = keys.map(row).join('');
+  return '<p class="capt"><b>Table 1.</b> Summary of findings.</p><table class="tbl"><thead><tr><th>Claim</th><th>Studies</th><th>For / mixed / against, %</th><th>Certainty (GRADE)</th><th>Conclusion</th></tr></thead><tbody>' + body + '</tbody></table>' +
+    '<p class="note">Percentages are weighted by study design and risk of bias, and a trial inside a pooled meta-analysis is counted once. Supported or contradicted needs a lean of ' + LEAN + ' points or more; “weakly” means the certainty is low or very low.</p>';
+}
+function overviewHTML(keys) {
+  const common = tab === 'common';
+  if (!keys.length) return '<p class="empty">No claims yet: press NEW CLAIM and write one a study could test.</p>';
+  const ids = {}; Object.keys(D.evid).forEach(k => { const i = k.indexOf('|'); if (keys.indexOf(k.slice(0, i)) >= 0 && D.paper[k.slice(i + 1)]) ids[k.slice(i + 1)] = 1; });
+  return '<div><h2 class="lname">' + (common ? 'Common claims in training and nutrition' : 'My claims') + '</h2><p class="stmt">' + keys.length + (keys.length === 1 ? ' claim' : ' claims') + ' assessed against ' + nStudies(Object.keys(ids).length) + '.</p></div>' +
+    '<div class="card">' + sofHTML(keys) + '</div>' +
+    (common ? '<div class="card"><p class="capt"><b>Figure 1.</b> Direction of the evidence against its certainty. Height is the weighted share for, minus the share against.</p>' + mapHTML() + '</div>' : '');
+}
+function drawCommonList(keys) {
+  const el = document.getElementById('beliefs');
+  el.innerHTML = sumRow() +
+    keys.map(k => { const v = verdictOf(k).v; return '<button class="li mb-press v-' + v + (k === sel ? ' on' : '') + '" data-b="' + esc(k) + '" title="' + VERD[v].w + '"><i class="vd"></i><span class="nm">' + esc(nameOf(D.belief[k])) + '</span></button>'; }).join('') +
+    '<button class="mb-btn mb-press mb-tap desk" id="newB">NEW CLAIM</button>';
+  document.getElementById('newB').onclick = () => editCommon(null);
+}
+const sumRow = () => '<button class="li sum mb-press desk' + (sel ? '' : ' on') + '" data-b="">Summary of findings</button>';
+function openClaim(k) {
+  sel = k || null; filter = 'all'; draw();
+  const mn = document.getElementById('main'); mn.scrollTop = 0;
+  if (narrow()) mn.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function setTab(t) {
+  if (query) { setQuery('', true); if (t === tab) { drawView(); return; } }
+  if (t === tab) { if (sel) openClaim(''); return; }
+  last[tab] = sel; tab = t; sel = last[t]; filter = 'all'; draw();
+  document.getElementById('main').scrollTop = 0; document.getElementById('beliefs').scrollTop = 0;
+}
+function editCommon(bk) {
+  const b = bk ? D.belief[bk] : {}, l = b.common || {};
+  const F = [['Short name', 't', UI.field('text', { value: l.t || '', placeholder: 'Anabolic window' })],
+    ['Often stated as', 'said', UI.field('note', { rows: 2, value: l.said || '', placeholder: 'Get protein in within 30 minutes or the session is wasted.' })],
+    ['Key finding (Claude can fill this)', 'found', UI.field('note', { rows: 2, value: l.found || '' })],
+    ['As a claim a study can test (blank uses the words above)', 'claim', UI.field('note', { rows: 2, value: b.claim || '' })],
+    ['Area', 'area', UI.field('text', { value: b.area || '', placeholder: 'training, nutrition, recovery, supplements' })],
+    ['Search terms', 'q', UI.field('text', { value: b.q || '', placeholder: 'protein timing hypertrophy' })]];
+  UI.dialog({ title: bk ? 'EDIT COMMON CLAIM' : 'NEW COMMON CLAIM', width: 640, focus: true,
+    body: bd => F.forEach(x => { const c = document.createElement('div'); c.className = 'cap'; c.textContent = x[0]; c.style.marginTop = 'var(--s-3)'; bd.appendChild(c); bd.appendChild(x[2]); }),
+    actions: [{ label: 'CANCEL' }, { label: bk ? 'SAVE' : 'ADD', kind: 'go', fn: () => {
+      const g = {}; F.forEach(x => { g[x[1]] = x[2].value.trim(); });
+      if (!g.t) { F[0][2].focus(); return false; }
+      if (!g.said) { F[1][2].focus(); return false; }
+      const key = bk || ('common-' + slug(g.t) + '-' + Date.now().toString(36)), was = bk ? D.belief[bk] : null;
+      put('belief', key, { common: Object.assign({}, l, { t: g.t, said: g.said, found: g.found }), claim: g.claim || g.said, area: g.area.toLowerCase(), q: g.q || slug(g.t).replace(/-/g, ' '),
+        made: b.made || Day.today(), ord: b.ord || (commonKeys().length + 1) });
+      sel = key; draw();
+      if (was) UI.undo('saved', () => restore('belief', key, was)); else UI.toast('added. Press <b>FIND STUDIES</b> next.');
+    } }] });
+}
+
 /* ══════════ drawing ══════════ */
-let sel = null, filter = 'all';
+let tab = 'beliefs', sel = null, filter = 'all';
+const last = { beliefs: null, common: null };
+const openSt = new Set();   /* studies whose whole record is open, kept over a redraw */
 function draw() {
   load();
-  const keys = ordered();
-  if (!sel || !D.belief[sel]) sel = keys[0] || null;
-  drawList(keys);
+  const common = tab === 'common', keys = common ? commonKeys() : ordered();
+  if (sel && !D.belief[sel]) sel = null;
+  /* the summary is the desk's; a phone opens on the first claim */
+  if (!sel && narrow()) sel = keys[0] || null;
+  document.querySelectorAll('#tabs button').forEach(b => { b.classList.toggle('on', b.dataset.t === tab); b.setAttribute('aria-pressed', b.dataset.t === tab); });
+  if (common) drawCommonList(keys); else drawList(keys);
+  document.querySelectorAll('#beliefs [data-b]').forEach(b => b.onclick = () => { setQuery('', true); openClaim(b.dataset.b); });
   drawView();
 }
 function drawList(keys) {
   const el = document.getElementById('beliefs');
-  let h = '<div class="cap">Beliefs</div>';
+  let h = sumRow();
   keys.forEach(k => {
     const b = D.belief[k], s = score(k);
     h += '<button class="bl mb-press' + (k === sel ? ' on' : '') + (b.of && D.belief[b.of] ? ' kid' : '') + '" data-b="' + esc(k) + '">' +
@@ -498,50 +818,49 @@ function drawList(keys) {
       '<span class="meta">' + s.n + (s.n === 1 ? ' study' : ' studies') + (b.cert && CERT[b.cert.c] ? ' · ' + CERT[b.cert.c].toLowerCase() + ' certainty' : '') + (b.conf != null ? ' · you ' + b.conf + '%' : '') +
         (s.gone ? ' · ' + s.gone + ' retracted' : '') + (s.maybe ? ' · ' + s.maybe + ' possibly retracted' : '') + '</span></button>';
   });
-  h += '<button class="mb-btn mb-press mb-tap desk" id="newB">NEW BELIEF</button>';
+  h += '<button class="mb-btn mb-press mb-tap desk" id="newB">NEW CLAIM</button>';
   el.innerHTML = h;
-  el.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { sel = b.dataset.b; filter = 'all'; draw(); const mn = document.getElementById('main'); mn.scrollTop = 0; if (narrow()) mn.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   const nb = document.getElementById('newB');
   if (nb) nb.onclick = () => editBelief(null);
 }
 function drawView() {
   const v = document.getElementById('view');
+  if (query) { drawSearch(); return; }
   if (!sel) {
-    v.innerHTML = '<p class="empty">No beliefs yet: press NEW BELIEF and write one claim you hold.</p>';
+    v.innerHTML = overviewHTML(tab === 'common' ? commonKeys() : ordered());
+    v.querySelectorAll('[data-go]').forEach(x => x.onclick = () => openClaim(x.dataset.go));
     return;
   }
   const b = D.belief[sel], s = score(sel), list = studiesOf(sel);
   const conf = b.conf != null, par = b.of && D.belief[b.of], kids = kidsOf(sel);
-  let h = '<div class="card"><div class="headrow"><span class="chip">' + esc((b.area || 'belief').toUpperCase()) + '</span>' +
-    (b.cert && CERT[b.cert.c] ? '<span class="chip">' + CERT[b.cert.c] + ' certainty</span>' : '') +
-    (b.grade ? '<span class="chip">' + esc(GRADE[b.grade] || b.grade) + '</span>' : '') +
-    '<span class="spacer"></span>' +
-    '<button class="mb-btn mb-press mb-tap desk" id="editB">EDIT</button>' +
-    '<button class="mb-btn mb-press mb-tap desk" id="moreB" aria-label="More" data-icon="more"></button></div>' +
+  let h = '<div><div class="headrow"><span class="cap">' + esc((b.area || 'claim').replace(/^./, c => c.toUpperCase())) + '</span><span class="spacer"></span>' +
+      (b.case && b.case.pos ? '<button class="mb-btn mb-press mb-tap desk" id="scriptB">COPY AS A SCRIPT</button>' : '') +
+      '<button class="mb-btn mb-press mb-tap desk" id="presB">PRESENT THIS</button><button class="mb-btn mb-press mb-tap desk" id="editB">EDIT</button>' +
+      '<button class="mb-btn mb-press mb-tap desk" id="moreB" aria-label="More" data-icon="more"></button></div>' +
     (par ? '<div class="muted">A narrower claim inside <button class="linkb" data-go="' + esc(b.of) + '">' + esc(par.claim) + '</button></div>' : '') +
-    '<p class="claim">' + esc(b.claim || '') + '</p>' +
+    '<h2 class="lname claim">' + esc(nameOf(b)) + '</h2>' + (b.common ? '<p class="stmt">' + esc(b.claim) + '</p>' : '') + '</div>' + absHTML(sel) +
     (kids.length ? '<div class="kids"><div class="cap">Split into claims the evidence can answer</div>' + kids.map(k => {
       const ks = score(k), kb = D.belief[k];
       return '<button class="kidrow mb-press" data-go="' + esc(k) + '"><span>' + esc(kb.claim) + (kb.cert && CERT[kb.cert.c] ? ' <span class="muted">· ' + CERT[kb.cert.c].toLowerCase() + ' certainty</span>' : '') + '</span>' + barHTML(ks) + '</button>';
-    }).join('') + '</div>' : '') + '</div>';
+    }).join('') + '</div>' : '');
 
-  h += '<div class="two"><div class="card"><div class="cap">The evidence</div>' +
+  h += '<div class="card"><h3 class="sec">Direction of evidence</h3><div class="two"><div>' +
     (s.total ? legendHTML(s) + barHTML(s, true) : '<p class="muted">No study judged yet.</p>') +
     '<p class="muted">Weighted by design: meta-analysis 4, RCT 3, other trial or cohort 2, review 1. Half for indirect evidence, a high risk of bias or an expression of concern. A retracted study counts nothing.' +
     (s.inside ? ' ' + s.inside + (s.inside === 1 ? ' trial is' : ' trials are') + ' counted once, inside the meta-analysis that pooled ' + (s.inside === 1 ? 'it' : 'them') + '.' : '') + '</p>' +
     robSumHTML(s) + rwLine(s) + '</div>' +
-    '<div class="card conf' + (conf ? '' : ' unset') + '"><div class="cap">How sure you are</div>' +
+    '<div class="conf' + (conf ? '' : ' unset') + '"><div class="cap">Your confidence in the claim</div>' +
     '<div><b id="confV">' + (conf ? b.conf + '%' : 'Not set') + '</b></div>' +
-    '<input type="range" min="0" max="100" step="5" id="confR" value="' + (conf ? b.conf : 50) + '" aria-label="How sure you are">' +
+    '<input type="range" min="0" max="100" step="5" id="confR" value="' + (conf ? b.conf : 50) + '" aria-label="Your confidence in the claim">' +
     (conf && s.total && Math.abs(b.conf - s.pf) >= 25 ? '<p class="muted">' + (b.conf > s.pf ? 'You are surer than the studies.' : 'The studies are surer than you.') + '</p>' : '') +
-    '</div></div>';
+    '</div></div></div>';
 
-  h += certHTML(b) + caseHTML(sel, list) + forestHTML(sel, list);
-
-  if (b.sum) h += '<div class="card read"><div class="cap">What the evidence says</div><p>' + esc(b.sum) + '</p>' +
+  h += certHTML(b);
+  if (b.sum) h += '<div class="card read"><h3 class="sec">Synthesis</h3><p>' + esc(b.sum) + '</p>' +
     '<p class="muted">Claude' + (b.sumAt ? ', ' + esc(dateText(b.sumAt)) : (b.made ? ', ' + esc(dateText(b.made)) : '')) + '. Check a figure in the paper before you quote it.</p></div>';
 
-  h += '<div id="watch"></div>';
+  h += forestHTML(sel, list) + caseHTML(sel, list);
+  h += '<div class="card" id="studs"><h3 class="sec">Included studies</h3><div id="watch"></div>';
   const cnt = { all: list.length, f: 0, m: 0, a: 0, t: 0 };
   list.forEach(x => { cnt[judged(x.e) ? DIRC[String(x.e.dir)] : 't']++; });
   const segs = [['all', 'ALL'], ['f', 'FOR'], ['m', 'MIXED'], ['a', 'AGAINST']].concat(cnt.t ? [['t', 'TO JUDGE']] : []);
@@ -554,7 +873,9 @@ function drawView() {
 
   const shown = list.filter(x => filter === 'all' || (filter === 't' ? !judged(x.e) : judged(x.e) && DIRC[String(x.e.dir)] === filter));
   if (!list.length) h += '<p class="empty">' + (narrow() ? 'No studies yet: add them on the PC.' : 'No studies yet: press FIND STUDIES, then CHECK WITH CLAUDE.') + '</p>';
-  shown.forEach(x => { h += studyHTML(x); });
+  if (shown.length) h += '<div class="stlist"><div class="sthead" aria-hidden="true"><span>Study</span><span>Design</span><span>Sample</span><span>Risk of bias</span><span>Direction</span><span>Key finding</span></div>' +
+    shown.map(x => stRow(x) + studyHTML(x)).join('') + '</div>';
+  h += '</div>';
   v.innerHTML = h;
   if (window.Icons) Icons.paint(v);
   wireView(b, list);
@@ -573,8 +894,8 @@ const SER = ['Not serious', 'Serious', 'Very serious'];
 function certHTML(b) {
   const c = b.cert;
   if (!c || !CERT[c.c]) return '';
-  return '<div class="card cert"><div class="cap">How certain the evidence is · GRADE</div>' +
-    '<div class="lvl">' + CERT[c.c] + '</div><p class="muted">' + CERTSAY[c.c] + ' Starts ' + (c.start === 'L' ? 'Low (mostly observational)' : 'High (randomised trials)') + (c.up ? '; raised for ' + esc(c.up) : '') + '.</p>' +
+  return '<div class="card cert"><h3 class="sec">Certainty of evidence (GRADE)</h3>' +
+    '<div class="lvl">' + pipsHTML(c.c) + CERT[c.c] + '</div><p class="muted">' + CERTSAY[c.c] + ' Starts ' + (c.start === 'L' ? 'Low (mostly observational)' : 'High (randomised trials)') + (c.up ? '; raised for ' + esc(c.up) : '') + '.</p>' +
     GF.map(g => { const d = (c.d || {})[g[0]] || 0; return '<div class="certrow"><b>' + g[1] + '</b><span>' + SER[d] + (d ? ' (−' + d + ')' : '') + '</span><span class="why">' + esc((c.why || {})[g[0]] || '') + '</span></div>'; }).join('') +
     '<p class="muted">' + (c.by === 'tom' ? 'You' : 'Claude') + (c.at ? ', ' + esc(dateText(c.at)) : '') + '.</p></div>';
 }
@@ -596,11 +917,11 @@ function cites(text, refs) {
 function caseHTML(bk, list) {
   const c = D.belief[bk].case;
   if (!c || !c.pos) return '';
-  return '<div class="card case"><div class="headrow"><div class="cap">The case</div><span class="spacer"></span>' +
+  return '<div class="card case"><div class="headrow"><h3 class="sec">Argument</h3><span class="spacer"></span>' +
     '<button class="mb-btn mb-press mb-tap desk" id="copyB">COPY</button></div>' +
     '<p class="pos">' + esc(cites(c.pos)) + '</p>' +
-    ((c.pts || []).length ? '<div class="cap" style="margin-top:var(--s-3)">What carries it</div><ol>' + c.pts.map(t => '<li>' + esc(cites(t)) + '</li>').join('') + '</ol>' : '') +
-    ((c.ctr || []).length ? '<div class="cap" style="margin-top:var(--s-3)">What a critic will say, and the answer</div><ul>' + c.ctr.map(x => '<li class="ctr"><b>' + esc(cites(x.q)) + '</b><span>' + esc(cites(x.a)) + '</span></li>').join('') + '</ul>' : '') +
+    ((c.pts || []).length ? '<div class="cap" style="margin-top:var(--s-3)">Supporting points</div><ol>' + c.pts.map(t => '<li>' + esc(cites(t)) + '</li>').join('') + '</ol>' : '') +
+    ((c.ctr || []).length ? '<div class="cap" style="margin-top:var(--s-3)">Objections and responses</div><ul>' + c.ctr.map(x => '<li class="ctr"><b>' + esc(cites(x.q)) + '</b><span>' + esc(cites(x.a)) + '</span></li>').join('') + '</ul>' : '') +
     '</div>';
 }
 const refLine = p => [p.authors, p.year ? '(' + p.year + ')' : '', (p.title || '').replace(/\.$/, '') + '.', p.journal ? p.journal + '.' : '',
@@ -616,12 +937,13 @@ function caseText(bk, mode) {
   } else if (mode === 'refs') {
     studiesOf(bk).filter(x => judged(x.e) && (x.w > 0 || x.inside)).forEach(x => refs.push(x.pk));
   } else {
-    t = 'CLAIM: ' + b.claim + '\n' +
+    t = 'CLAIM: ' + b.claim + '\n' + (b.common ? 'OFTEN STATED AS: "' + b.common.said + '"\nKEY FINDING: ' + (b.common.found || '') + '\n' : '') +
+      'CONCLUSION: ' + VERD[verdictOf(bk).v].w + '. ' + VERD[verdictOf(bk).v].say + '.\n' +
       (b.cert && CERT[b.cert.c] ? 'CERTAINTY (GRADE): ' + CERT[b.cert.c] + '. ' + CERTSAY[b.cert.c] + '\n' : '') +
       (s.total ? 'EVIDENCE: ' + s.n + ' studies; weighted ' + s.pf + '% for, ' + s.pm + '% mixed, ' + s.pa + '% against.\n' : '') +
       '\nPOSITION\n' + C(c.pos) + '\n' +
-      ((c.pts || []).length ? '\nWHAT CARRIES IT\n' + c.pts.map((x, i) => (i + 1) + '. ' + C(x)).join('\n') + '\n' : '') +
-      ((c.ctr || []).length ? '\nOBJECTIONS AND ANSWERS\n' + c.ctr.map(x => '- ' + C(x.q) + '\n  ' + C(x.a)).join('\n') + '\n' : '');
+      ((c.pts || []).length ? '\nSUPPORTING POINTS\n' + c.pts.map((x, i) => (i + 1) + '. ' + C(x)).join('\n') + '\n' : '') +
+      ((c.ctr || []).length ? '\nOBJECTIONS AND RESPONSES\n' + c.ctr.map(x => '- ' + C(x.q) + '\n  ' + C(x.a)).join('\n') + '\n' : '');
   }
   if (refs.length) t += (mode === 'refs' ? '' : '\nREFERENCES\n') + refs.map((k, i) => (i + 1) + '. ' + refLine(D.paper[k] || {})).join('\n') + '\n';
   return t.trim() + '\n';
@@ -679,7 +1001,7 @@ function forestOne(G) {
 function forestHTML(bk, list) {
   const G = forestGroups(bk, list);
   if (!G.length) return '';
-  return '<div class="card"><div class="cap">Effect sizes</div><p class="muted">Each study\'s effect, with its 95% interval where it gives one. A diamond is a meta-analysis, a square a single trial; colour is the verdict. Nothing is pooled here: the meta-analyses share trials.</p>' +
+  return '<div class="card"><h3 class="sec">Effect sizes</h3><p class="muted">Each study\'s effect, with its 95% interval where it gives one. A diamond is a meta-analysis, a square a single trial; colour is the verdict. Nothing is pooled here: the meta-analyses share trials.</p>' +
     G.map(forestOne).join('') + '</div>';
 }
 
@@ -712,21 +1034,32 @@ function srcLine(p) {
   if (p.journal) bits.push(p.journal);
   return '<b>' + (KIND[p.kind] || 'STUDY') + '</b> · ' + bits.map(esc).join(' · ');
 }
+/* one line of the included-studies table; a press opens the whole record */
+function stRow(x) {
+  const p = x.p, e = x.e, rb = robOf(p), open = openSt.has(x.key), gone = x.r && x.r.s === 'retracted';
+  return '<button class="strow' + (x.inside ? ' inside' : '') + (gone ? ' gone' : '') + '" data-st="' + esc(x.key) + '" aria-expanded="' + open + '">' +
+    '<span><b>' + esc(short(p)) + '</b>' + (gone ? ' (' + (sure(x.r) ? '' : 'possibly ') + 'retracted)' : '') + '</span><span class="hd2">' + (KINDT[p.kind] || 'Study') + '</span>' +
+    '<span class="hd2">' + esc(p.n ? (typeof p.n === 'number' ? 'n = ' + p.n.toLocaleString('en') : p.n) : 'Not stated') + (p.weeks ? ', ' + esc(p.weeks) + ' wk' : '') + '</span>' +
+    '<span class="hd2">' + (rb ? '<i class="dot ' + LEVC[rb.all] + '"></i>' + LEVEL[rb.all] : 'Not graded') + '</span>' +
+    '<span><i class="dot ' + (judged(e) ? DIRC[String(e.dir)] : 't') + '"></i>' + (judged(e) ? DIRN[String(e.dir)] : 'To judge') + '</span>' +
+    '<span class="fd">' + esc(p.find || p.title) + '</span></button>';
+}
 function studyHTML(x) {
   const p = x.p, e = x.e, c = judged(e) ? DIRC[String(e.dir)] : '';
   const lim = p.limits || [];
   const who = e.by === 'tom' ? 'You' : 'Claude';
   const rb = robOf(p), gone = x.r && x.r.s === 'retracted';
   const money = [p.fund ? 'Funding: ' + p.fund : '', p.coi ? 'Conflicts: ' + p.coi : ''].filter(Boolean).join(' · ');
-  return '<div class="st ' + c + (gone ? ' gone' : '') + (x.inside ? ' inside' : '') + '" data-k="' + esc(x.key) + '">' + retrHTML(x.r) +
+  return '<div class="st ' + c + (gone ? ' gone' : '') + (x.inside ? ' inside' : '') + '" data-k="' + esc(x.key) + '"' + (openSt.has(x.key) ? '' : ' hidden') + '>' + retrHTML(x.r) +
     '<div class="src">' + srcLine(p) + (e.ind ? ' · <b>INDIRECT</b>' : '') + '</div>' +
     (x.in ? '<div><span class="badge">' + (x.inside ? 'Counted inside ' : 'Also inside ') + esc(x.in.join(', ')) + '</span></div>' : '') +
     (p.url ? '<a class="ti" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.title) + '</a>' : '<span class="ti">' + esc(p.title) + '</span>') +
     (p.authors ? '<div class="src">' + esc(p.authors) + (p.cites != null ? ' · cited ' + p.cites + ' times' : '') + '</div>' : '') +
     (money ? '<div class="src">' + esc(money) + '</div>' : '') +
-    (p.find ? '<div class="find">' + esc(p.find) + '</div>' : (p.abstract ? '<div class="find">' + esc(p.abstract.slice(0, 420)) + (p.abstract.length > 420 ? '…' : '') + '</div>' : '')) +
-    (lim.length ? '<details class="lim"' + (narrow() ? '' : ' open') + '><summary class="cap">Shortcomings · ' + lim.length + '</summary><ul>' + lim.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul></details>'
-      : '<div class="cap muted">No shortcomings listed yet</div>') +
+    layHTML(p) +
+    (p.find ? '<div class="find">' + (p.lay ? '<span class="cap">Finding</span><br>' : '') + esc(p.find) + '</div>' : (p.abstract ? '<div class="find">' + esc(p.abstract.slice(0, 420)) + (p.abstract.length > 420 ? '…' : '') + '</div>' : '')) +
+    (lim.length ? '<details class="lim"' + (narrow() ? '' : ' open') + '><summary class="cap">Limitations · ' + lim.length + '</summary><ul>' + lim.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul></details>'
+      : '<div class="cap muted">No limitations listed yet</div>') +
     (rb ? '<details class="lim rob"><summary class="cap">Risk of bias · ' + LEVEL[rb.all] + ' <span class="dots">' + robDots(rb) + '</span></summary><ul>' +
         ROB[rb.t].d.map((d, i) => '<li class="robrow"><i class="dot ' + LEVC[rb.v[i]] + '"></i>' + esc(d[0]) + ': ' + LEVEL[rb.v[i]] + '</li>').join('') +
         '</ul>' + (rb.why ? '<p class="why">' + esc(rb.why) + '</p>' : '') + '<p class="muted">' + ROB[rb.t].name + ', graded by ' + (rb.by === 'tom' ? 'you' : 'Claude') + (rb.src === 'full' ? ' from the full paper' : rb.by === 'tom' ? '' : ' from the abstract') + '.</p></details>'
@@ -739,13 +1072,16 @@ function studyHTML(x) {
 function wireView(b, list) {
   const v = document.getElementById('view');
   const on = (id, f) => { const el = document.getElementById(id); if (el) el.onclick = f; };
-  on('editB', () => editBelief(sel));
+  on('editB', () => b.common ? editCommon(sel) : editBelief(sel));
+  on('scriptB', () => copyCase(sel, 'script'));
+  on('presB', () => present(sel));
   on('moreB', ev => { const r = ev.currentTarget.getBoundingClientRect();
     UI.menu(r.left, r.bottom, [
-      { label: 'Present this belief', fn: () => present(sel) },
       { label: 'Copy the argument, with references', fn: () => copyCase(sel, 'arg') },
-      { label: 'Add a narrower claim', fn: () => editBelief(null, sel) },
-      { label: 'Delete this belief', kind: 'bad', fn: () => deleteBelief(sel) },
+      { label: 'Copy the references', fn: () => copyCase(sel, 'refs') },
+      { label: 'Ask Claude for plain words on every study', fn: () => askPlain(sel) },
+      ...(b.common ? [] : [{ label: 'Add a narrower claim', fn: () => editBelief(null, sel) }]),
+      { label: 'Delete this claim', kind: 'bad', fn: () => deleteBelief(sel) },
     ]); });
   v.querySelectorAll('[data-go]').forEach(x => x.onclick = () => { sel = x.dataset.go; filter = 'all'; draw(); document.getElementById('main').scrollTop = 0; });
   on('copyB', ev => { const r = ev.currentTarget.getBoundingClientRect();
@@ -763,6 +1099,11 @@ function wireView(b, list) {
     r.oninput = () => { lab.textContent = r.value + '%'; r.parentNode.classList.remove('unset'); };
     r.onchange = () => { put('belief', sel, { conf: +r.value }); Mobile.feedback('success'); };
   }
+  v.querySelectorAll('[data-st]').forEach(r => r.onclick = () => {
+    const k = r.dataset.st, on = !openSt.has(k);
+    if (on) openSt.add(k); else openSt.delete(k);
+    r.setAttribute('aria-expanded', on); r.nextElementSibling.hidden = !on;
+  });
   v.querySelectorAll('.st').forEach(card => {
     const k = card.dataset.k;
     card.querySelectorAll('[data-dir]').forEach(btn => btn.onclick = () => {
@@ -771,6 +1112,8 @@ function wireView(b, list) {
       Mobile.feedback('success');
       UI.undo('marked <b>' + DIRN[btn.dataset.dir] + '</b>', () => restore('evid', k, was));
     });
+    const cp = card.querySelector('[data-cplain]');
+    if (cp) cp.onclick = () => copyText(layText(k.slice(k.indexOf('|') + 1)));
     const m = card.querySelector('[data-more]');
     if (m) m.onclick = ev => { const rr = ev.currentTarget.getBoundingClientRect(); studyMenu(k, rr.left, rr.bottom); };
   });
@@ -781,8 +1124,11 @@ function studyMenu(k, x, y) {
   const pk = k.slice(k.indexOf('|') + 1), p = D.paper[pk], e = D.evid[k];
   const r = retrOf(pk);
   UI.menu(x, y, [
+    { label: 'Check this study with Claude', fn: () => checkStudy(pk) },
+    ...(p.lay ? [{ label: 'Copy in plain words', fn: () => copyText(layText(pk)) }] : []),
+    { label: 'Edit the plain words', fn: () => editLay(pk) },
     { label: 'Grade risk of bias', fn: () => gradeBias(pk) },
-    { label: 'Edit shortcomings', fn: () => editList(pk, 'limits', 'SHORTCOMINGS', 'One per line: what stops this study settling the question.') },
+    { label: 'Edit limitations', fn: () => editList(pk, 'limits', 'LIMITATIONS', 'One per line: what stops this study settling the question.') },
     { label: 'Edit the finding', fn: () => editText(pk, 'find', 'THE FINDING', 'What it found, with its numbers.') },
     { label: 'Edit the reason', fn: () => editReason(k) },
     { label: e.ind ? 'Count it as direct' : 'Count it as indirect (half weight)', fn: () => put('evid', k, { ind: e.ind ? undefined : 1 }) },
@@ -790,7 +1136,7 @@ function studyMenu(k, x, y) {
       { label: 'Yes, this paper is the retracted one', fn: () => { const was = D.paper[pk]; put('paper', pk, { retrYes: 1 }); RCACHE = {}; draw(); UI.undo('marked retracted', () => restore('paper', pk, was)); } },
       { label: 'No, a different paper with this title', fn: () => { const was = D.paper[pk]; put('paper', pk, { retrNo: 1 }); RCACHE = {}; draw(); UI.undo('kept in', () => restore('paper', pk, was)); } }] : []),
     { label: 'Find it on PubMed', fn: () => window.open('https://pubmed.ncbi.nlm.nih.gov/?term=' + encodeURIComponent(p.title), '_blank', 'noopener') },
-    { label: 'Remove from this belief', kind: 'bad', fn: () => {
+    { label: 'Remove from this claim', kind: 'bad', fn: () => {
       const was = drop('evid', k); draw();
       UI.undo('removed <b>' + esc(p.title.slice(0, 48)) + '</b>', () => restore('evid', k, was));
     } },
@@ -836,6 +1182,16 @@ function editText(pk, field, title, hint) {
       UI.undo('saved', () => restore('paper', pk, was));
     } }] });
 }
+function editLay(pk) {
+  const l = D.paper[pk].lay || {}, F = LAYQ.map(q => [q[0], q[1], UI.field('note', { rows: 3, value: l[q[0]] || '' })]).concat([['cav', 'Keep in mind, one per line', UI.field('note', { rows: 4, value: (l.cav || []).join('\n') })]]);
+  UI.dialog({ title: 'PLAIN WORDS', width: 640, focus: true,
+    body: bd => F.forEach(x => { const c = document.createElement('div'); c.className = 'cap'; c.textContent = x[1]; c.style.marginTop = 'var(--s-3)'; x[2].setAttribute('aria-label', x[1]); bd.appendChild(c); bd.appendChild(x[2]); }),
+    actions: [{ label: 'CANCEL' }, { label: 'SAVE', kind: 'go', fn: () => {
+      const was = D.paper[pk], g = Object.assign({}, l, { by: 'tom', at: Day.today() });
+      F.forEach(x => { g[x[0]] = x[0] === 'cav' ? x[2].value.split('\n').map(s => s.trim()).filter(Boolean) : x[2].value.trim(); });
+      put('paper', pk, { lay: g }); draw(); UI.undo('saved', () => restore('paper', pk, was));
+    } }] });
+}
 function editReason(k) {
   const e = D.evid[k];
   UI.dialog({ title: 'THE REASON', width: 640, focus: true,
@@ -850,7 +1206,7 @@ function editReason(k) {
 const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').split('-').slice(0, 5).join('-');
 function editBelief(bk, of) {
   const b = bk ? D.belief[bk] : (of ? { of: of, area: D.belief[of].area } : {});
-  UI.dialog({ title: bk ? 'EDIT BELIEF' : 'NEW BELIEF', width: 640, focus: true,
+  UI.dialog({ title: bk ? 'EDIT CLAIM' : 'NEW CLAIM', width: 640, focus: true,
     body: (bd) => {
       const c = UI.field('note', { rows: 3, value: b.claim || '', placeholder: 'Creatine monohydrate is safe at normal doses.' });
       const a = UI.field('text', { value: b.area || '', placeholder: 'training, nutrition, recovery, supplements' });
@@ -892,16 +1248,21 @@ const MODES = {
   recent: { label: 'NEW', add: () => ' AND FIRST_PDATE:[' + Day.shift(Day.today(), -NEWDAYS) + ' TO ' + Day.today() + '] AND (PUB_TYPE:"Meta-Analysis" OR PUB_TYPE:"Systematic Review" OR PUB_TYPE:"Randomized Controlled Trial" OR PUB_TYPE:"Clinical Trial")' },
 };
 const NEWDAYS = 120;
-function kindOf(types, title) {
+/* Europe PMC tags a new paper only "Journal Article" for months, so what the
+   abstract says about allocation counts too, animal work aside */
+function kindOf(types, title, abs) {
   const t = (types || []).join(' ') + ' ' + (title || '');
   if (/meta-analysis|systematic review|meta-regression|umbrella review/i.test(t)) return 'meta';
   if (/randomi[sz]ed controlled trial/i.test(t)) return 'rct';
+  if (abs && !/review/i.test(t) && /\brandomly (assigned|allocated|divided)|\brandomi[sz]ed (to|into|trial|crossover|controlled)/i.test(abs) && !/\b(rats?|mice|mouse|murine)\b/i.test(abs)) return 'rct';
   if (/clinical trial|controlled trial|crossover/i.test(t)) return 'trial';
   if (/observational|cohort/i.test(t)) return 'cohort';
   if (/review/i.test(t)) return 'review';
   return 'study';
 }
-const plain = s => String(s || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+/* only real tags: "P < 0.05 ... > 20 g" in an abstract is not one, and
+   stripping from < to > used to cut the results out of it */
+const plain = s => String(s || '').replace(/<\/?[a-z][^<>]*>/gi, '').replace(/\s+/g, ' ').trim();
 function epmcRetr(r, types) {
   const cc = r.commentCorrectionList && r.commentCorrectionList.commentCorrection ? [].concat(r.commentCorrectionList.commentCorrection) : [];
   const said = cc.map(c => String(c.type || '')).join(' ');
@@ -918,7 +1279,7 @@ function fromEPMC(r) {
     authors: r.authorString ? r.authorString.split(',')[0] + (r.authorString.indexOf(',') > 0 ? ' et al.' : '') : '',
     year: +r.pubYear || null,
     journal: (r.journalInfo && r.journalInfo.journal && r.journalInfo.journal.title) || r.journalTitle || '',
-    kind: kindOf(types, r.title), cites: r.citedByCount != null ? +r.citedByCount : null,
+    kind: kindOf(types, r.title, r.abstractText), cites: r.citedByCount != null ? +r.citedByCount : null,
     url: pmid ? 'https://pubmed.ncbi.nlm.nih.gov/' + pmid + '/' : doi ? 'https://doi.org/' + doi : '',
     abstract: plain(r.abstractText).slice(0, 6000), src: 'europepmc', limits: [],
     pmid: pmid || undefined, doi: doi || undefined, epmcRetr: epmcRetr(r, types),
@@ -932,7 +1293,7 @@ async function search(q, mode) {
   const j = await r.json();
   return ((j.resultList && j.resultList.result) || []).map(fromEPMC);
 }
-/* new studies: once a session for the belief on screen, Europe PMC is asked
+/* new studies: once a session for the claim on screen, Europe PMC is asked
    for meta-analyses and trials on its search terms published in the last
    NEWDAYS days, and any REVIEW does not hold yet is offered. Nothing is
    stored: what counts as new is what is not here. */
@@ -961,7 +1322,7 @@ function findStudies(bk, start) {
   let mode = start || 'best', found = [];
   UI.dialog({ title: 'FIND STUDIES', width: 820, focus: true,
     body: (bd, h) => {
-      bd.innerHTML = '<p class="muted">Europe PMC, which covers PubMed. Add what bears on the claim; CHECK WITH CLAUDE then judges it and lists its shortcomings.</p>';
+      bd.innerHTML = '<p class="muted">Europe PMC, which covers PubMed. Add what bears on the claim; CHECK WITH CLAUDE then judges it and lists its limitations.</p>';
       const q = UI.field('text', { value: b.q || '' });
       const seg = document.createElement('div'); seg.className = 'seg'; seg.style.margin = 'var(--s-3) 0';
       Object.keys(MODES).forEach(m => { const x = document.createElement('button');
@@ -1005,13 +1366,609 @@ function findStudies(bk, start) {
     actions: [{ label: 'DONE', kind: 'go' }] });
 }
 
+/* ══════════ plain words ══════════
+   `lay` on a paper: {did, found, means, cav: []}, the study as he would say
+   it to someone who has never read one. `posts`: what a post claimed about
+   the paper, and whether the paper bears it out. */
+const FIT = { yes: 'Matches the study', over: 'Goes further than the study', no: 'Does not match the study' };
+const LAYQ = [['did', 'What they did'], ['found', 'What they found'], ['means', 'What it means']];
+function layHTML(p) {
+  const l = p.lay;
+  let h = '';
+  if (l && (l.did || l.found || l.means)) h += '<div class="lay"><div class="headrow"><span class="cap">In plain words</span><span class="spacer"></span><button class="mb-btn mb-press mb-tap" data-cplain="1">COPY</button></div><dl>' +
+    LAYQ.filter(q => l[q[0]]).map(q => '<dt>' + q[1] + '</dt><dd>' + esc(l[q[0]]) + '</dd>').join('') +
+    ((l.cav || []).length ? '<dt>Keep in mind</dt><dd><ul>' + l.cav.map(c => '<li>' + esc(c) + '</li>').join('') + '</ul></dd>' : '') + '</dl></div>';
+  (p.posts || []).forEach(o => { h += '<div class="post"><div class="cap">As posted' + (o.by ? ' by ' + esc(o.by) : '') + (FIT[o.fit] ? ' · ' + FIT[o.fit] : ' · Not checked yet') + '</div>' +
+    '<div>“' + esc(o.text) + '”</div>' + (o.why ? '<div class="why">' + esc(o.why) + '</div>' : '') + '</div>'; });
+  return h;
+}
+function layText(pk) {
+  const p = D.paper[pk], l = p.lay || {};
+  return [l.did, l.found, l.means].filter(Boolean).join('\n\n') + ((l.cav || []).length ? '\n\nKeep in mind:\n' + l.cav.map(c => '- ' + c).join('\n') : '') + '\n\nStudy: ' + refLine(p) + '\n';
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); UI.toast('copied'); return true; }
+  catch (e) { UI.dialog({ title: 'COPY THIS', width: 820, body: bd => { const a = UI.field('note', { rows: 14, value: t }); a.className += ' paste'; bd.appendChild(a); setTimeout(() => a.select(), 50); }, actions: [{ label: 'DONE', kind: 'go' }] }); }
+}
+const semis = s => String(s || '').split(';').map(x => x.trim()).filter(Boolean);
+/* PLAIN :: KEY :: did :: found :: means :: caveat; caveat */
+function parsePlain(bits) {
+  if (!D.paper[bits[1]] || !bits[2] || !bits[3]) return null;
+  return { pk: bits[1], lay: { did: bits[2], found: bits[3], means: bits[4] || '', cav: semis(bits[5]), by: 'claude', at: Day.today() } };
+}
+const PLAINASK = 'PLAIN :: KEY :: what they did :: what they found, with the main number :: what it means for someone who lifts :: caveat; caveat; caveat\n' +
+  'Write PLAIN for someone who has never read a study: short sentences, everyday words, no jargon, no statistics beyond one or two plain numbers, nothing the paper does not carry. Caveats are what a careful friend would warn them about, two to four, none containing a semicolon.\n';
+function paperBlock(pk) {
+  const p = D.paper[pk];
+  return '\nKEY ' + pk + '\n' + p.title + '\n' + [KIND[p.kind] || 'STUDY', p.authors, p.year, p.n ? 'n ' + p.n : '', p.journal].filter(Boolean).join(', ') + '\n' +
+    (p.abstract ? 'Abstract: ' + p.abstract.slice(0, 4000) + '\n' : p.find ? 'Finding: ' + p.find + '\nLimitations: ' + (p.limits || []).join('; ') + '\n' : '');
+}
+async function askPlain(bk) {
+  const list = studiesOf(bk).filter(x => !x.p.lay);
+  if (!list.length) { UI.toast('every study here already has plain words'); return; }
+  if (navigator.onLine !== false) await fillAbstracts(bk);
+  if (await copyText('Explain each study below in plain words. Reply with one line per study and nothing else, in exactly this shape:\n' + PLAINASK + '\nSTUDIES\n' + list.map(x => paperBlock(x.pk)).join('')))
+    UI.toast('copied for Claude: ' + nStudies(list.length) + '. Paste the reply into <b>PASTE VERDICTS</b>.');
+}
+/* one study against every claim it sits under: what follows an added one */
+const claimsOf = pk => Object.keys(D.evid).filter(k => k.slice(k.indexOf('|') + 1) === pk && D.belief[k.slice(0, k.indexOf('|'))]).map(k => k.slice(0, k.indexOf('|')));
+function studyPrompt(pk) {
+  const p = D.paper[pk], post = (p.posts || []).slice(-1)[0];
+  return 'You are checking one study for REVIEW, a database of claims about training and nutrition and the evidence for them. Be precise and give numbers. Use only what the paper says; if you only have the abstract, judge from that and say so in a limitation.\n' +
+    paperBlock(pk) + '\nCLAIMS\n' + claimsOf(pk).map(k => k + ' = ' + D.belief[k].claim).join('\n') + '\n' +
+    (post ? '\nA POST SAID: "' + post.text + '"\n' : '') +
+    '\nReply with these lines and nothing else, in exactly this shape:\n' +
+    'VERDICT :: claim key :: +1 supports or 0 mixed or -1 contradicts :: direct or indirect :: one sentence why (one line for each claim above)\n' +
+    'STUDY :: meta or rct or trial or cohort or review or study :: number of people, digits only :: weeks, digits only :: who they were :: the finding, one or two sentences with its numbers\n' +
+    'LIMITS :: limitation; limitation; limitation\n' +
+    'BIAS :: letters, one a domain: L low, S some concerns, H high, ? not said :: one sentence on the domains not Low. Never guess Low. Domains: ' +
+      ['rob2', 'robis', 'robins'].map(t => ROB[t].name + ' for ' + ROB[t].of + ': ' + ROB[t].d.map(d => d[0]).join(', ')).join('. ') + '.\n' +
+    'MONEY :: funding :: conflicts of interest\n' + PLAINASK.replace('KEY', pk) +
+    (post ? 'POST :: matches or overreaches or contradicts :: what the post leaves out or gets wrong, one or two sentences\n' : '');
+}
+function applyStudy(text, pk) {
+  const p = D.paper[pk], pc = {}, ev = [];
+  let bias = null;
+  String(text || '').split(/\r?\n/).forEach(line => {
+    const b = line.split('::').map(s => s.trim()), h = (b[0] || '').replace(/^[-*•\s]+/, '').toUpperCase();
+    if (b.length < 2) return;
+    if (h === 'VERDICT') {
+      const k = b[1] + '|' + pk, d = (b[2] || '').replace(/\s|\+/g, '').replace(/[−–]/, '-');
+      if (D.evid[k] && /^(1|0|-1)$/.test(d)) ev.push([k, { dir: +d, ind: /^indirect/i.test(b[3] || '') ? 1 : undefined, why: b[4] || '', by: 'claude', t: Date.now() }]);
+    } else if (h === 'STUDY') {
+      if (KIND[(b[1] || '').toLowerCase()]) pc.kind = b[1].toLowerCase();
+      if (/^[\d,]+$/.test(b[2] || '')) pc.n = +b[2].replace(/,/g, '');
+      if (/^\d+(\.\d+)?$/.test(b[3] || '')) pc.weeks = +b[3];
+      if (b[4]) pc.pop = b[4];
+      if (b[5]) pc.find = b[5];
+    } else if (h === 'LIMITS') pc.limits = semis(b.slice(1).join(' '));
+    else if (h === 'BIAS') bias = [(b[1].toUpperCase().match(/[LSH?]/g) || []).join(''), b[2] || ''];
+    else if (h === 'MONEY') { if (b[1]) pc.fund = b[1]; if (b[2]) pc.coi = b[2]; }
+    else if (h === 'PLAIN') { const x = parsePlain(b); if (x && x.pk === pk) pc.lay = x.lay; }
+    else if (h === 'POST' && (p.posts || []).length) {
+      const f = /^match/i.test(b[1]) ? 'yes' : /^over/i.test(b[1]) ? 'over' : /^contra/i.test(b[1]) ? 'no' : null;
+      if (f) pc.posts = p.posts.map((o, i) => i === p.posts.length - 1 ? Object.assign({}, o, { fit: f, why: b[2] || '' }) : o);
+    }
+  });
+  if (bias) { const t = toolOf(pc.kind || p.kind); if (bias[0].length === ROB[t].d.length) pc.rob = { t: t, v: bias[0], why: bias[1], by: 'claude', at: Day.today() }; }
+  const n = ev.length + Object.keys(pc).length;
+  if (!n) return 0;
+  const was = [['paper', pk, p]].concat(ev.map(e => ['evid', e[0], D.evid[e[0]]]));
+  if (Object.keys(pc).length) put('paper', pk, pc);
+  ev.forEach(e => put('evid', e[0], e[1]));
+  draw();
+  UI.undo('Claude\'s reply applied: ' + ev.length + (ev.length === 1 ? ' verdict' : ' verdicts') + (pc.lay ? ', plain words' : '') + (pc.rob ? ', risk of bias' : ''), () => was.forEach(w => restore(w[0], w[1], w[2])));
+  return n;
+}
+function checkStudy(pk) {
+  UI.dialog({ title: 'CHECK WITH CLAUDE', width: 720, focus: false, body: (bd, h) => claudeBox(bd, pk, () => h.close()), actions: [{ label: 'DONE', kind: 'go' }] });
+}
+/* copy out, paste back: a verdict per claim, limitations, bias, plain words */
+function claudeBox(el, pk, done) {
+  el.innerHTML = '<p class="muted">Copy this study for Claude, then paste the reply here. It judges the study against each claim, lists the limitations, grades the bias and writes the plain words.</p>' +
+    '<div class="acts"><button class="mb-btn mb-press mb-tap go" data-c="1">COPY FOR CLAUDE</button></div>';
+  const a = UI.field('note', { rows: 4, placeholder: 'VERDICT :: …' });
+  a.setAttribute('aria-label', 'Claude\'s reply'); el.appendChild(a);
+  const r = document.createElement('div'); r.className = 'acts'; r.innerHTML = '<button class="mb-btn mb-press mb-tap">APPLY THE REPLY</button>'; el.appendChild(r);
+  el.querySelector('[data-c]').onclick = () => copyText(studyPrompt(pk));
+  r.firstChild.onclick = () => { if (!a.value.trim()) { a.focus(); return; } if (applyStudy(a.value, pk)) done(); else UI.toast('nothing in that matched this study'); };
+}
+
+/* ══════════ search: everything REVIEW holds ══════════
+   Every word must be found somewhere in a record (its title, authors, what
+   it found, its limitations, plain words, abstract...). A word matches
+   itself, the start of a longer word, or one a slip away when nothing
+   matches it as typed. WORDS joins what a lifter types to what a paper
+   says. "Quotes" are a phrase, a minus leaves a word out. */
+const WORDS = [['biceps', 'elbow flexors', 'elbow flexor', 'arm'], ['triceps', 'elbow extensors', 'elbow extension'], ['quads', 'quad', 'quadriceps', 'knee extensors', 'knee extension', 'vastus'],
+  ['hamstrings', 'hamstring', 'knee flexors', 'leg curl'], ['calves', 'calf', 'gastrocnemius', 'plantar flexors'], ['chest', 'pecs', 'pectoralis', 'bench press'], ['glutes', 'gluteus'],
+  ['muscle growth', 'hypertrophy', 'muscle size', 'muscle thickness', 'muscle mass', 'gains', 'grow'], ['rom', 'range of motion'], ['rir', 'reps in reserve', 'repetitions in reserve', 'proximity to failure'],
+  ['cardio', 'aerobic', 'endurance', 'concurrent'], ['lifting', 'weights', 'resistance training', 'strength training'], ['stretch', 'lengthened', 'long muscle length', 'long muscle lengths', 'stretched'],
+  ['old', 'older', 'elderly', 'aging', 'ageing', 'age'], ['women', 'female', 'females'], ['men', 'male', 'males'], ['beginners', 'untrained', 'novice'], ['trained', 'experienced', 'advanced lifters'],
+  ['kidney', 'kidneys', 'renal', 'gfr'], ['volume', 'sets a week', 'weekly sets', 'number of sets'], ['meal timing', 'protein timing', 'anabolic window'], ['fat loss', 'weight loss', 'body fat'],
+  ['partials', 'partial range', 'lengthened partials', 'partial'], ['eccentric', 'negatives', 'lowering'], ['sleep', 'sleep restriction', 'sleep deprivation']];
+const STOP = new Set('a an and are as at be by can do does for from has have how i in is it of on or than that the their to was were what when which who why with you your vs versus'.split(' '));
+const flat = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const stem = t => t.length > 4 && /ies$/.test(t) ? t.slice(0, -3) + 'y' : t.length > 3 && /[^sui]s$/.test(t) ? t.slice(0, -1) : t;
+const toks = s => (flat(s).match(/[a-z0-9]+(?:\.[0-9]+)*/g) || []).map(stem);
+/* edits between two words, a swap counting one; gives up past `max` */
+function slips(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return 9;
+  let p2 = null, p = Array.from({ length: b.length + 1 }, (x, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const c = [i]; let low = i;
+    for (let j = 1; j <= b.length; j++) {
+      c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (p2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], p2[j - 2] + 1);
+      low = Math.min(low, c[j]);
+    }
+    if (low > max) return 9;
+    p2 = p; p = c;
+  }
+  return p[b.length];
+}
+const FIELDS = { belief: [['name', 10, 'Claim'], ['claim', 8, 'Claim'], ['said', 5, 'Often stated as'], ['found', 5, 'Key finding'], ['terms', 3, 'Search terms'], ['sum', 3, 'Synthesis'], ['pos', 3, 'Argument'], ['pts', 2, 'Argument'], ['say', 1, 'Script']],
+  paper: [['title', 9, 'Title'], ['authors', 9, 'Authors'], ['year', 6, 'Year'], ['find', 5, 'Finding'], ['lay', 5, 'Plain words'], ['pop', 3, 'Who'], ['limits', 3, 'Limitations'], ['posts', 3, 'As posted'], ['why', 3, 'Verdict'], ['journal', 2, 'Journal'], ['money', 2, 'Funding'], ['abstract', 1, 'Abstract']] };
+let IDX = null;
+function index() {
+  if (IDX && IDX.of === D) return IDX;
+  const docs = [], df = {}, whys = {};
+  Object.keys(D.evid).forEach(k => { const i = k.indexOf('|'), pk = k.slice(i + 1); if (D.belief[k.slice(0, i)]) (whys[pk] = whys[pk] || []).push(D.evid[k].why || ''); });
+  const add = (type, key, raw) => {
+    const f = {}, seen = new Set();
+    FIELDS[type].forEach(x => { const t = toks(raw[x[0]]); f[x[0]] = t; t.forEach(w => seen.add(w)); });
+    seen.forEach(w => { df[w] = (df[w] || 0) + 1; });
+    docs.push({ type: type, key: key, raw: raw, f: f });
+  };
+  Object.keys(D.belief).forEach(k => { const b = D.belief[k], c = b.common || {}, s = b.case || {};
+    add('belief', k, { name: c.t, claim: b.claim, said: c.said, found: c.found, terms: (b.q || '') + ' ' + (b.area || ''), sum: b.sum, pos: cites(s.pos),
+      pts: (s.pts || []).concat((s.ctr || []).map(x => x.q + ' ' + x.a)).map(x => cites(x)).join(' '), say: s.say }); });
+  Object.keys(D.paper).forEach(k => { const p = D.paper[k], l = p.lay || {};
+    add('paper', k, { title: p.title, authors: p.authors, year: String(p.year || ''), find: p.find, lay: [l.did, l.found, l.means].concat(l.cav || []).filter(Boolean).join(' '), pop: p.pop, limits: (p.limits || []).join('. '),
+      posts: (p.posts || []).map(o => (o.by || '') + ' ' + o.text).join(' '), why: (whys[k] || []).join(' '), journal: p.journal, money: [p.fund, p.coi].filter(Boolean).join('. '), abstract: p.abstract }); });
+  return (IDX = { of: D, docs: docs, df: df, vocab: Object.keys(df), n: docs.length });
+}
+/* a typed line as terms, each a list of phrases that count as it */
+function readQuery(q) {
+  const out = [], no = [];
+  let s = ' ' + flat(q).replace(/[“”]/g, '"') + ' ';
+  s = s.replace(/(^|\s)(-?)"([^"]+)"/g, (m, a, neg, ph) => { const t = toks(ph); if (t.length) (neg ? no : out).push({ alts: [t], exact: true, said: ph }); return ' '; });
+  s = s.replace(/(\s)-([a-z0-9]+)/g, (m, a, w) => { no.push({ alts: [[stem(w)]], exact: true, said: w }); return ' '; });
+  let w = toks(s);
+  WORDS.map(g => g.map(toks)).forEach(g => {
+    const hit = g.filter(a => a.length > 1).sort((a, b) => b.length - a.length).find(a => (' ' + w.join(' ') + ' ').indexOf(' ' + a.join(' ') + ' ') >= 0);
+    if (!hit) return;
+    w = (' ' + w.join(' ') + ' ').replace(' ' + hit.join(' ') + ' ', ' ').trim().split(' ').filter(Boolean);
+    out.push({ alts: [hit].concat(g.filter(a => a !== hit)), said: hit.join(' ') });
+  });
+  w.filter((t, i) => !(STOP.has(t) && w.length > 1) && w.indexOf(t) === i).forEach(t => {
+    const alts = [[t]]; WORDS.forEach(g => { const y = g.map(toks); if (y.some(a => a.length === 1 && a[0] === t)) y.forEach(a => { if (a.join(' ') !== t) alts.push(a); }); });
+    out.push({ alts: alts, said: t });
+  });
+  return { terms: out, no: no };
+}
+function find(q, opt) {
+  const I = index(), R = readQuery(q), fixed = [];
+  if (!R.terms.length && !R.no.length) return { list: [], fixed: fixed };
+  const idf = w => Math.log(1 + I.n / (1 + (I.df[w] || 0)));
+  /* the words in the database each typed word stands for, and how surely */
+  R.terms.forEach(t => {
+    t.words = t.alts.map((a, ai) => a.map((w, wi) => {
+      const m = {}; m[w] = 1;
+      if (!t.exact && ai === 0 && wi === a.length - 1 && w.length >= 3) I.vocab.forEach(v => { if (v !== w && v.indexOf(w) === 0) m[v] = .7; });
+      return m;
+    }));
+    const known = m => Object.keys(m).some(v => I.df[v]);
+    if (!t.exact && t.alts[0].length === 1 && t.alts[0][0].length >= 4 && !/^\d/.test(t.alts[0][0]) && !known(t.words[0][0])) {
+      const w = t.alts[0][0], max = w.length >= 8 ? 2 : 1;
+      let best = 9, near = [];
+      I.vocab.forEach(v => { if (/^\d/.test(v)) return; const d = slips(w, v, max); if (d <= max && d < best) { best = d; near = [v]; } else if (d === best && d <= max) near.push(v); });
+      if (near.length) { near.sort((a, b) => I.df[b] - I.df[a]); near.forEach(v => { t.words[0][0][v] = .6; }); fixed.push([w, near[0]]);
+        WORDS.forEach(g => { const y = g.map(toks); if (y.some(a => a.length === 1 && a[0] === near[0])) y.forEach(a => { t.alts.push(a); t.words.push(a.map(x => ({ [x]: 1 }))); }); }); }
+    }
+  });
+  const hitIn = (t, f, marks) => {
+    let best = 0;
+    t.words.forEach((ph, ai) => {
+      const own = t.fixedAll ? 1 : ai === 0 ? 1 : .55;
+      for (let i = 0; i + ph.length <= f.length; i++) {
+        let s = 0, ok = true;
+        for (let j = 0; j < ph.length; j++) { const m = ph[j][f[i + j]]; if (!m) { ok = false; break; } s += m * idf(ph.length > 1 || ai ? f[i + j] : t.alts[0][0]); }
+        if (ok) { if (marks) for (let j = 0; j < ph.length; j++) marks.add(f[i + j]); best = Math.max(best, own * Math.max(s / ph.length, .5)); }
+      }
+    });
+    return best;
+  };
+  const scored = [];
+  I.docs.forEach(d => {
+    if (R.no.some(t => FIELDS[d.type].some(x => { t.words = t.words || t.alts.map(a => a.map(w => ({ [w]: 1 }))); return hitIn(t, d.f[x[0]]); }))) return;
+    let score = 0, got = 0; const where = {}, marks = {};
+    R.terms.forEach(t => {
+      let best = 0;
+      FIELDS[d.type].forEach(x => { const h = hitIn(t, d.f[x[0]], marks[x[0]] = marks[x[0]] || new Set()); if (h) { where[x[0]] = (where[x[0]] || 0) + h * x[1]; best = Math.max(best, h * x[1]); } });
+      if (best) { got++; score += best; }
+    });
+    if (got || !R.terms.length) scored.push({ d: d, score: score, got: got, where: where, marks: marks });
+  });
+  const need = R.terms.length, all = scored.filter(x => x.got === need);
+  const near = !all.length && need > 1;
+  const top = near ? Math.max(0, ...scored.map(x => x.got)) : need;
+  let list = near ? scored.filter(x => x.got === top) : all;
+  /* an address or an id is a lookup, not words */
+  const id = readIds(q), dk = id.doi && ndoi(id.doi[0]);
+  if (dk || id.pmid) { const k = haveKey({ doi: dk, pmid: id.pmid }); if (k) list = I.docs.filter(d => d.type === 'paper' && d.key === k).map(d => ({ d: d, score: 1, got: 1, where: {}, marks: {} })); }
+  return { list: list.sort((a, b) => b.score - a.score || (a.d.key < b.d.key ? -1 : 1)), near: near && list.length > 0, fixed: fixed };
+}
+/* the words that matched, marked in the text as it was written */
+const mark = (s, m) => { const marks = m || new Set(); return String(s || '').split(/([A-Za-z0-9\u00c0-\u024f]+(?:\.[0-9]+)*)/).map((x, i) => i % 2 && marks.has(stem(flat(x))) && !STOP.has(flat(x)) ? '<mark>' + esc(x) + '</mark>' : esc(x)).join(''); };
+function snip(s, marks, len) {
+  marks = marks || new Set();
+  s = String(s || '');
+  if (s.length <= len) return mark(s, marks);
+  const re = /[A-Za-z0-9\u00c0-\u024f]+(?:\.[0-9]+)*/g; let m, at0 = 0;
+  while ((m = re.exec(s))) if (marks.has(stem(flat(m[0]))) && !STOP.has(flat(m[0]))) { at0 = m.index; break; }
+  let a = Math.max(0, at0 - Math.round(len / 3)); if (a) a = s.indexOf(' ', a) + 1;
+  let b = Math.min(s.length, a + len); if (b < s.length) b = s.lastIndexOf(' ', b);
+  return (a ? '…' : '') + mark(s.slice(a, b), marks) + (b < s.length ? '…' : '');
+}
+let query = '', qMore = 40;
+const QF = { type: '', kind: '', dir: '', rob: '', year: '', sort: 'best' };
+const QOPT = [['type', 'Show', [['', 'Claims and studies'], ['belief', 'Claims'], ['paper', 'Studies']]],
+  ['kind', 'Design', [['', 'Any design'], ['meta', 'Meta-analysis'], ['rct', 'Randomised trial'], ['trial', 'Trial'], ['cohort', 'Cohort'], ['review', 'Review'], ['study', 'Other']]],
+  ['dir', 'Direction', [['', 'Any direction'], ['1', 'For a claim'], ['0', 'Mixed'], ['-1', 'Against a claim'], ['t', 'To judge']]],
+  ['rob', 'Risk of bias', [['', 'Any risk of bias'], ['L', 'Low'], ['S', 'Some concerns'], ['H', 'High'], ['?', 'Not said or graded']]],
+  ['year', 'Year', [['', 'Any year'], ['1', 'This year and last'], ['5', 'Last 5 years'], ['10', 'Last 10 years']]],
+  ['sort', 'Order', [['best', 'Best match first'], ['new', 'Newest first']]]];
+function results() {
+  const R = find(query);
+  const yr = +Day.today().slice(0, 4), onlyStudies = QF.kind || QF.dir || QF.rob || QF.year;
+  R.list = R.list.filter(x => {
+    if (QF.type && x.d.type !== QF.type) return false;
+    if (x.d.type === 'belief') return !onlyStudies;
+    const p = D.paper[x.d.key], rb = robOf(p);
+    if (QF.kind && (p.kind || 'study') !== QF.kind) return false;
+    if (QF.year && !(p.year >= yr - +QF.year)) return false;
+    if (QF.rob && (rb ? rb.all : '?') !== QF.rob) return false;
+    if (QF.dir && !claimsOf(x.d.key).some(k => { const e = D.evid[k + '|' + x.d.key]; return QF.dir === 't' ? !judged(e) : judged(e) && String(e.dir) === QF.dir; })) return false;
+    return true;
+  });
+  /* claims and studies apart, whichever kind matched far better on top */
+  const cl = R.list.filter(x => x.d.type === 'belief'), st = R.list.filter(x => x.d.type !== 'belief');
+  R.claims = cl.length;
+  if (cl.length && st.length) R.list = st[0].score > 2 * cl[0].score ? st.concat(cl) : (R.cut = QF.type ? 0 : Math.max(0, cl.length - 5), cl.slice(0, R.cut ? 5 : 999).concat(st));
+  if (QF.sort === 'new') R.list.sort((a, b) => ((D.paper[b.d.key] || {}).year || 0) - ((D.paper[a.d.key] || {}).year || 0) || b.score - a.score);
+  return R;
+}
+function drawSearch() {
+  const v = document.getElementById('view'), R = results(), nb = R.claims, np = R.list.filter(x => x.d.type === 'paper').length;
+  let h = '<div><h2 class="claim">Search</h2><p class="muted" role="status">' + (R.list.length ? (nb ? nb + (nb === 1 ? ' claim' : ' claims') : '') + (nb && np ? ', ' : '') + (np ? nStudies(np) : '') + '.' : 'Nothing in REVIEW matches.') +
+    (R.near ? ' No record holds every word, so these hold the most of them.' : '') + R.fixed.map(f => ' Read “' + esc(f[0]) + '” as “' + esc(f[1]) + '”.').join('') + '</p>' +
+    '<div class="tools qf">' + QOPT.map(o => '<select class="mb-input" data-q="' + o[0] + '" aria-label="' + o[1] + '">' + o[2].map(x => '<option value="' + x[0] + '"' + (QF[o[0]] === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select>').join('') + '</div></div><div>';
+  R.list.slice(0, qMore).forEach((x, i) => {
+    const k = x.d.key;
+    if (R.cut && i === 5) h += '<button class="linkb" id="qAll">All ' + nb + ' claims</button>';
+    if (x.d.type === 'belief') {
+      const b = D.belief[k], w = Object.keys(x.where).filter(f => f !== 'name' && f !== 'claim' && f !== 'terms').sort((a, c) => x.where[c] - x.where[a])[0];
+      h += '<button class="hit mb-press" data-hb="' + esc(k) + '"><span class="hd">Claim · ' + conHTML(verdictOf(k).v) + '</span><b class="ht">' + mark(nameOf(b), x.marks[b.common ? 'name' : 'claim']) + '</b>' +
+        (b.common ? '<span>' + mark(b.claim, x.marks.claim) + '</span>' : '') + (w ? '<span class="sn">' + FIELDS.belief.find(f => f[0] === w)[2] + ': ' + snip(x.d.raw[w], x.marks[w], 200) + '</span>' : '') + '</button>';
+      return;
+    }
+    const p = D.paper[k], rb = robOf(p), r = retrOf(k), cl = claimsOf(k);
+    const w = Object.keys(x.where).filter(f => ['title', 'authors', 'year', 'journal'].indexOf(f) < 0).sort((a, c) => x.where[c] - x.where[a])[0] || (p.find ? 'find' : '');
+    h += '<div class="hit"><button class="hs mb-press" data-hs="' + esc(k) + '"><span class="hd">' + (KINDT[p.kind] || 'Study') + ' · <span>' + mark(short(p), new Set([...(x.marks.authors || []), ...(x.marks.year || [])])) + '</span>' + (p.n ? ' · ' + esc(typeof p.n === 'number' ? 'n = ' + p.n.toLocaleString('en') : p.n) : '') + (rb ? ' · Risk of bias: ' + LEVEL[rb.all].toLowerCase() : '') + (r ? ' · ' + (sure(r) ? '' : 'possibly ') + (r.s === 'concern' ? 'expression of concern' : 'retracted') : '') + '</span>' +
+      '<b class="ht">' + mark(p.title, x.marks.title) + '</b>' + (w ? '<span class="sn">' + FIELDS.paper.find(f => f[0] === w)[2] + ': ' + snip(x.d.raw[w], x.marks[w], 240) + '</span>' : '') + '</button>' +
+      '<div class="hc">' + (cl.length ? cl.map(c => { const e = D.evid[c + '|' + k]; return '<button class="linkb" data-hc="' + esc(c + '|' + k) + '"><i class="dot ' + (judged(e) ? DIRC[String(e.dir)] : 't') + '"></i>' + (judged(e) ? DIRN[String(e.dir)] : 'To judge') + ': ' + esc(nameOf(D.belief[c])) + '</button>'; }).join('') : '<span class="muted">Not under any claim yet</span>') + '</div></div>';
+  });
+  h += '</div>' + (R.list.length > qMore ? '<div><button class="mb-btn mb-press mb-tap" id="qMoreB">SHOW ' + Math.min(40, R.list.length - qMore) + ' MORE</button></div>' : '') +
+    '<div class="card"><p class="muted">Not here? Look for it on Europe PMC, which covers PubMed.</p><button class="mb-btn mb-press mb-tap" id="qOut">SEARCH EUROPE PMC</button></div>';
+  v.innerHTML = h;
+  v.querySelectorAll('[data-q]').forEach(s => s.onchange = () => { QF[s.dataset.q] = s.value; qMore = 40; drawSearch(); const t = v.querySelector('[data-q="' + s.dataset.q + '"]'); if (t) t.focus(); });
+  v.querySelectorAll('[data-hb]').forEach(b => b.onclick = () => goClaim(b.dataset.hb));
+  v.querySelectorAll('[data-hs]').forEach(b => b.onclick = () => { const c = claimsOf(b.dataset.hs); if (c.length) goClaim(c[0], b.dataset.hs); else addStudy(D.paper[b.dataset.hs].doi || D.paper[b.dataset.hs].pmid || D.paper[b.dataset.hs].title); });
+  v.querySelectorAll('[data-hc]').forEach(b => b.onclick = () => { const i = b.dataset.hc.indexOf('|'); goClaim(b.dataset.hc.slice(0, i), b.dataset.hc.slice(i + 1)); });
+  const m = document.getElementById('qMoreB'); if (m) m.onclick = () => { qMore += 40; drawSearch(); };
+  const qa = document.getElementById('qAll'); if (qa) qa.onclick = () => { QF.type = 'belief'; drawSearch(); };
+  document.getElementById('qOut').onclick = () => addStudy(query);
+}
+/* open a claim from anywhere, with one study's record open and in view */
+function goClaim(bk, pk) {
+  setQuery('', true);
+  const t = D.belief[bk].common ? 'common' : 'beliefs';
+  if (t !== tab) { last[tab] = sel; tab = t; }
+  if (pk) openSt.add(bk + '|' + pk);
+  openClaim(bk);
+  if (pk) { const row = [...document.querySelectorAll('[data-st]')].find(r => r.dataset.st === bk + '|' + pk); if (row) row.scrollIntoView({ block: 'start' }); }
+}
+function setQuery(q, quiet) {
+  const box = document.getElementById('q');
+  if (box.value !== q) box.value = q;
+  const was = query; query = q.trim(); qMore = 40;
+  document.body.classList.toggle('searching', !!query);
+  document.getElementById('qx').hidden = !query;
+  if (!quiet && (query || was)) { drawView(); document.getElementById('main').scrollTop = 0; }
+}
+
+/* ══════════ adding a study from a picture, a DOI or a title ══════════
+   Tom, 2026-12-28: "drop images like this to auto create/update entries".
+   The words are read on this device (Tesseract, fetched the first time and
+   kept by the browser); only the DOI, PubMed id, title or words go to Europe
+   PMC and OpenAlex. The picture is never kept or sent. */
+const OCR = 'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';
+let ocrJob = null;
+function ocrReady(say) {
+  if (ocrJob) return ocrJob;
+  ocrJob = new Promise((ok, no) => {
+    if (window.Tesseract) return ok();
+    const s = document.createElement('script'); s.src = OCR; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('reader')); }; document.head.appendChild(s);
+  }).then(() => window.Tesseract.createWorker('eng', 1, { logger: m => { if (ocrSay) ocrSay(m); } }));
+  ocrJob.catch(() => { ocrJob = null; });
+  return ocrJob;
+}
+let ocrSay = null;
+/* A post is light words on dark, dark on light and small grey print in one
+   picture. Each pixel is set against the average around it, so all of it
+   comes out black on white; enlarged first, or the DOI line is lost. */
+async function flatten(file) {
+  const url = URL.createObjectURL(file), im = new Image();
+  try { await new Promise((ok, no) => { im.onload = ok; im.onerror = () => no(new Error('picture')); im.src = url; }); } finally { URL.revokeObjectURL(url); }
+  const k = Math.min(3, Math.max(.5, 2000 / im.naturalWidth), Math.sqrt(9e6 / (im.naturalWidth * im.naturalHeight)));
+  const c = document.createElement('canvas'), w = c.width = Math.round(im.naturalWidth * k), h = c.height = Math.round(im.naturalHeight * k);
+  const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h), px = d.data, g = new Uint8Array(w * h), W = w + 1, sum = new Uint32Array(W * (h + 1));
+  for (let i = 0; i < g.length; i++) { const a = px[i * 4 + 3] / 255; g[i] = (px[i * 4] * .299 + px[i * 4 + 1] * .587 + px[i * 4 + 2] * .114) * a + 255 * (1 - a); }
+  for (let y = 0; y < h; y++) { let row = 0; for (let i = 0; i < w; i++) { row += g[y * w + i]; sum[(y + 1) * W + i + 1] = sum[y * W + i + 1] + row; } }
+  const r = Math.round(20 * k);
+  for (let y = 0; y < h; y++) { const y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+    for (let i = 0; i < w; i++) { const x0 = Math.max(0, i - r), x1 = Math.min(w, i + r + 1);
+      const m = (sum[y1 * W + x1] - sum[y0 * W + x1] - sum[y1 * W + x0] + sum[y0 * W + x0]) / ((y1 - y0) * (x1 - x0)), q = y * w + i;
+      const v = Math.max(0, Math.min(255, 265 + (m < 128 ? m - g[q] : g[q] - m) * 2.2));
+      px[q * 4] = px[q * 4 + 1] = px[q * 4 + 2] = v; px[q * 4 + 3] = 255; } }
+  x.putImageData(d, 0, 0);
+  return c;
+}
+async function readPicture(file, say) {
+  const c = await flatten(file);
+  ocrSay = m => { if (m.status === 'recognizing text') say('Reading the picture, ' + Math.round(m.progress * 100) + '%'); else say('Getting the reader. The first time it fetches about 7 MB.'); };
+  const w = await ocrReady(), r = await w.recognize(c, {}, { blocks: true, text: true });
+  ocrSay = null;
+  const lines = [];
+  (r.data.blocks || []).forEach(b => b.paragraphs.forEach(p => p.lines.forEach(l => { const t = l.text.trim(); if (l.confidence > 40 && /[A-Za-z0-9]{2}/.test(t)) lines.push({ t: t, y: l.bbox.y0, h: l.bbox.y1 - l.bbox.y0 }); })));
+  return { text: lines.map(l => l.t).join('\n'), parts: joinLines(lines) };
+}
+/* lines of one size, close together, are one piece of writing */
+function joinLines(lines) {
+  const out = [];
+  lines.slice().sort((a, b) => a.y - b.y).forEach(l => {
+    const p = out[out.length - 1];
+    if (p && Math.abs(p.h - l.h) < .35 * Math.max(p.h, l.h) && l.y - p.end < 1.3 * p.h) { p.t += ' ' + l.t; p.end = l.y + l.h; }
+    else out.push({ t: l.t, h: l.h, end: l.y + l.h, y: l.y });
+  });
+  return out;
+}
+function readIds(text) {
+  const s = String(text || ''), doi = [];
+  const re = /\b10\.\s?(\d{4,9})\s?\/\s?([^\s,"'<>“”]+)/g; let m;
+  while ((m = re.exec(s))) {
+    const pre = '10.' + m[1] + '/', tail = m[2].replace(/[?#].*$/, '').replace(/[.;:)\]]+$/, '');
+    /* a reader's usual slips: J as ) or ], O for 0 inside a run of digits */
+    [tail, tail.replace(/^[)\]}|]+/, 'J'), tail.replace(/[Oo](?=\d)/g, '0').replace(/(\d)[Oo]/g, '$10')].forEach(t => { if (t && doi.indexOf(pre + t) < 0) doi.push(pre + t); });
+  }
+  const pm = /(?:pmid:?\s*|pubmed\.ncbi\.nlm\.nih\.gov\/|ncbi\.nlm\.nih\.gov\/pubmed\/|europepmc\.org\/(?:article|abstract)\/med\/)(\d{5,9})/i.exec(s) || /^\s*(\d{7,9})\s*$/.exec(s);
+  const au = []; const ar = /\b([A-Z][A-Za-z\u00c0-\u024f'’-]+)\s+(?:et\s+al\.?|(?:&|and)\s+[A-Z][A-Za-z\u00c0-\u024f'’-]+|and colleagues)[,.\s]*[([]?\s*((?:19|20)\d\d)/g;
+  while ((m = ar.exec(s))) au.push([m[1], m[2]]);
+  return { doi: doi.length ? doi : null, pmid: pm ? pm[1] : null, cited: au };
+}
+/* an answer in ten seconds or the other library is asked instead; a 503 or a
+   429 passes in a few seconds, so it is tried once more first */
+async function ask(u) {
+  for (let i = 0; ; i++) {
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 10000);
+    try {
+      const r = await fetch(u, { signal: stop.signal });
+      if (r.ok) return await r.json();
+      if (r.status === 404) return null;
+      if (i || [429, 502, 503].indexOf(r.status) < 0) throw new Error(r.status);
+    } catch (e) { throw e.name === 'AbortError' ? new Error('no answer in time') : e; } finally { clearTimeout(t); }
+    await new Promise(ok => setTimeout(ok, 1200));
+  }
+}
+async function epmc(q, n) {
+  const j = await ask(EPMC + '?format=json&resultType=core&pageSize=' + (n || 5) + '&query=' + encodeURIComponent(q));
+  return ((j && j.resultList && j.resultList.result) || []).map(fromEPMC);
+}
+/* OpenAlex: quicker on titles and names, and holds papers Europe PMC does not */
+const OA = 'https://api.openalex.org/works';
+function fromOA(j) {
+  if (!j || !j.title) return null;
+  const ab = [];
+  Object.keys(j.abstract_inverted_index || {}).forEach(w => j.abstract_inverted_index[w].forEach(i => { ab[i] = w; }));
+  const d = ndoi(j.doi), pm = ((j.ids && j.ids.pmid) || '').replace(/\D+/g, ''), a = (j.authorships || []).map(x => x.author && x.author.display_name).filter(Boolean);
+  if (!d && !pm) return null;
+  const abs = plain(ab.join(' ')).slice(0, 6000), who = a[0] ? a[0].split(' ') : [];
+  return { key: pm ? 'pmid:' + pm : 'doi:' + d, p: { title: plain(j.title).replace(/\.$/, ''), authors: who.length ? who[who.length - 1] + ' ' + who.slice(0, -1).map(x => x[0]).join('') + (a.length > 1 ? ' et al.' : '') : '', year: j.publication_year || null,
+    journal: (j.primary_location && j.primary_location.source && j.primary_location.source.display_name) || '', kind: kindOf([j.type || ''], j.title, abs), cites: j.cited_by_count != null ? j.cited_by_count : null,
+    url: pm ? 'https://pubmed.ncbi.nlm.nih.gov/' + pm + '/' : 'https://doi.org/' + d, abstract: abs, src: 'openalex', limits: [], pmid: pm || undefined, doi: d || undefined, epmcRetr: j.is_retracted ? 'retracted' : undefined } };
+}
+const openAlex = async id => fromOA(await ask(OA + '/' + encodeURI(id)));
+async function oaList(filter, n) { const j = await ask(OA + '?per-page=' + (n || 5) + '&filter=' + encodeURIComponent(filter)); return ((j && j.results) || []).map(fromOA).filter(Boolean); }
+/* the first library that answers; both failing is the error shown */
+async function either(a, b) { try { const x = await a(); if (x && (!Array.isArray(x) || x.length)) return x; } catch (e) { return b(); } try { return await b(); } catch (e) { return null; } }
+const big = s => [...new Set((flat(s).match(/[a-z]{4,}/g) || []).filter(w => !STOP.has(w)))];
+/* how much of a title is there in the words that were read */
+const covers = (title, text) => { const have = new Set(big(text)), t = big(title); return t.length ? t.filter(w => have.has(w)).length / t.length : 0; };
+/* words to a study: an id, else its title, else who and when, else nearest.
+   Only an id, or a title the words carry, is `sure`; anything else is offered. */
+async function identify(text, parts) {
+  const id = readIds(text), found = (f, by) => ({ sure: f, by: by, agree: covers(f.p.title, text) >= .7 });
+  for (const d of id.doi || []) {
+    const f = await either(async () => (await epmc('DOI:"' + d + '"', 3)).find(x => x.p.doi === ndoi(d)), () => openAlex('doi:' + d));
+    if (f) return found(f, 'DOI ' + d);
+  }
+  if (id.pmid) { const f = await either(async () => (await epmc('EXT_ID:' + id.pmid + ' AND SRC:MED', 1))[0], () => openAlex('pmid:' + id.pmid)); if (f) return found(f, 'PubMed id ' + id.pmid); }
+  const near = [], who = [];
+  const titles = (parts || [{ t: text }]).map(p => p.t).filter(t => big(t).length >= 4).sort((a, b) => big(b).length - big(a).length).slice(0, 4);
+  /* one here already, or its title in either library. A misread word would
+     sink the whole line, so each half is tried on its own after it. */
+  const own = Object.keys(D.paper).filter(k => big(D.paper[k].title).length >= 5 && covers(D.paper[k].title, titles.join(' ')) >= .95)[0];
+  if (own) return { sure: { key: own, p: D.paper[own] }, by: 'its title', agree: true };
+  for (const t of titles) {
+    const w = big(t).slice(0, 14), half = Math.ceil(w.length / 2);
+    for (const q of w.length > 7 ? [w, w.slice(0, half), w.slice(half)] : [w]) {
+      const got = (await either(() => oaList('title.search:' + q.join(' '), 5), () => epmc('TITLE:(' + q.join(' AND ') + ')', 5))) || [];
+      near.push(...got);
+      const f = got.filter(x => big(x.p.title).length >= 4).sort((a, b) => covers(b.p.title, text) - covers(a.p.title, text) || (b.p.abstract ? 1 : 0) - (a.p.abstract ? 1 : 0))[0];
+      if (f && covers(f.p.title, text) >= .85) return { sure: f, by: 'its title', agree: true };
+    }
+  }
+  const topic = big(titles.join(' ') || text).filter(w => !/^(study|finds?|found|news?|science|research|results?|same|more|less)$/.test(w)).slice(0, 8);
+  /* "Wolf et al., 2025": the ones here first, then the libraries' */
+  for (const c of id.cited.slice(0, 3)) {
+    Object.keys(D.paper).forEach(k => { const p = D.paper[k]; if (String(p.year) === c[1] && flat(short(p)).split(' ').indexOf(flat(c[0])) >= 0) who.push({ key: k, p: p }); });
+    who.push(...(await either(() => oaList('raw_author_name.search:' + flat(c[0]) + ',publication_year:' + c[1] + (topic.length ? ',title.search:' + topic.join(' OR ') : ''), 6),
+      () => epmc('AUTH:"' + c[0] + '" AND PUB_YEAR:' + c[1] + (topic.length ? ' AND TITLE:(' + topic.join(' OR ') + ')' : ''), 6)) || []).filter(f => flat(short(f.p)).split(' ').indexOf(flat(c[0])) >= 0));
+  }
+  if (topic.length && who.length < 6) near.push(...(await either(() => oaList('title_and_abstract.search:' + topic.join(' '), 6), () => epmc(topic.join(' AND '), 6)) || []));
+  const good = f => { const t = flat(f.p.title); return topic.filter(w => t.indexOf(w.slice(0, 6)) >= 0).length >= Math.min(2, topic.length); };
+  const all = who.sort((a, b) => covers(text, b.p.title + ' ' + (b.p.find || '')) - covers(text, a.p.title + ' ' + (a.p.find || ''))).concat(near.filter(good)), out = [];
+  all.forEach(f => { if (!out.some(o => o.key === f.key || ntitle(o.p.title) === ntitle(f.p.title))) out.push(f); });
+  return { near: out.slice(0, 8), cited: id.cited };
+}
+function haveKey(p, key) {
+  if (key && D.paper[key]) return key;
+  const doi = ndoi(p.doi), t = ntitle(p.title);
+  return Object.keys(D.paper).find(k => { const q = D.paper[k]; return (doi && (ndoi(q.doi) === doi || k === 'doi:' + doi)) || (p.pmid && String(q.pmid || k.replace(/^pmid:/, '')) === String(p.pmid)) || (t.length >= 20 && ntitle(q.title) === t); }) || null;
+}
+/* which claims a paper bears on, by the words they share, rare ones counting more */
+function suggest(p) {
+  const I = index(), t = new Set(toks(p.title).filter(w => !STOP.has(w))), a = new Set(toks(p.abstract).filter(w => !STOP.has(w)));
+  const idf = w => Math.log(1 + I.n / (1 + (I.df[w] || 0)));
+  return Object.keys(D.belief).map(k => {
+    const b = D.belief[k], c = b.common || {}, own = new Set(toks([b.claim, b.q, c.t, c.said].join(' ')).filter(w => !STOP.has(w))), kin = {};
+    const st = Object.keys(D.evid).filter(e => e.indexOf(k + '|') === 0 && D.paper[e.slice(k.length + 1)]).map(e => new Set(toks(D.paper[e.slice(k.length + 1)].title)));
+    st.forEach(s => s.forEach(w => { if (!STOP.has(w)) kin[w] = (kin[w] || 0) + 1 / st.length; }));
+    let s = 0;
+    t.forEach(w => { s += idf(w) * ((own.has(w) ? 1.5 : 0) + 2 * (kin[w] || 0)); });
+    a.forEach(w => { if (!t.has(w)) s += idf(w) * (own.has(w) ? .6 : 0); });
+    return { k: k, s: s };
+  }).sort((x, y) => y.s - x.s);
+}
+function addStudy(start, files) {
+  if (addBox) { if (files) addBox.files(files); else if (start) addBox.look(start); return; }
+  UI.dialog({ title: 'ADD A STUDY', width: 820, focus: !files && !start && !narrow(),
+    body: (bd, dlg) => {
+      bd.innerHTML = '<label class="drop"><b>' + (narrow() ? 'Choose a picture of the study or the post' : 'Drop or paste a picture of the study or the post, or press to choose one') + '</b><span class="muted">It is read on this device and not kept.</span><input type="file" accept="image/*" multiple></label>' +
+        '<div class="look"></div><div class="res"></div>';
+      const inp = bd.querySelector('input[type=file]'), lk = bd.querySelector('.look'), res = bd.querySelector('.res');
+      const q = UI.field('text', { placeholder: 'A DOI, PubMed link, title or a few words', value: start || '' }); q.setAttribute('aria-label', 'DOI, PubMed link, title or words');
+      const go = document.createElement('button'); go.className = 'mb-btn mb-press mb-tap'; go.textContent = 'LOOK IT UP';
+      lk.appendChild(q); lk.appendChild(go);
+      const card = () => { const c = document.createElement('div'); c.className = 'r'; res.insertBefore(c, res.firstChild); bd.classList.add('busy'); return c; };
+      const note = (c, t) => { c.innerHTML = '<p class="muted" role="status">' + t + '</p>'; };
+      const failed = e => navigator.onLine === false ? 'Looking a study up needs a connection. Everything already in REVIEW works offline.' : e.message === 'reader' ? 'The picture reader did not load. Type the DOI or the title above.' : e.message === 'picture' ? 'That file is not a picture this browser can open.' : 'The lookup failed: ' + esc(e.message) + '. Try again in a minute.';
+      const look = async (text, parts, c, post) => {
+        c = c || card(); note(c, 'Looking it up…');
+        try {
+          const r = await identify(text, parts);
+          if (r.sure && !r.sure.p.abstract && !r.sure.p.find && r.sure.p.doi) { const e = (await epmc('DOI:"' + r.sure.p.doi + '"', 2).catch(() => [])).find(x => x.p.doi === r.sure.p.doi); if (e) r.sure.p = Object.assign({}, r.sure.p, e.p); }
+          if (r.sure) study(c, r.sure, r, text, parts, post); else choose(c, r, text, parts, post);
+        } catch (e) { note(c, failed(e)); }
+      };
+      go.onclick = () => { const t = q.value.trim(); if (t) look(t); else q.focus(); };
+      q.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); go.onclick(); } });
+      const take = async list => {
+        for (const f of [...list].filter(f => /^image\//.test(f.type))) {
+          const c = card(); note(c, 'Opening the picture…');
+          try { const r = await readPicture(f, t => note(c, t));
+            if (!big(r.text).length) note(c, 'No words could be read in that picture. Type the DOI or the title above.');
+            else await look(r.text, r.parts, c, true); }
+          catch (e) { note(c, failed(e)); }
+        }
+      };
+      inp.onchange = () => { take(inp.files); inp.value = ''; };
+      function choose(c, r, text, parts, post) {
+        if (!r.near.length) { c.innerHTML = '<b>No study found.</b><p class="muted">Type its DOI or title above.</p>' + heard(text, post); return; }
+        c.innerHTML = '<b>Which one is it?</b><p class="muted">' + (post ? 'The picture shows no DOI or full title. These are the nearest by its words.' : 'The nearest by those words.') + '</p>' +
+          r.near.map((f, i) => '<div class="cand"><div><div class="src">' + srcLine(f.p) + '</div>' + esc(f.p.title) + '<div class="src">' + esc(f.p.authors) + '</div></div><button class="mb-btn mb-press mb-tap" data-i="' + i + '">THIS ONE</button></div>').join('') + heard(text, post);
+        c.querySelectorAll('[data-i]').forEach(b => b.onclick = () => study(c, r.near[+b.dataset.i], { by: '' }, text, parts, post));
+      }
+      function heard(text, post) { return post ? '<details class="lim"><summary class="cap">See the words read from the picture</summary><p class="heard">' + esc(text) + '</p></details>' : ''; }
+      function study(c, f, how, text, parts, post) {
+        const at0 = haveKey(f.p, f.key), pk = at0 || f.key, under = at0 ? claimsOf(at0) : [];
+        const sug = suggest(f.p).filter(x => under.indexOf(x.k) < 0), 
+          /* ticked for him only when it leads by 1.3: right 94% of the time on
+             the bank's own studies, against 77% when always ticked */
+          pick = new Set(!at0 && sug[0] && sug[0].s > 0 && sug[0].s >= 1.3 * (sug[1] ? sug[1].s : 0) ? [sug[0].k] : []);
+        let all = false, head = '', by = '';
+        if (post) {
+          const h = parts.filter(p => big(p.t).length >= 3 && covers(p.t, f.p.title) < .6 && !readIds(p.t).doi && covers(f.p.title, p.t) < .5).sort((a, b) => b.h * Math.min(big(b.t).length, 8) - a.h * Math.min(big(a.t).length, 8))[0];
+          head = h ? h.t.split(/\s+/).filter(w => /[A-Za-z0-9\u00c0-\u024f&%]/.test(w)).join(' ') : '';
+          const nm = text.split('\n').slice(0, 3).map(t => t.replace(/[^A-Za-z\u00c0-\u024f .'-]/g, '').trim().split(/\s+/).filter(w => w.length > 2).join(' ')).find(t => /^[A-Z][\w.'-]+( [A-Z][\w.'-]+){1,2}$/.test(t));
+          by = nm && covers(nm, f.p.title) === 0 ? nm.replace(/\b([A-Z])([A-Z]+)\b/g, (m, a, b) => a + b.toLowerCase()) : '';
+        }
+        const has = at0 && post && head && (D.paper[at0].posts || []).some(o => ntitle(o.text) === ntitle(head));
+        c.innerHTML = '<div><span class="badge">' + (at0 ? 'Already in REVIEW' : 'New') + '</span>' + (how.by ? ' <span class="muted">Found by ' + esc(how.by) + (how.agree ? (how.by === 'its title' ? '' : ', and the title matches') : post ? '. The title was not read, so check it is this one' : '') + '.</span>' : '') + '</div>' + retrHTML(retrCheck(f.p, pk)) +
+          '<div class="src">' + srcLine(f.p) + (f.p.cites != null ? ' · cited ' + f.p.cites : '') + '</div><a class="ti" target="_blank" rel="noopener" href="' + esc(f.p.url) + '">' + esc(f.p.title) + '</a><div class="src">' + esc(f.p.authors) + '</div>' +
+          (post ? '<div class="cap">What the post says</div><div class="pf"></div>' : '') +
+          '<div class="cap">' + (under.length ? 'Under ' + esc(under.map(k => nameOf(D.belief[k])).join('; ')) + '. Add it to' : 'Which claims does it test?') + '</div><div class="picks"></div>' +
+          '<div class="acts"><button class="mb-btn mb-press mb-tap go" data-add="1">' + (at0 ? 'UPDATE' : 'ADD') + '</button><button class="mb-btn mb-press mb-tap" data-no="1">NOT THIS ONE</button></div>' +
+          (f.p.abstract ? '<details class="lim"><summary class="cap">Read the abstract</summary><p class="heard">' + esc(f.p.abstract) + '</p></details>' : '<div class="muted">No abstract to read.</div>') + heard(text, post);
+        let tx, who;
+        if (post) { tx = UI.field('note', { rows: 2, value: head }); tx.setAttribute('aria-label', 'What the post says'); who = UI.field('text', { value: by, placeholder: 'Who posted it' }); who.setAttribute('aria-label', 'Who posted it'); const w = c.querySelector('.pf'); w.appendChild(tx); w.appendChild(who); }
+        const picks = c.querySelector('.picks');
+        const paint = () => { picks.innerHTML = sug.slice(0, all ? 999 : 4).map(x => '<label class="pick"><input type="checkbox" value="' + esc(x.k) + '"' + (pick.has(x.k) ? ' checked' : '') + '><span>' + esc(D.belief[x.k].claim) + '</span></label>').join('') + (all || sug.length <= 4 ? '' : '<button class="linkb">All ' + sug.length + ' claims</button>');
+          picks.querySelectorAll('input').forEach(i => i.onchange = () => { if (i.checked) pick.add(i.value); else pick.delete(i.value); });
+          const m = picks.querySelector('.linkb'); if (m) m.onclick = () => { all = true; paint(); }; };
+        paint();
+        c.querySelector('[data-no]').onclick = () => choose(c, { near: [] }, text, parts, post);
+        c.querySelector('[data-add]').onclick = () => {
+          if (!at0 && !pick.size) { UI.toast('pick at least one claim'); return; }
+          const old = D.paper[pk], was = [['paper', pk, Rec.has('paper', null, pk) ? old : null]], ch = {};
+          if (!old) Object.assign(ch, f.p);
+          else { Object.keys(f.p).forEach(k => { const e = old[k]; if (f.p[k] != null && f.p[k] !== '' && (e == null || e === '')) ch[k] = f.p[k]; }); if (f.p.cites != null) ch.cites = f.p.cites; if (f.p.epmcRetr) ch.epmcRetr = f.p.epmcRetr; if (old.kind === 'study' && f.p.kind !== 'study') ch.kind = f.p.kind; }
+          const said = post && tx.value.trim();
+          if (said && !((old && old.posts) || []).some(o => ntitle(o.text) === ntitle(said))) ch.posts = ((old && old.posts) || []).concat([{ by: who.value.trim(), text: said, at: Day.today() }]);
+          const filled = Object.keys(ch).filter(k => k !== 'src').filter(k => k !== 'cites' || !old || old.cites !== ch.cites);
+          put('paper', pk, ch);
+          pick.forEach(k => { was.push(['evid', k + '|' + pk, null]); put('evid', k + '|' + pk, { t: Date.now() }); openSt.add(k + '|' + pk); });
+          Mobile.feedback('success'); draw();
+          const names = [...pick].map(k => nameOf(D.belief[k]));
+          UI.undo(old ? 'updated' : 'added', () => { was.forEach(w => { if (w[2]) restore(w[0], w[1], w[2]); else Rec.del(w[0], null, w[1]); if (!w[2] && SEED[w[0]][w[1]]) restore(w[0], w[1], SEED[w[0]][w[1]]); }); c.remove(); });
+          c.innerHTML = '<div><b>' + (old ? 'Updated' : 'Added') + ': ' + esc(short(D.paper[pk])) + '</b><p class="muted">' + (names.length ? 'Under ' + esc(names.join('; ')) + ', not judged yet. ' : '') + (old ? (filled.length ? 'Filled in: ' + filled.map(k => FNAME[k] || k).join(', ') + '. ' : 'Nothing was missing. ') : '') + (narrow() ? 'Judge it on the PC with CHECK WITH CLAUDE.' : '') + '</p></div><div class="cb desk"></div><div class="acts"><button class="mb-btn mb-press mb-tap" data-open="1">OPEN IT</button></div>';
+          const cl = claimsOf(pk);
+          claudeBox(c.querySelector('.cb'), pk, () => { dlg.close(); goClaim(names.length ? [...pick][0] : cl[0], pk); });
+          c.querySelector('[data-open]').onclick = () => { dlg.close(); goClaim(names.length ? [...pick][0] : cl[0], pk); };
+        };
+        if (has) c.querySelector('[data-add]').insertAdjacentHTML('beforebegin', '<span class="muted">This post is already on it.</span>');
+      }
+      addBox = { files: take, look: t => { q.value = t; look(t); } };
+      if (files) take(files); else if (start) look(start);
+    },
+    onClose: () => { addBox = null; },
+    actions: [{ label: 'DONE', kind: 'go' }] });
+}
+const FNAME = { abstract: 'abstract', pmid: 'PubMed id', doi: 'DOI', posts: 'the post', cites: 'citations', epmcRetr: 'retraction mark', kind: 'design', url: 'link', src: 'source', journal: 'journal', authors: 'authors', year: 'year' };
+let addBox = null;
+const pics = dt => [...((dt && dt.files) || [])].filter(f => /^image\//.test(f.type));
+function wireDrop() {
+  let deep = 0;
+  const has = ev => ev.dataTransfer && [...ev.dataTransfer.types].some(t => t === 'Files' || t === 'text/uri-list');
+  const over = on => document.body.classList.toggle('dropping', on);
+  window.addEventListener('dragenter', ev => { if (has(ev)) { deep++; over(true); } });
+  window.addEventListener('dragleave', ev => { if (has(ev) && --deep <= 0) { deep = 0; over(false); } });
+  window.addEventListener('dragover', ev => { if (has(ev)) ev.preventDefault(); });
+  window.addEventListener('drop', ev => { if (!has(ev)) return; ev.preventDefault(); deep = 0; over(false);
+    const f = pics(ev.dataTransfer), u = ev.dataTransfer.getData('text/uri-list');
+    if (f.length) addStudy('', f); else if (u && (readIds(u).doi || readIds(u).pmid)) addStudy(u.trim()); else UI.toast('drop a picture, or a link that holds a DOI or PubMed id'); });
+  window.addEventListener('paste', ev => { const f = pics(ev.clipboardData); if (f.length) { ev.preventDefault(); addStudy('', f); } });
+}
+
 /* ══════════ Claude: a prompt out, verdicts back ══════════
    The clipboard, as ARC's CHECK WITH CLAUDE does: no key in a page. */
 const forestKeys = bk => Object.keys(D.belief[bk].forest || {});
 function prompt(bk) {
   const b = D.belief[bk], list = studiesOf(bk);
   let t = 'You are checking the evidence for one belief in REVIEW, Tom\'s belief database. Tom is a strength coach; be precise and give numbers.\n\n' +
-    'BELIEF: ' + b.claim + '\n\n' +
+    'BELIEF: ' + b.claim + '\n' + (b.common ? 'This is a claim commonly made in gyms, not Tom\'s own view. It is often stated as: "' + b.common.said + '" Judge it exactly as worded; +1 supports the claim.\n' : '') + '\n' +
     'For each study below decide whether it supports the belief (+1), contradicts it (-1), or is mixed or neutral (0). ' +
     'List its shortcomings: whatever stops it settling the question (sample size, length, who was studied, how the outcome was measured, design, indirectness, funding). ' +
     'State its finding with its numbers. Use only what the paper says; if you only have the abstract, judge from it and say so in a shortcoming.\n\n' +
@@ -1021,6 +1978,7 @@ function prompt(bk) {
     'KEY :: +1 or 0 or -1 :: one sentence why :: shortcoming; shortcoming; shortcoming :: the finding, one or two sentences :: risk of bias letters, e.g. L S ? H L :: one sentence on the domains not Low :: funding, a few words :: conflicts of interest, a few words\n\n' +
     'Then these lines, in this order:\n' +
     'SUMMARY :: what the evidence as a whole says about the belief, three or four sentences, naming the strongest study each way :: strong or moderate or mixed or weak or against\n' +
+    (b.common ? 'KEYFINDING :: the key finding on it, one sentence of at most 22 words, with its best number\n' : '') +
     'CERTAINTY :: High or Moderate or Low or Very low (GRADE) :: start High or Low (High if the body is randomised trials, Low if observational) :: risk of bias: not serious or serious or very serious: why :: inconsistency: …: why :: indirectness: …: why :: imprecision: …: why :: publication bias: …: why\n' +
     'POSITION :: the position Tom can defend in front of a hostile expert, one or two sentences, going no further than the evidence\n' +
     'POINT :: a reason that carries it, citing studies as [[KEY]] (two to four POINT lines)\n' +
@@ -1078,12 +2036,14 @@ async function askClaude(bk) {
   }
 }
 function parseVerdicts(text, bk) {
-  const out = { rows: [], sum: null, missing: [], bad: 0, cert: null, cs: { pts: [], ctr: [] }, es: [] };
+  const out = { rows: [], sum: null, missing: [], bad: 0, cert: null, cs: { pts: [], ctr: [] }, es: [], plain: [] };
   String(text || '').split(/\r?\n/).forEach(line => {
     const bits = line.split('::').map(s => s.trim());
     if (bits.length < 2) return;
     const head = bits[0].replace(/^KEY\s+/i, '').replace(/^[-*•\s]+/, '');
     if (/^SUMMARY$/i.test(head)) { out.sum = { text: bits[1], grade: (bits[2] || '').toLowerCase().replace(/[^a-z]/g, '') }; return; }
+    if (/^PLAIN$/i.test(head)) { const x = parsePlain(bits); if (x) out.plain.push(x); else out.bad++; return; }
+    if (/^KEYFINDING$/i.test(head)) { out.found = bits.slice(1).join(' :: '); return; }
     if (/^MISSING$/i.test(head)) { out.missing.push(bits.slice(1).join(' · ')); return; }
     if (/^CERTAINTY$/i.test(head)) { out.cert = parseCert(bits.slice(1)); return; }
     if (/^POSITION$/i.test(head)) { out.cs.pos = bits.slice(1).join(' :: '); return; }
@@ -1125,11 +2085,11 @@ function parseCert(bits) {
 }
 function pasteVerdicts(bk) {
   UI.dialog({ title: 'PASTE VERDICTS', width: 820, focus: true,
-    body: bd => { bd.innerHTML = '<p class="muted">Paste Claude\'s whole reply. Each line names a study, a direction, why, its shortcomings and its finding.</p>';
+    body: bd => { bd.innerHTML = '<p class="muted">Paste Claude\'s whole reply. Each line names a study, a direction, why, its limitations and its finding.</p>';
       const a = UI.field('note', { rows: 12, placeholder: 'c:refalo2024 :: +1 :: … :: … ; … :: …' }); a.className += ' paste'; bd.appendChild(a); },
     actions: [{ label: 'CANCEL' }, { label: 'APPLY', kind: 'go', fn: h => {
       const r = parseVerdicts(h.body.querySelector('textarea').value, bk);
-      if (!r.rows.length && !r.sum && !r.cert && !r.cs.pos && !r.es.length) { UI.toast('nothing in that matched a study here'); return false; }
+      if (!r.rows.length && !r.sum && !r.cert && !r.cs.pos && !r.es.length && !r.found && !r.plain.length) { UI.toast('nothing in that matched a study here'); return false; }
       const was = [];
       r.rows.forEach(x => {
         was.push(['evid', x.k, D.evid[x.k]], ['paper', x.pk, D.paper[x.pk]]);
@@ -1143,14 +2103,16 @@ function pasteVerdicts(bk) {
         if (Object.keys(pc).length) put('paper', x.pk, pc);
       });
       r.es.forEach(x => { was.push(['evid', x.k, D.evid[x.k]]); put('evid', x.k, { es: x.es }); });
+      r.plain.forEach(x => { was.push(['paper', x.pk, D.paper[x.pk]]); put('paper', x.pk, { lay: x.lay }); });
       const bc = {};
       if (r.sum && r.sum.text) Object.assign(bc, { sum: r.sum.text, grade: GRADE[r.sum.grade] ? r.sum.grade : D.belief[bk].grade, sumAt: Day.today() });
       if (r.cert) bc.cert = Object.assign(r.cert, { by: 'claude', at: Day.today() });
       if (r.cs.pos) bc.case = { pos: r.cs.pos, pts: r.cs.pts, ctr: r.cs.ctr, say: r.cs.say || '', by: 'claude', at: Day.today() };
+      if (r.found && D.belief[bk].common) bc.common = Object.assign({}, D.belief[bk].common, { found: r.found });
       if (Object.keys(bc).length) { was.push(['belief', bk, D.belief[bk]]); put('belief', bk, bc); }
       draw();
-      UI.undo(r.rows.length + (r.rows.length === 1 ? ' verdict' : ' verdicts') + [r.sum ? 'the summary' : '', r.cert ? 'GRADE' : '', r.cs.pos ? 'the case' : '', r.es.length ? r.es.length + ' effect sizes' : ''].filter(Boolean).map(x => ', ' + x).join('') + ' applied' + (r.bad ? ', ' + r.bad + ' lines skipped' : ''),
-        () => was.forEach(w => restore(w[0], w[1], w[2])));
+      UI.undo(r.rows.length + (r.rows.length === 1 ? ' verdict' : ' verdicts') + [r.sum ? 'the summary' : '', r.cert ? 'GRADE' : '', r.cs.pos ? 'the case' : '', r.plain.length ? 'plain words on ' + nStudies(r.plain.length) : '', r.es.length ? r.es.length + ' effect sizes' : ''].filter(Boolean).map(x => ', ' + x).join('') + ' applied' + (r.bad ? ', ' + r.bad + ' lines skipped' : ''),
+        () => was.reverse().forEach(w => restore(w[0], w[1], w[2])));
       if (r.missing.length) setTimeout(() => UI.dialog({ title: 'CLAUDE NAMED MISSING STUDIES', width: 640,
         body: bd => { bd.innerHTML = '<p class="muted">Search for these in FIND STUDIES.</p><ul>' + r.missing.map(m => '<li>' + esc(m) + '</li>').join('') + '</ul>'; },
         actions: [{ label: 'DONE', kind: 'go' }] }), 400);
@@ -1163,13 +2125,21 @@ function pasteVerdicts(bk) {
 let slides = [], at = 0, release = null;
 function buildSlides(only) {
   const out = [];
+  /* the common claims' deck: Figure 1, then each claim's abstract. One claim
+     on its own (PRESENT THIS) goes on into its certainty, argument and studies. */
+  if (!only && tab === 'common') {
+    const keys = commonKeys();
+    if (keys.length) out.push({ bk: keys[0], kind: 'map' });
+    keys.forEach(k => out.push({ bk: k }));
+    return out;
+  }
   (only ? [only] : ordered()).forEach(bk => {
     const b = D.belief[bk], list = studiesOf(bk);
     out.push({ bk: bk });
     if (b.cert && CERT[b.cert.c]) out.push({ bk: bk, kind: 'cert' });
     forestGroups(bk, list).forEach(G => out.push({ bk: bk, kind: 'forest', G: G }));
     if (b.case && b.case.pos) out.push({ bk: bk, kind: 'case' });
-    list.filter(x => judged(x.e)).forEach(x => out.push({ bk: bk, x: x }));
+    list.filter(x => judged(x.e)).forEach(x => { out.push({ bk: bk, x: x }); if (x.p.lay && x.p.lay.found) out.push({ bk: bk, x: x, kind: 'lay' }); });
   });
   return out;
 }
@@ -1193,21 +2163,29 @@ function drawSlide() {
   let h = '<div class="slide">';
   if (s.kind === 'cert') {
     const c = b.cert;
-    h += '<p class="p-small">' + esc(b.claim) + '</p><div class="cap">How certain the evidence is · GRADE</div>' +
+    h += '<p class="p-small">' + esc(b.claim) + '</p><div class="cap">Certainty of evidence (GRADE)</div>' +
       '<p class="p-claim">' + CERT[c.c] + '</p><p class="p-text">' + CERTSAY[c.c] + '</p>' +
       '<ul>' + GF.map(g => { const d = (c.d || {})[g[0]] || 0; return '<li><b>' + g[1] + ': ' + SER[d].toLowerCase() + '.</b> ' + esc((c.why || {})[g[0]] || '') + '</li>'; }).join('') + '</ul>';
+  } else if (s.kind === 'lay') {
+    const p = s.x.p, l = p.lay;
+    h += '<p class="p-small">' + esc(b.claim) + '</p><div class="cap">In plain words · ' + esc(short(p)) + '</div>' + LAYQ.filter(q => l[q[0]]).map(q => '<p class="p-text"><b>' + q[1] + '.</b> ' + esc(l[q[0]]) + '</p>').join('') +
+      ((l.cav || []).length ? '<div class="cap">Keep in mind</div><ul>' + l.cav.map(c => '<li>' + esc(c) + '</li>').join('') + '</ul>' : '');
   } else if (s.kind === 'forest') {
     h += '<p class="p-small">' + esc(b.claim) + '</p><div class="cap">Effect sizes</div>' + forestOne(s.G) +
       '<p class="p-small">A diamond is a meta-analysis, a square a single trial. Not pooled: the meta-analyses share trials.</p>';
   } else if (s.kind === 'case') {
     const c = b.case;
-    h += '<p class="p-small">' + esc(b.claim) + '</p><div class="cap">The case</div><p class="p-text">' + esc(cites(c.pos)) + '</p>' +
+    h += '<p class="p-small">' + esc(b.claim) + '</p><div class="cap">Argument</div><p class="p-text">' + esc(cites(c.pos)) + '</p>' +
       ((c.ctr || []).length ? '<div class="cap">Objections</div><ul>' + c.ctr.map(x => '<li><b>' + esc(cites(x.q)) + '</b> ' + esc(cites(x.a)) + '</li>').join('') + '</ul>' : '');
+  } else if (s.kind === 'map') {
+    h += '<p class="p-title">Common claims: direction of the evidence against its certainty</p>' + mapHTML();
+  } else if (!s.x && b.common) {
+    h += '<div><p class="p-claim">' + esc(nameOf(b)) + '</p><p class="p-small">' + esc(b.claim) + '</p></div>' + absHTML(s.bk, true);
   } else if (!s.x) {
     const sc = score(s.bk), list = studiesOf(s.bk).filter(x => judged(x.e));
     const top = d => list.filter(x => x.e.dir === d)[0];
     const tf = top(1), ta = top(-1);
-    h += '<div class="cap">' + esc((b.area || 'belief').toUpperCase()) + (b.cert && CERT[b.cert.c] ? ' · ' + CERT[b.cert.c] + ' certainty (GRADE)' : '') + (b.grade ? ' · ' + esc(GRADE[b.grade] || b.grade) : '') + '</div>' +
+    h += '<div class="cap">' + VERD[verdictOf(s.bk).v].w + (b.cert && CERT[b.cert.c] ? ' · ' + CERT[b.cert.c] + ' certainty (GRADE)' : '') + '</div>' +
       '<p class="p-claim">' + esc(b.claim) + '</p>' +
       (sc.total ? legendHTML(sc) + barHTML(sc, true) : '') +
       (b.sum ? '<p class="p-text">' + esc(b.sum) + '</p>' : '') +
@@ -1224,7 +2202,7 @@ function drawSlide() {
       '<p class="p-small">' + esc([p.authors, p.journal, p.fund ? 'Funding: ' + p.fund : '', p.coi ? 'Conflicts: ' + p.coi : ''].filter(Boolean).join(' · ')) + '</p>' +
       (x.in ? '<p class="p-small">' + (x.inside ? 'Counted inside ' : 'Also inside ') + esc(x.in.join(', ')) + '.</p>' : '') +
       (p.find ? '<p class="p-text">' + esc(p.find) + '</p>' : '') +
-      ((p.limits || []).length ? '<div class="cap">Shortcomings</div><ul>' + p.limits.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>' : '') +
+      ((p.limits || []).length ? '<div class="cap">Limitations</div><ul>' + p.limits.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>' : '') +
       (rb ? '<div class="cap">Risk of bias · ' + LEVEL[rb.all] + ' · ' + ROB[rb.t].name + '</div><div class="p-robs">' +
         ROB[rb.t].d.map((d, i) => '<span class="robrow"><i class="dot ' + LEVC[rb.v[i]] + '"></i>' + esc(d[0]) + ': ' + LEVEL[rb.v[i]].toLowerCase() + '</span>').join('') + '</div>' : '');
   }
@@ -1232,6 +2210,7 @@ function drawSlide() {
     '<span class="spacer"></span><span>Esc to leave</span><button class="mb-btn mb-press mb-tap" id="pNext">NEXT</button>' +
     '<button class="mb-btn mb-press mb-tap" id="pEnd">DONE</button></div>';
   el.innerHTML = h;
+  el.querySelectorAll('[data-go]').forEach(x => x.onclick = ev => { ev.stopPropagation(); const i = slides.findIndex(y => y.bk === x.dataset.go && !y.kind); if (i >= 0) { at = i; drawSlide(); } });
   document.getElementById('pPrev').onclick = ev => { ev.stopPropagation(); move(-1); };
   document.getElementById('pNext').onclick = ev => { ev.stopPropagation(); move(1); };
   document.getElementById('pEnd').onclick = ev => { ev.stopPropagation(); closePresent(); };
@@ -1249,11 +2228,21 @@ document.addEventListener('keydown', ev => {
 });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !document.getElementById('present').hidden) closePresent(); });
 document.getElementById('presentBtn').onclick = () => present(null);
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.t));
+document.getElementById('addBtn').onclick = () => addStudy();
+(() => { const q = document.getElementById('q'); let t = 0;
+  q.oninput = () => { clearTimeout(t); t = setTimeout(() => setQuery(q.value), 90); };
+  q.onkeydown = ev => { if (ev.key === 'Escape' && q.value) { ev.preventDefault(); setQuery(''); } else if (ev.key === 'Enter' || ev.key === 'ArrowDown') { clearTimeout(t); setQuery(q.value); const f = document.querySelector('#view [data-hb], #view [data-hs]'); if (f) { ev.preventDefault(); if (ev.key === 'Enter') f.click(); else f.focus(); } } };
+  document.getElementById('qx').onclick = () => { setQuery(''); q.focus(); };
+  document.addEventListener('keydown', ev => { if ((ev.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName)) || (ev.key.toLowerCase() === 'k' && (ev.ctrlKey || ev.metaKey))) { if (document.querySelector('.mb-sheet.on') || !document.getElementById('present').hidden) return; ev.preventDefault(); q.focus(); q.select(); } });
+})();
+wireDrop();
 
 /* for _review.html and a console */
 window.REVIEW = { score: score, studiesOf: studiesOf, parseVerdicts: parseVerdicts, fromEPMC: fromEPMC, prompt: prompt, data: () => D,
-  caseText: caseText, forestGroups: forestGroups, ordered: ordered, slides: () => slides,
-  hash: hash, rwFind: rwFind, retrOf: retrOf, robOf: robOf, rw: () => rwState };
+  caseText: caseText, forestGroups: forestGroups, ordered: ordered, commonKeys: commonKeys, verdictOf: verdictOf, setTab: setTab, slides: () => slides,
+  hash: hash, rwFind: rwFind, retrOf: retrOf, robOf: robOf, rw: () => rwState,
+  find: find, suggest: suggest, readIds: readIds, identify: identify, studyPrompt: studyPrompt, applyStudy: applyStudy, layText: layText, add: addStudy, haveKey: haveKey };
 
 /* Paint what is here now, and again when the big half of the store lands. */
 let pend = 0;
