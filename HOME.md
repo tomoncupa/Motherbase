@@ -912,3 +912,13 @@ Tom: "What I want is a practical, I know what to do with my life at a glance. I 
 - **LOG WEEK has a Time frame**: 7 days as before, or 3 days with every entry and event he wrote under its day.
 - **WORK DONE can show the last 3 days**, and its header reads "last 3, 7, 30 days".
 - A wrapped line in a card may run to three lines before its words are left off (was two).
+
+## 1.0.160, 2026-12-29: that board at his window's real size
+
+His Main Menu window is 1918 by 993 inside, not 1080. LOG 3 DAYS keeps all
+three days: the day showing the most entries gives up its earliest until the
+card fits, and its name says how many more LOG has (`logweek.cut`). The empty
+space kept under the cards gives way when the cards themselves fit, so the
+page no longer scrolls by it (`fitGrid`). A section heading in TODAY with no
+row left under it goes too. A linked todo in NEXT reads in the card's colour,
+not the browser's blue. Test a 1920 board at 1918 by 993.
