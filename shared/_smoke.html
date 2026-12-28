@@ -4601,10 +4601,15 @@ async function run() {
       i.onerror = () => res('missing');
       i.src = src + '?cb=' + Date.now();
     });
-    const ids_ = {};
+    const ids_ = {}, hints = [];
     for (const id of ids) {
       const dir = id === 'home' ? '../' : '../' + id + '/';
       const html = await fetch(dir + 'index.html', { cache: 'no-store' }).then(r => r.ok ? r.text() : '', () => '');
+      /* STANDARDS rule 15: a hint is a word or two. One that shows a format has
+         a digit, a break or a divider in it, and stays. */
+      for (const h of html.matchAll(/placeholder\s*[=:]\s*(["'`])((?:\\.|(?!\1).)*)\1/g)) {
+        if (h[2].trim().split(/\s+/).length > 3 && !/[\d|]|::|&#10;|\\n|\$\{|\+/.test(h[2])) hints.push(id + ': ' + h[2].slice(0, 40));
+      }
       if (!/<link rel="manifest" href="manifest\.json">/.test(html)) { bad.link.push(id); continue; }
       let m = null;
       try { m = await fetch(dir + 'manifest.json', { cache: 'no-store' }).then(r => r.json()); } catch (e) {}
@@ -4618,6 +4623,7 @@ async function run() {
         if (got !== ic.sizes) bad.icons.push(id + ' ' + ic.src + ' is ' + got + ', says ' + ic.sizes);
       }
     }
+    ok('words: every hint inside a box is a word or two', !hints.length, ' — ' + hints.slice(0, 5).join('; '));
     ok('install: every app page links its install file (' + ids.length + ' apps)', !bad.link.length, ' — none in: ' + bad.link.join(', '));
     ok('install: every install file reads', !bad.parse.length, ' — unreadable: ' + bad.parse.join(', '));
     ok('install: every install file opens its own folder standalone, with a plain and a round icon', !bad.shape.length, ' — ' + bad.shape.join(', '));
@@ -5052,7 +5058,7 @@ async function run() {
     ok('look: it says what is missing before it saves', !!C.look.need(x, { why: '', fix: 'b' }) && !!C.look.need(x, { why: 'a', fix: '' }) && C.look.need(x, { why: 'a', fix: 'b' }) === '');
     C.look.save(x, { ok: null, why: 'Late', fix: 'Sleep', did: '' });
     const rc = Rec.get('recap', '2024-03-01', 'week');
-    ok('look: his own words for the week stay on top', rc.text === 'His words\nWhy: Late\nNext week: Sleep' && rc.look.fix === 'Sleep');
+    ok('look: his own words for the week stay on top', rc.text === 'His words\nWhy: Late\nPlan: Sleep' && rc.look.fix === 'Sleep');
     Rec.del('recap', '2024-03-01', 'week'); Rec.del('field', null, 'smoke-mood');
     rows.forEach((r, i) => { if (kept[i]) Rec.set(r[0], r[1], r[2], kept[i]); else Rec.del(r[0], r[1], r[2]); });
     KEYS.forEach((q, i) => { if (was[i] == null) Rec.del('setting', null, 'status.' + q); else set(q, was[i]); });
