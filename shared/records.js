@@ -877,8 +877,10 @@ function hydrate() {
     baseIn();
   }, IDBWAIT);
   /* everything but the types kept out of the open (KEPT OUT, below) */
-  (READS ? IDB.only(Object.keys(READS).map(t => [lazyLo(t), lazyHi(t)])) : IDB.allBut(lazyRanges())).then(list => {
-    settled = true; clearTimeout(slow); idbSlow = false;
+  firstLook().then(() => READS ? IDB.only(Object.keys(READS).map(t => [lazyLo(t), lazyHi(t)])) : IDB.allBut(lazyRanges())).then(list => {
+    settled = true; clearTimeout(slow);
+    const late = idbSlow;                  /* ready went out without this: say it is in */
+    idbSlow = false; bigState = 1;
     let changed = 0;
     const fresh = Object.create(null);     /* what localStorage had was looked over as it loaded */
     (list || []).forEach(r => {
@@ -887,12 +889,16 @@ function hydrate() {
       if (!wins(r, prev)) return;
       keep(r); serial[r.id] = JSON.stringify(r.payload); changed++; fresh[r.id] = 1;
     });
-    if (changed) { repairDates(fresh); announce([], false); }
-    try { makeRoom(list); } catch (e) { console.warn('[records] trim', e); }
+    if (changed) repairDates(fresh);
+    if (changed || late) announce([], false);
+    try { makeRoom(list).then(putBack); } catch (e) { console.warn('[records] trim', e); }
     baseIn();
     bigSettled(1);
   }).catch(e => {
-    settled = true; clearTimeout(slow); idbSlow = false;
+    settled = true; clearTimeout(slow);
+    if (bigState !== 1) bigState = -1;     /* answered, badly; bigSettled below says why */
+    if (idbSlow) announce([], false);
+    idbSlow = false;
     console.warn('[records] indexeddb unavailable, localStorage only', e);
     baseIn();
     bigSettled(-1, 'indexeddb unavailable: ' + ((e && (e.message || e.name)) || 'no reason given'));
@@ -990,6 +996,57 @@ const READS = (() => {
 const LATER = Object.create(null);
 try { [].concat(g.MB_LATER || []).forEach(t => { LATER[t] = 1; }); } catch (e) {}
 const STRAY = Object.create(null);
+
+/* ── WHAT A PAGE SHOWS FIRST (2026-12-29) ──
+
+   Tom: "why does COACH have to load my actual clients after a short while?
+   Why not locally saved?" They were saved. But a write that finds the fast
+   half full keeps its row in IndexedDB alone, and nothing ever put it back,
+   so on his iPad the ten client rows sat behind every row of every app: the
+   page painted at 0.5 s and the clients came at 6.7 s. A page may name the
+   rows its first screen is made of, beside MB_READS:
+
+     window.MB_FIRST = { cperson: 0, cset: 42 };
+
+   0 is the whole type, for a small undated one. It is put back in the fast
+   half whenever it is missing there, in the order named, so the next open
+   paints it at once. A number is that many days back, read from IndexedDB on
+   its own before the big read, and announced as soon as it is in. */
+const FIRST = (() => {
+  let l = null;
+  try { l = g.MB_FIRST; } catch (e) {}
+  return l && typeof l === 'object' && g.IDBKeyRange ? l : null;
+})();
+let looked = false;
+function firstLook() {
+  if (!FIRST || looked) return Promise.resolve();
+  looked = true;
+  return IDB.only(Object.keys(FIRST).map(t =>
+    [lazyLo(t) + (FIRST[t] ? localDate(Date.now() - FIRST[t] * 864e5) : ''), lazyHi(t)])).then(list => {
+    const fresh = Object.create(null);
+    let n = 0;
+    list.forEach(r => {
+      if (!r || !r.id || !wins(r, rows[r.id])) return;
+      keep(r); serial[r.id] = JSON.stringify(r.payload); fresh[r.id] = 1; n++;
+    });
+    if (n) { repairDates(fresh); announce([], false); }
+  }).catch(e => { console.warn('[records] first look', e); });
+}
+/* never a reason to fail: a fast half still full leaves the row where it is */
+function putBack() {
+  if (!FIRST) return;
+  for (const t in FIRST) {
+    if (FIRST[t]) continue;
+    const ids = idsOf(t);
+    for (let i = 0; i < ids.length; i++) {
+      const r = rows[ids[i]], k = PREFIX + ids[i];
+      if (!alive(r) || Store.get(k) != null) continue;
+      const j = JSON.stringify(r);
+      if (j.length > LS_MAX) continue;
+      try { Store.set(k, j); fastSize += k.length + j.length; } catch (e) { return; }
+    }
+  }
+}
 let restP = null, restIn = false;
 const pageOut = t => !!READS && !READS[t] && !LAZY[t];
 const isOut = t => !!LAZY[t] || (pageOut(t) && !restIn);
@@ -1022,7 +1079,7 @@ function restLoad() {
 /* the fast half's size is only known once every type has been read */
 function roomAfterRest() {
   if (fastSize <= FAST_MAX || !IDB.available) return;
-  IDB.allBut(lazyRanges()).then(list => makeRoom(list)).catch(e => console.warn('[records] trim', e));
+  IDB.allBut(lazyRanges()).then(list => makeRoom(list)).then(putBack).catch(e => console.warn('[records] trim', e));
 }
 function lazyKey(k) {
   if (READS && pageOut(keyType(k))) return true;
@@ -1206,6 +1263,10 @@ const Rec = {
     readyQ.push(fn);
   },
   get hydrated() { return hydrated; },
+  /** false only while IndexedDB has not answered at all. Rec.ready gives up
+      waiting after IDBWAIT, so a screen deciding between "none" and "still
+      loading" asks this, never `hydrated`. */
+  get answered() { return bigState !== 0; },
   /** Resolves once IndexedDB has really answered for the big half and every
       kept-out type asked for so far: {ok: true}, or {ok: false, why} when it
       failed. Rec.ready may fire before this on a slow IndexedDB; anything that
