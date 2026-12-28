@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.136, 2026-12-28">
+<meta name="mb-version" content="1.0.137, 2026-12-29">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -5372,6 +5372,17 @@ function drawJournal(m) {
   sum.querySelector('.k').style.cursor = 'inherit';
   sum.onclick = () => summarySheet(d);
   wrap.appendChild(sum);
+  /* ── and what made the difference, under it ──
+     Tom, 2026-12-29: one line a day on why it went the way it did, written
+     here on the phone and read side by side in LOG. `why` on the day row. */
+  const whyTx = (Rec.get('day', d, '') || {}).why || '';
+  const why = el('div', 'note-row mb-bullet jsum jwhy');
+  why.innerHTML = '<button class="k" type="button" tabindex="-1" aria-label="What made the difference"></button>' +
+    '<span class="tx">' + (whyTx ? '<span class="muted">Why: </span>' + esc(whyTx) : '<span class="muted">What made the difference?</span>') + '</span>';
+  why.querySelector('.k').innerHTML = noteSvg('entry');
+  why.querySelector('.k').style.cursor = 'inherit';
+  why.onclick = () => summarySheet(d, 'why');
+  wrap.appendChild(why);
   list.forEach((x, i) => {
     const r = el('div', 'note-row mb-bullet' + (x.done && !x.movedAway ? ' done' : '') + (x.cancelled ? ' cancelled' : ''));
     /* ── two targets, two meanings ──
@@ -5436,17 +5447,18 @@ function drawJournal(m) {
 
 /* The day's summary, written the way LOG's saveSummary writes it: the rest
    of the day row carried across, an empty summary taken off. */
-function summarySheet(d) {
+function summarySheet(d, field) {
+  const k = field || 'note';
   let ta = null;
-  openSheet('Day summary', body => {
+  openSheet(k === 'why' ? 'What made the difference?' : 'Day summary', body => {
     ta = document.createElement('textarea');
     ta.rows = 2;
-    ta.value = (Rec.get('day', d, '') || {}).note || '';
+    ta.value = (Rec.get('day', d, '') || {})[k] || '';
     const save = () => {
       const v = ta.value.trim(), cur = Rec.get('day', d, '') || {};
-      if ((cur.note || '') !== v) {
-        const next = Object.assign({}, cur, { note: v });
-        if (!v) delete next.note;
+      if ((cur[k] || '') !== v) {
+        const next = Object.assign({}, cur, { [k]: v });
+        if (!v) delete next[k];
         if (Object.keys(next).length) Rec.set('day', d, '', next); else Rec.del('day', d, '');
         Mobile.feedback('success');
       }
