@@ -388,6 +388,17 @@ async function reviewApp(a) {
       }
     }
 
+    /* An app that names the types it reads (MB_READS, shared/records.js) opens
+       at the same speed however much the other apps store. That only holds
+       while the list is true: a type it reads and does not name is read late,
+       after a first paint without it. STATUS must keep a list: Tom has had it
+       slow down again after every speed-up (2026-12-29). */
+    if (a.id === 'status' || a.id === 'coach') ok(a.id + ': it names the types an open reads, so other apps cannot slow it', !!(w.MB_READS && w.MB_READS.length) && !!w.Rec.strays);
+    if (w.MB_READS && w.Rec && w.Rec.strays) {
+      const st = w.Rec.strays();
+      ok(a.id + ': it reads no type its open list leaves out', !st.length, st.length ? 'add to MB_READS: ' + st.join(', ') : '');
+    }
+
     if (a.id === 'home') await reviewBoard(w);
     await reviewDesign(a, f);
 

@@ -645,6 +645,25 @@ and 2.05 s once TRAIN had opened once; TRAIN's first paint 0.87 s to 0.47 s.
   Read only by name (SPEAK declares them) or by a whole `Rec.need()`; a sweep
   with no types (export, newerThan, types, stats) leaves them out, and
   `cloud.js` 0.2.13 and `claude.js` wait on `Rec.need(Rec.lazySync)`.
+- **A page can name the types its open reads** (2026-12-29, `records.js`, A
+  PAGE'S OWN LIST): `window.MB_READS = [...]` before `records.js` loads.
+  Every other type is then read by name when asked for, or all of them, one
+  type at a time, by `Rec.need()`, `Rec.need(Rec.lazySync)` or an export; the
+  fast half keeps its copies, since the owning app paints from them.
+  `MB_LATER` are types shown a moment later, which never hold up Rec.ready.
+  `Rec.strays()` lists types read and not named, and `_review.html` fails on
+  one. STATUS and COACH have a list; a page without one is unchanged.
+- **`window.MB_FIRST`, beside it, names what the first screen is made of**
+  (2026-12-29, COACH, `records.js`, WHAT A PAGE SHOWS FIRST). `0`: the whole
+  type, put back in the fast half when a full localStorage lost it (`write`
+  drops the fast copy then, and nothing used to restore it). A number: that
+  many days, read and announced before the big read. `Rec.answered` is false
+  until IndexedDB really answers; ask it, not `Rec.hydrated`, before a screen
+  says "none". Two `first:` smoke checks.
+  On such a page anything that must see a type it did not name waits on
+  `Rec.need(type)` first, as for sets. `Rec.drawn()` marks an app's first
+  usable screen; `report.js` keeps the last ten in `open.<app>.log`.
+  Seven `list:` smoke checks.
 - **Sets are kept out of the open** (`records.js`, KEPT OUT; the root brief's
   data model has the rules). Rec.ready waits for a kept-out type only when
   something touched it before ready. `cloud.js` 0.2.3 starts nothing until
@@ -964,6 +983,16 @@ Read it when working in that corner; add build stories there, not here.
 ## Axis words never touch (2026-11-16, `chart.js`)
 
 From a HOME session, Tom: "Do this task here". `c.grid` printed a side number at every step, so a chart about 60px tall printed 80, 81 and 82 over each other; it now keeps every second (third...) step, line and number, when the steps are closer than the label size plus 4px. `c.labels` dropped nothing; it now leaves off a word that would come within `LAB_GAP` of the one before, and a lit one (third item) outranks those before it, the way `timeAxis` already did. One `chart:` smoke check, watched failing on the old file (5 numbers in 60px). Found by `tools/home-sweep.py` (WEIGHT, SLEEP, the measure card, TRAIN volume at 2 by 2), which now reports none.
+
+## A swiped row's button is a press (2026-12-28, `mobile.js`)
+
+- `Mobile.swipe` read a finger on its own button as a new swipe and slid the
+  row shut on lifting, before the click. With Reduce Motion on, the click hit
+  the row every time and DELETE never ran; without it, a race. A touch that
+  starts on the button is ignored now, a drag on an open row starts from where
+  it stands, a tap on an open row shuts it, and `touchcancel` ends a swipe.
+- It is touch only, so it is never the only way to delete: a mouse needs a
+  visible control or a menu.
 
 ## One drag, always one ending (2026-11-16, `mobile.js`)
 

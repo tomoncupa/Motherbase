@@ -75,6 +75,8 @@ From the build stories 1.0.66 to 1.0.136, moved to `HISTORY.md` on 2026-12-29. T
 **Speed**
 - No start screen. The first draw waits for the theme, and the redraw after it for DOMContentLoaded (1.0.71, 1.0.73, 1.0.75). TRAIN's sets are read through `setsOn`, which is empty until the store is in (1.0.73).
 - A write drops only the days it touched (`tdHeard`, `KEPT`). Take a type out of `QUIET` the day STATUS starts to show it; a setting goes in `VIEWSET` only if it is display only. Nothing draws while the widget is up (1.0.136).
+- **An open reads only the types in `MB_READS`** (top of the file, 1.0.139). A type STATUS or a shared file in it starts reading goes on that list, or on `MB_LATER` if it may show a moment late; never one only another app needs. Tom: every speed-up wore off because each open read every other app's rows.
+- **Nothing he types into may wait for `Rec.ready`.** Before asking him to time an open, read `open.status` on his device rows: `d` is when the journal was up, `log` the last ten.
 
 **Journal**
 - LOG's day summary is always the first row and is the day row's `note` (1.0.79).
