@@ -4,7 +4,7 @@
    the S-rank overlay, and answers Ctrl+B from anywhere. The rules are
    shared/check.js and shared/grade.js; nothing is decided here.
 
-   Only with `--desk`, and never while a STATUS.exe that does the same is open:
+   Not with `--plain`, and never while a STATUS.exe that does the same is open:
    two of them would count the time twice and ask twice.                     */
 
 using System;
@@ -88,6 +88,7 @@ function nOver(){var c=Check.over();return{show:!!c.show,pos:c.pos,top:c.top,tex
     IntPtr hook;
     CheckWindow check;
     Overlay over;
+    Chores chores;                /* Todoist and the meal guesses */
     string dot = "", dotNight = "";
     bool mine;                    /* no STATUS.exe is doing this */
     string day = "";
@@ -110,7 +111,7 @@ function nOver(){var c=Check.over();return{show:!!c.show,pos:c.pos,top:c.top,tex
         beat.Stop();
         if (hook != IntPtr.Zero) UnhookWinEvent(hook);
         if (mine) try { rules.Do("nFlush"); } catch (Exception x) { Native.Log(x.ToString()); }
-        Key(false);
+        Key(false); Work(false);
         if (over != null) over.Close();
         if (check != null) check.Done();
     }
@@ -152,7 +153,7 @@ function nOver(){var c=Check.over();return{show:!!c.show,pos:c.pos,top:c.top,tex
         bool was = mine;
         mine = !Mutex.TryOpenExisting("Motherbase.STATUS.App", out other) || Native.Trial;
         if (other != null) other.Dispose();
-        if (mine != was) { Key(mine); Over(); }
+        if (mine != was) { Key(mine); Over(); Work(mine); }
         if (!mine) return;
 
         var li = new Last(); li.Size = (uint)Marshal.SizeOf(li);
@@ -167,6 +168,11 @@ function nOver(){var c=Check.over();return{show:!!c.show,pos:c.pos,top:c.top,tex
         catch (Exception x) { Native.Log(x.ToString()); return; }
         if (due != "") Due(due == "first");
         if (day != Ago(0)) { day = Ago(0); strip.NewDay(); Over(); }   /* past midnight */
+    }
+    void Work(bool on)
+    {
+        if (chores != null) { chores.Stop(); chores = null; }
+        if (on) chores = Chores.Start(Environment.GetCommandLineArgs());
     }
     string[] Named(uint pid)
     {
@@ -265,9 +271,11 @@ function nOver(){var c=Check.over();return{show:!!c.show,pos:c.pos,top:c.top,tex
     }
 
     /* rows changed: a question answered on the phone leaves the check */
-    public void Changed(HashSet<string> types)
+    public void Changed(HashSet<string> types, bool some)
     {
         if (!mine) return;
+        if (chores != null) chores.Changed(types);
+        if (!some) return;
         if (check != null && rules.Ask("nGone()").AsBoolean()) check.Again();
         Over();
     }
@@ -296,15 +304,16 @@ function nOver(){var c=Check.over();return{show:!!c.show,pos:c.pos,top:c.top,tex
     /* ── Ctrl+B ── his own shortcut is where STATUS.exe keeps it ── */
     const int KEY = 7;
     bool keyed;
+    string held = "";
+    /* status-app.txt changed: the same shortcut is left alone */
+    public void Keys() { if (mine && Prefs.Get("hotkey", "ctrl+b").ToLowerInvariant() != held) Key(true); }
+    public bool Asking { get { return check != null; } }
     void Key(bool on)
     {
         IntPtr h = new WindowInteropHelper(strip).Handle;
         if (keyed) { UnregisterHotKey(h, KEY); keyed = false; }
         if (!on || h == IntPtr.Zero || Native.Trial) return;
-        string want = "ctrl+b";
-        string f = Path.Combine(Native.Here, "status-app.txt");
-        try { if (File.Exists(f)) foreach (string l in File.ReadAllLines(f)) if (l.StartsWith("hotkey=", StringComparison.OrdinalIgnoreCase)) want = l.Substring(7).Trim().ToLowerInvariant(); }
-        catch (IOException) { }
+        string want = held = Prefs.Get("hotkey", "ctrl+b").ToLowerInvariant();
         uint mod = 0x4000, vk = 0;   /* no repeats while it is held */
         foreach (string p in want.Split('+'))
         {
