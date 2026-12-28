@@ -486,3 +486,7 @@ client, and Tom's own `set`, `exercise` and `tick` counts did not move.
 
 - Tom: "Give me 5 decoy clients in 1:1 in coach, just so it doesn't look empty when I open the app. Put marc and Jay first - don't reflect the decoys in wealth". **A decoy is drawn, never a row** (`DECOYS`, `drawBox`): a `cperson` would be paired into WEALTH by `link()` and listed by CHECK IN, FORGE and TRAIN. Never "fix" that by saving them. They fill the 1:1 slots after the last real client, count in "N of 30", give way to a real client (drop one on a decoy, or Add A Client Here), and have no profile: a press opens a menu with Hide Decoys. Settings has SHOW / HIDE (`coach.decoys`, 0 is hidden). Not drawn in the demo.
 - **Marc and Jay first** (`frontOnce`): slots 1 and 2 written once, by id, on the first device whose live sync rows are in (`coach.frontDone`); after that the order is his to drag.
+
+## Blank sets and reps (1.0.39, 2026-12-28)
+
+- `planLine` skips what a program leaves out ("3 sets", "8-15 reps", or nothing), and `PLAN` carries `nr`, the set range, to the client. The rule and Tom's words: `forge/CLAUDE.md`, Sets and reps may be blank.

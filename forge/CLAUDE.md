@@ -310,6 +310,23 @@ of 238 at 1280. **Not watched:** TRAIN opening a file with both versions.
   the DAYS board with each card cut to its name, 34px tall (`.plate.min`).
   Drag, the menus and + exercise still work; the column names are not drawn.
 
+## Sets and reps may be blank (1.0.11, 2026-12-28)
+
+- Tom: *"it's okay for a workout I make to not have sets and reps. Because my
+  clients have some level of stock knowledge"*, then *"when it's blank, don't
+  show an empty field, just skip over it."* So nothing asks for them, and
+  nothing downstream draws a gap for one.
+- **A blank RIR reads 0-3 only beside sets or reps** (`rirOf`). An exercise
+  with neither goes out as its name (and its load, rest or note if set); until
+  1.0.11 every one carried "RIR 0-3".
+- **One of the two reads whole**: "3 sets", "8-15 reps" (`setsReps`), never
+  "3 × ?". TRAIN's `planText` and COACH's `planLine` say the same.
+- **PRINT leaves out a column nothing in the day fills**; a day of names is a
+  list with no headings.
+- The boxes on the board stay: they are where he types. New exercises still
+  start at 3-4 × 8-15 (his pick, 2026-12-19); clearing both is the blank.
+- A program sent before this keeps its "RIR 0-3" until it is sent again.
+
 ## Open
 
 - The reverse shelf (`coach/CLAUDE.md`, client files item 2) will carry the
