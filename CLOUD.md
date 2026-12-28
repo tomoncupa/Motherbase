@@ -324,7 +324,8 @@ form fields `shortcutName` and `shortcut`, the file as XML) with Tom's yes, and 
 unpacked and matched ours action for action. Never put a code in the file.
 YOUR IPHONE offers it (`SHORTCUT`, the file beside `phone.js`) since 2026-12-28, when
 Tom's iPhone sent nine days of steps through it. Its sleep parcel arrived with
-no night in it; he types his sleep, so Health may hold none.
+no night in it: his iPhone does not track sleep (Tom, 2026-12-29), so he types
+it, and an empty sleep parcel from him is not a bug.
 
 Then **Automation**, +, **App**, one opened every day, Is Opened, **Run
 Immediately**, Notify When Run off, this Shortcut. Not Charger: Health data is
@@ -334,8 +335,9 @@ Time in an app (optional, two automations per app): **App**, pick Instagram,
 Is Opened, Run Immediately, one **Get Contents of URL** with `k` = `app`,
 `v` = `Instagram open`. The same with Is Closed and `Instagram close`.
 
-**Watched on Tom's iPhone:** steps, by hand, 2026-12-28. **Not watched yet:**
-a night of sleep, the automation, places and app time.
+**Watched on Tom's iPhone:** steps, 2026-12-28 18:45, sent by the automation
+(Tom's word). **Not watched yet:** a second automatic send (none by 02:56 the
+next morning), a night of sleep, places and app time.
 
 ---
 
