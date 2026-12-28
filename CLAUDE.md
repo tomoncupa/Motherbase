@@ -245,6 +245,10 @@ both halves and moved out of localStorage once IndexedDB holds them.
 `Rec.missed()` counts reads that found a kept-out type not in yet; the home
 screen uses it to say Loading rather than "0 sets".
 
+**A page can name what its open reads** (2026-12-29, `MB_READS`,
+`shared/CLAUDE.md`). STATUS does, so another app's rows cannot slow it down.
+A new type STATUS shows goes on the list at the top of its file.
+
 **Waiting and redrawing are not the same thing, and the difference is a blank
 screen.** An app that puts its FIRST paint behind `Rec.ready` shows nothing at
 all until the store answers, and the store can take minutes or never — see

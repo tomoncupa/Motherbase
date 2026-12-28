@@ -576,7 +576,7 @@ const FED_RE = /^(Topic|Shoot|Other|Ask|Speaker):/i;
 let speaks = false, speaksAt = 0;
 function fed(p) {
   if (!p || !(p.td || p.src === 'todoist') || !FED_RE.test(p.text || '')) return false;
-  if (!speaks && Date.now() - speaksAt > 1000) { speaksAt = Date.now(); try { speaks = Rec().all('take').length > 0; } catch (e) {} }
+  if (!speaks && Date.now() - speaksAt > 1000) { try { speaks = Rec().all('take').length > 0; if (!Rec().loaded || Rec().loaded('take')) speaksAt = Date.now(); } catch (e) {} }
   return speaks;
 }
 
