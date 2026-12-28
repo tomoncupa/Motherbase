@@ -1313,6 +1313,19 @@ async function run() {
     const all = JSON.stringify(Dose.all(x)), days = JSON.stringify([1, 2, 3, 4].reduce((o, n) => o.concat(Dose.day(x, D(n))), []).sort((a, b) => a.t - b.t));
     return all === days && Dose.all(x).length === 5;
   }));
+  /* Tom, 2026-12-29: a skipped weigh-in is averaged between the ones either
+     side, and a 0 or empty one is not a weigh-in (one had got in as 0 lb). */
+  ok('dose: a skipped day sits on the line between two readings, never past the ends or across more than two weeks', (() => {
+    const N = null, line = Dose.fill([N, 200, N, N, 206, N]);
+    const far = Dose.fill([200].concat(Array(14).fill(N), [230])), near = Dose.fill([200].concat(Array(13).fill(N), [214]));
+    return line.join() === ',200,202,204,206,' && far.filter(v => v != null).length === 2 && near[7] === 207;
+  })());
+  ok('dose: 0 or empty is no weigh-in, and 0 is still a reading of anything else', (() => {
+    const w = { id: 'weight' };
+    return !Dose.real('weight', 0) && !Dose.real('weight', '') && !Dose.real('weight', null) && Dose.real('weight', 200) &&
+      Dose.real('sleep', 0) && !Dose.real('sleep', '') &&
+      Measure.dayValue(w, [{ t: 1, v: 0 }]) === null && Measure.dayValue(w, [{ t: 1, v: 200 }, { t: 2, v: 0 }]) === 200;
+  })());
   ok('dose: a measure no tracker names gives its readings alone', doseRun((x, D) => {
     const d = Dose.day({ field: 'sm' }, D(3));
     return d.length === 1 && d[0].src === 'reading' && Dose.day({ field: 'sm' }, D(1)).length === 0;

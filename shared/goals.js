@@ -144,7 +144,7 @@
       let best = null;
       ((r.payload && r.payload.e) || []).forEach(e => {
         const v = !e || e.v === '' || e.v == null ? NaN : Number(e.v);
-        if (isFinite(v) && v >= 0 && (!best || (+e.t || 0) >= best.t)) best = { t: +e.t || 0, v: v };
+        if (isFinite(v) && (src.field === 'weight' ? v > 0 : v >= 0) && (!best || (+e.t || 0) >= best.t)) best = { t: +e.t || 0, v: v };
       });
       if (best) out[r.date] = best.v;
     });
