@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.108, 2026-12-21">
+<meta name="mb-version" content="1.0.109, 2026-12-28">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -304,6 +304,10 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
 .prow .sub{font-size:var(--f-1);color:var(--text-muted);white-space:nowrap}
 .prow .dot,.mrow .dot{width:var(--s-2);height:var(--s-2);border-radius:var(--radius-full);flex:0 0 auto;
   background:var(--cat,var(--border-strong))}
+.prow .pmain.planned{flex-wrap:wrap;row-gap:0}
+/* a long coach's line goes under the name, never over it ("L." for Leg Press) */
+.prow .pmain.planned .nm{flex:1 0 auto;max-width:100%}
+.prow .pmain.planned .sub{white-space:normal}
 .prow.added .nm{color:var(--text-muted)}
 .sortoffer{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-2) var(--s-3);
   padding:var(--s-3) var(--s-4);margin-bottom:var(--s-3);background:var(--surface-1);
@@ -3950,7 +3954,8 @@ function drawWorkout(m) {
     }
 
     var sets = UI.el('div', 'sets');
-    var shown = limit > 0 ? g.sets.slice(0, limit) : g.sets;
+    var real = g.sets.filter(function (s) { return !TRAIN.blankSet(s); });
+    var shown = limit > 0 ? real.slice(0, limit) : real;
     shown.forEach(function (s) {
       /* A set's comment in the gap, as HISTORY prints it, so a past day's
          notes are read for every lift at once, never behind a hover. */
@@ -3968,12 +3973,12 @@ function drawWorkout(m) {
           ? '<span class="smeta">' + deltaChip(cr.bySet[s.key]) + '</span>' : '');
       sets.appendChild(row);
     });
-    if (shown.length < g.sets.length) {
+    if (shown.length < real.length) {
       var more = UI.el('div', 'moresets');
-      more.textContent = '+' + (g.sets.length - shown.length) + ' more';
+      more.textContent = '+' + (real.length - shown.length) + ' more';
       sets.appendChild(more);
     }
-    block.appendChild(sets);
+    if (real.length) block.appendChild(sets);
     exlist.appendChild(block);
   });
   };
@@ -4851,7 +4856,7 @@ function drawTrack(m) {
 
   var bar = UI.el('div', 'gobar');
   var save = UI.el('button', 'save mb-press mb-tap');
-  save.textContent = TRAIN.sel ? 'UPDATE' : 'SAVE';
+  save.textContent = TRAIN.sel && !mine.some(function (s) { return s.key === TRAIN.sel && TRAIN.blankSet(s); }) ? 'UPDATE' : 'SAVE';
   save.onclick = function () { commitSet(inputs); };
   var clear = UI.el('button', 'clear mb-press mb-tap');
   clear.textContent = 'CLEAR';
@@ -4870,11 +4875,18 @@ function drawTrack(m) {
      draft), and each set row still says what changed. */
   m.appendChild(pad);
 
-  if (mine.length) {
+  var rows = mine.filter(function (s) { return !TRAIN.blankSet(s); });
+  /* the coach's note lives in a set's comment box; with no set yet there is
+     no box to open, so it stands here until the first SAVE */
+  if (!rows.length && TRAIN.planFor(date, exId)) {
+    var said0 = contextLines(exId, date, null);
+    if (said0) m.appendChild(said0);
+  }
+  if (rows.length) {
     var showChk = Rec.setting(APP.id, 'markComplete') !== 0;
     var listCard = UI.el('div', 'trackbox');
     var n = 0, kind = TRAIN.kindOf(exId), prevSu;
-    mine.forEach(function (s) {
+    rows.forEach(function (s) {
       var d = null;
       if (!s.warm) {
         n++;
@@ -5081,6 +5093,11 @@ function commitSet(inputs) {
     TRAIN[DRAFTS[k]] = inputs[k] ? '' : null;
   });
 
+  /* a placeholder waiting is what this SAVE fills, picked or not */
+  if (!TRAIN.sel) {
+    var hole = TRAIN.mineOn(date, exId).filter(TRAIN.blankSet)[0];
+    if (hole) TRAIN.sel = hole.key;
+  }
   if (TRAIN.sel) {
     var selKey = TRAIN.sel, was = Rec.get('set', date, selKey);
     /* Pressing UPDATE on a planned set is doing it, so the plan comes off.
@@ -5090,7 +5107,7 @@ function commitSet(inputs) {
     TRAIN.patchSet(TRAIN.sel, date, upd);
     TRAIN.sel = null;
     TRAIN.recomputePRs([exId]);
-    if (!recordCheer(exId, date, selKey, fields.kg)) UI.toast('Training updated');
+    if (!recordCheer(exId, date, selKey, fields.kg) && !(was && TRAIN.blankSet(was))) UI.toast('Training updated');
     /* Updating a planned set that was not done yet is doing it. */
     if (was && was.plan && !was.done) afterSave(exId, date);
   } else {
@@ -6082,12 +6099,12 @@ function paintDayDrawer() {
 
   list.innerHTML = '';
   groups.forEach(function (g) {
-    var done = g.sets.every(TRAIN.counts);
+    var done = g.sets.every(TRAIN.counts), ns = g.sets.filter(function (s) { return !TRAIN.blankSet(s); }).length;
     var row = UI.el('div', 'prow' + (g.ex === TRAIN.exId ? ' here' : ''));
     row.dataset.key = g.ex;
     var main = UI.el('button', 'pmain mb-press');
     main.innerHTML = '<span class="nm">' + UI.esc(g.def.name) +
-      '<br><span class="sub">' + g.sets.length + ' set' + (g.sets.length === 1 ? '' : 's') + '</span></span>' +
+      (ns ? '<br><span class="sub">' + ns + ' set' + (ns === 1 ? '' : 's') + '</span>' : '') + '</span>' +
       '<span class="tickdot' + (done ? '' : ' off') + '">' + (done ? ico('done') : '') + '</span>';
     main.onclick = function () { closeDrawer(); TRAIN.openExercise(g.ex); };
     row.appendChild(main);
@@ -7555,14 +7572,14 @@ function drawOneProgram(m, progId) {
         return;
       }
       var sub = it.x.plan ? TRAIN.planText(it.x.plan, (it.x.sets || [])[0])
-        : fill === 2 ? ((it.x.sets || []).length + ' sets') : fill === 1 ? 'previous sets' : '';
+        : fill === 2 ? ((it.x.sets || []).length + ' sets') : fill === 1 && !TRAIN.fromCoach(it.key) ? 'previous sets' : '';
       /* Tom's own range on a routine built here, before how it fills */
       if (!it.x.plan && TRAIN.repRange(it.x)) sub = TRAIN.repRange(it.x) + ' reps' + (sub ? ' · ' + sub : '');
       var row = UI.el('div', 'prow');
       row.dataset.key = it.key;
-      var main = UI.el('button', 'pmain mb-press');
+      var main = UI.el('button', 'pmain planned mb-press');
       main.innerHTML = '<span class="nm">' + UI.esc(ex ? ex.name : 'Deleted exercise') + '</span>' +
-        (sub ? '<span class="sub">' + sub + '</span>' : '');
+        (sub ? '<span class="sub">' + UI.esc(sub) + '</span>' : '');
       main.onclick = function () {
         if (!ex) return UI.toast('No exercise selected', { bad: true });
         TRAIN.logFromRoutine(it.key);
@@ -10483,7 +10500,12 @@ TRAIN.openProgram = function () {
 TRAIN.planText = function (plan, first) {
   if (!plan) return '';
   var b = [], r = plan.reps != null ? plan.reps : first && first.r != null ? first.r : null;
-  if (plan.n != null || r != null) b.push((plan.nr ? plan.nr + ' × ' : plan.n != null ? plan.n + ' × ' : '') + (r != null ? r : '?'));
+  /* a coach may leave the sets, the reps or both out: what is not there is
+     skipped, never drawn as a gap (Tom, 2026-12-28) */
+  var n = plan.nr || plan.n;
+  if (n != null && r != null) b.push(n + ' × ' + r);
+  else if (n != null) b.push(n + (String(n) === '1' ? ' set' : ' sets'));
+  else if (r != null) b.push(r + (String(r) === '1' ? ' rep' : ' reps'));
   if (plan.bands) b.push(plan.bands);
   if (plan.rir != null) b.push('RIR ' + plan.rir);
   if (plan.rest != null) b.push(Math.floor(plan.rest / 60) + ':' + ('0' + (plan.rest % 60)).slice(-2) + ' rest');
@@ -10740,7 +10762,7 @@ TRAIN.progexMenu = function (dayKey, key, e) {
   menuAt(e, [
     { label: 'Predefined Sets', fn: function () { TRAIN.progexDialog(key); } },
     /* a routine built here takes a rep range; a coach's carries its own */
-    px.plan ? null : { label: 'Rep Range', fn: function () { TRAIN.rangeDialog(key); } },
+    px.plan || TRAIN.fromCoach(key) ? null : { label: 'Rep Range', fn: function () { TRAIN.rangeDialog(key); } },
     { label: 'Move Up', fn: function () { TRAIN.moveOrd('progex', null, keys, key, -1); draw(); } },
     { label: 'Move Down', fn: function () { TRAIN.moveOrd('progex', null, keys, key, 1); draw(); } },
     { label: 'Remove Exercise', kind: 'bad', fn: function () {
@@ -11111,6 +11133,16 @@ TRAIN.counts = function (s) { return !s.plan || !!s.done; };
    stops the session timer from ending the moment the first set lands. */
 TRAIN.pending = function (s) { return !!s.plan && !s.done; };
 
+/* LOG ALL's placeholder for an exercise with nothing to fill it: it holds
+   the exercise in the day and has no numbers. Never drawn as a "0 reps" row
+   (Tom, 2026-12-28: "don't show an empty field, just skip over it"); the
+   first SAVE on the exercise fills it. */
+TRAIN.blankSet = function (s) {
+  return TRAIN.pending(s) && !s.kg && !s.r && !s.dist && !s.dur && !s.warm && !String(s.note || '').trim();
+};
+/* a routine entry that came in a coach's program (takeProgram's key) */
+TRAIN.fromCoach = function (key) { return String(key || '').indexOf('pex-') === 0; };
+
 /* One exercise's working sets on a day, in the order they were done. */
 function workOn(date, exId) {
   return TRAIN.setsOn(date).filter(function (s) { return s.ex === exId && !s.warm; })
@@ -11260,7 +11292,7 @@ TRAIN.blockPrograms = function () {
 TRAIN.useForgeProgram = function (key) {
   var p = Rec.get('cprog', null, key);
   if (!p) return '';
-  var PLAN = ['catName', 'n', 'reps', 'bands', 'rir', 'rest', 'note', 'slot'];
+  var PLAN = ['catName', 'n', 'nr', 'reps', 'bands', 'rir', 'rest', 'note', 'slot'];
   var bag = { kind: 'motherbase-program', v: 2, id: key, name: p.name || 'Program', weeks: p.weeks, from: 'FORGE',
     days: (p.days || []).map(function (d) {
       var o = { name: d.name, ex: (d.ex || []).filter(function (x) { return x.name || x.slot; }).map(function (x) {

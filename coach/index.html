@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.38, 2026-12-26">
+<meta name="mb-version" content="1.0.39, 2026-12-28">
 <title>COACH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -2292,7 +2292,7 @@ function saveProg(key, days, name) {
    are, so TRAIN can make one routine per week and show the target. Still
    only the FIRST set travels as a set, and from FORGE only its load (Tom,
    2026-09-22, kept 2026-09-24: set two onwards follow from set one). */
-const PLAN = ['catName', 'n', 'reps', 'bands', 'rir', 'rest', 'note', 'slot'];
+const PLAN = ['catName', 'n', 'nr', 'reps', 'bands', 'rir', 'rest', 'note', 'slot'];
 /* an open slot FORGE left for the client: no exercise, a movement pattern
    or muscle group asked for instead */
 const exLabel = x => x.name || (x.slot && x.slot.label ? 'Any ' + x.slot.label : '');
@@ -2316,7 +2316,11 @@ const isForge = (k, v) => !!v && v.src === 'forge' && String(k).indexOf('f-') ==
 /* One line for an exercise FORGE planned: 3 × 8-15 · 60 kg · RIR 0-3 · 2:00 */
 function planLine(x) {
   const s = (x.sets || [])[0] || {}, bits = [], r = x.reps != null ? x.reps : s.r;
-  if (x.n != null || r != null) bits.push((x.nr ? x.nr + ' × ' : x.n != null ? x.n + ' × ' : '') + (r != null ? r : '?'));
+  /* sets or reps may be blank (Tom, 2026-12-28): what is not there is skipped */
+  const n = x.nr || x.n;
+  if (n != null && r != null) bits.push(n + ' × ' + r);
+  else if (n != null) bits.push(n + (String(n) === '1' ? ' set' : ' sets'));
+  else if (r != null) bits.push(r + (String(r) === '1' ? ' rep' : ' reps'));
   if (s.kg != null) bits.push(show(s.kg) + ' ' + unit());
   if (x.rir != null) bits.push('RIR ' + x.rir);
   if (x.rest != null) bits.push(Math.floor(x.rest / 60) + ':' + String(x.rest % 60).padStart(2, '0') + ' rest');
