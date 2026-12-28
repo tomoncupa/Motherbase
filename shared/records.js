@@ -123,6 +123,51 @@ const IDB = (() => {
         });
       }));
     },
+    /* only the id ranges given, in one transaction: a page that says which
+       types it reads (A PAGE'S OWN LIST) */
+    only(ranges) {
+      return open().then(d => new Promise((res, rej) => {
+        const st = d.transaction(IDBSTORE).objectStore(IDBSTORE), out = [];
+        let left = ranges.length, failed = false;
+        if (!left) { res(out); return; }
+        ranges.forEach(x => {
+          const t = st.getAll(g.IDBKeyRange.bound(x[0], x[1], false, true));
+          t.onsuccess = () => { if (t.result) for (let i = 0; i < t.result.length; i++) out.push(t.result[i]); if (!--left && !failed) res(out); };
+          t.onerror = () => { if (!failed) { failed = true; rej(t.error); } };
+        });
+      }));
+    },
+    /* a range read `n` rows at a time, each handed to `fn` in its own turn, so
+       a tap gets in between pages of a type thousands of rows long */
+    pages(lo, hi, n, fn) {
+      return open().then(d => new Promise((res, rej) => {
+        (function next(from, first) {
+          const t = d.transaction(IDBSTORE).objectStore(IDBSTORE).getAll(g.IDBKeyRange.bound(from, hi, !first, true), n);
+          t.onsuccess = () => {
+            const l = t.result || [];
+            try { fn(l); } catch (e) { rej(e); return; }
+            if (l.length < n || !l[l.length - 1].id) { res(); return; }
+            setTimeout(() => { try { next(l[l.length - 1].id, false); } catch (e) { rej(e); } }, 0);
+          };
+          t.onerror = () => rej(t.error);
+        })(lo, true);
+      }));
+    },
+    /* the types held, one hop of a key cursor each, reading no row */
+    types() {
+      return open().then(d => new Promise((res, rej) => {
+        const out = [], t = d.transaction(IDBSTORE).objectStore(IDBSTORE).openKeyCursor();
+        t.onsuccess = () => {
+          const c = t.result;
+          if (!c) { res(out); return; }
+          const p = String(c.key).split('|');
+          if (p.length < 2) { c.continue(); return; }
+          if (p[0] === USER) out.push(p[1]);
+          c.continue(p[0] + '|' + p[1] + '}');
+        };
+        t.onerror = () => rej(t.error);
+      }));
+    },
     /* take one type's rows out, both kinds, in one transaction */
     delRange(lo, hi) {
       return open().then(d => new Promise((res, rej) => {
@@ -645,13 +690,18 @@ function localDate(ms) {
    when the id says one with a prefix the key has lost, but only when the
    result rebuilds the id exactly; anything else is left alone. It is a
    write, stamped now, so it reaches live sync and the copies elsewhere. */
-const fits = r => String(r.id).split('|')[1] === clean(r.type);
+/* the first test answers for every ordinary row without splitting its id: this
+   runs on every row of every open */
+const fits = r => {
+  const id = String(r.id), i = id.indexOf('|');
+  return (i > 0 && id.startsWith(r.type + '|', i + 1)) || id.split('|')[1] === clean(r.type);
+};
 let misfits = 0;
-function repairTypes() {
+function repairTypes(only) {
   const fixed = [];
-  for (const id in rows) {
+  for (const id in only || rows) {
     const r = rows[id];
-    if (fits(r)) continue;
+    if (!r || fits(r)) continue;
     const p = String(id).split('|');
     if (p.length !== 4 || p[0] !== USER || p[2] !== clean(r.date || '')) continue;
     const ck = clean(r.key);
@@ -673,10 +723,11 @@ function repairTypes() {
   return fixed.length;
 }
 
-function repairDates() {
-  repairTypes();
+/* `only`, an object of ids, looks at the rows just read instead of all of them */
+function repairDates(only) {
+  repairTypes(only);
   const bad = [];
-  for (const id in rows) { const r = rows[id]; if (r.date && !DATE_OK.test(r.date)) bad.push(r); }
+  for (const id in only || rows) { const r = rows[id]; if (r && r.date && !DATE_OK.test(r.date)) bad.push(r); }
   if (!bad.length) return 0;
   let fixed = 0;
   bad.forEach(r => {
@@ -826,16 +877,17 @@ function hydrate() {
     baseIn();
   }, IDBWAIT);
   /* everything but the types kept out of the open (KEPT OUT, below) */
-  IDB.allBut(lazyRanges()).then(list => {
+  (READS ? IDB.only(Object.keys(READS).map(t => [lazyLo(t), lazyHi(t)])) : IDB.allBut(lazyRanges())).then(list => {
     settled = true; clearTimeout(slow); idbSlow = false;
     let changed = 0;
+    const fresh = Object.create(null);     /* what localStorage had was looked over as it loaded */
     (list || []).forEach(r => {
       if (!r || !r.id) return;
       const prev = rows[r.id];
       if (!wins(r, prev)) return;
-      keep(r); serial[r.id] = JSON.stringify(r.payload); changed++;
+      keep(r); serial[r.id] = JSON.stringify(r.payload); changed++; fresh[r.id] = 1;
     });
-    if (changed) { repairDates(); announce([], false); }
+    if (changed) { repairDates(fresh); announce([], false); }
     try { makeRoom(list); } catch (e) { console.warn('[records] trim', e); }
     baseIn();
     bigSettled(1);
@@ -903,46 +955,128 @@ const lazyLo = t => USER + '|' + t + '|';
 const lazyHi = t => USER + '|' + t + '}';
 const lazyRanges = () => lazyTypes().map(t => [lazyLo(t), lazyHi(t)]);
 const LAZY_KEYS = lazyTypes().map(t => PREFIX + lazyLo(t));
+const keyType = k => k.slice(PREFIX.length).split('|', 2)[1];
+
+/* ── A PAGE'S OWN LIST (2026-12-29) ──
+
+   Tom: "I've asked for STATUS to speed up several times this past year, and it
+   works initially, and then eventually it gets bogged down again." Every open
+   of every app read every row of every OTHER app (COACH's clients, BLOCK's
+   plans, ARC's banks), so each thing the suite learned to store made STATUS
+   slower. A page may now say, before this file loads, which types it reads:
+
+     <script>window.MB_READS = ['note', 'ev', ...];</script>
+
+   Then only those are read at the open. Every other type, including one
+   invented next year, behaves like a kept-out type: read by its own range the
+   first time something asks for it by name, and all of them (`restLoad`, one
+   type at a time so a tap gets in between) for anything that must see every
+   row: Rec.need(), live sync's Rec.need(Rec.lazySync), an export. Unlike LAZY,
+   the fast half's copies stay where they are, because the app that owns the
+   type paints from them. A page with no list is exactly as before.
+   `Rec.strays()` names types read that the list leaves out; _review.html fails
+   on one, because a stray draws late. */
+const READS = (() => {
+  let l = null;
+  try { l = g.MB_READS; } catch (e) {}
+  if (!l || !l.length || !g.IDBKeyRange) return null;
+  const m = Object.create(null);
+  m.setting = 1;
+  [].concat(l).forEach(t => { if (!LAZY[t]) m[t] = 1; });
+  return m;
+})();
+/* `window.MB_LATER`: types the page does show but may show a moment later.
+   Read when first asked for, never holding up Rec.ready, and never a stray. */
+const LATER = Object.create(null);
+try { [].concat(g.MB_LATER || []).forEach(t => { LATER[t] = 1; }); } catch (e) {}
+const STRAY = Object.create(null);
+let restP = null, restIn = false;
+const pageOut = t => !!READS && !READS[t] && !LAZY[t];
+const isOut = t => !!LAZY[t] || (pageOut(t) && !restIn);
+function restLoad() {
+  if (!READS) return Promise.resolve();
+  if (restP) return restP;
+  const z = LZ['*'] = { state: 1, early: false, q: [], big: 0 };
+  const byT = Object.create(null);
+  Store.keys().forEach(k => { const t = keyType(k); if (pageOut(t)) (byT[t] || (byT[t] = [])).push(k); });
+  const run = list => list.filter(pageOut).reduce((p, t) => p.then(() => lazyLoad(t, byT[t] || [])), Promise.resolve());
+  restP = new Promise(res => {
+    const fin = big => {
+      const late = restIn;
+      restIn = true; z.state = 2;
+      if (big) { z.big = big; if (big < 0) z.bigWhy = 'indexeddb could not list its types'; }
+      res();
+      if (late) announce([], false); else roomAfterRest();
+      checkWhole();
+    };
+    const inLs = Object.keys(byT);
+    if (!IDB.available) { run(inLs).then(() => fin(1)); return; }
+    let settled = false;
+    const slow = setTimeout(() => { if (!settled) run(inLs).then(() => { if (!restIn) fin(0); }); }, IDBWAIT);
+    IDB.types().then(
+      types => { settled = true; clearTimeout(slow); return run(inLs.concat(types.filter(t => !byT[t]))).then(() => fin(1)); },
+      () => { settled = true; clearTimeout(slow); return run(inLs).then(() => fin(-1)); });
+  });
+  return restP;
+}
+/* the fast half's size is only known once every type has been read */
+function roomAfterRest() {
+  if (fastSize <= FAST_MAX || !IDB.available) return;
+  IDB.allBut(lazyRanges()).then(list => makeRoom(list)).catch(e => console.warn('[records] trim', e));
+}
 function lazyKey(k) {
+  if (READS && pageOut(keyType(k))) return true;
   for (let i = 0; i < LAZY_KEYS.length; i++) if (k.indexOf(LAZY_KEYS[i]) === 0) return true;
   return false;
 }
-const loaded = t => !LAZY[t] || !!(LZ[t] && LZ[t].state === 2);
+const loaded = t => !isOut(t) || !!(LZ[t] && LZ[t].state === 2);
 /* a read of a type: start loading it if it is kept out */
 function touch(t) {
-  if (!LAZY[t]) return;
+  if (pageOut(t) && !LATER[t]) STRAY[t] = 1;
+  if (!isOut(t)) return;
   if (!LZ[t]) lazyLoad(t);
-  if (LZ[t].state !== 2) missN++;
+  LZ[t].asked = true;
+  if (LZ[t].state !== 2) { missN++; if (!hydrated && !LATER[t]) LZ[t].early = true; }
 }
 const syncTypes = () => lazyTypes().filter(t => LAZY[t] === 1);
-function touchAll(types) { (types && types.length ? types : syncTypes()).forEach(touch); }
+function touchAll(types) {
+  if (types && types.length) { types.forEach(touch); return; }
+  syncTypes().forEach(touch); restLoad();
+}
 
-function lazyLoad(type) {
+/* `keys` is given by restLoad only: that type's fast-half keys, already found */
+function lazyLoad(type, keys) {
   if (LZ[type]) return LZ[type].p;
-  const z = LZ[type] = { state: 1, early: !hydrated, q: [], p: null, big: 0 };
+  const z = LZ[type] = { state: 1, early: !hydrated && !keys && !LATER[type], q: [], p: null, big: 0, asked: !keys };
   z.p = new Promise(res => { z.res = res; });
-  lazyRead(type, z);
+  lazyRead(type, z, keys);
   return z.p;
 }
 /* read one kept-out type: the fast half's copies first (a device that has
    not moved them out yet, and rows written since), then IndexedDB's range */
-function lazyRead(type, z) {
-  const pre = PREFIX + lazyLo(type), inLs = Object.create(null);
+function lazyRead(type, z, keys) {
+  /* a type kept out of this page alone stays in the fast half, and tells the
+     page nothing unless the page asked for it */
+  const own = !LAZY[type], tell = () => { if (!own || z.asked) announce([], false); };
+  const pre = PREFIX + lazyLo(type), inLs = Object.create(null), seen = Object.create(null);
   let changed = 0;
-  Store.keys().forEach(k => {
+  (keys || Store.keys()).forEach(k => {
     if (k.indexOf(pre) !== 0) return;
     try {
-      const r = JSON.parse(Store.get(k) || '');
+      const j = Store.get(k) || '';
+      if (own) fastSize += k.length + j.length;
+      const r = JSON.parse(j);
       if (!r || !r.id) return;
       inLs[r.id] = r.updated_at || '';
+      seen[r.id] = 1;
       if (wins(r, rows[r.id])) { keep(r); serial[r.id] = JSON.stringify(r.payload); changed++; }
     } catch (e) { console.warn('[records] unreadable row', k); }
   });
   const done = () => {
-    if (changed) repairDates();
-    if (z.state === 2) { if (changed) announce([], false); return; }
+    if (changed) repairDates(seen);
+    if (z.state === 2) { if (changed) tell(); return; }
     z.state = 2;
-    TIME.lazy[type] = clock();
+    if (!own) TIME.lazy[type] = clock();
     const q = z.q; z.q = [];
     const merging = [];
     q.forEach(w => {
@@ -954,7 +1088,7 @@ function lazyRead(type, z) {
     });
     if (merging.length) Rec.merge(merging);
     z.res();
-    announce([], false);
+    tell();
     maybeReady();
   };
   if (!IDB.available) { z.big = 1; done(); checkWhole(); return; }
@@ -964,15 +1098,27 @@ function lazyRead(type, z) {
     console.warn('[records] indexeddb has not answered for ' + type + ' in ' + IDBWAIT + 'ms; carrying on with what localStorage had');
     done();
   }, IDBWAIT);
-  IDB.range(lazyLo(type), lazyHi(type)).then(list => {
+  /* On a page with its own list the read is cut into pages and its costly
+     half, one stringify a row, is done as each page lands. The rows still go
+     in all at once below, so nothing ever sees part of a type. */
+  const js = Object.create(null);
+  const got = () => {
+    if (!READS) return IDB.range(lazyLo(type), lazyHi(type));
+    const all = [];
+    return IDB.pages(lazyLo(type), lazyHi(type), 1000, l => l.forEach(r => {
+      if (r && r.id) { js[r.id] = JSON.stringify(r.payload); all.push(r); }
+    })).then(() => all);
+  };
+  got().then(list => {
     settled = true; clearTimeout(slow);
     const held = Object.create(null);
     (list || []).forEach(r => {
       if (!r || !r.id) return;
       held[r.id] = r.updated_at || '';
-      if (wins(r, rows[r.id])) { keep(r); serial[r.id] = JSON.stringify(r.payload); changed++; }
+      seen[r.id] = 1;
+      if (wins(r, rows[r.id])) { keep(r); serial[r.id] = js[r.id] || JSON.stringify(r.payload); changed++; }
     });
-    moveOut(inLs, held);
+    if (!own) moveOut(inLs, held);
     done();
     z.big = 1; checkWhole();
   }).catch(e => {
@@ -1012,11 +1158,12 @@ function flushReady() {
    `performance.now()` counts from the moment the page was asked for, so these
    are times since he tapped: `fast` is how long the fast half took to read,
    `boot` when this file was done, `ready` when Rec.ready fired, `lazy` when a
-   type kept out of the open arrived. `Rec.timing()` adds the first paint the
+   type kept out of the open arrived, `drawn` when the app said its screen was
+   up and usable (Rec.drawn, STATUS). `Rec.timing()` adds the first paint the
    browser itself recorded. report.js carries the figure to the device's row,
    and DATA says it in words. */
 const clock = () => { try { return Math.round(g.performance.now()); } catch (e) { return 0; } };
-const TIME = { fast: 0, boot: 0, ready: 0, lazy: {} };
+const TIME = { fast: 0, boot: 0, ready: 0, drawn: 0, lazy: {} };
 
 function load() {
   const t0 = clock();
@@ -1075,22 +1222,28 @@ const Rec = {
       anything that must see every row (a backup, live sync, the sheet). A
       type that is not kept out is always in by Rec.ready. */
   need(types) {
-    const want = (types == null ? lazyTypes() : [].concat(types)).filter(t => LAZY[t]);
+    const ask = types == null ? lazyTypes().concat('*') : [].concat(types);
+    const want = ask.filter(t => t !== '*' && isOut(t));
     want.forEach(t => lazyLoad(t));
-    return new Promise(res => Rec.ready(() => Promise.all(want.map(t => LZ[t].p)).then(() => res())));
+    const rest = ask.indexOf('*') >= 0 ? restLoad() : null;
+    return new Promise(res => Rec.ready(() => Promise.all(want.map(t => LZ[t].p).concat(rest)).then(() => res())));
   },
   /** is this type in memory yet: always, unless it is kept out of the open */
   loaded(type) { return loaded(type); },
   /** the types kept out of the open */
   get lazy() { return lazyTypes(); },
   /** the kept-out types live sync carries: every one but the device-only recordings */
-  get lazySync() { return syncTypes(); },
+  get lazySync() { return syncTypes().concat(READS ? ['*'] : []); },
+  /** types this page read that its own list, MB_READS, leaves out; [] with no list */
+  strays() { return Object.keys(STRAY).sort(); },
   /** How many reads so far found a kept-out type not in yet. A screen can
       compare it before and after drawing something, and draw a placeholder
       rather than an empty answer; the rows' arrival is announced. */
   missed() { return missN; },
   /** Resolves when every write queued for IndexedDB so far has landed. */
   saved() { Rec.flush(); return lastPut.then(() => true, () => false); },
+  /** the app's screen is up and can be used; the first call counts */
+  drawn() { if (!TIME.drawn) TIME.drawn = clock(); },
   /** How long this open took, in ms since the page was asked for: `paint`
       (the first thing drawn, as the browser saw it), `ready`, `fast` (the
       fast half's read), `boot` and `lazy` {type: ms}. A figure not reached
@@ -1101,7 +1254,7 @@ const Rec = {
       const p = (g.performance.getEntriesByType('paint') || []).filter(e => e.name === 'first-contentful-paint')[0];
       if (p) paint = Math.round(p.startTime);
     } catch (e) {}
-    return { paint: paint, ready: TIME.ready, fast: TIME.fast, boot: TIME.boot, lazy: Object.assign({}, TIME.lazy) };
+    return { paint: paint, ready: TIME.ready, fast: TIME.fast, boot: TIME.boot, drawn: TIME.drawn, lazy: Object.assign({}, TIME.lazy) };
   },
   gate: G,
   /** run any redraw the gate is holding, now; for tests and for a page that must draw before it is shown */
@@ -1115,7 +1268,7 @@ const Rec = {
     /* A whole payload given is safe before a kept-out type is in: it is the
        newest version of the row, and wins against the stored one when that
        arrives. Start the load all the same. */
-    if (LAZY[type] && !LZ[type]) lazyLoad(type);
+    if (isOut(type) && !LZ[type]) lazyLoad(type);
     const id = rowId(type, date, key), prev = rows[id];
     const r = {
       id: id, user_id: USER, type: type, date: date || null, key: String(key),
@@ -1250,7 +1403,8 @@ const Rec = {
          lets it go; anything from outside waits for the stored copy. */
       if (!loaded(r.type)) {
         if ((via === 'bc' || via === 'storage') && !LZ[r.type]) return;
-        touch(r.type); LZ[r.type].q.push(['merge', r]);
+        if (!LZ[r.type]) lazyLoad(r.type);
+        LZ[r.type].asked = true; LZ[r.type].q.push(['merge', r]);
         return;
       }
       const prev = rows[r.id];
@@ -1339,6 +1493,7 @@ const Rec = {
   /** re-read everything from storage. Frames on file:// share the storage but not
       always the change events, so a sibling can ask us to look again. */
   reload() {
+    const had = restIn ? Object.keys(byType).filter(t => pageOut(t) && !LZ[t]) : [];
     const before = JSON.stringify(Object.keys(rows).map(k => rows[k].updated_at));
     /* A row too big for the fast half lives only in IndexedDB, and a write
        there waits 60ms for company. Dropping the picture inside that window
@@ -1349,14 +1504,15 @@ const Rec = {
     Rec.flush();
     /* A kept-out type that is in stays in memory and is read again below,
        merged, so a redraw in between never sees it empty. */
-    Object.keys(rows).forEach(id => { if (!(LAZY[rows[id].type] && loaded(rows[id].type))) drop(id); });
+    Object.keys(rows).forEach(id => { const z = LZ[rows[id].type]; if (!(z && z.state === 2)) drop(id); });
     loadFast();
     repairDates();
     /* The fast half alone is not the store any more, so a reload that stopped
        there would drop every row too big for it until the next page load.
        Re-reading IndexedDB is a merge, so it costs nothing when nothing moved. */
     hydrate();
-    lazyTypes().forEach(t => { if (loaded(t)) lazyRead(t, LZ[t]); });
+    Object.keys(LZ).forEach(t => { if (t !== '*' && LZ[t].state === 2) lazyRead(t, LZ[t]); });
+    had.forEach(t => lazyLoad(t));
     if (JSON.stringify(Object.keys(rows).map(k => rows[k].updated_at)) !== before) announce([], false);
     return Rec;
   },
@@ -1399,7 +1555,10 @@ const Rec = {
     if (wipeAll && IDB.available) IDB.wipe().catch(e => console.warn('[records] indexeddb wipe failed', e));
     /* A kept-out type not read yet has rows in neither `rows` nor this loop:
        take its range out of both halves too, and drop any work held for it. */
-    lazyTypes().forEach(t => {
+    const outT = Object.create(null);
+    lazyTypes().forEach(t => { outT[t] = 1; });
+    if (READS) (wipeAll ? Store.keys().map(keyType) : types).forEach(t => { if (pageOut(t)) outT[t] = 1; });
+    Object.keys(outT).forEach(t => {
       if (!wipeAll && types.indexOf(t) === -1) return;
       Store.keys().forEach(k => { if (k.indexOf(PREFIX + lazyLo(t)) === 0) { try { Store.del(k); n++; } catch (e) {} } });
       if (LZ[t]) LZ[t].q = [];
