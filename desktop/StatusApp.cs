@@ -748,11 +748,15 @@ class App : Form
 
     /* ── start with Windows ──
        One line under the current user's Run key, which is what the Startup
-       folder does without needing a shortcut made. Off is the line removed. */
+       folder does without needing a shortcut made. Off is the line removed.
+       A STATUS shortcut already in the Startup folder counts as on, so on
+       never adds a second start beside it, and off takes both away. */
+    static string BootLink { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "STATUS.lnk"); } }
     const string RUN_KEY = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string RUN_NAME = "Motherbase STATUS";
     bool GetBoot()
     {
+        if (File.Exists(BootLink)) return true;
         try
         {
             using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RUN_KEY))
@@ -764,6 +768,8 @@ class App : Form
     {
         try
         {
+            if (on && File.Exists(BootLink)) return;
+            if (!on && File.Exists(BootLink)) File.Delete(BootLink);
             using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RUN_KEY))
             {
                 if (on) k.SetValue(RUN_NAME, "\"" + Application.ExecutablePath + "\"");
