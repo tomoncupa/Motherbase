@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.143, 2026-12-29">
+<meta name="mb-version" content="1.0.145, 2026-12-29">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -38,6 +38,7 @@ window.MB_LATER = ['take', 'plan'];
 <script src="../shared/flow.js"></script>
 <script src="../shared/strip.js"></script>
 <script src="../shared/check.js"></script>
+<script src="../shared/food.js"></script>
 <script src="../shared/chart.js"></script>
 <script src="../shared/mobile.js"></script>
 <script src="../shared/sound.js"></script>
@@ -1731,7 +1732,7 @@ const logged = (date, fid) => entries(date, fid).length > 0 || (trainField(fid) 
    A `meal` row is one logged serving with its numbers frozen in, so editing
    a food tomorrow never rewrites what you ate today.                       */
 
-const NUTS = ['p', 'c', 'f', 'kcal', 'na', 'k', 'ca', 'caff'];
+const NUTS = Food.NUTS;
 
 /* ══ how sure you are of a meal ══
    A weighed chicken breast and a plate of adobo somebody else cooked are not
@@ -1765,13 +1766,7 @@ const errTag = e => (num(e, 0) || 0) > 0 ? '±' + Math.round(e * 100) + '%' : ''
    one was logged under "undefined" and split into ghost copies (2026-11-16). */
 const foods = () => { const m = Rec.map('food'); for (const k in m) m[k].id = k; return m; };
 
-function foodServes(fd) {
-  const out = [{ label: '1 serving (' + r1(num(fd.base.amt, 1)) + ' ' + (fd.base.unit || '') + ')', mult: 1 }];
-  const u = String(fd.base.unit || '').toLowerCase();
-  if ((u === 'g' || u === 'ml') && fd.base.amt > 0) out.push({ label: '100 ' + u, mult: 100 / fd.base.amt });
-  (fd.serves || []).forEach(s => out.push(s));
-  return out;
-}
+const foodServes = Food.serves;   /* shared/food.js, with the next few */
 /* ── the starred amount ──
    Tom, 2026-12-03, picked "star wins, else last": a food may carry `def`, the
    amount Log food opens on, set in its editor under Opens on. `{g}` is a
@@ -1779,37 +1774,14 @@ function foodServes(fd) {
    'Bottle'}` one of his own servings by name. None, or a serving since
    removed, and the sheet opens on what was logged last (`lastMult`). A bullet
    or a typed name that logs the food uses the star too. */
-function foodStar(fd) {
-  const d = fd && fd.def;
-  if (!d) return null;
-  const serves = foodServes(fd), gp = gramsPer(fd);
-  if (num(d.g) > 0) return gp ? { mode: 'grams', si: 0, mult: d.g / gp, sv: { label: gramText({ v: d.g, u: gramWord(fd) }), mult: d.g / gp } } : null;
-  if (d.sv === '') return { mode: 'serve', si: 0, mult: serves[0].mult, sv: serves[0] };
-  const i = serves.findIndex((s, j) => j > 0 && s.label === d.sv && fd.serves && fd.serves.indexOf(s) >= 0);
-  return i > 0 ? { mode: 'serve', si: i, mult: serves[i].mult, sv: serves[i] } : null;
-}
-/* the serving a food is logged at with no one asking: the star, else the old default */
-function foodDefault(fd) {
-  const st = foodStar(fd);
-  if (st) return st.sv;
-  const serves = foodServes(fd);
-  return serves[Math.min(fd.dflt || 0, serves.length - 1)];
-}
+const foodStar = Food.star, foodDefault = Food.dflt;
 /* ── packaged or weighed ──
    Tom, 2026-12-02: "Let food either be in a packaged unit or grams", and "I
    want to see how many grams of rice and ground beef I ate". A food's label is
    either per a weight (`unit` g or ml, `amt` of it) or per a unit (a bottle, a
    piece, a serving), and a unit may say what one weighs (`base.wt`, grams).
    Either way, when the grams are known they are counted and shown. */
-const weighed = fd => /^(g|ml)$/i.test(String((fd && fd.base && fd.base.unit) || '').trim());
-const gramWord = fd => /^ml$/i.test(String((fd && fd.base && fd.base.unit) || '').trim()) ? 'ml' : 'g';
-function gramsPer(fd) {
-  if (!fd || !fd.base) return null;
-  const amt = num(fd.base.amt, 0) || 0;
-  if (weighed(fd)) return amt > 0 ? amt : null;
-  const wt = num(fd.base.wt, 0) || 0;
-  return wt > 0 && amt > 0 ? amt * wt : null;
-}
+const weighed = Food.weighed, gramWord = Food.gramWord, gramsPer = Food.gramsPer;
 /* grams (or ml) in one logged meal: frozen on it when logged, else read off
    its unit, else off its food's weight for one unit */
 function mealGrams(x) {
@@ -1822,15 +1794,9 @@ function mealGrams(x) {
   if (wt > 0 && num(x.amt) != null && String(fd.base.unit || '').trim().toLowerCase() === u) return { v: num(x.amt) * wt, u: 'g' };
   return null;
 }
-const gramText = g => g ? (g.v >= 100 ? Math.round(g.v) : r1(g.v)) + ' ' + g.u : '';
+const gramText = Food.gramText;
 
-function scale(fd, mult) {
-  const o = { mult: mult };
-  NUTS.forEach(n => { o[n] = (num(fd.base[n], 0) || 0) * mult; });
-  o.price = (num(fd.base.price, 0) || 0) * mult;
-  o.amt = (num(fd.base.amt, 0) || 0) * mult;
-  return o;
-}
+const scale = Food.scale;
 /* ── how many of them ──
    Tom, 2026-09-17: "Status Food multiples entry needs polishing, shows up as
    just 1 serving but other numbers are correct." The How many box multiplied
@@ -2977,7 +2943,7 @@ const WM = {
 
   /* STATUS.exe only, once a day: learn the factor and put it on the meals */
   apply() {
-    if (!guessHere()) return;
+    if (!inExe()) return;
     const st = S.get('guessFactor', null);
     if (st && st.at === Day.today()) return WM.stamp(st.v);
     const f = WM.factor();
@@ -2985,16 +2951,7 @@ const WM = {
     WM.stamp(f.v);
   },
   stamp(g) {
-    let n = 0;
-    Rec.all('meal').forEach(r => {
-      const m = r.payload || {};
-      if (!WM.guessed(m)) return;
-      if (num(m.gf, 1) === g && (m.g0 || g === 1)) return;
-      const o = m.g0 || { k: m.kcal, lo: m.lo, hi: m.hi, p: m.p, c: m.c, f: m.f };
-      const sc = v => v == null ? v : Math.round(v * g);
-      Rec.patch('meal', r.date, r.key, { g0: o, gf: g, kcal: sc(o.k), lo: sc(o.lo), hi: sc(o.hi), p: sc(o.p), c: sc(o.c), f: sc(o.f) });
-      n++;
-    });
+    const n = Food.guess.stamp(g);
     if (n) TD._dirty = true;
     return n;
   },
@@ -4177,23 +4134,7 @@ function spendSheet(existing) {
    and its own name and numbers, so the history is right there and this reads
    it back. Grouped by name, most recent numbers win, because the second
    airport sandwich is the one you remember. */
-function pastOneOffs() {
-  const by = Object.create(null);
-  Rec.all('meal').forEach(r => {
-    const m = r.payload;
-    if (!m || m.food || !m.name) return;          /* a real food is not a one-off */
-    if (m.gs) return;                             /* nor a guess: typed again, it is guessed again */
-    const k = String(m.name).trim().toLowerCase();
-    if (!k) return;
-    const seen = by[k];
-    if (!seen || (m.t || 0) > (seen.t || 0)) {
-      /* null is not known, so last time's blank comes back blank */
-      by[k] = { key: k, name: m.name, kcal: num(m.kcal), p: num(m.p), c: num(m.c), f: num(m.f), t: m.t || 0, n: seen ? seen.n : 0 };
-    }
-    by[k].n = (by[k].n || 0) + 1;
-  });
-  return Object.values(by).sort((a, b) => (b.n - a.n) || (b.t - a.t));
-}
+const pastOneOffs = Food.oneOffs;
 
 function foodPicker() {
   /* ── the point of this screen ──
@@ -6325,10 +6266,11 @@ function foodRowLocked(d, x) {
    `gs: 'claude'`; `err` is half the range over the guess, so TDEE's band
    carries the doubt. A phone entry waits until STATUS.exe is open. The grade
    reads the meal like any other, so a guess changes that day's letter.
-   Shown in pink. A typed number makes the figures his (`guessDrop`); a new
-   name asks again. */
+   What is asked and what is written are shared/food.js. Shown in pink. A
+   typed number makes the figures his (`guessDrop`); a new name asks again. */
 const GUESS = { flying: null, at: 0, t: null };
-const guessHere = () => DESK && !!(window.chrome && window.chrome.webview);
+const inExe = () => DESK && !!(window.chrome && window.chrome.webview);
+const guessHere = () => inExe() && !NATIVE;
 /* PHOTO. Tom, 2026-11-16: marking a day not fully tracked is too much work,
    so food gets logged the cheap way instead. A picture becomes a meal waiting
    for a guess, with the picture kept as a `shot` small enough for live sync
@@ -6357,68 +6299,18 @@ function foodPhoto(d) {
     guessSoon();
   });
 }
-function foodShot(r) {
-  const id = r.payload && r.payload.shot;
-  if (!id) return null;
-  return Rec.all('shot').map(x => x.key === id ? x.payload : null).filter(p => p && p.img)[0] || null;
-}
-function guessDrop(m) { ['gs', 'lo', 'hi', 'gserve', 'gwhy', 'err', 'g0', 'gf'].forEach(k => { delete m[k]; }); return m; }
+const foodShot = Food.guess.shot;
+const guessDrop = Food.guess.drop;
 function guessSoon() { if (!guessHere()) return; clearTimeout(GUESS.t); GUESS.t = setTimeout(guessRun, 2500); }
-function guessWaiting() {
-  return Rec.all('meal').filter(r => r.payload && r.payload.gs === 'wait' && (r.payload.name || r.payload.shot) && r.date)
-    .sort((a, b) => (b.payload.t || 0) - (a.payload.t || 0)).slice(0, 12);
-}
 function guessRun() {
   if (!guessHere() || !countCal()) return;
   if (GUESS.flying && Date.now() - GUESS.at < 10 * 60 * 1000) return;
-  /* a photo row waits until its picture has arrived on this device, and at
-     most four pictures go in one ask */
-  let pics = 0;
-  const rows = guessWaiting().filter(r => {
-    if (!r.payload.shot) return true;
-    if (pics >= 4 || !foodShot(r)) return false;
-    pics++; return true;
-  });
-  if (!rows.length) return;
-  /* his own figures for any name sharing a word with what is asked, so the
-     same food reads the same twice */
-  const words = new Set();
-  rows.forEach(r => String(r.payload.name || '').toLowerCase().split(/[^a-z0-9ñ]+/).forEach(w => { if (w.length > 2) words.add(w); }));
-  const hits = n => String(n || '').toLowerCase().split(/[^a-z0-9ñ]+/).some(w => words.has(w));
-  const known = [];
-  Object.values(foods()).filter(f => hits(f.name + ' ' + (f.brand || ''))).slice(0, 15).forEach(f => {
-    const sv = foodDefault(f);
-    const o = scale(f, sv ? sv.mult : 1);
-    if (num(o.kcal) != null) known.push('- ' + f.name + (f.brand ? ' (' + f.brand + ')' : '') + ', ' + (sv ? sv.label || 'one serving' : 'one serving') + ': ' + Math.round(num(o.kcal)) + ' kcal');
-  });
-  Rec.all('meal').forEach(r => {
-    const m = r.payload || {};
-    if (m.gs === 'claude' && hits(m.name) && known.length < 30)
-      known.push('- ' + m.name + ': ' + Math.round(num(m.kcal, 0)) + ' kcal (your own earlier guess' + (m.gserve ? ', ' + m.gserve : '') + ')');
-  });
-  pastOneOffs().filter(o => hits(o.name) && o.kcal != null).slice(0, 10)
-    .forEach(o => known.push('- ' + o.name + ': ' + Math.round(o.kcal) + ' kcal (typed by him)'));
-  const images = [];
-  const items = rows.map(r => {
-    let what = '"' + (r.payload.name || '') + '"';
-    if (r.payload.shot) {
-      const file = 'photo-' + (images.length + 1) + '.jpg';
-      images.push({ name: file, data: String(foodShot(r).img).replace(/^data:[^,]*,/, '') });
-      what = 'the food in the photo ' + file + (r.payload.name ? ', which he called "' + r.payload.name + '"' : '');
-    }
-    return '- key ' + r.date + '|' + r.key + ': ' + what + (r.payload.at ? ', eaten at ' + r.payload.at : '') + ' on ' + r.date;
-  });
-  /* Tom, 2026-11-16: "it's a lot safer to err initially on the side of the
-     higher range", since most people logging want to lose fat. Said here in
-     the page rather than STATUS.exe, so it ships without a new program. */
-  const prompt = 'Lean high. Most people logging food here want to lose fat, and people under-count what they eat, so a guess too low hides a surplus while one too high costs little. Make kcal the upper part of your range, about three quarters of the way from lo to hi, with the macros to match; keep lo and hi honest.\n\n' +
-    'Estimate these:\n' + items.join('\n') +
-    (known.length ? '\n\nHis earlier figures for similar names:\n' + known.join('\n') : '') +
-    (images.length ? '\n\nRead each photo file in this folder with the Read tool before answering. From a photo, judge the portion against the plate, hand, cup or pack, count the pieces, read any brand, shop or label, and add a "name" field: what the food is, in a few plain words.' : '');
+  const ask = Food.guess.ask();
+  if (!ask) return;
   const id = 'g' + Date.now();
-  GUESS.flying = { id: id, keys: rows.map(r => r.date + '|' + r.key) };
+  GUESS.flying = { id: id };
   GUESS.at = Date.now();
-  try { window.chrome.webview.postMessage('mbguess:' + JSON.stringify({ id: id, prompt: prompt, images: images })); }
+  try { window.chrome.webview.postMessage('mbguess:' + JSON.stringify({ id: id, prompt: ask.prompt, images: ask.images })); }
   catch (e) { GUESS.flying = null; }
 }
 /* STATUS.exe calls this with Claude's answer */
@@ -6426,32 +6318,11 @@ window.foodGuessBack = function (d) {
   if (!d || !GUESS.flying || d.id !== GUESS.flying.id) return;
   GUESS.flying = null;
   if (d.error) { if (d.error === 'busy') setTimeout(guessRun, 30000); return; }
-  let list = null;
-  const t = String(d.text || ''), a = t.indexOf('['), b = t.lastIndexOf(']');
-  try { list = JSON.parse(t.slice(a, b + 1)); } catch (e) { list = null; }
-  if (!Array.isArray(list)) return;
-  let n = 0;
-  list.forEach(g => {
-    const bits = String(g && g.key || '').split('|');
-    if (bits.length < 2) return;
-    const date = bits[0], key = bits.slice(1).join('|');
-    const cur = Rec.get('meal', date, key);
-    const k = Math.round(num(g.kcal));
-    if (!cur || cur.gs !== 'wait' || !(k > 0)) return;
-    const lo = Math.round(num(g.lo, k)), hi = Math.round(num(g.hi, k));
-    const ch = { gs: 'claude', kcal: k, lo: Math.min(lo, k), hi: Math.max(hi, k),
-      err: Math.round(Math.max(0, hi - lo) / 2 / k * 100) / 100 };
-    ['p', 'c', 'f'].forEach(m => { const v = num(g[m]); if (v != null) ch[m] = Math.round(v); });
-    if (g.serve) ch.gserve = String(g.serve).slice(0, 60);
-    if (g.why) ch.gwhy = String(g.why).slice(0, 200);
-    if (g.name && !cur.name) ch.name = String(g.name).slice(0, 80);
-    Rec.patch('meal', date, key, ch);
-    n++;
-  });
+  const n = Food.guess.back(d.text);
   if (n) { WM.apply(); draw(); setTimeout(guessRun, 1000); }
 };
 Rec.on(() => { if (guessHere() && !GUESS.flying) guessSoon(); });
-setInterval(() => { if (guessHere()) { guessRun(); WM.apply(); } }, 2 * 60 * 1000);
+setInterval(() => { guessRun(); WM.apply(); }, 2 * 60 * 1000);
 setTimeout(() => { WM.apply(); }, 8000);
 
 /* Leaving a typed row: log it, change it, empty it, or hold it as a draft. */
@@ -8713,7 +8584,6 @@ function newFieldForm(pane, existing) {
       extra.appendChild(rg);
       /* What each number means, in his own words. Optional. */
       extra.appendChild(el('label', 'fl', 'What each number means'));
-      extra.appendChild(el('div', 'note', 'To help with consistency and to clarify with your future self what each number means.'));
       for (let v = lo; v <= hi; v++) {
         const r = el('div', 'frow');
         r.appendChild(el('span', 'lbl', '<b>' + v + '</b>'));
@@ -9881,6 +9751,10 @@ const DESK_NAME = 'STATUS Desktop tracker';
    only the title, and both are spoken while it still exists. */
 const HOSTED = !!(window.chrome && window.chrome.webview);
 if (HOSTED) document.documentElement.classList.add('deskhost');
+/* The native strip (desktop/native/) has the strip, the check, Ctrl+B, the
+   overlay, the desk time and the guesses, and this page is only the whole app
+   (Tom, 2026-12-28; desktop/StatusApp.cs, `lite`). */
+const NATIVE = /[?&]native=1/.test(location.search);
 /* The widget sits in a corner and is glanced at. The check in is meant to be
    in the way, so it is wider as well as centred. */
 const DESK_WIDE = 460;
@@ -9925,7 +9799,7 @@ let deskChev = null;     /* the one chevron, in the corner, for both views */
 function deskPointChev() {
   if (!deskChev) return;
   const role = deskSmall ? 'expand' : 'collapse';
-  const name = deskSmall ? 'Open the whole app' : 'Mini mode';
+  const name = deskSmall ? 'Open the whole app' : NATIVE ? 'Close' : 'Mini mode';
   deskChev.setAttribute('data-icon', role);
   deskChev.setAttribute('aria-label', name);
   deskChev.title = name;
@@ -10078,6 +9952,7 @@ const deskAwake = now => Check.awake(now);
    nothing waits. */
 const deskHeld = () => DK.held();
 function deskHost(m) {
+  if (NATIVE) { DK.info = m; return; }
   if (DESK && HOSTED) DK.hear(m);
   /* The launcher speaks every 5 seconds, also when Windows has slowed the
      20-second timer to once a minute, so sitting down is heard here first. */
@@ -10119,7 +9994,7 @@ let deskFirst = false; /* the check on the screen is the day's first */
 const deskFirstDue = () => HOSTED ? DK.firstDue() : null;
 
 function deskTick() {
-  if (!DESK) return;
+  if (!DESK || NATIVE) return;
   /* Never two at once, and never over something else that is open. */
   const is = DK.due(!!(checkOn || deskAsking || deskPanel || sheetH));
   if (is === 'timed') deskNow();
@@ -11142,7 +11017,7 @@ let ovSaidCfg = '', ovSaidImg = '', ovBusy = false, ovAgain = false, ovT = 0;
 function ovPost(m) { try { window.chrome.webview.postMessage(m); } catch (e) {} }
 function ovSoon() { clearTimeout(ovT); ovT = setTimeout(ovSend, 400); }
 async function ovSend() {
-  if (!HOSTED) return;
+  if (!HOSTED || NATIVE) return;
   const c = ovCfg();
   const cfg = 'ov|' + c.show + '|' + c.pos + '|' + c.top;
   if (cfg !== ovSaidCfg) { ovSaidCfg = cfg; ovPost(cfg); }
@@ -11249,7 +11124,7 @@ function drawProgramSettings(pane) {
     ovPost('boot|' + (v ? 1 : 0)); if (DK.info) DK.info.boot = v ? 1 : 0; drawSettingsPane('desk');
   }));
   /* Tom, 2026-11-16: "Make the status tray icon toggleable in desktop settings." Off by default. */
-  pane.appendChild(toggleRow('Tray icon', 'A STATUS icon beside the clock, with the right click menu', !!h.tray, v => {
+  if (!NATIVE) pane.appendChild(toggleRow('Tray icon', 'A STATUS icon beside the clock, with the right click menu', !!h.tray, v => {
     ovPost('tray|' + (v ? 1 : 0)); if (DK.info) DK.info.tray = v ? 1 : 0; drawSettingsPane('desk');
   }));
   const said = String(h.key || 'Ctrl+B');
@@ -11260,6 +11135,7 @@ function drawProgramSettings(pane) {
       else { ovPost('hotkey|' + v); if (DK.info) DK.info.key = DESK_KEYS.find(k => k.id === v).name; }
       setTimeout(() => drawSettingsPane('desk'), 600);
     }))).classList.add('stack');
+  if (NATIVE) return;   /* closing is the button in the corner; the strip closes from its own right click */
   const quit = el('button', 'mb-btn mb-press mb-tap', 'QUIT STATUS');
   quit.onclick = () => ovPost('quit');
   pane.appendChild(UI.row('Quit', 'Closes the program until you open it again', quit));
@@ -11374,7 +11250,7 @@ function drawDeskTab(pane) {
         S.set('desk.fields', now);
       }));
   });
-  if (c.on && DESK) {
+  if (c.on && DESK && !NATIVE) {
     const mins = DK.next ? Math.round((DK.next - Date.now()) / 60000) : null;
     pane.appendChild(el('div', 'note', deskFirstDue() ? 'The first one today comes when you sit down.'
       : mins == null ? 'Working out when the next one is.'
@@ -11413,7 +11289,7 @@ function drawDeskTab(pane) {
   if (HOSTED) { drawProgramSettings(pane); drawOverlaySettings(pane); }
 
   pane.appendChild(el('div', 'note',
-    'Mini mode is the chevron in the top bar. Ctrl+B writes a bullet from ' +
+    (NATIVE ? '' : 'Mini mode is the chevron in the top bar. ') + 'Ctrl+B writes a bullet from ' +
     'anywhere, even when STATUS is behind another window.'));
 }
 /* Tom, 2026-10-27: "change text from what are you doing to bullet entry".
@@ -11425,7 +11301,7 @@ if (DESK) {
   /* One button for both directions, pinned to the corner, made once and
      never moved. */
   deskChev = el('button', 'deskx');
-  deskChev.onclick = () => deskSetSmall(!deskSmall);
+  deskChev.onclick = () => { if (NATIVE) ovPost('quit'); else deskSetSmall(!deskSmall); };
   document.body.appendChild(deskChev);
   deskPointChev();
   /* 20 seconds is far finer than the shortest gap he can set, and Windows
@@ -11537,7 +11413,7 @@ if (DESK) {
      whole app is one click away, and the choice is remembered. */
   /* Decide before saying anything. Telling the host what to be while the
      answer is still the default made a 660x920 window flash up and shrink. */
-  if (S.get('desk.small', 1)) {
+  if (S.get('desk.small', 1) && !NATIVE) {
     deskSmall = true;
     document.body.classList.add('deskmini');
     deskPointChev();

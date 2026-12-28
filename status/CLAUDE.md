@@ -12,7 +12,8 @@ stays small enough for per-module sessions.
 
 - Counting calories is a switch (Settings, Track, Count calories, per device). Off, the calorie and protein pillars leave the grade and the `sentfood` field takes their place; the Food tab and the Protein tile go with them.
 - The desktop half exists only with `?desktop=1` (STATUS.exe): the widget strip, the status check and desk time (`screen`, `deskon`). A phone or browser tab writes none of it.
-- What the strip says and does is `shared/strip.js` (1.0.139), asked by the page and by the native strip, `desktop/native/Widget.cs`. Change a rule there, never in either drawing; a change to how the strip looks is made in both until STATUS.exe hands the strip over.
+- What the strip says and does is `shared/strip.js` (1.0.139), asked by the page and by the native strip, `desktop/native/Widget.cs`. Change a rule there, never in either drawing; a change to how the strip looks is made in both, because clients still have the page's.
+- With `native=1` (Tom's STATUS.exe since 1.0.143) the page is only the whole app: no strip, check, overlay, desk time or guesses. `NATIVE` guards each; anything new that runs unasked on the desktop needs the same guard and a home in `desktop/native/`.
 - The status check never goes away until answered: whole screen unless he picks Red dot or Pop up, no close, no Skip, no give-up timer; SAVE is the only exit. One per night in quiet hours; the phone check is a setting, off by default.
 - The pushed check (1.0.133) is per phone, off until switched on in TRACK, and goes by the DESKTOP timer's settings and `check.at`; the sender is `tools/push-send.js` (CLOUD.md, The status check on the iPhone, pushed). A tap opens `status/?check=1` or messages an open STATUS (`pushOpen`).
 - When a check is due, what it asks, what SAVE writes, the week look-back, desk time and the overlay's settings are `shared/check.js` (1.0.141), asked by the page and by `desktop/native/`. Change a rule there. The `deskBack`, `deskHeld`, `lookFactors` and `lookSaid` named below live in it now.
@@ -62,7 +63,7 @@ From the build stories 1.0.66 to 1.0.136, moved to `HISTORY.md` on 2026-12-29. T
 
 **Food from bullets, and guesses**
 - `jfScan` logs saved foods only, only when eaten ("took" counts, 1.0.115), never beside a hand log of the same food within 3 hours either way (1.0.116), and never brings back one he deleted (1.0.90).
-- Guesses run in STATUS.exe only (`guessHere`), show pink (`--guess`) and lean high; a number he types makes the figures his (`guessDrop`) (1.0.109, 1.0.111).
+- Guesses run on the PC only, in the native strip, or in STATUS.exe where there is none (`guessHere`); what is asked and written is `shared/food.js` (1.0.143). They show pink (`--guess`) and lean high; a number he types makes the figures his (`guessDrop`) (1.0.109, 1.0.111).
 - A food photo stays under `SHOT_MAX` so live sync can carry it (1.0.114).
 - The water model (`WM`) and the guess factor switch themselves on only once the rows support them. Never write a person's own figures here; this repo is public (1.0.112, 1.0.113).
 
