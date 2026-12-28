@@ -205,7 +205,13 @@ built by `desktop/build-native.ps1`.
   (`RenderMode.SoftwareOnly`) for anything that sits above a game.
 - Fonts are one `.ttf` a weight, made from `shared/fonts` by
   `tools/native-fonts.py`.
-- `--dir <folder>` runs a window on a folder of made-up rows. Test there.
+- `--dir <folder>` runs a window on a folder of made-up rows. Test there. Such
+  a copy never takes the screen, Ctrl+B or the overlay's place, so it is safe on
+  Tom's PC; `--whole` lets it, for a screen nobody is using.
+- `STATUS strip.exe --desk` also does STATUS.exe's desk half: the status check
+  and look-back (`Check.cs`), Ctrl+B, the overlay and desk time (`Desk.cs`),
+  every rule from `shared/check.js` and `shared/grade.js`. It stands aside while
+  a STATUS.exe is open, so the time is never counted twice.
 - A native window can be built, run, clicked and photographed in a Linux
   container: Ubuntu's `wine64`, Wine Mono 9.4 (its WPF is Microsoft's), and a
   SQLite `.dll` named `winsqlite3.dll` in system32. Start `wine64` with

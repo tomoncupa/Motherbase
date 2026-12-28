@@ -505,7 +505,23 @@ function lookSave(x, a) {
 }
 const lookSkip = x => keep('look.done', x.w.from);
 
+/* ── the S-rank overlay's settings ── `held` is a slider being dragged ── */
+const OVER = { show: 0, pos: 'tr', size: 'm', text: 90, back: 60, top: 'always' };
+const SIZES = {
+  s: { L: 16, lab: 12, t: 12, pad: 8, gap: 8, w: 200 },
+  m: { L: 20, lab: 12, t: 14, pad: 12, gap: 8, w: 260 },
+  l: { L: 28, lab: 16, t: 18, pad: 16, gap: 12, w: 340 }
+};
+function over(held) {
+  const v = k => held && held[k] != null ? held[k] : said('desk.ov.' + k, OVER[k]);
+  const pick = (k, ok) => ok.indexOf(v(k)) > -1 ? v(k) : OVER[k];
+  const pct = (k, lo) => { const n = Math.round(+v(k)); return isFinite(n) ? Math.max(lo, Math.min(100, n)) : OVER[k]; };
+  return { show: v('show') ? 1 : 0, pos: pick('pos', ['tl', 'tr', 'bl', 'br']), size: pick('size', ['s', 'm', 'l']),
+           text: pct('text', 20), back: Math.min(90, pct('back', 0)), top: pick('top', ['always', 'full', 'never']) };
+}
+
 g.Check = {
+  OVER: OVER, SIZES: SIZES, over: over,
   DEF: DEF, cfg: cfg, how: how, style: style, awake: awake, nightKey: nightKey, smallHours: smallHours,
   quick: quick, pickable: pickable, chosen: chosen, back: back, morning: morning, start: start, asks: asks,
   typed: typed, options: options, read: read, missing: missing, brief: brief, save: save, answered: answered, desk: desk,

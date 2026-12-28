@@ -11108,20 +11108,9 @@ function topFeels() { return Journal.topFeels(); }
    and `ovimg|w|h|<png as base64>`, `ovimg|0|0|` for nothing to show. */
 /* Off unless switched on, Tom, 2026-11-18: "Disable the goals overlay".
    Settings, DESKTOP, S-RANK OVERLAY, Show it brings it back. */
-const OV_DEF = { show: 0, pos: 'tr', size: 'm', text: 90, back: 60, top: 'always' };
-const OV_SIZES = {
-  s: { L: 16, lab: 12, t: 12, pad: 8, gap: 8, w: 200 },
-  m: { L: 20, lab: 12, t: 14, pad: 12, gap: 8, w: 260 },
-  l: { L: 28, lab: 16, t: 18, pad: 16, gap: 12, w: 340 }
-};
+const OV_DEF = Check.OVER, OV_SIZES = Check.SIZES;   /* shared/check.js */
 let ovTry = {};          /* a slider being dragged, shown before it is saved */
-function ovCfg() {
-  const g = k => ovTry[k] != null ? ovTry[k] : S.get('desk.ov.' + k, OV_DEF[k]);
-  const pick = (k, ok) => ok.indexOf(g(k)) > -1 ? g(k) : OV_DEF[k];
-  const pct = (k, lo) => { const v = Math.round(+g(k)); return isFinite(v) ? Math.max(lo, Math.min(100, v)) : OV_DEF[k]; };
-  return { show: g('show') ? 1 : 0, pos: pick('pos', ['tl', 'tr', 'bl', 'br']), size: pick('size', ['s', 'm', 'l']),
-           text: pct('text', 20), back: Math.min(90, pct('back', 0)), top: pick('top', ['always', 'full', 'never']) };
-}
+const ovCfg = () => Check.over(ovTry);
 let ovSaidCfg = '', ovSaidImg = '', ovBusy = false, ovAgain = false, ovT = 0;
 function ovPost(m) { try { window.chrome.webview.postMessage(m); } catch (e) {} }
 function ovSoon() { clearTimeout(ovT); ovT = setTimeout(ovSend, 400); }
