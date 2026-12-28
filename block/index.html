@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.47, 2026-12-29">
+<meta name="mb-version" content="1.0.48, 2026-12-29">
 <title>BLOCK — routine scheduler</title>
 <link rel="icon" href="icon-192.png">
 <!-- No font link. skins.js fetches the face the chosen theme asks for and
@@ -669,6 +669,20 @@ button.moc:hover{border-color:var(--good)}
 .pl-qc.done{opacity:.55}
 .pl-qc.done span{text-decoration:line-through}
 .pl-qc.sizing{z-index:5}
+.pl-me{position:absolute;left:calc(var(--el,51%) + var(--ew,49%) * var(--i,0) / var(--n,1));width:calc(var(--ew,49%) / var(--n,1) - 2px);z-index:2;cursor:pointer;touch-action:none;user-select:none;padding:1px var(--s-2);border:1px solid color-mix(in srgb,var(--info) 55%,var(--line));border-left:3px solid var(--info);border-radius:8px;background:color-mix(in srgb,var(--info) 24%,var(--panel));color:var(--text-1);font-size:var(--f-1);line-height:1.25}
+.pl-me b{font-weight:600;overflow-wrap:anywhere}
+.pl-me span{color:var(--text-2);font-family:var(--font-display)}
+.pl-me.sizing{z-index:5}
+.pl-me.draft{border-style:dashed;border-left-style:solid;z-index:4;pointer-events:none}
+button.pl-adev{color:var(--text-1);cursor:pointer;text-align:left}
+.pl-ebox{position:fixed;z-index:60;width:300px;max-width:calc(100vw - var(--s-4));display:flex;flex-direction:column;gap:var(--s-2);padding:var(--s-2) var(--s-3) var(--s-3);border:1px solid var(--acc);border-radius:var(--radius-md);background:var(--surface-2,var(--panel));box-shadow:0 8px 28px rgba(0,0,0,.55)}
+.pl-ebox .pl-poph{padding:0}
+.pl-ebox input{min-width:0;min-height:var(--tap);padding:0 var(--s-2);border:1px solid var(--line2);border-radius:var(--radius-md);background:var(--bg);color:var(--text-1);font-size:var(--f-2)}
+.pl-ebox input:focus{outline:none;border-color:var(--acc)}
+.pl-ebox .wh{display:flex;align-items:center;gap:var(--s-2);color:var(--text-muted);font-size:var(--f-1)}
+.pl-ebox .wh input{flex:1}
+.pl-ebox .act{display:flex;justify-content:flex-end;gap:var(--s-2)}
+.pl-ebox .act .btn{min-height:var(--tap);padding:0 var(--s-4)}
 .pl-now{position:absolute;left:52px;right:0;height:2px;background:var(--danger);z-index:1;pointer-events:none}
 .pl-drop{position:absolute;left:52px;right:0;height:2px;background:var(--acc);z-index:7;pointer-events:none}
 .pl-drop span{position:absolute;left:0;top:-9px;padding:0 var(--s-1);border-radius:var(--radius-sm);border:1px solid var(--acc);background:var(--panel);color:var(--acc);font-family:var(--font-display);font-size:var(--f-1);font-weight:700;line-height:1.4}
@@ -2855,6 +2869,164 @@ function plAimOfBlock(it, L, aims, serv) {
   return null;
 }
 
+/* ── that day's events, the journal's own (1.0.48): LOG's Calendar, STATUS and
+   HOME read the same rows. Written with no `src`, like any line of his own ── */
+function plEvents(d) {
+  if (!window.Journal) return [];
+  return Journal.notes(d).filter(x => x.kind === 'event' && !x.cancelled);
+}
+const plSpan = (s, e) => fmt(s) + (e > s ? ' - ' + fmt(e % 1440) : '');
+function plMoveEvent(x, at, dur) {
+  const p = { at: plHM(at), dur: dur || null, notime: 0 };
+  plPatchQuest(x, p, '<b>' + esc(x.text) + '</b> ' + plSpan(at, at + (dur || 0)));
+}
+function plDropEvent(x) {
+  const was = Rec.get('note', x.date, x.key); if (!was) return;
+  const pub = () => { Journal.publishNotes(x.date, 'block'); renderPlan(); };
+  Rec.del('note', x.date, x.key);
+  /* its Mood reading goes with it and comes back with the undo, as in LOG */
+  Journal.moodToDay(x.date, x.key, null);
+  pub();
+  UI.undo('Removed <b>' + esc(was.text || '') + '</b>', () => {
+    Rec.set('note', x.date, x.key, was);
+    if (was.mood != null && was.mood !== '') Journal.moodToDay(x.date, x.key, +was.mood, was.at, was.t);
+    pub();
+  });
+}
+function plEventMenu(x, node, cx, cy) {
+  UI.menu(cx, cy, [
+    { label: 'Edit', fn: () => plEventBox({ d: plDate(), x }, node.isConnected ? node : null) },
+    { label: 'Delete', fn: () => plDropEvent(x) },
+  ]);
+}
+
+/* ── the event box: a name and its times, beside the hours it is for ──
+   `o` is {d, at, len} for a new one or {d, x} to change one. A new one holds
+   its place on the day as a draft (`PL.draft`), so a redraw keeps it. Enter
+   saves. A press anywhere else saves words typed and drops an empty box. The
+   box is on the page, not in PLAN, so a redraw never touches the typing. */
+let plBox = null;
+function plBoxClose() {
+  if (!plBox) return;
+  const b = plBox; plBox = null;
+  window.removeEventListener('pointerdown', b.away, true);
+  b.el.remove();
+  if (PL.draft) { PL.draft = null; if (S.view === 'plan') renderPlan(); }
+}
+function plEventBox(o, near) {
+  plBoxClose();
+  const x = o.x, d = o.d;
+  const at0 = x ? (x.at ? hm2min(x.at) : null) : (o.at == null ? null : o.at), len0 = x ? (x.dur || 0) : (o.len || 0);
+  const p = el('div', 'pl-ebox');
+  p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', x ? 'Change the event' : 'New event');
+  const inp = (type, v, name) => { const i = document.createElement('input'); i.type = type; i.value = v; i.setAttribute('aria-label', name); return i; };
+  const ti = inp('text', x ? x.text : '', 'Event name'); ti.placeholder = 'Event name'; ti.className = 'ti'; ti.autocomplete = 'off';
+  const a = inp('time', at0 == null ? '' : plHM(at0), 'Start'), z = inp('time', at0 == null || !len0 ? '' : plHM(at0 + len0), 'End');
+  const hd = el('div', 'pl-poph', '<b>' + (x ? 'Event' : 'New event') + '</b><span>' + esc(plDay(d)) + '</span>');
+  const cl = el('button', 'pl-ib', ''); cl.dataset.icon = 'close'; cl.setAttribute('aria-label', 'Close'); cl.onclick = plBoxClose; hd.appendChild(cl);
+  const w = el('div', 'wh'); w.append(a, el('span', null, 'to'), z);
+  const ac = el('div', 'act');
+  if (x) { const del = el('button', 'btn', 'Delete'); del.onclick = () => { plBoxClose(); plDropEvent(x); }; ac.appendChild(del); }
+  const go = el('button', 'btn acc', 'Save'); ac.appendChild(go);
+  p.append(hd, ti, w, ac);
+  const said = () => [ti.value.trim(), a.value, z.value].join('|'), first = said();
+  const save = () => {
+    let text = ti.value.trim(), at = a.value ? hm2min(a.value) : null, len = 0;
+    if (!text) { toast('No name'); ti.focus(); return; }
+    if (at != null && z.value) len = (hm2min(z.value) - at + 1440) % 1440;
+    /* a time typed at the end of the name, "Dentist 3pm", wins unless the boxes were changed */
+    if (a.value === (at0 == null ? '' : plHM(at0))) {
+      const pz = Journal.readLine(text, d);
+      if (pz.at && pz.text) { text = pz.text; at = hm2min(pz.at); len = pz.dur || len; }
+    }
+    plBoxClose();
+    const tm = at == null ? { at: null, dur: null, notime: 1 } : { at: plHM(at), dur: len || null, notime: 0 };
+    const when = at == null ? '' : ' ' + plSpan(at, at + len);
+    if (x) return plPatchQuest(x, Object.assign({ text }, tm), '<b>' + esc(text) + '</b>' + when);
+    /* `cal`: LOG's Calendar shows it, as it does one written there */
+    const key = Journal.add(d, 'event', text, Object.assign({ parsed: true, cal: 1 }, tm), 'block');
+    renderPlan();
+    UI.undo('<b>' + esc(text) + '</b>' + when + ' on ' + plDay(d), () => { Rec.del('note', d, key); Journal.publishNotes(d, 'block'); renderPlan(); });
+  };
+  go.onclick = save;
+  /* the draft on the day follows the box */
+  const follow = () => {
+    if (!PL.draft) return;
+    PL.draft.text = ti.value.trim();
+    PL.draft.at = a.value ? hm2min(a.value) : null;
+    PL.draft.len = a.value && z.value ? (hm2min(z.value) - hm2min(a.value) + 1440) % 1440 : 0;
+    const body = $('#planv .pl-calb'); if (body && body._draw) body._draw();
+  };
+  ti.oninput = follow; z.onchange = follow;
+  /* moving the start carries the end with it */
+  let wasA = a.value;
+  a.onchange = () => {
+    if (!a.value) z.value = '';
+    else if (wasA && z.value) z.value = plHM(hm2min(z.value) - hm2min(wasA) + hm2min(a.value));
+    wasA = a.value; follow();
+  };
+  p.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); plBoxClose(); }
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !e.isComposing) { e.preventDefault(); save(); }
+  });
+  const away = e => {
+    if (p.contains(e.target) || (e.target.closest && e.target.closest('.mb-menu,.mb-toast'))) return;
+    /* a press on the day only shuts the box; anywhere else it does its own job too */
+    if (e.target.closest && e.target.closest('.pl-calb')) e.stopPropagation();
+    /* after the press has landed: a redraw now would take the button from under it */
+    window.addEventListener('pointerup', () => setTimeout(() => {
+      if (!plBox || plBox.el !== p) return;
+      if (ti.value.trim() && said() !== first) save(); else plBoxClose();
+    }, 0), { once: true });
+  };
+  if (!x) { PL.draft = { d, at: at0, len: len0, text: '' }; renderPlan(); near = $('#planv .pl-me.draft') || near; }
+  document.body.appendChild(p);
+  /* the browser's own clock icon, dark or light to suit the theme worn */
+  const ink = (getComputedStyle(ti).color.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+  p.style.colorScheme = ink.reduce((q, v) => q + v, 0) > 382 ? 'dark' : 'light';
+  if (window.Icons && Icons.paint) Icons.paint(p);
+  const r = (near && near.isConnected ? near : $('#planv .pl-calh')).getBoundingClientRect(), g = 8;
+  let left = r.right + g;
+  if (left + p.offsetWidth > innerWidth - g) left = r.left - p.offsetWidth - g;
+  p.style.left = Math.max(g, left) + 'px';
+  p.style.top = clamp(r.top, g, innerHeight - p.offsetHeight - g) + 'px';
+  plBox = { el: p, away };
+  window.addEventListener('pointerdown', away, true);
+  UI.focusSoon(ti);
+}
+
+/* blank hours: a press makes an event there an hour long, a drag down (or up)
+   one as long as the drag. Routines, quests and events answer for themselves */
+function plBlankPress(body, d) {
+  body.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0 || ev.target.closest('.pl-rt,.pl-qc,.pl-me,.pl-pop,button')) return;
+    const b = body.getBoundingClientRect();
+    if (ev.clientX > b.left + body.clientWidth) return;
+    const ppm = +body.dataset.ppm, step = ppm < 1.5 ? 15 : PL_SNAP;
+    const min = y => clamp((y - b.top + body.scrollTop - +body.dataset.pad) / ppm, 0, 1440);
+    const m0 = min(ev.clientY);
+    let gh = null, s = 0, e = 0;
+    const clear = () => { if (gh) gh.remove(); gh = null; };
+    Mobile.drag(ev, {
+      start: () => { gh = el('div', 'pl-me draft drawing', '<b></b>'); body.querySelector('.pl-track').appendChild(gh); },
+      move: (q, g) => {
+        const m = min(g.y);
+        /* the edge pressed stays put; the other follows the pointer */
+        const a = Math.round(m0 / step) * step;
+        const z = Math.round(m / step) * step;
+        s = Math.min(a, z); e = Math.max(a, z);
+        if (e - s < step) { if (s + step <= 1440) e = s + step; else s = e - step; }
+        gh.style.top = (+body.dataset.pad + s * ppm) + 'px'; gh.style.height = Math.max(1, (e - s) * ppm - 2) + 'px';
+        gh.firstChild.textContent = fmt(s) + ' - ' + fmt(e % 1440);
+      },
+      drop: () => { clear(); plEventBox({ d, at: s, len: e - s }); },
+      tap: () => { const h = ppm < 1.5 ? 30 : 15, a = Math.min(1380, Math.floor(m0 / h) * h); plEventBox({ d, at: a, len: 60 }); },
+      cancel: clear,
+    });
+  });
+}
+
 /* ── that day's quests ── */
 function plQuests(d) {
   if (!window.Journal) return [];
@@ -3141,7 +3313,7 @@ function plLaneCol(blocks) {
 
 function renderPlan() {
   const root = $('#planv'); if (!root) return;
-  const d = plDate(), D = plDayData(d), cal = plCalFor(d), qs = plQuests(d);
+  const d = plDate(), D = plDayData(d), cal = plCalFor(d), qs = plQuests(d), evs = plEvents(d);
   const projs = Rec.map('project') || {};
   const aimCol = {}; D.aims.forEach(a => aimCol[a.key] = a.col);
   const qCol = x => plQCol(x, aimCol, projs);
@@ -3150,8 +3322,9 @@ function renderPlan() {
   /* the span: midnight to midnight, always (Tom, 2026-12-01) */
   const wake = D.rts.length ? D.rts[0].s : 360, out = D.rts.length ? Math.max(...D.rts.map(r => r.e)) : 1380;
   const s0 = 0, s1 = 1440;
-  /* hours planned: block minutes and timed quests; open is what is left of wake to lights out */
-  const plannedM = D.rts.reduce((a, r) => a + r.mins, 0) + qs.filter(x => x.at && !x.done).reduce((a, x) => a + Math.max(0, plQEnd(x) - hm2min(x.at)), 0);
+  /* hours planned: block minutes, timed quests and events; open is what is left of wake to lights out */
+  const plannedM = D.rts.reduce((a, r) => a + r.mins, 0) + qs.filter(x => x.at && !x.done).reduce((a, x) => a + Math.max(0, plQEnd(x) - hm2min(x.at)), 0)
+    + evs.filter(x => x.at).reduce((a, x) => a + (x.dur || 0), 0);
   const openM = Math.max(0, (out - wake) - plannedM);
 
   root.innerHTML = '';
@@ -3165,8 +3338,20 @@ function renderPlan() {
   next.onclick = () => { PL.date = Day.shift(d, 1); PL.logD = null; PL.open = null; renderPlan(); };
   const rel = d === todayKey() ? 'Today' : d === Day.shift(todayKey(), 1) ? 'Tomorrow' : d === Day.shift(todayKey(), -1) ? 'Yesterday' : '';
   const ttl = el('div', 'pl-date', '<b>' + esc(plDay(d)) + '</b>' + (rel ? '<span>' + rel + '</span>' : '') + '<span>' + esc((variant(D.vid) || {}).name || 'No day set') + '</span>');
-  head.append(prev, ttl, next);
+  const nev = el('button', 'pl-ib', ''); nev.setAttribute('aria-label', 'Add an event'); nev.dataset.icon = 'add';
+  nev.dataset.tip = 'Add an event to ' + esc(plDay(d)) + '. A press on a blank hour does the same, and a drag sets its length.';
+  nev.onclick = () => plEventBox({ d }, nev);
+  head.append(prev, ttl, next, nev);
   const ad = el('div', 'pl-ad');
+  /* events with no time sit up here with Google's all-day ones */
+  const evAll = evs.filter(x => !x.at);
+  evAll.forEach(x => {
+    const c = el('button', 'pl-adev', esc(x.text));
+    c.setAttribute('aria-label', 'Change the event: ' + x.text);
+    c.onclick = () => plEventBox({ d, x }, c);
+    c.addEventListener('contextmenu', e => { e.preventDefault(); plEventMenu(x, c, e.clientX, e.clientY); });
+    ad.appendChild(c);
+  });
   if (cal.need) {
     const b = el('button', 'pl-btn', 'Read Google Calendar');
     b.dataset.tip = 'Asks Google for read-only access to your calendar. Google shows a new consent screen the first time, and again after an hour.';
@@ -3174,7 +3359,7 @@ function renderPlan() {
   } else if (cal.err) {
     ad.appendChild(el('span', 'pl-err', 'Google Calendar: ' + esc(cal.err)));
   } else if (cal.ad.length) cal.ad.forEach(e => ad.appendChild(el('span', 'pl-adev', esc(e.t))));
-  else ad.appendChild(el('span', 'pl-mut', cal.loading ? 'Reading Google Calendar…' : 'No all-day events'));
+  else if (cal.loading || !evAll.length) ad.appendChild(el('span', 'pl-mut', cal.loading ? 'Reading Google Calendar…' : 'No all-day events'));
   head.appendChild(ad);
   calS.appendChild(head);
   const body = el('div', 'pl-calb'); calS.appendChild(body);
@@ -3298,9 +3483,10 @@ function renderPlan() {
   root.appendChild(rt);
 
   if (window.Icons && Icons.paint) Icons.paint(root);
-  body._draw = () => { body.innerHTML = ''; plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol); };
+  body._draw = () => { body.innerHTML = ''; plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol, evs); };
   body._draw();
   plZoomWheel(body);
+  plBlankPress(body, d);
   root.querySelectorAll('.pl-list').forEach(plFit);
   root.querySelectorAll('.pl-aims').forEach(plFitAims);
 }
@@ -3448,7 +3634,7 @@ function plZoomWheel(body) {
   }, { passive: false });
 }
 
-function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol) {
+function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol, evs) {
   const zoom = PL.zoom || 1;
   body.classList.toggle('zoom', zoom > 1);
   const H = (body.clientHeight || 600) * zoom, PAD = 10;
@@ -3470,8 +3656,16 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol) {
   tr.style.setProperty('--ql', hasEv ? '81%' : '51%');
   tr.style.setProperty('--qw', hasEv ? '19%' : '49%');
   /* Google events: a wide box behind the routines, the words to their right */
-  plPack(cal.ev.map(e => Object.assign({}, e))).forEach(e => {
+  /* his own events share the lane of Google's words when there are any, else
+     the quests' */
+  const mine = evs.filter(x => x.at).map(x => { const s = hm2min(x.at); return { ev: x, s, e: Math.max(s + (x.dur || 0), s + 20) }; });
+  const dr = PL.draft && PL.draft.d === d && PL.draft.at != null ? PL.draft : null;
+  if (dr) mine.push({ ev: { text: dr.text || 'New event', dur: dr.len }, draft: 1, s: dr.at, e: Math.max(dr.at + dr.len, dr.at + 20) });
+  tr.style.setProperty('--el', '51%');
+  tr.style.setProperty('--ew', hasEv ? '29%' : '49%');
+  plPack(cal.ev.map(e => Object.assign({}, e)).concat(hasEv ? mine : [])).forEach(e => {
     if (e.s >= s1) return;
+    if (e.ev) return plDrawEvent(tr, e, y, ppm, cap, d);
     const top = y(e.s), ht = cap(top, Math.max(16, (e.e - e.s) * ppm - 2));
     const bg = el('div', 'pl-evbg'); bg.style.top = top + 'px'; bg.style.height = ht + 'px';
     const b = el('div', 'pl-ev', '<b>' + esc(e.t) + '</b> <span>' + fmt(e.s) + ' - ' + fmt(e.e) + '</span> <i class="pl-src">Google</i>');
@@ -3481,7 +3675,8 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol) {
     tr.append(bg, b);
   });
   /* timed quests: the box is as tall as the time it takes, and grows to hold its words */
-  plPack(qs.filter(x => x.at).map(x => { const s = hm2min(x.at); return { x, s, e: Math.max(plQEnd(x), s + 20) }; }), q => plPri(q.x)).forEach(q => {
+  plPack(qs.filter(x => x.at).map(x => { const s = hm2min(x.at); return { x, s, e: Math.max(plQEnd(x), s + 20) }; }).concat(hasEv ? [] : mine), q => plPri(q.x || q.ev)).forEach(q => {
+    if (q.ev) return plDrawEvent(tr, q, y, ppm, cap, d);
     const x = q.x;
     const b = el('div', 'pl-qc' + (x.done ? ' done' : ''), '<span>' + esc(x.text) + '</span><i class="pl-src">' + esc(plSrc(x)) + '</i>');
     b.style.top = y(q.s) + 'px'; b.style.minHeight = cap(y(q.s), Math.max(18, (q.e - q.s) * ppm - 2)) + 'px';
@@ -3587,6 +3782,41 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol) {
   });
   const open = D.rts.find(r => r.L.id === PL.open);
   if (open) plPop(body, open, d, D, y);
+}
+
+/* one of his events on the day: click to change it, drag to move it, either
+   edge for its start or its end */
+function plDrawEvent(tr, q, y, ppm, cap, d) {
+  const x = q.ev, len = x.dur || 0;
+  const b = el('div', 'pl-me' + (q.draft ? ' draft' : ''), '<b>' + esc(x.text) + '</b> <span>' + plSpan(q.s, q.s + len) + '</span>' + (q.draft ? '' : ' <i class="pl-src">LOG</i>'));
+  const tall = n => Math.max(18, n * ppm - 2) + 'px', say = (s, e) => { b.children[1].style.display = ''; b.children[1].textContent = plSpan(s, e); };
+  b.style.top = y(q.s) + 'px'; b.style.minHeight = cap(y(q.s), Math.max(18, len * ppm - 2)) + 'px';
+  b.style.setProperty('--i', q.col); b.style.setProperty('--n', q.ncol);
+  tr.appendChild(b);
+  /* a box taller than its hours reads as a longer event: the source goes
+     first, then the times (the tooltip has both), never the name */
+  const over = () => b.offsetHeight > parseFloat(b.style.minHeight) + 2;
+  [...b.children].slice(1).reverse().forEach(n => { if (over()) n.style.display = 'none'; });
+  if (q.draft) return;
+  b.title = x.text + ' · ' + plSpan(q.s, q.s + len);
+  b.addEventListener('contextmenu', e => { e.preventDefault(); plEventMenu(x, b, e.clientX, e.clientY); });
+  b.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0) return;
+    let dm = 0;
+    Mobile.drag(ev, {
+      start: () => b.classList.add('sizing'),
+      move: (e, g) => {
+        dm = clamp(Math.round(((g.y - g.y0) / ppm) / PL_SNAP) * PL_SNAP, -q.s, 1435 - q.s);
+        b.style.top = y(q.s + dm) + 'px'; say(q.s + dm, q.s + dm + len);
+      },
+      drop: () => { if (dm) plMoveEvent(x, q.s + dm, len); else renderPlan(); },
+      tap: () => plEventBox({ d, x }, b),
+      cancel: () => renderPlan(),
+    });
+  });
+  plEdge(b, len, ppm, n => { b.style.minHeight = tall(n); say(q.s, q.s + n); }, n => plMoveEvent(x, q.s, n));
+  if (len) plTopEdge(b, -Math.min(120, q.s), len - PL_SNAP, ppm, dm => { b.style.top = y(q.s + dm) + 'px'; b.style.minHeight = tall(len - dm); say(q.s + dm, q.s + len); },
+    dm => plMoveEvent(x, q.s + dm, len - dm), 'Drag to change when it starts; its end stays');
 }
 
 /* a routine: drag to move it, click to open its blocks */
@@ -8385,7 +8615,7 @@ function boardBusy() {
   /* BLOCK's own modal, its right-click menu and its popovers, plus the shared
      layer's menus and sheets. All four are put into the page when they open
      and taken out when they close, so being there is being open. */
-  if (document.querySelector('#veil.on, .ctxmenu, .pop, .mb-menu, .mb-sheet')) return 'open';
+  if (document.querySelector('#veil.on, .ctxmenu, .pop, .pl-ebox, .mb-menu, .mb-sheet')) return 'open';
   const a = document.activeElement;
   if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return 'typing';
   return null;

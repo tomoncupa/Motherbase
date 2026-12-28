@@ -18,6 +18,7 @@
 <script src="tasks.js"></script>
 <script src="flow.js"></script>
 <script src="strip.js"></script>
+<script src="check.js"></script>
 <script src="muscles.js"></script>
 <script src="muscle-key.js"></script>
 <script src="mobile.js"></script>
@@ -384,6 +385,15 @@ async function run() {
   const setKey = 'smoke-' + stamp;
   Rec.set('set', d, setKey, { kg: 1 });
   Rec.set('set', d, setKey, { kg: 2 });
+  ok('mobile: a place kept on this device comes back, and an old or cleared one does not', (() => {
+    Mobile.placeSet('smoke', { a: 1 });
+    const back = (Mobile.placeGet('smoke') || {}).a === 1;
+    const k = 'mb.place.smoke', o = JSON.parse(localStorage.getItem(k));
+    o.at -= Mobile.PLACE_MS + 1000; localStorage.setItem(k, JSON.stringify(o));
+    const old = Mobile.placeGet('smoke') === null;
+    Mobile.placeSet('smoke', null);
+    return back && old && localStorage.getItem(k) === null;
+  })());
   ok('rec: a TRAIN set stays a whole row with no field times', !Rec.row('set', d, setKey).ft);
   Rec.del('set', d, setKey);
 
@@ -4973,6 +4983,49 @@ async function run() {
     kept.forEach(k => Rec.patch('note', k[0], k[1], { run: k[2].run }));
     Rec.setting('status', 'desk.autoclock', wasAuto == null ? 0 : wasAuto);
     Journal.publishNotes(D0, 'status');
+  }
+
+  /* ---- STATUS's check, desk time and week look-back (shared/check.js, 2026-12-29) ----
+     One rule for all of it, read by STATUS and by the Windows program. On rows
+     of its own, two years back or put back as they were. */
+  {
+    const C = window.Check, D0 = Day.today(), Y = Day.shift(D0, -1), at = (h, m) => { const d = new Date(); d.setHours(h, m || 0, 0, 0); return d; };
+    ok('check: loaded', !!C && typeof C.desk === 'function');
+    const KEYS = ['desk.on', 'desk.min', 'desk.max', 'desk.from', 'desk.to', 'desk.fields', 'desk.newday', 'desk.nightOff', 'desk.wait', 'check.at', 'look.done'];
+    const was = KEYS.map(k => Rec.setting('status', k)), set = (k, v) => Rec.setting('status', k, v);
+    const rows = [['deskon', D0, ''], ['deskon', Y, ''], ['ev', D0, 'smoke-mood'], ['screen', D0, 'smokeapp'], ['day', Y, '']], kept = rows.map(r => Rec.get(r[0], r[1], r[2]));
+    set('desk.on', 1); set('desk.min', 60); set('desk.max', 90); set('desk.from', 8); set('desk.to', 21); set('desk.wait', 1);
+    ok('check: hours, and a window that runs past midnight', C.awake(at(8)) && !C.awake(at(21)) && !C.awake(at(3)) && (set('desk.from', 22), set('desk.to', 6), C.awake(at(23)) && C.awake(at(5)) && !C.awake(at(12))));
+    set('desk.from', 8); set('desk.to', 21);
+    ok('check: the small hours belong to the night before', C.nightKey(at(1)) === Y && C.nightKey(at(22)) === D0 && C.smallHours(at(3)) && !C.smallHours(at(9)));
+    Rec.set('field', null, 'smoke-mood', { id: 'smoke-mood', label: 'Smoke mood', measure: 'scale', on: 1, order: 999 });
+    set('desk.fields', ['smoke-mood']);
+    const f = C.chosen()[0];
+    ok('check: it asks what was picked, and a scale must be pressed', C.asks([], null).length === 1 && f.id === 'smoke-mood' && C.options(f).length === 5 && C.missing([f], {}) === f && !C.missing([f], { 'smoke-mood': 4 }));
+    Rec.del('deskon', D0, ''); Rec.set('deskon', Y, '', { on: [[600, 1430]] });
+    ok('check: up past midnight is not a morning, back after three hours from 4am is', !C.back({ d: D0, a: 5, b: 40 }) && C.back({ d: D0, a: 480, b: 481 }));
+    const sum = { id: 'sum@y', yday: 'sum', date: Y, measure: 'text', was: '' }, pct = { id: 'trk@y', yday: 'pct', date: Y, measure: 'number', was: 80 };
+    Rec.patch('day', Y, '', { rest: 1 });
+    const n = C.save([f, sum, pct], { 'smoke-mood': 4, 'sum@y': ' Smoke day ', 'trk@y': 80 }, '');
+    const e = Rec.get('ev', D0, 'smoke-mood'), dy = Rec.get('day', Y, '');
+    ok('check: SAVE writes the reading and the summary, leaves the rest of the day and an unchanged box alone', n === 2 && e && e.e.length === 1 && e.e[0].v === 4 && dy.note === 'Smoke day' && dy.rest === 1 && dy.tracked === (kept[4] || {}).tracked);
+    const k = C.desk(); set('desk.newday', D0);
+    k.hear({ idle: 3, full: 0, exe: 'SmokeApp.exe', app: 'Smoke App' }); k.hear({ idle: 3, full: 0, exe: 'SmokeApp.exe', app: 'Smoke App' }); k.flush();
+    ok('check: desk time is kept by program and by stretch', (Rec.get('screen', D0, 'smokeapp') || {}).s >= 5 && (Rec.get('deskon', D0, '') || {}).on.length >= 1);
+    set('desk.from', 0); set('desk.to', 0);
+    ok('check: the timer waits its gap, then comes due once', k.due(false) === '' && k.next > Date.now() + 59 * 6e4 && k.next < Date.now() + 91 * 6e4 && (k.next = 1, k.due(false) === 'timed') && k.due(false) === '');
+    k.next = 1; k.info.full = 1;
+    ok('check: one due behind a full screen waits, and goes up after', k.due(false) === '' && k.waiting && (k.info.full = 0, k.due(true) === '') && !k.waiting);
+    ok('look: weeks are LOG\'s, and the odd days after the 28th are in none', C.look.week('2026-03-31').from === '2026-03-22' && C.look.week('2026-03-08').from === '2026-03-01' && C.look.week('2026-03-07').from === '2026-02-22');
+    const x = { w: { from: '2024-03-01', to: '2024-03-07' }, head: { say: 'Smoke', dir: -1, m: { id: 'smoke' } }, why: null, last: null };
+    Rec.set('recap', '2024-03-01', 'week', { text: 'His words' });
+    ok('look: it says what is missing before it saves', !!C.look.need(x, { why: '', fix: 'b' }) && !!C.look.need(x, { why: 'a', fix: '' }) && C.look.need(x, { why: 'a', fix: 'b' }) === '');
+    C.look.save(x, { ok: null, why: 'Late', fix: 'Sleep', did: '' });
+    const rc = Rec.get('recap', '2024-03-01', 'week');
+    ok('look: his own words for the week stay on top', rc.text === 'His words\nWhy: Late\nNext week: Sleep' && rc.look.fix === 'Sleep');
+    Rec.del('recap', '2024-03-01', 'week'); Rec.del('field', null, 'smoke-mood');
+    rows.forEach((r, i) => { if (kept[i]) Rec.set(r[0], r[1], r[2], kept[i]); else Rec.del(r[0], r[1], r[2]); });
+    KEYS.forEach((q, i) => { if (was[i] == null) Rec.del('setting', null, 'status.' + q); else set(q, was[i]); });
   }
 
   /* every promised check settles before anything is counted */

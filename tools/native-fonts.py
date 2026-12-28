@@ -19,6 +19,10 @@ NAMES = {400: 'Regular', 500: 'Medium', 600: 'SemiBold', 700: 'Bold'}
 WANT = [
     ('Chakra Petch', 'chakra-petch-{w}.woff2', [500, 700]),
     ('IBM Plex Sans', 'ibm-plex-sans-400-700.woff2', [400, 500, 600]),
+    # the status check's four windows (shared/notice.js)
+    ('Inter Tight', 'inter-tight.woff2', [400, 700]),
+    ('Rajdhani', 'rajdhani-{w}.woff2', [500, 700]),
+    ('Cinzel', 'cinzel-400-700.woff2', [500, 700]),
 ]
 
 

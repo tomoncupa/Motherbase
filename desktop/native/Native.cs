@@ -30,6 +30,7 @@ using Path = System.IO.Path;
 static class Native
 {
     public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Motherbase");
+    public static bool Trial;
     public static string Here = AppDomain.CurrentDomain.BaseDirectory;
     public static string Shared { get { return Path.GetFullPath(Path.Combine(Here, "..", "shared")); } }
 
@@ -39,6 +40,8 @@ static class Native
         AppDomain.CurrentDomain.AssemblyResolve += Inside;
         int i = Array.IndexOf(args, "--dir");
         if (i > -1 && i + 1 < args.Length) Dir = Path.GetFullPath(args[i + 1]);
+        /* a copy on trial never takes the screen, the shortcut or the overlay's place */
+        Trial = i > -1 && Array.IndexOf(args, "--whole") < 0;
         Directory.CreateDirectory(Dir);
     }
 
@@ -243,6 +246,9 @@ class Rules
         return true;
     }
 
+    /* Runs one by name; for the ones that write nothing */
+    public JsValue Call(string fn, params object[] args) { return e.Invoke(fn, args); }
+
     /* Runs one of the rules by name and hands what it wrote to Store.exe */
     public string Do(string fn, params object[] args)
     {
@@ -326,7 +332,10 @@ static class Look
     /* a family that is not here (no .ttf made for it) falls to Windows' own */
     static FontFamily Font(string css)
     {
-        string name = css.Split(',')[0].Trim(' ', '\'', '"');
+        return Family(css.Split(',')[0].Trim(' ', '\'', '"'));
+    }
+    public static FontFamily Family(string name)
+    {
         string dir = Path.Combine(Native.Here, "native", "fonts") + Path.DirectorySeparatorChar;
         return new FontFamily(new Uri(dir), "./#" + name + ", Segoe UI");
     }

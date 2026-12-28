@@ -1077,6 +1077,26 @@ const Mobile = {
     }
     return r;
   },
+  /* ── where he was, on this device (2026-12-29) ──
+     Tom: "minimize for a few minutes and we're already losing place". An
+     iPhone drops a minimized page from memory, so coming back is a new open
+     and anything held only in memory is gone. An app hands its place here as
+     it goes to the back and asks for it as it opens. This device's alone: it
+     is no record, so it is never a row and never synced.
+     `placeGet` answers null once the place is older than `maxAge`. */
+  placeSet(id, v) {
+    try {
+      if (v == null) localStorage.removeItem('mb.place.' + id);
+      else localStorage.setItem('mb.place.' + id, JSON.stringify({ at: Date.now(), v: v }));
+    } catch (e) {}
+  },
+  placeGet(id, maxAge) {
+    try {
+      var p = JSON.parse(localStorage.getItem('mb.place.' + id) || 'null'), age = p ? Date.now() - p.at : -1;
+      return p && p.v && age >= 0 && age <= (maxAge || Mobile.PLACE_MS) ? p.v : null;
+    } catch (e) { return null; }
+  },
+  PLACE_MS: 2 * 3600000,
   pressable(el, fn, kind) {
     el.classList.add('mb-press', 'mb-tap');
     if (fn) el.addEventListener('click', e => { Mobile.feedback(kind || 'select'); fn(e); });
