@@ -242,7 +242,7 @@ function plan(sheets) {
   const wDay = {}, tSeen = {}, sSeen = {};
 
   const addWeight = (w, sheet) => {
-    if (w.date > today || wDay[w.date]) return;
+    if (!(w.v > 0) || w.date > today || wDay[w.date]) return;
     wDay[w.date] = 1; got(sheet, 'weigh-ins');
     if (R.get('ev', w.date, 'weight')) { p.kept.weights++; return; }
     p.weights.push(w);
