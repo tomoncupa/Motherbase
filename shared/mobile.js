@@ -48,7 +48,7 @@ const ios = /iP(hone|ad|od)/.test(UA) || (/Macintosh/.test(UA) && navigator.maxT
 const android = /Android/.test(UA);
 const touch = (matchMedia && matchMedia('(pointer:coarse)').matches) || navigator.maxTouchPoints > 0;
 const standalone = navigator.standalone === true || (matchMedia && matchMedia('(display-mode:standalone)').matches);
-const reduced = () => matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches;
+const reduced = () => cfg.motion === false || !!(matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
 
 /* Sheets, not centred dialogs, whenever a thumb is driving and the screen is
    narrow enough that a centred box would have nowhere to sit. A tablet in
@@ -107,9 +107,12 @@ body{overscroll-behavior-y:none}
    — so starting a scroll on a button does not look like pressing it. */
 .mb-press{transition:transform var(--dur-tap,90ms) var(--ease-out,ease),
   background-color var(--dur-tap,90ms) linear,opacity var(--dur-tap,90ms) linear}
-.mb-press[data-press]{transform:scale(.965)}
-.mb-press.flat[data-press]{transform:none;background-color:var(--surface-3,#1a2430)}
-.mb-press.lift[data-press]{transform:none;box-shadow:var(--e-1)}
+/* scale and not transform, so a control its app has placed with a
+   transform stays where it is while it is held. --mb-k is worked out from its
+   size when the finger lands (wirePress). */
+[data-press]{scale:var(--mb-k,.965)}
+.mb-press.flat[data-press]{scale:none;background-color:var(--surface-3,#1a2430)}
+.mb-press.lift[data-press]{scale:none;box-shadow:var(--e-1)}
 
 /* ── what a hold does, made visible (2026-10-06) ──
    A hold opened a menu and nothing on the row said so. \`.mb-dots\` is the
@@ -244,6 +247,21 @@ body{overscroll-behavior-y:none}
 @media (prefers-reduced-motion:reduce){
   .mb-veil,.mb-sheet,.mb-press,.mb-swipe>.mb-swipe-face{transition:none!important}
   .mb-sheet{transform:none}
+  [data-press]{scale:none;opacity:.7}
+}
+/* the same, asked for in Settings (Motion off) */
+.mb-still :is(.mb-veil,.mb-sheet,.mb-press,.mb-swipe-face,.mb-toast,.mb-seg i.ind,.mb-sw,.mb-sw i){transition:none!important}
+.mb-still [data-press]{scale:none;opacity:.7}
+`;
+  /* Going from one app's page to another's is a short cross-fade rather than
+     a white blink: the browser keeps the old page up until the new one has
+     drawn. Same site only, and a browser without it does what it always did. */
+  if (cfg.motion !== false) s.textContent += `
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  ::view-transition{pointer-events:none}
+  ::view-transition-old(root){animation-duration:120ms}
+  ::view-transition-new(root){animation-duration:200ms}
 }
 `;
   doc.head.appendChild(s);
@@ -328,11 +346,45 @@ function chrome() {
    button. Native lists behave exactly this way and it is very noticeable when
    an interface does not. */
 let pressed = null, px = 0, py = 0;
-function dropPress() { if (pressed) { pressed.removeAttribute('data-press'); pressed = null; } }
+/* Every control answers, since 2026-12-29. Only `.mb-press` did, and on that
+   day's count that left all 98 of BLOCK's buttons, 39 of 50 on the home
+   screen and 30 of 37 in STATUS dead under a finger. A thing with no button
+   tag counts when its app gave it a press of its own (`onclick`) and it is
+   no taller than a row, so a whole page listening for clicks never shrinks.
+   `data-still` keeps a control out. */
+const CONTROL = '.mb-press,button,[role=button],[role=tab],[role=switch],[role=checkbox],summary,a.mb-btn';
+function controlAt(n) {
+  for (let i = 0; n && n.closest && n !== doc.body && i < 6; i++, n = n.parentElement) {
+    if (n.matches(CONTROL)) return n;
+    if (n.matches('input,select,textarea,[contenteditable=true]')) return null;
+    if (n.onclick && n.offsetHeight <= 120) return n;
+  }
+  return null;
+}
+/* Down in the same frame, back up on a curve: the finger must be answered
+   now, the letting go may take its time. Runs on the compositor and ends. */
+function dropPress() {
+  const t = pressed;
+  if (!t) return;
+  pressed = null;
+  const k = t.style.getPropertyValue('--mb-k');
+  t.removeAttribute('data-press');
+  t.style.removeProperty('--mb-k');
+  if (!t.getAttribute('style')) t.removeAttribute('style');
+  if (!k || !t.animate || t.matches('.flat,.lift') || reduced() || doc.hidden) return;
+  const ms = Math.min(parseFloat(getComputedStyle(root).getPropertyValue('--dur-med')) || 0, 200);
+  if (ms) try { t.animate([{ scale: k }, { scale: 1 }], { duration: ms, easing: 'cubic-bezier(.2,0,0,1)' }); } catch (e) {}
+}
 function wirePress() {
   addEventListener('pointerdown', e => {
-    const t = e.target && e.target.closest && e.target.closest('.mb-press');
-    if (!t || t.disabled) return;
+    if (e.button > 0) return;
+    dropPress();
+    const t = controlAt(e.target);
+    if (!t || t.disabled || t.closest('[data-still],[aria-disabled=true]')) return;
+    /* about 3px in from each side whatever the size: a 44px button gives 7%,
+       a row across the page under 1% */
+    const k = Math.max(.93, 1 - 6 / Math.max(1, t.offsetWidth));
+    if (!t.matches('.flat,.lift')) t.style.setProperty('--mb-k', k.toFixed(3));
     pressed = t; px = e.clientX; py = e.clientY; t.setAttribute('data-press', '');
   }, { passive: true });
   addEventListener('pointerup', dropPress, { passive: true });
@@ -903,6 +955,10 @@ const Mobile = {
 
   get haptics() { return cfg.haptics !== false; },
   setHaptics(on) { cfg.haptics = !!on; save(); return Mobile; },
+  /** Settings, Motion. Off is off for the whole suite on this device; a
+      phone set to reduce motion is off whatever this says. */
+  get motion() { return cfg.motion !== false; },
+  setMotion(on) { cfg.motion = !!on; save(); root.classList.toggle('mb-still', !on); return Mobile; },
 
   /** vibrate, where the platform has it. Returns whether anything happened. */
   haptic(kind) {
@@ -916,6 +972,7 @@ const Mobile = {
   feedback(kind, opts) {
     Mobile.haptic(kind);
     if (g.Sfx && CUE[kind]) g.Sfx.play(CUE[kind], opts);
+    if (g.Motion && (kind === 'tick' || kind === 'success' || kind === 'complete')) g.Motion.pop();
     return Mobile;
   },
 
@@ -1322,8 +1379,17 @@ function catchUp(nav, root) {
 
 /* ── boot ── */
 base();
+if (cfg.motion === false) root.classList.add('mb-still');
 chrome();
 wirePress();
+/* motion.js, once the page is up: nothing on screen needs it to open */
+(function () {
+  const me = doc.currentScript, src = me && me.src;
+  if (!src) return;
+  const add = () => { const s = doc.createElement('script'); s.src = src.replace(/mobile\.js/, 'motion.js'); s.async = true; doc.head.appendChild(s); };
+  const soon = () => g.requestIdleCallback ? g.requestIdleCallback(add, { timeout: 3000 }) : setTimeout(add, 300);
+  if (doc.readyState === 'complete') soon(); else g.addEventListener('load', soon, { once: true });
+})();
 wireKeyboard();
 offline();
 
