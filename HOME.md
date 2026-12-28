@@ -942,3 +942,14 @@ Tom: "rename span to contexts" and "Delete the dayline concept entirely from eve
 ## 1.0.163, 2026-12-29: LOG CALENDAR says what was trained
 
 As LOG 1.0.42: the body parts TRAIN has working sets for (`Muscles.trained`), a Show part called What you trained. It is the day's last line here, so on a full day it gives way before a bullet does. Kept in `logcal.tr` until a set or a lift changes.
+
+## 1.0.166, 2026-12-29: Keep it short, a card says one thing first
+
+Tom, on his 1920 board: "it's quite cluttered when you look at everything in totality". Counted on a picture of it: about 105 lines of text in 8 cards, every title the same weight, gold doing seven jobs, boxes inside boxes.
+- **Keep it short** is on every card's menu (`cfg.q`, `isShort`), off until pressed, desk only. The title steps back, the side note and colour strip go, plates become thin lines. No other board and no client's changes.
+- Six widgets also draw less (`brief`, or `isShort` in `draw`): one main thing, a few plain lines, the rest one press away (`foldLine`; what is open is in `SHOWN`, never saved).
+  - TODAY: what is on now, else next, big; the next six; "N more" and "N missed" at the foot. A missed row never takes the top.
+  - NEXT 3 TASKS: the daily quests fold to one line. THIS WEEK: worst goal first, where it stands, its next step; the weeks, the if-then and both buttons are on the goal's page and the menu.
+  - EAT: the number big, six foods. ELEMENT DOSES: the first drink with something left is open, a finished one steps out of the way. WORK DONE: no headings and no day counts; a figure from under half its days is grey, the count on hover.
+- `.qfoot` sits at the card's foot with its room kept, and `cutCards` leaves it alone: cut, there was no way to close the list.
+- Looked at for this: Apple's widgets page (balance density, one glance then a longer look, 16 margins) and `linuz90/fab-dashboard` on GitHub (small cards stay flat).
