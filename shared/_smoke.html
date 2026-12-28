@@ -713,6 +713,25 @@ async function run() {
       lost === 'start,move,cancel:lost' && thrown === 'cancel:error' && replaced === 'cancel:replaced' &&
       Mobile.dragging() === '' && /cancelled:asked$/.test(ends);
   })());
+  /* This one exists because it broke: lifting a finger off a swiped row's
+     button slid the row shut before the click came, so with Reduce Motion on
+     the click hit the row and DELETE never ran (TRAIN's sets, 2026-12-28).
+     The row must still be open when the finger is up. */
+  ok('mobile: a press on a swiped row\'s button leaves the row open for the click, and a tap on the row shuts it', (() => {
+    let ran = 0;
+    const row = document.createElement('div'); row.textContent = 'SMOKE'; document.body.appendChild(row);
+    const sw = Mobile.swipe(row, { right: { label: 'DELETE', fn: () => { ran++; } } });
+    const btn = row.querySelector('.mb-swipe-back button');
+    const t = (el, type, x) => { const e = new Event(type, { bubbles: true, cancelable: true }); e.touches = type === 'touchmove' || type === 'touchstart' ? [{ clientX: x, clientY: 5 }] : []; el.dispatchEvent(e); };
+    const open = () => /-96px/.test(sw.face.style.transform);
+    const pull = () => { t(sw.face, 'touchstart', 200); t(sw.face, 'touchmove', 150); t(sw.face, 'touchmove', 100); t(sw.face, 'touchend'); };
+    pull(); const a = open();
+    t(btn, 'touchstart', 300); t(btn, 'touchmove', 304); t(btn, 'touchend'); const b = open();
+    btn.click(); const c = ran === 1 && !open();
+    pull(); t(sw.face, 'touchstart', 50); t(sw.face, 'touchend'); const d = !open();
+    row.remove();
+    return a && b && c && d;
+  })());
   /* This one exists because it broke: a menu item ran 60ms after the tap,
      so a typing box it opened was focused outside the gesture and an iPhone
      showed the caret with no keyboard (KITCHEN's Count, 2026-09-30). The

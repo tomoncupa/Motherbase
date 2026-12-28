@@ -965,6 +965,16 @@ Read it when working in that corner; add build stories there, not here.
 
 From a HOME session, Tom: "Do this task here". `c.grid` printed a side number at every step, so a chart about 60px tall printed 80, 81 and 82 over each other; it now keeps every second (third...) step, line and number, when the steps are closer than the label size plus 4px. `c.labels` dropped nothing; it now leaves off a word that would come within `LAB_GAP` of the one before, and a lit one (third item) outranks those before it, the way `timeAxis` already did. One `chart:` smoke check, watched failing on the old file (5 numbers in 60px). Found by `tools/home-sweep.py` (WEIGHT, SLEEP, the measure card, TRAIN volume at 2 by 2), which now reports none.
 
+## A swiped row's button is a press (2026-12-28, `mobile.js`)
+
+- `Mobile.swipe` read a finger on its own button as a new swipe and slid the
+  row shut on lifting, before the click. With Reduce Motion on, the click hit
+  the row every time and DELETE never ran; without it, a race. A touch that
+  starts on the button is ignored now, a drag on an open row starts from where
+  it stands, a tap on an open row shuts it, and `touchcancel` ends a swipe.
+- It is touch only, so it is never the only way to delete: a mouse needs a
+  visible control or a menu.
+
 ## One drag, always one ending (2026-11-16, `mobile.js`)
 
 Tom picked B from the state-machine sweep, drags first: COACH's slot drag

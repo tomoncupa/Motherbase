@@ -495,3 +495,9 @@ client, and Tom's own `set`, `exercise` and `tick` counts did not move.
 ## Blank sets and reps (1.0.39, 2026-12-28)
 
 - `planLine` skips what a program leaves out ("3 sets", "8-15 reps", or nothing), and `PLAN` carries `nr`, the set range, to the client. The rule and Tom's words: `forge/CLAUDE.md`, Sets and reps may be blank.
+
+## Deleting a set (1.0.40, TRAIN 1.0.110, 2026-12-28)
+
+- Tom: *"Im still having a hard time deleting sets."* The set's swipe slid shut as DELETE was pressed (`shared/CLAUDE.md`, A swiped row's button is a press), a mouse had only a hidden hold or right click, and a past session had no visible way in. Now **a lift in RECENT SESSIONS opens its own sets on that day** (`openTrain(pid, {date, ex, sn})`), and a tapped set shows DELETE.
+- Deleted sets do not come back: 12 nightly backups (18 to 29 Dec) compared, none of the deleted `set` or `cset` rows live again.
+- The rows are 44px on a finger (`pointer:coarse`) and stay short on a mouse, so the wide layout did not grow.
