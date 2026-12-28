@@ -160,5 +160,8 @@ free weights did not beat machines on lean mass (p = 0.091), so its verdict
 went from for to mixed; Rantila 2026 was randomised, so it is an RCT here.
 No conclusion moved.
 
-PubMed Central is blocked from the cloud container, and the 22 studies held
-there were left for a session that can reach it.
+Later the same day Tom allowed PubMed Central for the cloud container, and the
+21 studies held there were read the same way (1.0.11): 157 of 312 in full, 56
+links left. Straight 2020 reports no quality rating of what it pooled; Esmarck
+2001 was part paid for by the maker of the drink; Friedman 2012 had blood from 157 of 307 people by two years; Hudson
+2017 analysed 41 of 58 and was food-board funded.

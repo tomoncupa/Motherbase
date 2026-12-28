@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.160, 2026-12-29">
+<meta name="mb-version" content="1.0.161, 2026-12-29">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -637,7 +637,7 @@ body.dragging #cardframes{z-index:0}
 .row.here{border-color:var(--acc)}
 /* A link on a row is underlined rather than coloured: colour on these rows
    already means which lane a block belongs to. */
-.rlink{color:inherit;text-decoration:underline;text-underline-offset:3px;
+.rlink,.w-body .mb-golink{color:inherit;text-decoration:underline;text-underline-offset:3px;
   text-decoration-color:var(--acc)}
 .tidy{display:block;width:100%;margin-top:8px;padding:8px;background:transparent;
   border:0;border-top:1px solid var(--line);color:var(--dim);font:inherit;
@@ -724,11 +724,13 @@ body.dragging #cardframes{z-index:0}
 .lwweek{flex-direction:column;gap:0}
 .lwday:last-child{border-bottom:0}
 .lwln{flex:none;display:flex;gap:var(--s-3);font-size:var(--f-1);line-height:1.45;color:var(--mut)}
+.lwmore{display:block;font-size:var(--f-1);line-height:1.45;letter-spacing:0;text-transform:none;color:var(--mut)}
 .lwln i{flex:0 0 8ch;font-style:normal;font-family:var(--f1);color:var(--dim2);white-space:nowrap}
 .lwln span{min-width:0;overflow-wrap:anywhere}
 .lwlab{font-family:var(--f1);font-size:var(--f-1);letter-spacing:.14em;text-transform:uppercase;color:var(--dim2);flex:0 0 8ch;white-space:nowrap;
   min-height:var(--tap,44px);padding:0;background:none;border:0;text-align:left;cursor:pointer;display:flex;align-items:center}
 .lwweek .lwlab{flex:none;color:var(--acc)}
+.lwday .lwlab{flex-direction:column;align-items:flex-start;justify-content:center}
 .lwday.today .lwlab{color:var(--acc)}
 .lwtx{flex:1 1 auto;min-width:0;width:100%;min-height:var(--tap,44px);padding:calc((var(--tap,44px) - 1.45em) / 2) 0;margin:0;resize:none;overflow:hidden;
   border:0;outline:0;background:transparent;color:var(--txt);font-family:inherit;font-size:var(--f-2);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -5694,8 +5696,30 @@ const WIDGETS = {
       days.forEach(d => {
         row('lwday' + (d === today ? ' today' : ''), 'day', d,
           d === today ? 'Today' : Day.label(d, { weekday: 'short' }) + ' ' + +d.slice(8), L.note(d), 'Not written');
-        if (three) L.lines(d).forEach(x => body.appendChild(el('div', 'lwln', '<i>' + (x.at < 0 ? '' : esc(MIN2(x.at))) + '</i><span>' + esc(x.text) + '</span>')));
+        if (!three) return;
+        const m = el('small', 'lwmore sz-cut'); m.dataset.d = d; body.lastElementChild.querySelector('.lwlab').appendChild(m);
+        L.lines(d).forEach(x => { const n = el('div', 'lwln', '<i>' + (x.at < 0 ? '' : esc(MIN2(x.at))) + '</i><span>' + esc(x.text) + '</span>'); n.dataset.d = d; body.appendChild(n); });
       });
+    },
+    /* All three days stay on the card (2026-12-29: two days of entries filled
+       it and the third was left off whole). The day showing the most lines
+       gives up its earliest one until everything fits, and its name says how
+       many more LOG has. */
+    cut(body) {
+      const lines = [].slice.call(body.querySelectorAll('.lwln'));
+      if (!lines.length) return;
+      body.querySelectorAll('.lwtx').forEach(t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; });
+      const by = {}, gone = {}, more = {};
+      lines.forEach(n => (by[n.dataset.d] = by[n.dataset.d] || []).push(n));
+      body.querySelectorAll('.lwmore').forEach(n => { n.classList.add('sz-cut'); more[n.dataset.d] = n; });
+      while (body.scrollHeight > body.clientHeight + 1) {
+        const d = Object.keys(by).sort((a, b) => by[b].length - by[a].length || (a < b ? -1 : 1))[0];
+        if (!by[d].length) break;
+        by[d].shift().classList.add('sz-cut');
+        gone[d] = (gone[d] || 0) + 1;
+        more[d].textContent = gone[d] + ' more';
+        more[d].classList.remove('sz-cut');
+      }
     },
   },
 
@@ -9088,8 +9112,9 @@ function fitGrid() {
   const gap = parseFloat(getComputedStyle(g).rowGap) || 12;
   /* the room inside #home's padding: a flat 28 missed the 60px kept clear
      for the dock at the bottom, so every board scrolled by 46px */
+  home.style.paddingBottom = '';
   const hs = getComputedStyle(home);
-  const H = home.clientHeight - (parseFloat(hs.paddingTop) || 0) - (parseFloat(hs.paddingBottom) || 0);
+  let H = home.clientHeight - (parseFloat(hs.paddingTop) || 0) - (parseFloat(hs.paddingBottom) || 0);
   const Wd = home.clientWidth - (parseFloat(hs.paddingLeft) || 0) - (parseFloat(hs.paddingRight) || 0);
   /* the cards only, never a `.w` drawn inside one: Chart.header's date
      line is also `.w`, and treating it as a card threw here and stopped the
@@ -9146,6 +9171,12 @@ function fitGrid() {
     n.style.setProperty('--gx', c.x); n.style.setProperty('--gy', c.y); n.style.setProperty('--cw', c.w);
   });
   pinned = null;
+  /* A board whose cards all fit the window but reach into the space kept
+     clear under them scrolled by that empty space alone (54px in his 993px
+     tall window, 2026-12-29). The space gives way, never the cards. */
+  const end = layout.reduce((a, c, i) => Math.max(a, c.x ? (c.y || 1) - 1 + (effH[i] || c.h) : 0), 0) * R - gap;
+  const spare = home.clientHeight - (parseFloat(hs.paddingTop) || 0) - end;
+  if (end > H && spare >= 0) { home.style.paddingBottom = Math.floor(spare) + 'px'; H = end; }
   /* the grid reaches the bottom of the window, so the space under the
      last card is somewhere a widget can be added too */
   g.style.minHeight = H + 'px';
@@ -9187,6 +9218,7 @@ function cutCards(nodes) {
     if (!body || body.classList.contains('appslot')) return;
     /* LOG CALENDAR leaves lines off square by square (`data-own-cut`) */
     if (n.dataset.w === 'logcal') WIDGETS.logcal.cut(body);
+    if (n.dataset.w === 'logweek') WIDGETS.logweek.cut(body);
     /* Words cut with "…" wrap instead (DESIGN.md: his words are never
        ellipsed), before anything is measured for height, so a wrapped line
        that no longer fits goes whole below. Only a box actually cut. */
@@ -9224,6 +9256,11 @@ function cutCards(nodes) {
     walk(body);
     cutInOrder(body, bottom);
     /* a group heading with none of its rows left under it goes too */
+    body.querySelectorAll('.rgrp').forEach(g => {
+      let x = g.nextElementSibling;
+      while (x && x.classList.contains('sz-cut')) x = x.nextElementSibling;
+      if (!x || x.classList.contains('rgrp')) g.classList.add('sz-cut');
+    });
     body.querySelectorAll('tr.grp').forEach(g => {
       let x = g.nextElementSibling;
       while (x && x.classList.contains('sz-cut')) x = x.nextElementSibling;

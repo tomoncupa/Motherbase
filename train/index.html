@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.110, 2026-12-28">
+<meta name="mb-version" content="1.0.111, 2026-12-29">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -384,6 +384,8 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
 .gobar .save{flex:2;background:var(--accent);color:var(--accent-fg)}
 .gobar .clear{background:none;color:var(--text-2);
   box-shadow:inset 0 0 0 var(--border-width) var(--border-strong)}
+.gobar .del{background:none;color:var(--danger);
+  box-shadow:inset 0 0 0 var(--border-width) var(--danger)}
 
 /* The day's sets for this exercise. Tapping one loads it into the steppers
    above, which is how an existing set gets corrected. */
@@ -4876,6 +4878,23 @@ function drawTrack(m) {
     draw();
   };
   bar.appendChild(save); bar.appendChild(clear);
+  /* A set loaded from the list can be deleted from here (1.0.111, Tom
+     2026-12-28: "Im still having a hard time deleting sets"). The swipe
+     works on a finger only and the hold is hidden, so with a mouse there was
+     no delete to see. On the same bar as UPDATE, with the undo every delete
+     has; a new set, or one still blank, has nothing to delete. */
+  if (save.textContent === 'UPDATE' && mine.some(function (s) { return s.key === TRAIN.sel; })) {
+    var del = UI.el('button', 'del mb-press mb-tap');
+    del.textContent = 'DELETE';
+    del.setAttribute('aria-label', 'Delete this set');
+    del.onclick = function () {
+      var key = TRAIN.sel;
+      TRAIN.sel = null;
+      TRAIN.removeSet(key, date);
+      draw();
+    };
+    bar.appendChild(del);
+  }
   pad.appendChild(bar);
   /* Setup is off TRACK since 1.0.100 (Tom, 2026-12-01: "Remove setup
      options in the main view its too clutter"). It still carries to the
