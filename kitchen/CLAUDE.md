@@ -30,8 +30,9 @@ App id `kitchen` is permanent: settings, theme and sound are saved under it.
   facts (vocabulary), chosen once by the person and typed over at will.
 - Never counts a blank nutrient as zero. Totals say what they could not
   count ("Not known for 3 foods.").
-- Never writes a `spend`. Money is STATUS's and WEALTH's; a receipt
-  already wrote one.
+- Never writes a `spend` except by SAVE on a receipt in GROCERIES, and never
+  when that amount is already in the spending (GROCERIES, below). A purchase
+  typed by hand writes none.
 - A suggestion is one serving of one food, never a plan (root brief:
   one step from where he is).
 
@@ -47,6 +48,7 @@ App id `kitchen` is permanent: settings, theme and sound are saved under it.
 | `kdish` | uid | null | `{name, items:[{food, mult}], ord}` a saved meal. `items` never empty |
 | `kskip` | meal key | the meal's date | `{skip: 1}` this logged meal did not come out of the kitchen, so it takes no stock off. Kept off the meal row, as WEALTH's `mark` is kept off `spend` |
 | `kcook` | uid | the day cooked | `{food, n, t, items: [{food, mult}]}` a batch of a recipe cooked: `n` batches (1), `items` the recipe's ingredients as they were then, so editing the recipe later never rewrites past stock |
+| `kwant` | uid | null | `{text, food?, t}` one thing typed on the To buy list. `food` when the words are exactly one food's name |
 
 Settings (`Rec.setting('kitchen', ...)`), each written only when the person
 changes it: `tab` (the last tab, the suite's way: QUESTS and WEALTH do the
@@ -103,6 +105,8 @@ the "foods out" fold are view state, never stored.
   its fdcId or barcode, the keys filled, `v` the values written (REMOVE
   compares against them), `g` or `ml` the weight typed when one was asked,
   `t` ms. Removing the last entry removes the field, never `[]`.
+- **`receipt`, `alias`, `spend`, `paid`, `buy`** by SAVE on a receipt, and
+  **`food`** by a line named as new or a label saved (GROCERIES, below).
 
 ### Read
 
@@ -149,9 +153,8 @@ to whole batches, is added to its ingredients' need.
 
 ## Screens
 
-- **SHELF.** To buy (only when something is needed; tap for the Bought sheet
-  with a one-tap "Bought 600 g"; SHARE LIST uses `navigator.share`, else
-  the clipboard, else a sheet with the text). A search over name and brand.
+- **SHELF.** "Still there?" when something stocked has not been heard of for
+  a week (GROCERIES, below). A search over name and brand.
   Foods with stock by group, groups in the order they first appear among
   foods sorted by uses; "count it" and "low" flags. Foods at 0 folded under
   "N foods out". ADD FOOD at the bottom (picker, then Bought). Tap a food:
@@ -225,6 +228,51 @@ to whole batches, is added to its ingredients' need.
   hide it) and MEALS (saved meals: rename, remove with UNDO; empty, an OPEN
   PLAN button). Keep at least offers UNDO on every change, a cleared one
   too.
+
+## GROCERIES (1.0.11, 2026-12-29)
+
+Tom: "grocery and kitchen should work hand in hand. They should pretty much
+be the same app. Just different parts of the same beast." Until then
+receipts were read on the PC, filed in RECEIPTS on a desk, and shown here;
+none of 28 had been filed in three months. The matching, the lines and the
+labels moved here from RECEIPTS, which keeps GCash and bank slips only.
+Tabs are SHELF, GROCERIES, PLAN, GUIDE; `?tab=groc` opens this one. The tab
+carries the number to check.
+
+- **To check.** One row per receipt or label the PC read, receipts first; a
+  row opens the whole thing (`slipSheet`), which closes itself once saved
+  or skipped. The same pack photographed three times is one row (`groups`,
+  by its printed figures) and one answer. On a phone three rows show, so To
+  buy is never pushed off; older than `RECENT` (14 days) waits behind SHOW,
+  uncounted. SKIP ALL only ever skips what is on show. The rows arrive from
+  the PC through live sync (`RECEIPTS.md`), so a phone has them too. A
+  client has none and sees no such card.
+- **SAVE on a receipt** writes, with one UNDO: the money (`spend` with
+  `via: 'receipt'`, or `paid`), a `buy` for each line he named, and the
+  receipt as filed; what was bought leaves To buy. **The money is never
+  logged twice**: a spend within 1 peso and three days, not claimed by
+  another receipt, shows as "Already in your spending" with Same purchase
+  picked.
+- **Put on the shelf** starts on for a receipt up to `FRESH` (10) days old,
+  or as he last left it for that shop, and off for an older one, whose food
+  is long eaten.
+- **A line** is matched by `alias` (one answer covers every line with those
+  words, `{food}` or `{off}`), else guessed and asked ("Is it X?"). A guess
+  nobody confirmed is never put on the shelf. ADD n AS NEW FOODS makes a
+  food of each line with neither, by the reader's `plain` name when it gave
+  one, with no figures. A filed trip's lines can still be named (Bought,
+  tap the trip): `refile` moves the purchase.
+- **To buy** (moved off SHELF): what the plan and the minimums need, then
+  what he typed. Tap a food for the Bought sheet; tap anything else and it
+  is got. The box keeps the caret, so several can be typed in a row.
+  SHARE LIST uses `navigator.share`, else the clipboard, else a sheet.
+- **A label** becomes a food, or updates the one with that name after
+  asking. An existing food keeps its own amount and the figures are scaled
+  to it, since its servings and price are stored against that amount.
+- **Still there?**, on SHELF: up to five stocked foods nothing has been
+  heard of for `STALE_DAYS`, longest first. YES counts it again at the same
+  amount, GONE is Used up, its name opens Count. Not every meal is logged,
+  so stock from meals alone drifts.
 
 ## Reference intakes
 
@@ -475,7 +523,7 @@ fraction of the batch (1/4), not grams or servings**.
 
 ## Not in this version
 
-A home screen widget; prices and grocery cost; expiry dates; storage places
+A home screen widget; prices over time; expiry dates; storage places
 (fridge, freezer); generating a plan by itself (never); filling calories or
 macros (never: see FILL BLANKS); filling a food by itself (never).
 

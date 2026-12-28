@@ -107,11 +107,12 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import time
 import traceback
-from datetime import datetime
+from datetime import datetime, timezone
 
 BASE = os.environ.get('MB_RECEIPTS') or os.path.join(
     os.path.expanduser('~'), 'iCloudDrive', 'Receipts')
@@ -124,6 +125,12 @@ STATE = os.environ.get('MB_RECEIPTS_STATE') or os.path.join(
     os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'Motherbase', 'receipts')
 LOCK = os.path.join(STATE, 'run.lock')
 LOCAL_LOG = os.path.join(STATE, 'receipts.log')
+# Motherbase's one writer on this PC, Store.exe (NATIVE.md, Changing a row):
+# it holds rows.db and takes a change from a file dropped in writes/
+STORE = os.environ.get('MB_STORE') or os.path.join(
+    os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'Motherbase')
+SENT = os.path.join(STATE, 'sent.json')
+RESEND = 24 * 3600       # a record Store.exe never took is handed over again after this
 PICS = ('.jpg', '.jpeg', '.png', '.heic', '.webp')
 CAMERA = os.environ.get('MB_CAMERA') or os.path.join(
     os.path.expanduser('~'), 'Pictures', 'iCloud Photos', 'Photos')
@@ -264,6 +271,9 @@ pack, return the LABEL object further down. Otherwise return this one:
   "lines": [
     {{
       "text": the item EXACTLY as printed, abbreviations and all,
+      "plain": what that wording most likely means in plain words, brand kept
+               and size left out ("CHKN BRST FRZ 500G" is "Chicken breast,
+               frozen"), or null when you cannot tell,
       "qty": number or null,
       "unit": "kg" | "g" | "L" | "ml" | "pc" | null,
       "each": unit price or null,
@@ -278,8 +288,9 @@ Rules, in order of importance:
 
 1. NEVER invent a number. If a figure is blurred, cut off or missing, put null
    and say so in "unsure". A wrong peso amount is worse than a missing one.
-2. Copy item text as printed. Do not expand CHKN BRST into "chicken breast",
-   do not tidy spelling, do not translate. Something else resolves these.
+2. Copy "text" as printed. Do not expand CHKN BRST into "chicken breast"
+   there, do not tidy spelling, do not translate. Only "plain" may say what
+   it means, and he checks it before anything uses it.
 3. A transfer, a top-up or a payment screenshot has no item lines. Leave
    "lines" empty and put the whole thing in total, direction and note.
 4. Money RECEIVED is direction "in". Money sent, paid or withdrawn is "out".
@@ -899,6 +910,95 @@ def camera(exe, seen, st, dry=False):
         save_seen(seen)
 
 
+# -- into Motherbase ---------------------------------------------------------
+
+def as_row(rec):
+    """The `receipt` row a record becomes, the same row receipts/index.html
+       makes in take(). A missing field is left off: live sync drops nulls."""
+    day = rec.get('date') or str(rec.get('read_at') or '')[:10] or datetime.now().strftime('%Y-%m-%d')
+    row = {'file': rec.get('file') or '', 'src': rec.get('src') or 'receipt', 'date': day,
+           'time': rec.get('time') or '', 'unsure': rec.get('unsure') or [],
+           'check': bool(rec.get('check')), 'read_at': rec.get('read_at') or '', 'state': 'new'}
+    if row['src'] == 'label':
+        row['label'] = {k: rec[k] for k in ('name', 'brand', 'amt', 'unit', 'pc', 'more') + tuple(NUTS)
+                        if rec.get(k) is not None}
+        return row
+    row.update(merchant=rec.get('merchant') or '', currency=rec.get('currency') or 'PHP',
+               direction='in' if rec.get('direction') == 'in' else 'out',
+               account=rec.get('account') or '', ref=rec.get('ref') or '', note=rec.get('note') or '')
+    if fig(rec.get('total')) is not None:
+        row['total'] = rec['total']
+    row['lines'] = []
+    for ln in rec.get('lines') or []:
+        one = {'text': str(ln.get('text') or ''), 'unit': ln.get('unit') or '', 'edible': ln.get('food') is not False}
+        one.update({k: ln[k] for k in ('qty', 'each', 'amount') if fig(ln.get(k)) is not None})
+        if ln.get('plain'):
+            one['plain'] = str(ln['plain'])
+        row['lines'].append(one)
+    return row
+
+
+def deliver(st):
+    """Hand every shop receipt and label in out/ to Motherbase, where KITCHEN's
+       GROCERIES tab shows it on every device (Tom, 2026-12-29). Before this a
+       record waited for RECEIPTS to be opened in Chrome and given the folder,
+       and 69 of them had waited since September.
+
+       Asked of rows.db, never remembered alone: a record already there, one
+       he skipped or deleted included, is never sent again, and one that
+       never landed is sent again a day later. GCash and bank slips are left
+       for RECEIPTS, since most are spends he has already typed. No Store.exe
+       on this PC: nothing to do, and the folder way still works."""
+    db = os.path.join(STORE, 'rows.db')
+    names = [n for n in os.listdir(OUT) if n.lower().endswith('.json') and not n.startswith('brief-')]
+    if not names or not os.path.exists(db):
+        return 0
+    try:
+        with open(SENT, encoding='utf-8') as f:
+            sent = json.load(f)
+    except (OSError, ValueError):
+        sent = {}
+    now = time.time()
+    todo = [n for n in names if sent.get(n) != 'done' and now - (sent.get(n) or 0) > RESEND]
+    if not todo:
+        return 0
+    con = sqlite3.connect('file:%s?mode=ro' % db.replace('\\', '/').replace('?', '%3f').replace('#', '%23'),
+                          uri=True, timeout=5)
+    try:
+        full = con.execute("select v from meta where k='full'").fetchone()
+        if not full or str(full[0]) != '1':
+            return 0             # its first copy is still coming down
+        held = {r[0] for r in con.execute("select key from rows where type='receipt'")}
+    finally:
+        con.close()
+    writes, n = os.path.join(STORE, 'writes'), 0
+    for name in todo:
+        try:
+            with open(os.path.join(OUT, name), encoding='utf-8') as f:
+                rec = json.load(f)
+        except (OSError, ValueError):
+            continue             # still arriving, or iCloud has it; the next run asks again
+        key = os.path.splitext(rec.get('file') or name)[0]
+        if rec.get('src') not in ('receipt', 'label') or key in held:
+            sent[name] = 'done'
+            continue
+        os.makedirs(writes, exist_ok=True)
+        body = {'kind': 'motherbase-write', 'by': 'receipts',
+                't': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z'),
+                'ops': [{'do': 'set', 'type': 'receipt', 'date': None, 'key': key, 'payload': as_row(rec)}]}
+        path = os.path.join(writes, '%d-receipt-%d.json' % (int(now * 1000), n))
+        with open(path + '.part', 'w', encoding='utf-8') as f:
+            json.dump(body, f, ensure_ascii=False)
+        os.replace(path + '.part', path)
+        sent[name] = now
+        n += 1
+    put_text(SENT, json.dumps({k: v for k, v in sent.items() if k in names}))
+    if n:
+        st['last_sent'] = now_iso()
+        log('sent    %d to Motherbase' % n)
+    return n
+
+
 def run(st):
     exe = claude_exe()
     seen = load_seen()
@@ -967,6 +1067,12 @@ def main():
                 % (type(e).__name__, str(e)[:200], where.lineno))
         code = 1
     finally:
+        # whatever happened to the reading, what is already read goes through
+        try:
+            deliver(st)
+        except Exception as e:                                   # noqa: BLE001
+            trouble(st, 'store', 'Receipts could not be handed to Motherbase: %s: %s'
+                    % (type(e).__name__, str(e)[:200]))
         try:
             st['waiting'] = sum(1 for n in os.listdir(IN) if n.lower().endswith(PICS))
         except OSError:

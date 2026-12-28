@@ -1,12 +1,12 @@
 # RECEIPTS — a photo of a receipt, turned into rows
 
 Take a picture of a receipt, or share a GCash screenshot, and the money shows
-up in WEALTH and the shopping shows up against your foods. You confirm each
-one with a tap. Nothing is saved without you.
+up in WEALTH and the shopping shows up on your shelf. You confirm each one
+with a tap. Nothing is saved without you.
 
-A photo of a **nutrition label** goes the same way and becomes a food in
-FOODDÉX. The reader works out which one it is
-looking at.
+**A shop receipt or a nutrition label turns up in KITCHEN, under GROCERIES,
+on your phone and your PC.** A GCash or bank slip waits in RECEIPTS on the PC.
+The reader works out which one it is looking at.
 
 It costs nothing to run. The reading is done by the Claude program that is
 already inside the desktop app, on the subscription you already pay for.
@@ -21,8 +21,9 @@ already inside the desktop app, on the subscription you already pay for.
 3. Every five minutes the PC looks at your new photos. Windows reads the
    words on each one for free, and only a photo with receipt, payment or
    label words on it goes on to Claude. Selfies and memes cost nothing.
-4. RECEIPTS shows it waiting. You check the amount, tap any food it asks
-   about, and press SAVE.
+4. KITCHEN's GROCERIES tab shows it waiting. You check the amount, tap any
+   food it asks about, and press SAVE. If you already typed that spend, it
+   says so and does not log it twice.
 5. The money becomes a spending row — the same row you get by typing
    "paid 250 - lunch" into STATUS — and WEALTH counts it like any other.
    Money coming IN becomes a one-off payment instead.
@@ -50,9 +51,9 @@ powershell -ExecutionPolicy Bypass -File "C:\Users\user\Downloads\Motherbase\too
 
 To stop it, the same line with ` -Remove` on the end.
 
-### 2. Point RECEIPTS at the folder
+### 2. For GCash and bank slips, point RECEIPTS at the folder
 
-Open RECEIPTS on the PC in Chrome, press the button at the top left of the
+Shop receipts and labels need none of this. Open RECEIPTS on the PC in Chrome, press the button at the top left of the
 header, and choose **iCloud Drive → Receipts → out**. You only do this once
 per browser; Chrome asks you to allow it again the first time each day.
 
@@ -71,7 +72,7 @@ a number, because a wrong peso amount is worse than a missing one.
 
 **Which food.** PUREGOLD prints `CHKN BRST FRZ` and FOODDÉX holds
 `Chicken breast, raw`. Nothing outside Motherbase can connect those, so
-RECEIPTS ranks your real foods against the wording and you tap the right one
+KITCHEN ranks your real foods against the wording and you tap the right one
 **once**. It remembers that wording for good — the same line from the same
 shop never asks again, at any shop.
 
@@ -79,7 +80,7 @@ A guess is shown with a `?` in front of it and is never saved on its own. If
 you press SAVE and leave a `?` alone, the money still files and that item is
 simply not claimed to be anything.
 
-**NOT MONEY** keeps the receipt and writes nothing. Useful for a receipt you
+**SKIP** (NOT MONEY in RECEIPTS) keeps the receipt and writes nothing. Useful for a receipt you
 only want as proof.
 
 **A label's name.** A nutrition panel often has no product name near it, so
