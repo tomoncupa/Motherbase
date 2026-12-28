@@ -912,3 +912,10 @@ Tom: "What I want is a practical, I know what to do with my life at a glance. I 
 - **LOG WEEK has a Time frame**: 7 days as before, or 3 days with every entry and event he wrote under its day.
 - **WORK DONE can show the last 3 days**, and its header reads "last 3, 7, 30 days".
 - A wrapped line in a card may run to three lines before its words are left off (was two).
+
+## 1.0.160, 2026-12-29: LOG CALENDAR takes LOG 1.0.40's look
+
+The card is drawn as LOG's rebuilt Calendar (Tom: "very close to Google Calendar", for LOG): events, P1s and spans solid, other todos tinted, a timed line a dot and its words, the day's line grey, today a filled circle, the days either side of the month shown. LOG's `period` spans are bars (a new Show part, Spans). The arrows go past this month.
+- **Days to come** hold todos (written today, `due` then), events and spans; entries and ideas are not offered. A press on one opens its sheet here, since LOG's other views end at today.
+- **Copied from LOG, change both:** `lcInks` is `calInks`, the order is `calLines`, the lanes are `spanBars`. A todo's earlier days no longer show it, as in LOG.
+- The day's line still takes two lines here (LOG gives it one): most of his days hold nothing else.
