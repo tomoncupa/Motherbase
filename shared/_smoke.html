@@ -778,6 +778,7 @@ async function run() {
     e.remove();
     return free && off && document.documentElement.classList.contains('mb-still') === !was;
   })());
+  let slid = '';
   ok('motion: a ticked row leaves and the row under it slides up from where it was', await (async () => {
     if (document.hidden || Motion.still()) return true;
     const l = document.createElement('div');
@@ -790,12 +791,17 @@ async function run() {
     window.MB_MOTION_TEST = 1;
     l.onclick = () => { l.innerHTML = '<div class="row" style="height:40px">two</div>'; };
     l.firstElementChild.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    await new Promise(r => setTimeout(r, 300));
+    /* WebKit gives a frame that is out of sight very few frames, so this
+       waits for the slide and not for a length of time */
+    const from = performance.now(); let frames = 0;
+    const beat = () => { frames++; if (!seen.length && performance.now() - from < 6000) requestAnimationFrame(beat); }; beat();
+    while (!seen.length && performance.now() - from < 6000) await new Promise(r => setTimeout(r, 50));
+    slid = 'saw ' + JSON.stringify(seen) + ' after ' + Math.round(performance.now() - from) + 'ms, ' + frames + ' frames, med ' + getComputedStyle(document.documentElement).getPropertyValue('--dur-med') + ', high ' + innerHeight;
     Element.prototype.animate = real; delete window.MB_MOTION_TEST;
     if (med) document.documentElement.style.setProperty('--dur-med', med); else document.documentElement.style.removeProperty('--dur-med');
     l.remove();
     return seen.length === 1 && seen[0] === 'two 0 40px';
-  })());
+  })()).note += ' ' + slid;
   ok('mobile: a touch hold opens its menu once, whichever way the browser orders it, and right-click still works', (() => {
     const box = document.createElement('div');
     document.body.appendChild(box);
