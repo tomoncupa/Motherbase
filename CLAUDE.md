@@ -149,6 +149,7 @@ desktop/           STATUS.exe, Main Menu.exe and the Setup clients install. READ
 tools/             build-client.py and helpers. Not build steps
 .github/workflows/ status-push.yml: GitHub runs tools/push-send.js, STATUS's push check (CLOUD.md)
 _template/         the starter app to copy
+updates/           what each session changed and why, a timestamped file each
 <app>/index.html   one app per folder; <app>/CLAUDE.md is that app's brief
 ```
 
@@ -1249,8 +1250,8 @@ come from the network first. See `shared/CLAUDE.md`, Fresh copies.
 ## Working alongside other sessions
 
 Tom runs more than one Claude Code session at once, often one per app. Sessions
-cannot see each other. There is no shared memory and no channel: the only thing
-they have in common is this folder and its git history.
+cannot see each other. The only things they have in common are this repo, its
+git history and the updates each one leaves in `updates/` (below).
 
 Two consequences, both of which have already cost work here:
 
@@ -1258,13 +1259,14 @@ Two consequences, both of which have already cost work here:
 - **`CLAUDE.md` is read once, at session start.** A session that began before a
   structural change has never seen it.
 
-**Tom, 2026-09-22: one session per module.** "Motherbase is getting pretty
-big, its optimal to wrap at around 200k. I think we should split work per
-module now." This replaces the one-session rule of 2026-09-16.
+**Tom, 2026-12-29: work goes by module, and a module can have two sessions at
+once.** "A module can have a big task being done and it can have a separate
+thread of all the small asks for that module." This replaces one session per
+module (2026-09-22). What keeps the two apart is the next section, Updates.
 
 A module is one of: an app folder; the home screen (`index.html`, `HOME.md`);
 or the foundation (`shared/`, `sw.js`, `_review.html`, `tools/`, the root
-briefs). A session works on one module:
+briefs). A session still works on one module:
 
 - **Read at the start:** this file (loaded for you), the module's own brief
   (`<app>/CLAUDE.md`, or `HOME.md`, or `shared/CLAUDE.md`), and that app's
@@ -1282,6 +1284,9 @@ briefs). A session works on one module:
 - **A brief is rules, loaded every time; `HISTORY.md` beside it is the diary,**
   read only when working in that corner. When a brief passes about 20 KB, move
   the build stories out and keep the rules.
+- **Each session works on its own branch**, or its own worktree on the PC, and
+  brings its work to main in small finished pieces. The small-asks session does
+  so after every ask, so the big task is never far behind it.
 - **Fetch and merge before every push**, never rebase: `git pull --no-rebase`,
   then push. A rebase dies halfway while STATUS.exe or Main Menu.exe is running,
   because Windows locks them.
@@ -1297,6 +1302,43 @@ briefs). A session works on one module:
   will not pick up a new or moved brief any other way.
 - **Files you did not create** belong to another session mid-task. Leave them
   alone and say so.
+
+### Updates
+
+Tom, 2026-12-29: "when the file is edited, let it add update and context. Let
+it timestamp that update."
+
+**Every piece of work that changes a module's files adds one update, in the
+same commit:** a new file, `updates/<module>/<date>-<time>-<slug>.md`, with the
+time in Manila (`TZ=UTC-8 date +%Y-%m-%d-%H%M`). `<module>` is the app's folder
+name, `home`, `shared` for the whole foundation, or `desktop`.
+
+```
+updates/train/2026-12-29-0715-rest-timer-sound.md
+
+TRAIN 1.0.112, small asks
+Changed: the rest timer plays its sound once, not twice (`restDone`).
+Why: Tom heard it twice on his iPhone.
+Know: the timer now stops in `stopRest` only. Not tried on the phone yet.
+```
+
+A few lines: what changed and where, why, and what the other session must
+know. It takes the place of a new `HISTORY.md` entry; a lasting rule still goes
+in the brief. The repo is public, so never a client's name, numbers or
+anything personal.
+
+- **Never edit or add to an update somebody already wrote.** Write a new one.
+  One file each is the point: two sessions adding to one log would clash on
+  that log every time.
+- **Before editing, and again before bringing work to main:** fetch, merge
+  `origin/main`, and read what is new for the module:
+  `ls updates/<module> | tail -5`. A timestamp says who was here. Taking in
+  main first is what stops one session undoing the other.
+- **A clash means both changes are wanted.** Read the other session's update,
+  keep both, and test both. Never settle it by taking one whole side.
+- **The version number:** after merging, if main's version is the same as yours
+  or higher, take main's and add one. Git does not flag two sessions that both
+  wrote 1.0.112, so look.
 
 ## Commits
 
