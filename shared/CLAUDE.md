@@ -546,6 +546,21 @@ had answered, and a write replaces. Unproven that it happened; it cannot now.
   and `checked` too, writes no setting, and puts everything back on
   `_probe(null)`. Each was watched failing. Not watched on a real database.
 
+## A row merged with an old stamp goes up (2026-12-29, `cloud.js` 0.2.20)
+
+`push` sends rows stamped after `pushed`. COACH merges a client's send with
+the client's own stamps, so Zef's first send (191 sets, 22 Nov to 22 Dec,
+taken on the PC 28 Dec) stayed on the PC: other devices got his card and
+none of his training. Same for a client file or a restore.
+
+- `Rec.on` now goes to `changed`: an announced row stamped at or before
+  `pushed` that `cloudAt` does not hold at that time goes on `redo`. Rows the
+  database handed down are in `cloudAt` before their announce lands (it is
+  gated), so they are not sent back. Two `old stamp:` smoke checks.
+- `tools/backup.html` runs `Cloud._check(true)` once live sync has caught
+  up, every run, and waits for its push (`_look().pushing`), so anything the
+  cloud lacks from the PC store is up by morning, whatever code wrote it.
+
 ## A row sent late reaches every device (2026-12-25, `cloud.js` 0.2.19)
 
 The desktop programs held 199 rows older than the cloud's, 14 deleted ticks
