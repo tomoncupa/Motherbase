@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.112, 2026-12-29">
+<meta name="mb-version" content="1.0.113, 2026-12-29">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -275,9 +275,7 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
   padding:var(--s-3) var(--s-4);border-radius:var(--radius-md);min-height:var(--tap)}
 .bigact svg{width:1.75em;height:1.75em;color:var(--accent)}
 /* the next day of the block: the first thing on an empty day in a block */
-.bigact.next{color:var(--text-1);font-family:var(--font-display);font-size:var(--f-5);font-weight:var(--w-bold)}
-.bigact.next small{font-family:var(--font-body);font-size:var(--f-2);font-weight:var(--w-body);color:var(--text-muted)}
-.startbox .otherday{margin-top:calc(var(--s-4) * -1)}
+
 
 /* No floating button: FitNotes puts add in the top bar, and a FAB here would
    sit on top of the last set of the day. */
@@ -4042,25 +4040,20 @@ function drawEmptyDay(m) {
   m.appendChild(box);
 
   var acts = UI.el('div', 'startbox');
-  /* inside a block with days: the next one in the rotation, first */
-  var nb = TRAIN.nextBlockDay(TRAIN.date);
-  if (nb) {
-    var nx = UI.el('button', 'bigact next mb-press mb-tap');
-    nx.innerHTML = ico('next') + '<span>Next: ' + UI.esc(nb.d.name) + '</span><small>Set one from last time and the Algrowrithm</small>';
-    nx.onclick = function () { Mobile.feedback('open'); TRAIN.startNextDay(TRAIN.date); };
-    withMenu(nx, function (e) { TRAIN.pickBlockDay(e); });
-    acts.appendChild(nx);
-    if (nb.days.length > 1) {
-      var other = UI.el('button', 'mb-btn mb-press mb-tap otherday');
-      other.textContent = 'Another Day Of ' + nb.sp.p.name;
-      other.onclick = function (e) { TRAIN.pickBlockDay(e); };
-      acts.appendChild(other);
-    }
-  }
   var start = UI.el('button', 'bigact mb-press mb-tap');
   start.innerHTML = ico('add') + '<span>Start New Session</span>';
   start.onclick = function () { Mobile.feedback('open'); TRAIN.addExercise(); };
   acts.appendChild(start);
+
+  /* A block with days: pick one by hand. TRAIN never says which is next
+     (Tom, 2026-12-29: "I don't want a next button in train"). */
+  var bd = TRAIN.blockDays(TRAIN.date);
+  if (bd) {
+    var pick = UI.el('button', 'bigact mb-press mb-tap');
+    pick.innerHTML = ico('routine') + '<span>Pick A Day Of ' + UI.esc(bd.sp.p.name) + '</span>';
+    pick.onclick = function (e) { Mobile.feedback('open'); TRAIN.pickBlockDay(e); };
+    acts.appendChild(pick);
+  }
 
   var prev = TRAIN.previousWorkout(TRAIN.date);
   if (prev) {
@@ -11469,22 +11462,11 @@ TRAIN.blockProgram = function (sp, date) {
   for (var w = 1; w <= wk; w++) if (progs[id + '-w' + w]) best = id + '-w' + w;
   return best || (progs[id + '-w1'] ? id + '-w1' : '');
 };
-/* The next day in the rotation: the one after the last day of this block's
-   routine done in the block, matched by name, so a FORGE week change or a
-   renamed session still lines up. None done yet is the first day. */
-TRAIN.nextBlockDay = function (date) {
+/* The days of the routine this date's block runs, in the routine's order. */
+TRAIN.blockDays = function (date) {
   var sp = TRAIN.phaseOn(date), prog = TRAIN.blockProgram(sp, date);
   var days = prog ? TRAIN.daysOf(prog) : [];
-  if (!days.length) return null;
-  var keys = days.map(function (d) { return TRAIN.nameKey(d.d.name); });
-  var done = Object.keys(TRAIN.idx.byDate).filter(function (d) { return d < date && d >= sp.from; }).sort().reverse();
-  for (var i = 0; i < done.length; i++) {
-    var ss = Rec.get('session', done[i], '') || {};
-    var nm = ss.pday ? (Rec.get('progday', null, ss.pday) || {}).name : ss.name;
-    var at = keys.indexOf(TRAIN.nameKey(nm));
-    if (at >= 0) { var nx = days[(at + 1) % days.length]; return { key: nx.key, d: nx.d, days: days, sp: sp }; }
-  }
-  return { key: days[0].key, d: days[0].d, days: days, sp: sp };
+  return days.length ? { days: days, sp: sp } : null;
 };
 /* Set one's load from last time and the Algrowrithm (forge/CLAUDE.md):
    effort is constant, reps travel down a range, load rises from what was
@@ -11564,7 +11546,7 @@ TRAIN.rangeDialog = function (key) {
       b.appendChild(i);
       var say = UI.el('div', 'empty');
       say.style.marginTop = 'var(--s-3)';
-      say.textContent = 'Blank copies last time. Next loads set one from it.';
+      say.textContent = 'Blank copies last time. Set one is loaded from it.';
       b.appendChild(say);
       Mobile.form(b, function () { go(h, i); });
     },
@@ -11582,16 +11564,12 @@ TRAIN.rangeDialog = function (key) {
     draw();
   }
 };
-TRAIN.startNextDay = function (date) {
-  var nb = TRAIN.nextBlockDay(date);
-  if (nb) TRAIN.startProgramDay(nb.key, { suggest: 1 });
-};
 TRAIN.pickBlockDay = function (e) {
-  var nb = TRAIN.nextBlockDay(TRAIN.date);
-  if (!nb) return;
-  menuAt(e, nb.days.map(function (d) {
-    return { label: d.d.name + (d.key === nb.key ? ' (next)' : ''), fn: function () { TRAIN.startProgramDay(d.key, { suggest: 1 }); } };
-  }), String(nb.sp.p.name).toUpperCase());
+  var bd = TRAIN.blockDays(TRAIN.date);
+  if (!bd) return;
+  menuAt(e, bd.days.map(function (d) {
+    return { label: d.d.name, fn: function () { TRAIN.startProgramDay(d.key, { suggest: 1 }); } };
+  }), String(bd.sp.p.name).toUpperCase());
 };
 TRAIN.deletePhase = function (key) {
   var cur = Rec.get('phase', null, key);
