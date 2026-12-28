@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.9, 2026-12-29">
+<meta name="mb-version" content="1.0.10, 2026-12-29">
 <title>REVIEW</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#080B10">
@@ -1067,6 +1067,7 @@ function studyHTML(x) {
     (p.url ? '<a class="ti" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.title) + '</a>' : '<span class="ti">' + esc(p.title) + '</span>') +
     (p.authors ? '<div class="src">' + esc(p.authors) + (p.cites != null ? ' · cited ' + p.cites + ' times' : '') + '</div>' : '') +
     (money ? '<div class="src">' + esc(money) + '</div>' : '') +
+    (isURL(p.free) ? '<div class="src"><a target="_blank" rel="noopener" href="' + esc(p.free) + '">Free copy of the paper</a></div>' : '') +
     layHTML(p) +
     (p.find ? '<div class="find">' + (p.lay ? '<span class="cap">Finding</span><br>' : '') + esc(p.find) + '</div>' : (p.abstract ? '<div class="find">' + esc(p.abstract.slice(0, 420)) + (p.abstract.length > 420 ? '…' : '') + '</div>' : '')) +
     (lim.length ? '<details class="lim"' + (narrow() ? '' : ' open') + '><summary class="cap">Limitations · ' + lim.length + '</summary><ul>' + lim.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul></details>'
@@ -1607,9 +1608,11 @@ const chunk = (a, n) => a.reduce((o, x, i) => { if (i % n) o[o.length - 1].push(
 
 /* ══════════ the whole paper ══════════
    An abstract hides most of what a critic asks about: how people were
-   split, who dropped out, who measured. Free papers come from Europe PMC; a
-   paywalled one is read from the PDF he drops in. The text is kept in memory
-   only: it is the publisher's, and too big for the store. */
+   split, who dropped out, who measured. Free papers come from Europe PMC,
+   then from any public copy that lets a page read it (freeCopy); the rest are
+   read from the PDF he drops in. Tom does not pay for papers (2026-12-29), so
+   nothing here sends him to buy one. The text is kept in memory only: it is
+   the publisher's, and too big for the store. */
 const FULL = {}, FULLMAX = 60000;
 const fullWords = s => { s = String(s || ''); if (s.length <= FULLMAX) return s; return s.slice(0, FULLMAX * .8) + '\n[…]\n' + s.slice(-FULLMAX * .2); };
 async function fullText(pk) {
@@ -1618,17 +1621,63 @@ async function fullText(pk) {
   const go = async (u, xml) => { const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000); try { const r = await fetch(u, { signal: stop.signal }); return r.ok ? await (xml ? r.text() : r.json()) : null; } catch (e) { return null; } finally { clearTimeout(t); } };
   const j = await go(EPMC + '?format=json&resultType=lite&pageSize=1&query=' + encodeURIComponent(p.pmid ? 'EXT_ID:' + p.pmid + ' AND SRC:MED' : 'DOI:"' + p.doi + '"'));
   const id = j && j.resultList && j.resultList.result && j.resultList.result[0] && j.resultList.result[0].pmcid;
-  if (!id) return '';
+  const other = async () => FULL[pk] || (FULL[pk] = fullWords(await openPDF(pk)));
+  if (!id) return other();
   const x = await go('https://www.ebi.ac.uk/europepmc/webservices/rest/' + id + '/fullTextXML', true);
-  if (!x || x.indexOf('<body') < 0) return '';
+  if (!x || x.indexOf('<body') < 0) return other();
   const d = new DOMParser().parseFromString(x, 'text/xml'), body = d.querySelector('body');
-  if (!body) return '';
+  if (!body) return other();
   body.querySelectorAll('xref[ref-type=bibr], graphic, tex-math').forEach(n => n.remove());
   body.querySelectorAll('p, title, tr').forEach(n => n.appendChild(d.createTextNode('\n'))); body.querySelectorAll('td, th').forEach(n => n.appendChild(d.createTextNode(' | ')));
   const notes = [...d.querySelectorAll('funding-group, ack, author-notes, back fn-group')].map(n => n.textContent).join(' ');
   const t = (body.textContent + '\nFUNDING AND NOTES: ' + notes).replace(/[ \t\u00a0]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
   return t.length > 3000 ? (FULL[pk] = fullWords(t)) : '';
 }
+/* A public copy: the author's university, a preprint, PubMed Central, or the
+   publisher's own free page. `free` on a bank paper is one already found;
+   any other is looked up in OpenAlex, by id and then by its exact title,
+   since a preprint has an id of its own; `free: ''` is a listed one opened and
+   found shut (embargoed, or only an abstract). Never stored: worked out each time.
+   {url, pdfs}, or url '' when there is none. */
+const FREE = {};
+const freeRank = u => /pmc\.ncbi|europepmc/.test(u) ? 0 : /\.pdf|\/pdf|download|bitstream/i.test(u) ? 1 : /doi\.org|hdl\.handle|urn\./.test(u) ? 3 : 2;
+/* listed as free and is not: a library's own proxy, a page with only the abstract */
+const NOTFREE = /\.dotlib\.|cgi\/content\/abstract|request=get-abstract|\/linkout\//i;
+const isURL = u => /^https?:\/\//i.test(u || '');
+function freeCopy(pk) {
+  if (FREE[pk]) return FREE[pk];
+  const p = D.paper[pk], got = isURL(p.free) ? [p.free] : [];
+  const job = (async () => {
+    const take = w => ((w && w.locations) || []).forEach(l => { if (l.is_oa) [l.pdf_url, l.landing_page_url].forEach(u => { if (isURL(u) && !NOTFREE.test(u) && got.indexOf(u) < 0) got.push(u); }); });
+    if (!got.length && p.free !== '') {
+      let ok = 0;
+      if (p.doi || p.pmid) try { take(await ask(OA + '/' + encodeURI(p.doi ? 'doi:' + p.doi : 'pmid:' + p.pmid))); ok++; } catch (e) { }
+      const t = flat(p.title);
+      if (!got.length && t.length > 30) try { ((await ask(OA + '?per-page=5&filter=' + encodeURIComponent('title.search:' + t.slice(0, 240)))).results || []).filter(w => flat(w.title) === t).forEach(take); ok++; } catch (e) { }
+      if (!got.length && !ok) throw new Error('no answer');
+    }
+    const l = got.slice().sort((a, b) => freeRank(a) - freeRank(b));
+    return { url: l[0] || '', pdfs: l.filter(u => freeRank(u) === 1) };
+  })();
+  FREE[pk] = job; job.catch(() => { delete FREE[pk]; });
+  return job;
+}
+/* read a public PDF here when its site allows it; most do not, and then it is
+   his to open and drop. Taken only if its first page carries the title. */
+async function openPDF(pk) {
+  const f = await freeCopy(pk).catch(() => null);
+  for (const u of ((f && f.pdfs) || []).filter(u => /^https:/i.test(u)).slice(0, 2)) {
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
+    try {
+      const r = await fetch(u, { signal: stop.signal }); if (!r.ok) continue;
+      const b = await r.blob(); if ((await b.slice(0, 5).text()) !== '%PDF-') continue;
+      const x = await readPDF(b, () => { });
+      if (x.text.length > 3000 && covers(D.paper[pk].title, x.first) >= .8) return x.text;
+    } catch (e) { } finally { clearTimeout(t); }
+  }
+  return '';
+}
+const scholar = p => 'https://scholar.google.com/scholar?q=' + encodeURIComponent('"' + p.title + '"');
 const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/';
 let pdfJob = null;
 function pdfReady() {
@@ -1664,11 +1713,24 @@ function needFull(bk) {
   return Object.keys(seen).map(k => seen[k]).sort((a, b) => b.w - a.w || (b.p.cites || 0) - (a.p.cites || 0));
 }
 function showNeed(bk) {
-  const l = needFull(bk);
-  UI.dialog({ title: 'PAPERS NOT READ IN FULL', width: 760, focus: false, body: bd => {
-    bd.innerHTML = l.length ? '<p class="muted">' + nStudies(l.length) + (l.length === 1 ? ' is' : ' are') + ' graded from the abstract. The ones that carry the most weight come first. Download a paper, then drop its PDF onto REVIEW.</p>' +
-      l.slice(0, 60).map(x => '<div class="cand"><div><b>' + esc(short(x.p)) + '</b><div>' + esc(x.p.title) + '</div>' + (bk ? '' : '<div class="src">' + esc([...new Set(x.on)].join('; ')) + '</div>') + '</div><a class="mb-btn mb-press mb-tap" target="_blank" rel="noopener" href="' + esc(x.p.doi ? 'https://doi.org/' + x.p.doi : x.p.url || '#') + '">OPEN</a></div>').join('')
-      : '<p>Every judged study here has been graded from the full paper.</p>'; }, actions: [{ label: 'DONE', kind: 'go' }] });
+  const all = needFull(bk), has = all.filter(x => isURL(x.p.free)), none = all.filter(x => !isURL(x.p.free)).slice(0, 40);
+  const row = (x, free) => '<div class="cand" data-pk="' + esc(x.pk) + '"><div><b>' + esc(short(x.p)) + '</b><div>' + esc(x.p.title) + '</div>' + (bk ? '' : '<div class="src">' + esc([...new Set(x.on)].join('; ')) + '</div>') + '</div>' + btn(x.p, free) + '</div>';
+  const btn = (p, free) => '<a class="mb-btn mb-press mb-tap" target="_blank" rel="noopener" href="' + esc(free || scholar(p)) + '">' + (free ? 'FREE COPY' : 'SEARCH') + '</a>';
+  let shut = false;
+  UI.dialog({ title: 'PAPERS NOT READ IN FULL', width: 760, focus: false, onClose: () => { shut = true; }, body: bd => {
+    bd.innerHTML = !all.length ? '<p>Every judged study here has been graded from the full paper.</p>' :
+      '<p class="muted">' + nStudies(all.length) + (all.length === 1 ? ' is' : ' are') + ' graded from the abstract. Open a free copy, then drop its PDF onto REVIEW.</p>' +
+      (has.length ? '<h3 class="cap">A free copy is out there · ' + has.length + '</h3>' + has.map(x => row(x, x.p.free)).join('') : '') +
+      (none.length ? '<h3 class="cap">No free copy found yet</h3><p class="muted">Search looks for one the authors put up themselves.</p>' + none.map(x => row(x)).join('') : '');
+    /* the ones with none: ask again, a few at a time, while the box is open */
+    const q = navigator.onLine === false ? [] : none.slice(), next = async () => {
+      const x = q.shift(); if (!x || shut || !bd.isConnected) return;
+      const f = await freeCopy(x.pk).catch(() => null), el = f && f.url && [...bd.querySelectorAll('[data-pk]')].find(n => n.dataset.pk === x.pk);
+      if (el) el.querySelector('a').outerHTML = btn(x.p, f.url);
+      return next();
+    };
+    setTimeout(() => { for (let i = 0; i < 3; i++) next(); }, 0);
+  }, actions: [{ label: 'DONE', kind: 'go' }] });
 }
 
 /* ══════════ content ══════════

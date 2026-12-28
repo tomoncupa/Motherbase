@@ -232,8 +232,8 @@ Tom's own.
 **Know before a slide:** 20+ sets shows nothing against because the six
 trials, three of them null, are counted inside Baz-Valle 2022 (mixed).
 Most `inc` lists for the newer meta-analyses could not be read, so some
-trials count twice. Steele 2026 is a preprint. Of the 312 studies, 201 are
-graded from the abstract.
+trials count twice. Steele 2026 is a preprint. Of the 312 studies, 176 are
+graded from the abstract, 77 of them with a free copy linked.
 
 `plain()` strips real tags only, never from a bare `<` ("P < 0.05").
 
@@ -295,9 +295,16 @@ Tom: "How else can we improve this?", then "Do all 6".
 - **The whole paper** (`fullText`, `readPDF`): Europe PMC's open text, or a
   **PDF dropped on REVIEW** (pdf.js from jsDelivr, 60 pages, references cut,
   60,000 characters). Kept in memory only, never stored: it is the
-  publisher's. A grade made with it is `rob.src: 'full'`. "See which" under
-  Risk of bias, or More, Papers not read in full, lists what is still graded
-  from an abstract, heaviest first, with a link to each.
+  publisher's. A grade made with it is `rob.src: 'full'`.
+- **A public copy, never a purchase** (1.0.10). Tom, 2026-12-29: "don't just
+  make a note if a PDF is paywalled, but try your best to find a public copy.
+  But otherwise, I'm not gonna pay for paywalled studies." `freeCopy` uses the
+  bank's `paper.free` (a link; `''` is a listed copy that turned out shut),
+  else asks OpenAlex by id, then by exact title. `fullText` reads such a PDF
+  itself when its site lets a page (most do not) and its first page carries
+  the title. "See which" under Risk of bias, or More, Papers not read in full,
+  puts FREE COPY first and SEARCH (Google Scholar) on the rest. Never send him
+  to a shop, and never to a pirate site.
 - **MAKE CONTENT** (`contentText`): reel script, carousel or caption, built
   only from the claim's case, the key study's plain words, its caveats and the
   references; the hook follows the conclusion, so a draft cannot say more than
@@ -314,8 +321,9 @@ Tom: "How else can we improve this?", then "Do all 6".
 - **Never say** "no more side effects than placebo" of creatine: Gonzalez
   2026 has gut complaints at OR 2.58 and cramps at OR 3.31. The fifth pass and
   what reading the full papers corrected are in `HISTORY.md`.
-- **Known before a slide:** the one study for free weights on size (Zenodo,
-  2026) names no authors and prints no figures, graded High. Soreness and junk
+- **Known before a slide:** the bodybuilder trial of free weights on size
+  (Chishti 2026) does not beat machines (p = 0.091) and does not say how its
+  groups were formed, graded High. Soreness and junk
   volume are Very low. Remmert 2026 was read as an abstract.
 
 **Watched in a signed-out test build of Main Menu.exe on Tom's PC,
