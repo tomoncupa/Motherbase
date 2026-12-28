@@ -36,7 +36,9 @@ button the client presses, and only that way, until Tom says otherwise.
 
 ## How to work with Tom
 
-`how-we-work.md` (loaded in every session) governs. One word this repo adds:
+`how-we-work.md` (loaded in every session) governs: before building, ask what
+you need to understand what he wants, then build without asking permission
+(Tom, 2026-12-29). One word this repo adds:
 **clients** are the people who get the client build (`tools/build-client.py`),
 not the coaching clients WEALTH and COACH track. Say which wherever it could be
 either.
@@ -50,7 +52,8 @@ brief, uses the client address.
 
 ## Hard constraints
 
-Do not break these. Ask first if you think one needs to change.
+Do not break these. If a job seems to need one changed, that is a question to
+put to Tom before the build starts, along with the others.
 
 1. **Vanilla JavaScript only.** No framework, no TypeScript, no bundler, no build
    step, no `npm install`. A file he uploads is the file that runs.
