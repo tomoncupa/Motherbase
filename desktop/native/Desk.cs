@@ -57,9 +57,9 @@ function nOpen(first,night){N.night=night||nNight();N.first=!!first;N.morn=Check
 function nDay(){Rec.setting('status','desk.newday',Day.today())}
 function nGone(){var ids=Check.asks(N.morn,null).map(function(f){return f.id});return N.fs.some(function(f){return ids.indexOf(f.id)<0&&N.vals[f.id]==null})}
 function nView(){N.fs=Check.asks(N.morn,null);return{ask:N.morn.length?'New day.':'How are you?',brief:N.morn.length?Check.brief():null,doing:Strip.ask().toUpperCase(),
- fs:N.fs.map(function(f){return{id:f.id,label:String(f.label||f.id).toUpperCase(),typed:Check.typed(f),unit:f.unit||'',val:N.vals[f.id]==null?'':String(N.vals[f.id]),
+ fs:N.fs.map(function(f){return{id:String(f.id),label:String(f.label||f.id).toUpperCase(),typed:Check.typed(f),unit:f.unit||'',val:N.vals[f.id]==null?'':String(N.vals[f.id]),
  opts:Check.typed(f)?[]:Check.options(f).map(function(o){return{v:o[0],w:o[1],s:o[2]}})}})}}
-function nType(id,text){var f=N.fs.filter(function(x){return x.id===id})[0],v=f?Check.read(f,text):null;if(v==null)delete N.vals[id];else N.vals[id]=v}
+function nType(id,text){var f=N.fs.filter(function(x){return String(x.id)===id})[0],v=f?Check.read(f,text):null;if(v==null)delete N.vals[id];else N.vals[id]=v}
 function nPress(id,v){N.vals[id]=v}
 function nNeed(){var f=Check.missing(N.fs,N.vals);return f?String(f.label||f.id).toUpperCase()+'?':''}
 function nSave(doing){Check.save(Check.asks(N.morn,null),N.vals,doing);K.roll();var m=!!(N.morn.length||N.first);Check.answered(N.night,m);N.morn=[];N.first=false;N.night='';return m?'1':''}
