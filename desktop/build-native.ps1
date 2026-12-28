@@ -23,7 +23,7 @@ function Build($name, $icon, $files) {
   }
   $code = @('Native.cs') + $files | ForEach-Object { Join-Path $src $_ }
   & "$net\csc.exe" -nologo -optimize -target:winexe -platform:x64 -out:"$out" -win32icon:"$dir\$icon" `
-    -reference:System.dll -reference:System.Core.dll `
+    -reference:System.dll -reference:System.Core.dll -reference:System.Numerics.dll `
     -reference:"$net\WPF\PresentationFramework.dll" -reference:"$net\WPF\PresentationCore.dll" `
     -reference:"$net\WPF\WindowsBase.dll" -reference:"$net\System.Xaml.dll" `
     -reference:"$lib\Jint.dll" -reference:"$lib\Acornima.dll" `
