@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.166, 2026-12-29">
+<meta name="mb-version" content="1.0.167, 2026-12-29">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -914,6 +914,53 @@ body.dragging #cardframes{z-index:0}
 .mixw .mixmore{grid-column:1/-1;font-size:var(--f-1);color:var(--dim2);padding-top:var(--s-1)}
 .row.mixr .n small{display:block;font-size:var(--f-1);color:var(--dim2);font-variant-numeric:tabular-nums}
 .mixfeed{position:fixed;width:0;height:0;border:0;visibility:hidden;pointer-events:none}
+.mixq{grid-template-columns:minmax(0,1fr);gap:0}
+.mixq .mixt{padding:0}
+.mixq .mixt .n{font-size:var(--f-2);display:flex;align-items:baseline;gap:var(--s-2)}
+.mixq .mixt .n small{display:inline}
+.mixq .mixt .mb-input{width:4.6em;border-color:transparent;background:transparent}
+.mixq .mixt .mb-input:hover,.mixq .mixt .mb-input:focus{border-color:var(--line)}
+.mixq .mixlab{display:flex;align-items:center;justify-content:space-between;min-height:var(--s-6,32px);color:var(--txt)}
+/* A card kept short (`cfg.q`): the title steps back so what is in the card
+   comes first, the side note goes, and colour is left to what is live. */
+#grid > .w.short > .w-head{color:var(--dim);font-size:var(--f-1);box-shadow:none;padding:var(--s-4) var(--s-4) var(--s-2)}
+#grid > .w.short > .w-head .wic{color:var(--dim)}
+#grid > .w.short > .w-head .sub,#grid > .w.short > .w-head .c{display:none}
+#grid > .w.short > .w-head .wdots{margin-left:auto}
+#grid > .w.short:before{display:none}
+#grid > .w.short > .w-body{padding:0 var(--s-4) var(--s-4)}
+.w.short .row{padding-left:0;padding-right:0}
+.w.short .row .d{color:var(--dim)}
+.w.short .n3 .tbtn.go{border-color:transparent;background:transparent;color:var(--acc)}
+.w.short .n3 .offer .n3x{display:none}
+/* its box under TODAY's circle, one column of ticks down the board */
+.w.short .n3 > .row .k{margin-left:calc(var(--s-2) * -1)}
+.w.short .n3 .tbtn.go{padding-right:0}
+.w.short table.wd tbody tr:first-child td{border-top:0}
+.w.short table.wd td{padding-top:var(--s-2);padding-bottom:var(--s-2)}
+.w.short table.wd td.few{color:var(--dim2)}
+.qtop{display:flex;align-items:center;gap:var(--s-3);padding-bottom:var(--s-3)}
+.qtopw{flex:1;min-width:0}
+.qtopl{font-size:var(--f-2);color:var(--acc)}
+.qtopn{font-size:var(--f-5);line-height:var(--lh-tight,1.2);color:var(--txt);overflow-wrap:anywhere}
+/* always at the card's foot, with its room kept, so a long list never
+   pushes off the line that closes it (cutCards leaves it alone) */
+#grid > .w.short > .w-body.qhas{position:relative;padding-bottom:calc(var(--tap,44px) + var(--s-2))}
+.qfoot{display:flex;gap:var(--s-4);position:absolute;left:var(--s-4);right:var(--s-4);bottom:var(--s-1)}
+.qfold{display:flex;align-items:center;gap:var(--s-2);min-height:var(--tap,44px);padding:0;border:0;background:none;color:var(--dim);
+  font:inherit;font-size:var(--f-2);text-align:left;cursor:pointer}
+.qfold > svg{flex:0 0 auto}
+.qfold > i{margin-left:auto;font-style:normal;font-size:var(--f-1)}
+.mixq .qfold,.n3 > .qfold{border-top:var(--border-width,1px) solid var(--line)}
+.mixq .qfold > span{font-family:var(--f1);font-size:var(--f-1);letter-spacing:.06em}
+.mixq .qfold > span small{margin-left:var(--s-2);letter-spacing:0;color:var(--dim)}
+@media (hover:hover) and (pointer:fine){ .qfold:hover{color:var(--txt)} }
+.row.qgoal{background:none}
+.qgn{flex:1;min-width:0;overflow-wrap:anywhere;line-height:var(--lh-body,1.4)}
+.qgn b{display:block;font-weight:inherit}
+.qgn small{display:block;font-size:var(--f-1);color:var(--dim)}
+.qgc{flex:none;display:inline-flex;align-items:center;gap:var(--s-2);font-size:var(--f-1);color:var(--dim)}
+.qgc::before{content:'';width:var(--s-2);height:var(--s-2);border-radius:50%;background:var(--mk)}
 /* WORK DONE */
 table.wd{width:100%;border-collapse:collapse;font-size:var(--f-2)}
 table.wd th{font-family:var(--f1);font-size:var(--f-1);letter-spacing:.14em;color:var(--dim2);font-weight:400;text-align:right;padding:0 0 var(--s-1) var(--s-2)}
@@ -2534,6 +2581,20 @@ function periodOf(id, today) {
   return { id: id, label: P[1], head: P[2], from: from, to: to, n: n };
 }
 const partOn = (cfg, id) => !(cfg && cfg.off && cfg.off.indexOf(id) > -1);
+/* A card kept short (`cfg.q`, Keep it short on its menu): Tom, 2026-12-29,
+   the 1080 board is "quite cluttered when you look at everything in
+   totality". One main thing, a few plain lines under it, and the rest one
+   press away. What is opened is kept until the page is, never saved. */
+const isShort = cfg => !!(cfg && cfg.q) && !NARROW();
+const SHOWN = {};
+function foldLine(label, open, fn) {
+  const b = el('button', 'qfold mb-press', '<span>' + esc(label) + '</span>' +
+    ((typeof Icons !== 'undefined' && Icons.svg(open ? 'collapse' : 'expand', { size: 14 })) || ''));
+  b.type = 'button';
+  b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  b.onclick = ev => { ev.stopPropagation(); fn(); drawHome(); };
+  return b;
+}
 const partsOf = (W, cfg) => (typeof W.parts === 'function' ? W.parts(cfg) : W.parts) || [];
 /* one piece on its own is a tick in the widget's own menu, since a Show
    list of one could never be turned off (one has to stay on); it writes
@@ -2739,9 +2800,55 @@ const WIDGETS = {
       return done + ' / ' + it.length + ' done';
     },
     title: () => { const t = todayPlan(); return t && t.date === LifeOS.day() ? (t.name || '') : ''; },
+    /* The short TODAY: what is on now (or next), big, and the next six. What
+       was missed and the rest of the day are a line each; pressing one shows those
+       instead. A missed row never takes the top from what is still ahead. */
+    brief(body, items) {
+      const d = new Date(), clock = d.getHours() * 60 + d.getMinutes(), end = x => x.at + (x.dur || 0);
+      const tick = x => {
+        const ck = el('button', 'chk', (typeof Icons !== 'undefined' && Icons.svg('done', { size: 14 })) || '');
+        ck.type = 'button'; ck.setAttribute('aria-label', 'Tick off ' + x.name); ck.onclick = x.tick;
+        return ck;
+      };
+      const words = x => { const h = linkIn(x); return h ? UI.linkHTML(h, esc(x.name), 'rlink') : esc(x.name); };
+      const open = items.filter(x => !x.done && (x.tick || (x.at != null && x.at > clock)));
+      const missed = open.filter(x => x.tick && x.at != null && x.at <= clock && end(x) <= clock);
+      const ahead = open.filter(x => missed.indexOf(x) < 0);
+      const run = ahead.filter(x => x.tick && x.at != null && x.at <= clock)[0];
+      const top = run || ahead.filter(x => x.at != null)[0] || ahead[0];
+      if (top) {
+        const h = el('div', 'qtop'), w = el('div', 'qtopw');
+        w.appendChild(el('div', 'qtopl', run ? 'Now, ' + inWords(end(top) - clock) + ' left' : top.at != null ? 'Next, in ' + inWords(top.at - clock) : 'Next'));
+        w.appendChild(el('div', 'qtopn', words(top)));
+        if (top.tick) h.appendChild(tick(top));
+        h.appendChild(w);
+        body.appendChild(h);
+      } else body.appendChild(el('div', 'empty', !items.length ? 'Nothing on today' : missed.length ? 'Nothing more ahead today' : 'Everything on today is ticked'));
+      const rest = ahead.filter(x => x !== top), view = SHOWN.today;
+      const part = view === 'missed' && missed.length ? missed : view === 'later' && rest.length > 6 ? rest.slice(6) : rest.slice(0, 6);
+      const list = el('div', 'rowlist ruled');
+      const anyAt = part.some(x => x.at != null);
+      part.forEach(x => {
+        const r = el('div', 'row wraps');
+        r.dataset.grp = x.name;
+        if (x.tick) r.appendChild(tick(x));
+        else r.appendChild(el('span', 'kmark', typeof Journal !== 'undefined' ? Journal.markHTML(x.kind) : ''));
+        r.appendChild(el('div', 'n', words(x)));
+        if (anyAt) r.appendChild(el('div', 'd', x.at == null ? '' : MIN2(x.at)));
+        list.appendChild(r);
+      });
+      list.dataset.cutOrder = 'more';
+      const more = el('div', 'empty sz-cut'); more.dataset.more = '1'; list.appendChild(more);
+      const foot = el('div', 'qfoot'), to = v => () => { SHOWN.today = SHOWN.today === v ? '' : v; };
+      if (rest.length > 6) foot.appendChild(foldLine((rest.length - 6) + ' more', view === 'later', to('later')));
+      if (missed.length) foot.appendChild(foldLine(missed.length + ' missed', view === 'missed', to('missed')));
+      if (part.length) body.appendChild(list);
+      if (foot.children.length) { body.appendChild(foot); body.classList.add('qhas'); }
+    },
     draw(body, cfg) {
       cfg = cfg || {};
       const items = WIDGETS.today.items(cfg);
+      if (isShort(cfg)) return WIDGETS.today.brief(body, items);
       const tasks = items.filter(x => x.tick);
       const blocks = items.filter(x => x.kind === 'block');
       const done = tasks.filter(x => x.done).length;
@@ -3665,6 +3772,33 @@ const WIDGETS = {
       } else Rec.del('dose', d, x.id);
       mixToStatus(d);
     },
+    /* The short DOSES: the first drink with something left, its doses one
+       under the other; every other drink is a line that opens it. */
+    brief(body, p, took, row, short) {
+      const left = s => s.doses.filter(x => !took[x.id]).length, todo = p.filter(left);
+      if (!todo.length) { body.appendChild(el('div', 'empty', 'All taken today.')); return; }
+      const now = p.filter(s => s.id === SHOWN.dose && (left(s) || SHOWN.doseGone))[0] || todo[0];
+      const list = el('div', 'rowlist mixw mixq');
+      const gone = p.filter(s => !left(s) && s !== now);
+      p.forEach(s => {
+        if (gone.indexOf(s) > -1 && !SHOWN.doseGone) return;
+        if (s !== now) {
+          const n = left(s), f = foldLine('', false, () => { SHOWN.dose = s.id; });
+          f.firstChild.innerHTML = short(s);
+          f.insertBefore(el('i', null, n ? n + ' left' : 'taken'), f.lastChild);
+          f.dataset.grp = s.nm;
+          list.appendChild(f);
+          return;
+        }
+        list.appendChild(el('div', 'mixlab on', short(s)));
+        s.doses.forEach(x => { const r = row(s, x); r.classList.remove('mb-plate'); r.dataset.grp = s.nm; list.appendChild(r); });
+      });
+      /* a drink already taken steps out of the way, and can be had back */
+      if (gone.length) list.appendChild(foldLine(gone.length + ' taken', !!SHOWN.doseGone, () => { SHOWN.doseGone = !SHOWN.doseGone; }));
+      list.dataset.cutOrder = '1';
+      const more = el('div', 'mixmore sz-cut'); more.dataset.more = '1'; list.appendChild(more);
+      body.appendChild(list);
+    },
     draw(body, cfg) {
       mixFeed();
       const W = WIDGETS.toweigh, p = W.plan();
@@ -3738,6 +3872,7 @@ const WIDGETS = {
         return esc(nm) + (when ? '<small>' + esc(when) + '</small>' : '');
       };
       /* off the whole plan, so ticking one never moves the columns */
+      if (isShort(cfg)) return W.brief(body, p, took, row, short);
       list.style.setProperty('--cols', Math.max.apply(null, p.map(s => s.doses.length)));
       p.forEach(s => {
         const rows = s.doses.filter(x => !took[x.id] || partOn(cfg, 'done'));
@@ -3839,9 +3974,9 @@ const WIDGETS = {
       });
       measure('steps', 'Steps', 0);
 
-      const t = el('table', 'wd');
+      const t = el('table', 'wd'), sh = isShort(cfg);
       const head = '<tr><th></th>' + cols.map(P => '<th title="' + P.from + ' to ' + P.to + '">' + P.head + '</th>').join('') + '</tr>';
-      let rows = work.length ? '<tr class="grp"><td colspan="' + (cols.length + 1) + '">COUNTS</td></tr>' : '';
+      let rows = work.length && !sh ? '<tr class="grp"><td colspan="' + (cols.length + 1) + '">COUNTS</td></tr>' : '';
       work.forEach(w => { rows += '<tr><td>' + w[1] + '</td>' + cols.map(P => '<td>' + w[2](P).toLocaleString() + '</td>').join('') + '</tr>'; });
       let avg = '';
       Object.keys(perDay).forEach(label => {
@@ -3851,14 +3986,15 @@ const WIDGETS = {
           if (!got.length) return '<td class="nil">—</td>';
           const m = got.reduce((a, d) => a + f.v[d], 0) / got.length;
           const est = f.est ? got.filter(d => f.est[d]).length : 0, real = got.length - est;
-          return '<td title="' + real + ' of ' + P.n + ' days had a reading' + (est ? ', ' + est + ' estimated between weigh-ins' : '') + '">' +
-            (real < P.n ? '<small>' + (real ? real + 'd' : 'est') + '</small>' : '') +
+          /* short, a figure resting on under half its days is grey and says so on hover */
+          return '<td' + (sh && real * 2 < P.n ? ' class="few"' : '') + ' title="' + real + ' of ' + P.n + ' days had a reading' + (est ? ', ' + est + ' estimated between weigh-ins' : '') + '">' +
+            (real < P.n && !sh ? '<small>' + (real ? real + 'd' : 'est') + '</small>' : '') +
             m.toLocaleString(undefined, { maximumFractionDigits: f.dp, minimumFractionDigits: f.dp }) + '</td>';
         });
         if (cells.every(c => c.indexOf('nil') > -1)) return;
         avg += '<tr><td>' + label + '</td>' + cells.join('') + '</tr>';
       });
-      if (avg) rows += '<tr class="grp"><td colspan="' + (cols.length + 1) + '">AVERAGES</td></tr>' + avg;
+      if (avg) rows += (sh ? '' : '<tr class="grp"><td colspan="' + (cols.length + 1) + '">AVERAGES</td></tr>') + avg;
       t.innerHTML = '<thead>' + head + '</thead><tbody>' + rows + '</tbody>';
       body.appendChild(t);
     },
@@ -4106,7 +4242,11 @@ const WIDGETS = {
           threeOf(tm, B, true);
         }
       }
-      if (D.length) {
+      if (D.length && isShort(cfg)) {
+        const left = D.filter(r => !r.payload.done), on = SHOWN.daily;
+        wrap.appendChild(foldLine('Daily quests, ' + (left.length ? left.length + ' left' : 'all done'), on, () => { SHOWN.daily = on ? 0 : 1; }));
+        if (on) left.forEach(r => row(r, 'daily quests'));
+      } else if (D.length) {
         group('Daily quests', D.filter(r => r.payload.done).length + ' of ' + D.length + ' done');
         D.forEach(r => row(r, 'daily quests').classList.add('dq'));
       }
@@ -4843,8 +4983,32 @@ const WIDGETS = {
       A.forEach(a => { const h = Goals.health(a, L); if (h && h.v) n[h.v]++; });
       return ['on', 'adj', 'off'].filter(k => n[k]).map(k => n[k] + ' ' + Goals.NAME[k].toLowerCase()).join(', ') || A.length + ' new this week';
     },
-    draw(body) {
+    /* the short card leaves its two buttons here */
+    menu: cfg => cfg && cfg.q ? [{ label: 'Plan the week', fn: () => goTo(['quest', 'week']) }] : [],
+    /* The short THIS WEEK: what needs work first, a line for each goal and
+       where it stands and the one step after it. The weeks, the if-then and the calls are on the
+       goal's own page, one press away. */
+    brief(body, A, L) {
+      const rank = { off: 0, adj: 1, on: 3 }, list = el('div', 'rowlist ruled qrows');
+      A.map(a => ({ a: a, h: Goals.health(a, L), nx: Goals.next(a, L) }))
+        .sort((x, y) => (x.h.v ? rank[x.h.v] : 2) - (y.h.v ? rank[y.h.v] : 2))
+        .forEach(x => {
+          const r = el('button', 'row qpick qgoal mb-press');
+          r.type = 'button';
+          const step = x.nx.kind === 'next' || x.nx.kind === 'sched' ? 'Next: ' + x.nx.x.text : x.h.line ? '' : 'No task yet';
+          r.innerHTML = '<span class="qgn"><b>' + esc(x.a.text) + '</b>' + [x.h.line, step].filter(Boolean).map(l => '<small>' + esc(l) + '</small>').join('') + '</span>' +
+            '<span class="qgc" style="--mk:' + (x.h.v ? Goals.MK[x.h.v] : 'var(--dim2)') + '">' + esc(x.h.v ? Goals.NAME[x.h.v] : 'New') + '</span>';
+          r.onclick = ev => { ev.stopPropagation(); goTo(['quest', 'goals']); };
+          r.dataset.grp = x.a.text;
+          list.appendChild(r);
+        });
+      list.dataset.cutOrder = 'more';
+      const more = el('div', 'empty sz-cut'); more.dataset.more = '1'; list.appendChild(more);
+      body.appendChild(list);
+    },
+    draw(body, cfg) {
       const A = Goals.aims(), L = Goals.todos();
+      if (A.length && isShort(cfg)) return WIDGETS.thisweek.brief(body, A, L);
       const plan = el('button', 'mb-btn mb-press mb-tap twplan', 'PLAN THE WEEK');
       plan.type = 'button';
       plan.onclick = e => { e.stopPropagation(); goTo(['quest', 'week']); };
@@ -7103,20 +7267,20 @@ Object.assign(WIDGETS, {
     sub: () => { const L = WIDGETS.eat.left(); return Math.round(L.ate).toLocaleString() + ' kcal eaten'; },
     draw(body, cfg) {
       const E = WIDGETS.eat, L = E.left(), n = v => Math.round(Math.abs(v)).toLocaleString();
-      body.appendChild(Chart.header({ size: 'sm', value: n(L.of ? L.kcal : L.ate), unit: L.of ? (L.kcal < 0 ? 'kcal over' : 'kcal left') : 'kcal eaten',
+      body.appendChild(Chart.header({ size: isShort(cfg) ? '' : 'sm', value: n(L.of ? L.kcal : L.ate), unit: L.of ? (L.kcal < 0 ? 'kcal over' : 'kcal left') : 'kcal eaten',
         sub: [L.ofP ? (L.p > 0 ? n(L.p) + 'g protein left' : 'protein done') : '', L.miss ? L.miss + ' logged with no calories' : ''].filter(Boolean).join(', ') }).el);
-      const list = el('div', 'rowlist'), fig = x => n(x.kcal) + ' kcal · ' + n(x.p) + 'g P';
+      const sh = isShort(cfg), list = el('div', 'rowlist' + (sh ? ' ruled qrows' : '')), fig = x => n(x.kcal) + ' kcal' + (sh ? '' : ' · ' + n(x.p) + 'g P');
       const P = partOn(cfg, 'plan') ? E.plan() : [], NM = { b: 'Breakfast', l: 'Lunch', d: 'Dinner', s: 'Snack' };
-      if (P.length) list.appendChild(el('div', 'mb-group', 'PLANNED'));
-      P.forEach(x => {
+      if (P.length && !sh) list.appendChild(el('div', 'mb-group', 'PLANNED'));
+      (sh ? P.slice(0, 6) : P).forEach(x => {
         const r = el('button', 'row qpick mb-press');
         r.type = 'button';
         r.innerHTML = '<span class="n">' + esc(x.name) + '</span><span class="d">' + esc(NM[x.slot] || '') + '</span><span class="d">' + fig(x) + '</span>';
         r.onclick = ev => { ev.stopPropagation(); goTo(['kitchen']); };
         list.appendChild(r);
       });
-      const F = partOn(cfg, 'fits') ? E.fits().slice(0, 12) : [];
-      if (F.length) list.appendChild(el('div', 'mb-group', L.of ? 'FITS WHAT IS LEFT' : 'MOST PROTEIN'));
+      const F = partOn(cfg, 'fits') ? E.fits().slice(0, sh ? Math.max(0, 6 - P.length) : 12) : [];
+      if (F.length && !sh) list.appendChild(el('div', 'mb-group', L.of ? 'FITS WHAT IS LEFT' : 'MOST PROTEIN'));
       F.forEach(x => {
         const r = el('button', 'row qpick mb-press');
         r.type = 'button';
@@ -8650,6 +8814,7 @@ function widgetMenu(i, x, y) {
     ]),
     /* A widget that says what ranges it understands gets them offered here,
        so a second copy of it can show a different stretch of time. */
+    NARROW() ? null : { label: 'Keep it short', check: !!cfg.q, fn: () => { if (cfg.q) delete cfg.q; else cfg.q = 1; saveLayout(); drawHome(); } },
     cfg.zoom && !NARROW() ? { label: 'Zoom back to 100%', fn: () => { delete cfg.zoom; saveLayout(); drawHome(); } } : null,
     Array.isArray(W.days) || W.periods || W.parts ? '-' : null,
     Array.isArray(W.days) ? { label: 'Time frame', sub: daysMenu(W, cfg, () => { saveLayout(); drawHome(); }) } : null,
@@ -8922,7 +9087,7 @@ function drawHome() {
   const list = WMODE ? wmodeList() : layout;
   list.forEach((cfg, i) => {
     const W = WIDGETS[cfg.t]; if (!W) return;
-    const n = el('div', 'w mb-card' + (WMODE ? ' wone' : ''));
+    const n = el('div', 'w mb-card' + (WMODE ? ' wone' : '') + (isShort(cfg) ? ' short' : ''));
     n.style.setProperty('--cw', cfg.w); n.style.setProperty('--ch', cfg.h);
     if (cfg.x) { n.classList.add('at'); n.style.setProperty('--gx', cfg.x); n.style.setProperty('--gy', cfg.y); }
     if (NARROW()) n.style.order = rank[i];
@@ -9307,7 +9472,7 @@ function cutCards(nodes) {
     const bottom = body.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(body).paddingBottom) || 0) * bz + 1;
     const walk = box => {
       [].slice.call(box.children).forEach((e, k) => {
-        if (e.classList.contains('sz-cut')) return;
+        if (e.classList.contains('sz-cut') || e.classList.contains('qfoot')) return;
         const r = e.getBoundingClientRect();
         /* a list box can fit and scroll inside: its rows are what spill */
         const spills = e.scrollHeight > e.clientHeight + 1;
@@ -9367,6 +9532,7 @@ function cutInOrder(body, bottom) {
     if (!more) return;
     const say = () => {
       const gone = kids.filter(e => e.classList.contains('sz-cut') && e.dataset.grp);
+      if (box.dataset.cutOrder === 'more') { more.textContent = gone.length + ' more'; return; }
       if (box.dataset.cutOrder === 'count') { more.textContent = gone.length + ' more in QUESTS'; return; }
       const grps = gone.map(e => e.dataset.grp).filter((g, i, a) => a.indexOf(g) === i);
       more.textContent = 'Not shown: ' + grps.join(', ') + '. Make the card taller to see them.';
