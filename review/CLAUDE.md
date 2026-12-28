@@ -120,10 +120,12 @@ Europe PMC's REST search (covers PubMed, free, no key):
 `resultType=core`, 25 results, four modes (REVIEWS, TRIALS, NULL RESULTS,
 ANYTHING). NULL RESULTS adds "no significant" / "did not" / "no difference";
 for a claim like "failure is not needed" a null result supports, so it is
-named for what it finds, not "against". **The live call has not been
-watched:** this session's network did not allow www.ebi.ac.uk, so the parse
-was tested against a stand-in answer shaped like Europe PMC's documented
-JSON. Check it on the PC the first time FIND STUDIES runs.
+named for what it finds, not "against". Titles and abstracts are asked
+first (`TITLE_ABS:`), since Europe PMC otherwise matches words anywhere in a
+paper; whole papers only fill a list shorter than 10, under a line saying so,
+and never the NEW studies. A field typed by hand (`AUTH:`) goes as typed. An
+answer to an earlier press is dropped (`asked`). Watched against the live
+Europe PMC, five claims in all four modes, 2026-12-29.
 
 ## Claude
 
@@ -191,18 +193,8 @@ hostile expert, or make a video, and say only what the evidence carries.
   `SCRIPT` and `ES` lines, and funding and conflicts as verdict fields 8
   and 9; one Undo for the lot.
 
-The bank's third pass: 90 more studies through Europe PMC, 132 in all, 232
-verdicts over 8 beliefs. Shares for: proximity 42 (38 studies, 15 counted
-inside meta-analyses), 1 to 3 RIR is enough 50 (Moderate), far from failure
-grows less 43 (Low), age decline negligible 30 against 42 (Low), older
-adults still grow 75 (Moderate), equal gains 28 against 60 (Low), protein
-57 (Moderate), creatine 77 (Moderate). Graded from full text where Europe
-PMC had it (`rob.src`), else the abstract. Not done: full texts of the
-paywalled trials (Pareja-Blanco 2017 and 2020, Lasevicius 2022, Kreider
-2025); `inc` for Wu 2026, Robinson 2024, Vieira 2021, Silva 2026, Remer
-2023. Watched in headless Chromium: t8 (23 checks), t4, t5 (updated for 31
-creatine studies), phone 390 with no sideways scroll or words under 12px,
-`_review.html`.
+Before a slide: `HISTORY.md` has what each bank pass found and which papers
+were never read in full.
 
 ## An academic tool (2026-12-28, 1.0.6)
 
@@ -237,28 +229,13 @@ Tom's own.
 - **PRESENT** in COMMON CLAIMS is Figure 1, then one abstract a claim;
   PRESENT THIS is one claim with everything under it.
 
-The evidence: 120 new studies and 136 verdicts over 15 claims, 252 studies
-in the bank. Each new paper's title matched its Europe PMC or OpenAlex
-record by id, the numbers in each abstract-only finding were found in its
-abstract, none is in Retraction Watch. Conclusions that day: Supported, creatine
-works (Moderate). Contradicted, the 8 to 12 zone and every set to failure
-(Moderate). Weakly supported, 20+ sets and progressive overload (Low), muscle memory
-and growing in sleep (Very low). Mixed, 30 g cap, 1 g per pound,
-cardio, the stretch (Low), mind-muscle (Very low). Weakly contradicted, the anabolic
-window, eating every 2 to 3 hours, muscle confusion (Low).
 **Know before a slide:** 20+ sets shows nothing against because the six
 trials, three of them null, are counted inside Baz-Valle 2022 (mixed).
 Most `inc` lists for the newer meta-analyses could not be read, so some
-trials count twice. Steele 2026 is a preprint. Most grades are from
-abstracts.
+trials count twice. Steele 2026 is a preprint. Of the 312 studies, 201 are
+graded from the abstract.
 
-`plain()` stripped from any `<` to the next `>`, which cut "(P < 0.05 ..."
-out of abstracts; it now strips real tags only (abstracts already saved on
-a device keep the cut text).
-
-Watched in headless Chromium: t10 (19 checks), t4, t5, t8 (updated for the
-new layout), 1440, 1280 and 390 wide with no sideways scroll, `_review.html`
-249 / 249. Not watched: WebKit, his screens.
+`plain()` strips real tags only, never from a bare `<` ("P < 0.05").
 
 ## Search, pictures, plain words (2026-12-28, 1.0.7)
 
@@ -300,17 +277,6 @@ laymen, put the caveats, and whatever else you can think of."
   every study" does a whole claim; PASTE VERDICTS reads its `PLAIN ::` lines.
 - `kindOf` reads "randomly assigned" in an abstract as a randomised trial:
   Europe PMC tags a new paper only "Journal Article" for months.
-- **Sato 2026** (PMID 43237337) is in the bank under the stretch: against,
-  indirect (25 against 50 degrees, both near a straight elbow; nobody did a
-  full rep). Net lean went from +7 to +1, still Mixed, Low. Graded from the
-  abstract; the paper is paywalled.
-
-Watched in headless Chromium with the real reader, real Europe PMC and
-OpenAlex: t11 (Tom's own slide dropped, updated, then added as new, Claude's
-reply applied), t12 (iPhone 13 size, four pictures at once, no network, no
-reader), t4, t5, t8, t10, `_review.html`. **Not watched:** jsDelivr itself
-(this session could not reach it, so its files came from npm), WebKit, a real
-reply from Claude.
 
 ## Straight to Claude, content, practice (2026-12-28, 1.0.8)
 
@@ -345,31 +311,27 @@ Tom: "How else can we improve this?", then "Do all 6".
   the bridge Claude's marking and a follow-up. SPEAK only in a browser that
   hears: WebView2 has no speech-to-text, so in Main Menu.exe the box says
   Windows key and H. Nothing is stored.
-- **The bank's fifth pass:** plain words on every study; 28 more papers read
-  in full (17 through Europe PMC, 11 through PMC's open dataset at
-  `pmc-oa-opendata.s3.amazonaws.com/<PMCID>.1/<PMCID>.1.txt`); seven common
-  claims (rest times, junk volume, deloads, soreness, free weights, fasted
-  training, seed oils) with 59 new studies and 68 verdicts. 312 studies, 438
-  verdicts, 30 claims, 111 graded from the full paper.
-- **What reading them corrected** (in `find`, `why` and the cases): creatine,
-  Gonzalez 2026 said no more side effects with dose, but gut complaints (OR
-  2.58) and cramps (OR 3.31) were higher on creatine; it and Tsiaras 2026 went
-  from for to mixed and creatine is safe went from 77 to 64 for, still
-  Supported. ACSM 2026 on proximity went from against to mixed (it suggests 2
-  to 3 reps short). Nedeltcheva 2010 is now indirect (dieters who did not
-  lift), so growing in your sleep went from Weakly supported to Mixed. Brook
-  2016's 3.5% in older men was not significant. Cheng 2024's total protein
-  figure rests on about 30,000 people, not 148,051. PREVIEW (29315212) found
-  no rise in filtration. da Silva's 3x7 group grew 2.1%, not 3.9%.
+- **Never say** "no more side effects than placebo" of creatine: Gonzalez
+  2026 has gut complaints at OR 2.58 and cramps at OR 3.31. The fifth pass and
+  what reading the full papers corrected are in `HISTORY.md`.
 - **Known before a slide:** the one study for free weights on size (Zenodo,
   2026) names no authors and prints no figures, graded High. Soreness and junk
   volume are Very low. Remmert 2026 was read as an abstract.
 
-Watched in headless Chromium: t14 (a stand-in for the bridge with the same
-messages as ClaudeBridge.cs, a real PDF, all three formats on all 30 claims,
-practice to the tally, signed out, phone 390), t4, t5, t8, t10 to t13,
-`_review.html`. **Not watched:** Main Menu.exe itself, a real reply from
-Claude, his voice through SPEAK, jsDelivr, WebKit.
+**Watched in a signed-out test build of Main Menu.exe on Tom's PC,
+2026-12-29** (`AutoSign` left out so nothing could sync, REVIEW 1.0.8 from the
+real address): a real PDF dropped (by script), read and matched in 2 s, the
+real Claude's verdict, RoB grade, limitations and plain words in 17 s, Undo
+took them back. Not watched: his voice through SPEAK, WebKit.
+
+What that run changed in 1.0.9:
+
+- **`evid.off: 1`, "Not tested"**: Claude may answer `none`. The study
+  weighs nothing, instead of padding Mixed. A press on FOR, MIXED or AGAINST
+  clears it.
+- The box says what a reply left out (`studyGaps`), and empties on Undo.
+- Two slips of the real Claude are read as meant: "who | the finding" as one
+  STUDY field, and caveats written as sentences (`cavs`).
 
 ## Needs from the foundation
 
@@ -377,4 +339,7 @@ Claude, his voice through SPEAK, jsDelivr, WebKit.
   body exists when `cloud.js` answers fast, and throws "Cannot read
   properties of null (reading 'appendChild')" (3 of 84 loads, 2026-12-28).
   Wait for DOMContentLoaded when there is no body.
-
+- `shared/mobile.js`, line 1149: "saved on this phone. it opens now with no
+  signal" also shows on the PC, over the foot of a dialog. Say "this device".
+- `desktop/ClaudeBridge.cs`, `Done`: logs "claude: failed, code 0" before a
+  plain-text answer that worked. Log it only on the failing branch.
