@@ -557,6 +557,7 @@ const UI = {
   toast(html, opts) {
     css(); opts = opts || {}; toastN++;
     if (!toastEl) { toastEl = el('div', 'mb-toast'); document.body.appendChild(toastEl); }
+    const up = toastEl.classList.contains('on');
     toastEl.className = 'mb-toast' + (opts.bad ? ' bad' : '');
     toastEl.innerHTML = '';
     const msg = el('div', 'msg'); msg.innerHTML = html;
@@ -574,6 +575,12 @@ const UI = {
        press — a message you might act on is not one you only read. */
     toastT = setTimeout(() => toastEl.classList.remove('on'), opts.ms || (opts.action ? 6000 : 2600));
     if (opts.bad) buzz('warn'); else if (opts.action) buzz('select');
+    /* a failure shakes once; a second message over a first arrives like the
+       first did, or nothing says the words changed */
+    if (g.Motion) {
+      if (opts.bad) g.Motion.nudge(toastEl);
+      else if (up && !g.Motion.still()) g.Motion.play(toastEl, [{ scale: .96, opacity: .4 }, { scale: 1, opacity: 1 }], { duration: 160 });
+    }
   },
 
   /** Delete something and offer it straight back. Nothing in this suite
@@ -647,6 +654,11 @@ const UI = {
     const r = box.getBoundingClientRect();
     box.style.left = Math.min(x, innerWidth - r.width - 8) + 'px';
     box.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
+    /* it grows out of the point that was pressed; closing is instant */
+    if (g.Motion && !g.Motion.still()) {
+      box.style.transformOrigin = (x - parseFloat(box.style.left)) + 'px ' + (y - parseFloat(box.style.top)) + 'px';
+      g.Motion.play(box, [{ scale: .94, opacity: 0 }, { scale: 1, opacity: 1 }], { duration: 130 });
+    }
     /* The next press anywhere closes it — except a press on the menu itself.
        That one used to close it too, removing the item before its click could
        land, so on a wide window nothing in a menu could be chosen with a mouse
@@ -1112,6 +1124,10 @@ function drawApp(appId, pane) {
   if (M && canBuzz) {
     pane.appendChild(UI.row('Vibrate', null,
       UI.toggle(M.haptics, on => { M.setHaptics(on); if (on) M.haptic('success'); })));
+  }
+  if (M && M.setMotion) {
+    pane.appendChild(UI.row('Motion', 'Buttons, rows and screens move when something changes.',
+      UI.toggle(M.motion, on => M.setMotion(on))));
   }
 }
 
