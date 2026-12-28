@@ -184,10 +184,11 @@ The same reasoning is why `tick` is the one shared row: one cell, one activity,
 one day, and later save wins. Deduplication is only safe where the identity is
 exact.
 
-### 12. One fact, one row, one writer
+### 12. One fact, one row, merged and never rebuilt
 
 From `CLAUDE.md`, repeated because it is the one that has already cost data.
-Rows, never a blob. `tick` is the single deliberate exception.
+Rows, never a blob. Many apps may write the same row (Tom, 2026-09-06), as long
+as each one reads it, changes its own fields and writes it back whole.
 
 ### 14. Right click and long press, everywhere
 

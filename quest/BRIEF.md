@@ -112,9 +112,9 @@ A module may read any type. It writes only the types it owns.
 | `exercise` `session` `set` | training | — | later |
 | `food` `meal` | nutrition | — | later |
 
-**One writer per fact.** Today the daily tracker owns a Training checkbox. When
-the training app exists it becomes the writer and this field switches to derived.
-Two writers for one fact is how numbers start disagreeing.
+**Many writers, merged.** Replaced on 2026-09-06: more than one app may write a
+row, as long as it merges its own fields in and never rebuilds the payload. See
+"Many writers is fine" in the root `CLAUDE.md`.
 
 ---
 

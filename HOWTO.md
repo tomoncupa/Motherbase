@@ -48,10 +48,11 @@ work inside your new folder and nothing else moves.
 
 ### The four rules a new app must follow
 
-1. **Only write your own types.** Yours are whatever you listed in `types`.
-   Reading anything is always fine.
-2. **`tick` is the one shared exception.** Any app may tick anything — that is
-   what makes a tick in one app show up in all of them. Later save wins.
+1. **Change a shared row by merging, never by rebuilding it.** `types` lists the
+   rows your app is responsible for. It may write another app's row too, but
+   only its own fields, with `Rec.patch`. Reading anything is always fine.
+2. **Any app may tick anything.** That is what makes a tick in one app show up
+   in all of them. Later save wins.
 3. **Never write a colour into your CSS.** Use the tokens (`var(--accent)`,
    `var(--surface-1)`, `var(--text-1)` …). A hex code is a theme that only
    works in one skin. Sizes work the same way: `var(--s-4)` for spacing,
