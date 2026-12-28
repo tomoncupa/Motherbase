@@ -42,7 +42,7 @@
 (function (g) {
   'use strict';
   if (g.Phone) return;
-  var VERSION = '0.3.1';
+  var VERSION = '0.3.2';
   var CHARS = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
   var KEYLEN = 24;
   var MAXSPAN = 4 * 3600 * 1000;   /* an app "open" for longer is a missed close */
@@ -249,7 +249,9 @@
   }
 
   /* ── the row under LIVE SYNC: YOUR IPHONE ── */
-  var SHORTCUT = '';   /* the iCloud link to the Shortcut, once Tom has shared it */
+  /* the signed Shortcut beside this file, so each copy of the suite hands out its own */
+  var ME = document.currentScript && document.currentScript.src;
+  var SHORTCUT = /^https?:/.test(ME || '') ? new URL('Motherbase%20Phone.shortcut', ME).href : '';
 
   function ago(t) {
     var s = (Date.now() - t) / 1000;
@@ -301,14 +303,19 @@
           b.appendChild(cb);
           b.appendChild(el('p', null, '<b>2.</b> ' + (SHORTCUT
             ? 'Get the Shortcut and tap <b>Add Shortcut</b>. Paste your code when it asks.'
-            : 'The Shortcut link is not published yet. Your coach will send it.')));
+            : 'Open Motherbase from its web address to get the Shortcut.')));
           if (SHORTCUT) {
             var sb = el('button', 'mb-btn mb-press mb-tap', 'Get the Shortcut');
             sb.style.cssText = 'width:100%';
             sb.onclick = function () { g.open(SHORTCUT, '_blank'); };
             b.appendChild(sb);
+            var sl = el('button', 'mb-btn mb-press mb-tap', 'Copy the link for Safari');
+            sl.style.cssText = 'width:100%;margin-top:var(--s-2,8px)';
+            sl.onclick = function () { copy(SHORTCUT).then(function () { toast('Link copied. Paste it in Safari'); }); };
+            b.appendChild(sl);
           }
-          b.appendChild(el('p', null, '<b>3.</b> In the Shortcuts app: Automation, the + button, <b>Charger</b>, Is Connected, then pick the Motherbase Shortcut and <b>Run Immediately</b>. Now every time the phone goes on charge, your steps come in.'));
+          b.appendChild(el('p', null, '<b>3.</b> Tap Motherbase Phone once in the Shortcuts app and allow what it asks for.'));
+          b.appendChild(el('p', null, '<b>4.</b> To make it run by itself: Automation, the + button, <b>App</b>, an app you open every day, Is Opened, <b>Run Immediately</b>, then pick Motherbase Phone. Your steps come in each time you open that app.'));
         },
         actions: [{ label: 'DONE', kind: 'go', fn: function () {} }],
       });
