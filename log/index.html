@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.40, 2026-12-29">
+<meta name="mb-version" content="1.0.41, 2026-12-29">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -749,7 +749,7 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
   <div id="levels" class="nopane"></div>
   <button id="filterBtn" class="mb-btn mb-press mb-tap" aria-label="Filters" aria-expanded="false" data-icon="filter"></button>
   <button class="mb-btn go mb-press mb-tap" onclick="addPress()">ADD</button>
-  <button id="spanBtn" class="mb-btn mb-press mb-tap nopane" onclick="spanDialog(null, { from: tlFocus() })" title="Something that ran over several days" hidden>NEW SPAN</button>
+  <button id="spanBtn" class="mb-btn mb-press mb-tap nopane" onclick="spanDialog(null, { from: tlFocus() })" title="Something that ran over several days" hidden>NEW CONTEXT</button>
   <button id="listsBtn" class="mb-btn mb-press mb-tap nopane" onclick="qlToggle(!qlOpen())" aria-expanded="false" title="Quick lists, tied to no day">LISTS</button>
   <span class="quiet" id="state"></span>
   <div class="spacer"></div>
@@ -964,8 +964,8 @@ function xDefs() {
   /* Tom, 2026-10-18: "I want the date and the summary of the day to be
      different columns." The day's line was a box beside the date inside the
      Days column; it is a column of its own now, still `day.note`. */
-  xDefCache = [{ key: 'sum', kind: 'sum', name: 'Summary' }, { key: 'why', kind: 'text', name: 'What made the difference' },
-    { key: 'done', kind: 'text', name: 'What got done today' }]
+  xDefCache = (Day.line ? [{ key: 'sum', kind: 'sum', name: 'Summary' }] : []).concat([{ key: 'why', kind: 'text', name: 'What made the difference' },
+    { key: 'done', kind: 'text', name: 'What got done today' }])
     /* Tom, 2026-09-19: "Give me the option to add columns in LOG". Text
        columns of his own, each day's box a `cell` row like What got done. */
     .concat(myCols().map(c => ({ key: c.k, kind: 'text', name: c.name, mine: true })))
@@ -983,9 +983,9 @@ function xOrder() {
   const all = ['d'].concat(xKeys()), saved = S.get('xorder', null);
   const out = (Array.isArray(saved) ? saved : []).filter(k => all.indexOf(k) > -1);
   /* An order saved before the Summary column existed gets it beside the date, not at the end. */
-  if (out.length && out.indexOf('sum') < 0) out.splice(Math.max(0, out.indexOf('d')) + 1, 0, 'sum');
+  if (Day.line && out.length && out.indexOf('sum') < 0) out.splice(Math.max(0, out.indexOf('d')) + 1, 0, 'sum');
   /* and one saved before the why line gets it beside the summary (2026-12-29) */
-  if (out.length && out.indexOf('why') < 0) out.splice(out.indexOf('sum') + 1, 0, 'why');
+  if (out.length && out.indexOf('why') < 0) out.splice(Math.max(out.indexOf('sum'), out.indexOf('d')) + 1, 0, 'why');
   all.forEach(k => { if (out.indexOf(k) < 0) out.push(k); });
   return out;
 }
@@ -1542,6 +1542,9 @@ const recapOf = (kind, from, to) => (Rec.get('recap', recapRow(kind, from, to), 
    beside the summary, because STATUS writes it from the phone. */
 const cellOf = (d, col) => col === 'why' ? (Rec.get('day', d, '') || {}).why || '' : (Rec.get('cell', d, col) || {}).text || '';
 
+/* the day line, or nothing while it is hidden (`Day.line`, shared/day.js) */
+const noteOf = d => Day.line ? (Rec.get('day', d, '') || {}).note || '' : '';
+
 function dayHTML(p, page) {
   const book = page || isBook(), one = !page && oneMode();
   const ck = p.from + (book ? 'b' : one ? 'o' : '');
@@ -1553,7 +1556,7 @@ function dayHTML(p, page) {
   if (p.from === TODAY) cls.push('today');
   if (p.alt) cls.push('alt');
   const list = byDay.get(p.from) || [];
-  const note = (Rec.get('day', p.from, '') || {}).note || '';
+  const note = noteOf(p.from);
   /* Tom, 2026-10-18: "Put the bullets below." In the notebook the date band
      comes first, then a line per column, then the bullets, so the day's
      cell is drawn in two halves and the bullets go last. */
@@ -1647,11 +1650,16 @@ function pairDays() {
   const a = focus >= TODAY ? Day.shift(TODAY, -1) : focus;
   return [a < FIRST ? FIRST : a, Day.shift(a, 1)];
 }
+/* What a day's row in the list says while the day line is hidden: its events,
+   what got done and its entries, three at most. An open todo is left out. */
+const dayHolds = d => { const r = { event: 0, todo: 1, entry: 2, idea: 3 };
+  return (byDay.get(d) || []).filter(x => x.p && x.p.text && !x.p.cancelled && !(x.kind === 'todo' && !x.p.done))
+    .sort((a, b) => r[a.kind] - r[b.kind]).slice(0, 3).map(x => x.p.text).join(', '); };
 function listRowsHTML() {
   let out = '';
   const ps = LEVELS[level].wk ? weekDays().map(d => T.dayList[ascIdx(d)]) : T.dayList.slice().reverse();
   for (const p of ps) {
-    const note = (Rec.get('day', p.from, '') || {}).note || '';
+    const note = Day.line ? noteOf(p.from) : dayHolds(p.from);
     out += '<button type="button" class="lrow' + (p.from === focus ? ' on' : '') + (p.from === TODAY ? ' today' : '') +
       (p.month ? ' m0' : '') + '" data-d="' + p.from + '" title="' + attr(p.label + (note ? ': ' + note : '')) + '">' +
       '<span class="ln">' + esc(p.label) + '</span>' +
@@ -1687,7 +1695,8 @@ function listPick(d) {
    can see how many days it lasted. Oldest on the left, today on the right,
    whatever Newest day at the top says: a timeline reads left to right.
 
-   A span is a `period` row, LOG's own: key its id, undated,
+   A context (Tom, 2026-12-29: "rename span to contexts"; a span in the
+   code) is a `period` row, LOG's own: key its id, undated,
    `{name, from, to, slot, t}`. `to` empty is still going, drawn to today.
    `slot` is a chart colour slot, 1 to 5, never a hex. Spans can be made
    for any past stretch: dragged across the band above the line, typed with
@@ -1695,7 +1704,7 @@ function listPick(d) {
    3, 4 and 6 Nov is one run, 3 to 6 Nov). */
 const TL_ZOOMS = [{ id: 'read', name: 'Read' }, { id: 'scan', name: 'Scan' }, { id: 'far', name: 'Far' }];
 const tlZoom = () => { const v = S.get('tlZoom', 'read'); return TL_ZOOMS.some(z => z.id === v) ? v : 'read'; };
-const TL_PARTS = [{ id: 'sum', name: 'Day line' }, { id: 'bul', name: 'Bullets' }, { id: 'spn', name: 'Spans' }];
+const TL_PARTS = (Day.line ? [{ id: 'sum', name: 'Day line' }] : []).concat([{ id: 'bul', name: 'Bullets' }, { id: 'spn', name: 'Contexts' }]);
 const tlParts = () => { const v = S.get('tlParts', null); return Array.isArray(v) ? v : TL_PARTS.map(p => p.id); };
 const tlHidden = () => { const v = S.get('tlHide', null); return Array.isArray(v) ? v : []; };
 const tlFocus = () => focus;
@@ -1734,8 +1743,8 @@ function tlLanes(list, W) {
 function tlSpansHTML() {
   if (tlParts().indexOf('spn') < 0) return { html: '', lanes: 0 };
   const all = periods(), hide = tlHidden(), W = tlW();
-  if (!all.length) return { lanes: 1, html: '<div class="tl-empty">No spans' +
-    '<button type="button" class="mb-btn mb-press mb-tap" data-act="newspan">NEW SPAN</button></div>' };
+  if (!all.length) return { lanes: 1, html: '<div class="tl-empty">No contexts' +
+    '<button type="button" class="mb-btn mb-press mb-tap" data-act="newspan">NEW CONTEXT</button></div>' };
   const list = all.filter(p => hide.indexOf(p.key) < 0 && pEnd(p) >= FIRST && p.from <= TODAY)
     .sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : pDays(b) - pDays(a));
   const lanes = tlLanes(list, W);
@@ -1765,7 +1774,7 @@ function tlFill(force) {
   for (let i = tlA; i < tlB; i++) {
     const d = Day.shift(FIRST, i), m = +d.slice(5, 7);
     const list = bul ? (byDay.get(d) || []) : [];
-    const note = sum ? ((Rec.get('day', d, '') || {}).note || '') : '';
+    const note = sum ? noteOf(d) : '';
     const n = list.length + (note ? 1 : 0);
     const m1 = d.slice(8) === '01' || i === 0;
     const cls = (m1 ? ' m1' : '') + (d === TODAY ? ' today' : '') + (m % 2 ? ' alt' : '');
@@ -1865,7 +1874,7 @@ function findRuns(word) {
     if (!p || p.cancelled || !re.test(String(p.text || ''))) return;
     hit(p.kind === 'todo' && p.done ? (p.doneOn || r.date) : r.date);
   });
-  Rec.all('day', {}).forEach(r => { if (r.payload && re.test(String(r.payload.note || ''))) hit(r.date); });
+  if (Day.line) Rec.all('day', {}).forEach(r => { if (r.payload && re.test(String(r.payload.note || ''))) hit(r.date); });
   const days = [...hits.keys()].sort(), runs = [];
   days.forEach(d => {
     const last = runs[runs.length - 1];
@@ -1895,7 +1904,7 @@ function spanDialog(p, opts) {
     h.close();
   };
   UI.dialog({
-    title: isNew ? 'NEW SPAN' : 'SPAN', width: 520,
+    title: isNew ? 'NEW CONTEXT' : 'CONTEXT', width: 520,
     body: (b, h) => {
       name = UI.field('text', { value: p.name || '', placeholder: 'Sick, shoulder injury, a trip' });
       name.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); save(h); } };
@@ -2729,8 +2738,8 @@ function drawBar() {
     const ps = periods().sort((a, b) => a.from < b.from ? 1 : a.from > b.from ? -1 : 0);
     if (ps.length) {
       const g7 = UI.el('div', 'grp');
-      g7.appendChild(UI.el('span', 'k', 'Spans'));
-      ps.forEach(p => g7.appendChild(toggleEl(p.name || 'Span', tlHidden().indexOf(p.key) < 0, on => {
+      g7.appendChild(UI.el('span', 'k', 'Contexts'));
+      ps.forEach(p => g7.appendChild(toggleEl(p.name || 'Context', tlHidden().indexOf(p.key) < 0, on => {
         S.set('tlHide', on ? tlHidden().filter(k => k !== p.key) : tlHidden().concat(p.key));
       }, 'tlsw" style="--c:var(--data-' + (SLOTS.indexOf(+p.slot) > -1 ? +p.slot : 1) + ')')));
       bar.appendChild(g7);
@@ -3241,7 +3250,7 @@ Mobile.hold($('cal'), e => {
     UI.menu(e.clientX, e.clientY, [
       { label: 'Open', fn: () => openBox(td) },
       Day.editable(d) ? { label: 'Add a bullet', fn: () => noteDialog({}, d) } : null,
-      { label: 'Start a span here', fn: () => spanDialog(null, { from: d }) },
+      { label: 'Start a context here', fn: () => spanDialog(null, { from: d }) },
     ].filter(Boolean), { title: Day.label(d, { weekday: 'short', day: 'numeric', month: 'long' }) });
     return;
   }
@@ -3251,14 +3260,14 @@ Mobile.hold($('cal'), e => {
     UI.menu(e.clientX, e.clientY, [
       { label: 'Open', fn: () => d > TODAY || d < FIRST ? calSetMode('day', d) : openBox(cd) },
       { label: 'Add', fn: () => calNew(d, cd.getBoundingClientRect(), m == null ? {} : { at: hmOf(m), m: 60 }) },
-      { label: 'Start a span here', fn: () => spanDialog(null, { from: d }) },
+      { label: 'Start a context here', fn: () => spanDialog(null, { from: d }) },
     ], { title: Day.label(d, { weekday: 'short', day: 'numeric', month: 'long' }) });
     return;
   }
   const box = e.target.closest('.day, .agg .blk');
   if (!box) return;
   const d = box.dataset.from;
-  const items = [{ label: 'Open', fn: () => openBox(box) }, { label: 'Write about it', fn: () => summaryDialog(box) }];
+  const items = [{ label: 'Open', fn: () => openBox(box) }, box.classList.contains('day') && !Day.line ? null : { label: 'Write about it', fn: () => summaryDialog(box) }].filter(Boolean);
   if (box.classList.contains('day') && Day.editable(d)) items.push({ label: 'Add a bullet', fn: () => noteDialog({}, d) });
   const lab = box.querySelector('.lab');
   UI.menu(e.clientX, e.clientY, items, { title: lab ? lab.textContent : Day.label(d) });
@@ -3447,7 +3456,7 @@ const endOf = p => { if (!p.at) return null; const a = mins(p.at); if (p.dur) re
 const kindRank = x => +x.p.pri === 1 ? 0 : { event: 1, todo: 2, entry: 3, idea: 4 }[x.kind];
 const calLines = d => (byDay.get(d) || []).filter(x => x.p && !x.movedAway && (x.p.cal || +x.p.pri === 1))
   .sort((a, b) => (a.p.at ? 1 : 0) - (b.p.at ? 1 : 0) || (a.p.at ? mins(a.p.at) - mins(b.p.at) : (a.p.done ? 1 : 0) - (b.p.done ? 1 : 0) || kindRank(a) - kindRank(b)));
-const dayLine = d => calHide().indexOf('sum') > -1 ? '' : (Rec.get('day', d, '') || {}).note || '';
+const dayLine = d => calHide().indexOf('sum') > -1 ? '' : noteOf(d);
 const whenSays = p => { const e = endOf(p); return p.at ? shortClock(p.at) + (e ? ' – ' + shortClock(hmOf(e)) : '') : ''; };
 
 const chipCls = x => {
@@ -3562,7 +3571,7 @@ function sideHTML() {
   const hid = calHide(), plain = '--c:var(--text-2);--i:var(--bg)';
   return '<aside class="gside mb-scroll" id="gside" aria-label="Calendar panel">' + miniHTML() +
     '<div class="gchk">' + ['event', 'todo', 'entry', 'idea'].map(k => chk(k, NOTE_KINDS.find(x => x.id === k).plural, shown().indexOf(k) > -1, 'k-' + k)).join('') +
-    chk('spn', 'Spans', hid.indexOf('spn') < 0, '', plain) + chk('sum', 'Day line', hid.indexOf('sum') < 0, '', plain) + '</div>' +
+    chk('spn', 'Contexts', hid.indexOf('spn') < 0, '', plain) + (Day.line ? chk('sum', 'Day line', hid.indexOf('sum') < 0, '', plain) : '') + '</div>' +
     '<div class="gchk">' + chk('mon', 'Week starts Monday', calFrom() === 'mon', '', plain) + '</div></aside>';
 }
 function gridHTML() {

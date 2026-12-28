@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.161, 2026-12-29">
+<meta name="mb-version" content="1.0.162, 2026-12-29">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -724,6 +724,9 @@ body.dragging #cardframes{z-index:0}
 .lwweek{flex-direction:column;gap:0}
 .lwday:last-child{border-bottom:0}
 .lwln{flex:none;display:flex;gap:var(--s-3);font-size:var(--f-1);line-height:1.45;color:var(--mut)}
+.lwls{flex:1 1 0;min-width:0;padding:calc((var(--tap,44px) - 1.45 * var(--f-1)) / 2) 0;color:var(--txt)}
+.lwls .lwln{color:var(--txt)}
+.lwno{font-size:var(--f-1);line-height:1.45;color:var(--dim2)}
 .lwmore{display:block;font-size:var(--f-1);line-height:1.45;letter-spacing:0;text-transform:none;color:var(--mut)}
 .lwln i{flex:0 0 8ch;font-style:normal;font-family:var(--f1);color:var(--dim2);white-space:nowrap}
 .lwln span{min-width:0;overflow-wrap:anywhere}
@@ -5628,7 +5631,7 @@ const WIDGETS = {
     },
     /* 7 days of summaries, or 3 with every entry and event under its day
        (Tom, 2026-12-29: "I can see my log entries ... for the past 3 days") */
-    days: [[3, '3 days, with entries'], [7, '7 days']], day0: 7,
+    days: [[3, Day.line ? '3 days, with entries' : '3 days'], [7, '7 days']], day0: 7,
     nmFor: cfg => cfg && cfg.days === 3 ? 'LOG 3 DAYS' : 'LOG WEEK',
     week: n => [0, 1, 2, 3, 4, 5, 6].slice(0, n || 7).map(i => Day.shift(LifeOS.day(), -i)),
     lines: d => Rec.all('note', { date: d }).filter(r => { const p = r.payload || {}; return (p.kind === 'entry' || p.kind === 'event') && !p.cancelled && !p.src && String(p.text || '').trim(); })
@@ -5641,8 +5644,8 @@ const WIDGETS = {
       const t = r.payload.t ? new Date(r.payload.t) : null;
       return t && Day.calendar(t) === r.date ? t.getHours() * 60 + t.getMinutes() : -1;
     },
-    note: d => ((Rec.get('day', d, '') || {}).note || '').trim(),
-    sub: cfg => { const d = WIDGETS.logweek.week(cfg && cfg.days), n = d.filter(x => WIDGETS.logweek.note(x)).length; return n + ' of ' + d.length + ' days written'; },
+    note: d => Day.line ? ((Rec.get('day', d, '') || {}).note || '').trim() : '',
+    sub: cfg => { const d = WIDGETS.logweek.week(cfg && cfg.days), n = d.filter(x => Day.line ? WIDGETS.logweek.note(x) : WIDGETS.logweek.lines(x).length).length; return n + ' of ' + d.length + ' days written'; },
     recap: from => ((Rec.get('recap', from, 'week') || {}).text || '').trim(),
     /* LOG's saveSummary and its week dialog's save, letter for letter */
     save(kind, d, raw) {
@@ -5693,6 +5696,20 @@ const WIDGETS = {
       };
       if (!three) [...new Set(days.map(L.weekOf))].forEach(from =>
         row('lwweek', 'week', from, L.weekName(from), L.recap(from), 'No week summary yet'));
+      /* the day line hidden (`Day.line`): both sizes are what each day holds,
+         its entries and events beside its name */
+      if (!Day.line) return days.forEach(d => {
+        const r = el('div', 'lwday' + (d === today ? ' today' : '')), box = el('div', 'lwls'), L2 = L.lines(d);
+        const b = el('button', 'lwlab mb-press', esc(d === today ? 'Today' : Day.label(d, { weekday: 'short' }) + ' ' + +d.slice(8)));
+        b.type = 'button';
+        b.title = 'Open in LOG';
+        b.onclick = () => goTo(['log', d]);
+        const m = el('small', 'lwmore sz-cut'); m.dataset.d = d; b.appendChild(m);
+        L2.forEach(x => { const n = el('div', 'lwln', '<i>' + (x.at < 0 ? '' : esc(MIN2(x.at))) + '</i><span>' + esc(x.text) + '</span>'); n.dataset.d = d; box.appendChild(n); });
+        if (!L2.length) box.appendChild(el('div', 'lwno', 'Nothing written'));
+        r.appendChild(b); r.appendChild(box);
+        body.appendChild(r);
+      });
       days.forEach(d => {
         row('lwday' + (d === today ? ' today' : ''), 'day', d,
           d === today ? 'Today' : Day.label(d, { weekday: 'short' }) + ' ' + +d.slice(8), L.note(d), 'Not written');
@@ -5707,19 +5724,23 @@ const WIDGETS = {
        many more LOG has. */
     cut(body) {
       const lines = [].slice.call(body.querySelectorAll('.lwln'));
-      if (!lines.length) return;
       body.querySelectorAll('.lwtx').forEach(t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; });
       const by = {}, gone = {}, more = {};
       lines.forEach(n => (by[n.dataset.d] = by[n.dataset.d] || []).push(n));
       body.querySelectorAll('.lwmore').forEach(n => { n.classList.add('sz-cut'); more[n.dataset.d] = n; });
+      /* with no day line, a day keeps a line or two and the oldest day goes
+         before today is emptied */
+      const rows = Day.line ? [] : [].slice.call(body.querySelectorAll('.lwday')).slice(1), floor = Day.line ? 0 : rows.length > 3 ? 2 : 1;
       while (body.scrollHeight > body.clientHeight + 1) {
         const d = Object.keys(by).sort((a, b) => by[b].length - by[a].length || (a < b ? -1 : 1))[0];
-        if (!by[d].length) break;
+        if (!d || by[d].length <= floor) break;
         by[d].shift().classList.add('sz-cut');
         gone[d] = (gone[d] || 0) + 1;
         more[d].textContent = gone[d] + ' more';
         more[d].classList.remove('sz-cut');
       }
+      /* still over: whole days go, the oldest first */
+      rows.reverse().forEach(n => { if (body.scrollHeight > body.clientHeight + 1) n.classList.add('sz-cut'); });
     },
   },
 
@@ -5734,7 +5755,7 @@ const WIDGETS = {
      hold todos, events and spans. CALENDAR (dots and training, any bullet) is the other one. */
   logcal: {
     nm: 'LOG CALENDAR', w: 8, h: 7, app: 'log', to: ['log'],
-    parts: [['sum', 'The day\u2019s line'], ['cal', 'Bullets on the calendar'], ['p1', 'P1 bullets'], ['spn', 'Spans']],
+    parts: (Day.line ? [['sum', 'The day\u2019s line']] : []).concat([['cal', 'Bullets on the calendar'], ['p1', 'P1 bullets'], ['spn', 'Contexts']]),
     /* which day each line sits on: LOG's indexJournal, copied (change both).
        Only the lines this card can show are looked at, so a redraw stays
        cheap however long the journal is. */
@@ -5846,7 +5867,7 @@ const WIDGETS = {
             c.appendChild(top);
             c.onclick = () => logDaySheet(d);
             if (deep[i]) { const pd = el('div', 'lcpad'); pd.style.setProperty('--l', deep[i]); c.appendChild(pd); }
-            const note = partOn(cfg, 'sum') ? ((Rec.get('day', d, '') || {}).note || '').trim() : '';
+            const note = Day.line && partOn(cfg, 'sum') ? ((Rec.get('day', d, '') || {}).note || '').trim() : '';
             if (note) { const t = el('div', 'lcs', esc(note)); t.title = note; c.appendChild(t); }
             (by[d] || []).forEach(x => c.appendChild(W.line(x, y => W.slim(g) ? logDaySheet(d) : logLineSheet(y))));
             row.appendChild(c);
@@ -6083,7 +6104,7 @@ const WIDGETS = {
         p.appendChild(el('div', text ? 'rtext' : 'empty', text ? textBlock(text) : none));
         body.appendChild(p);
       };
-      if (partOn(cfg, 'today')) part('TODAY', (done && done.text) || (day && day.note) || '', 'Nothing written today');
+      if (partOn(cfg, 'today')) part('TODAY', (done && done.text) || (Day.line && day && day.note) || '', 'Nothing written today');
       if (partOn(cfg, 'week')) part('THIS WEEK', tw && tw.text, 'Not written');
       if (lw && lw.text && partOn(cfg, 'last')) part('LAST WEEK', lw.text, '');
     },
@@ -7287,7 +7308,7 @@ function logDaySheet(d) {
       const list = el('div', 'lcday');
       paint = () => {
         list.innerHTML = '';
-        const note = ((Rec.get('day', d, '') || {}).note || '').trim(), L = WIDGETS.logcal.byDay(d, d)[d] || [];
+        const note = WIDGETS.logweek.note(d), L = WIDGETS.logcal.byDay(d, d)[d] || [];
         const sp = WIDGETS.logcal.spans().filter(p => p.from <= d && p.to >= d);
         if (note) list.appendChild(el('div', 'lcs', esc(note)));
         if (sp.length) list.appendChild(el('div', 'lcs', 'During ' + esc(sp.map(p => p.name).join(', '))));
@@ -9582,7 +9603,7 @@ const ABOUT = {
   intervals: 'Work and rest rounds, with a 3-2-1 count.',
   alarms: 'Alarms that ring while the Main Menu is open.',
   countdown: 'Days left to the dates you set.',
-  logcal: 'LOG’s month on the board: each day’s line, the bullets on the calendar and your P1s. Add, edit and tick here.',
+  logcal: 'LOG’s month on the board: the bullets on the calendar, your P1s and your contexts. Add, edit and tick here.',
   calendar: 'The month, with a dot on every day that has bullets.',
   worldclock: 'The time in the cities you pick.',
 };
