@@ -185,7 +185,7 @@ each other, which is what stops the argument about 13px versus 14px.
 `--gutter` is the standard edge margin of a screen.
 
 **These are identical in every theme on purpose.** A theme changes how a box is
-*drawn*, never where it sits. A card is the same size in all eighteen themes,
+*drawn*, never where it sits. A card is the same size in every theme,
 and that is checked.
 
 ### Type — 20

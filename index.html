@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.157, 2026-12-28">
+<meta name="mb-version" content="1.0.159, 2026-12-29">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -723,6 +723,9 @@ body.dragging #cardframes{z-index:0}
   border-bottom:var(--border-width,1px) solid var(--line);color:var(--txt)}
 .lwweek{flex-direction:column;gap:0}
 .lwday:last-child{border-bottom:0}
+.lwln{flex:none;display:flex;gap:var(--s-3);font-size:var(--f-1);line-height:1.45;color:var(--mut)}
+.lwln i{flex:0 0 8ch;font-style:normal;font-family:var(--f1);color:var(--dim2);white-space:nowrap}
+.lwln span{min-width:0;overflow-wrap:anywhere}
 .lwlab{font-family:var(--f1);font-size:var(--f-1);letter-spacing:.14em;text-transform:uppercase;color:var(--dim2);flex:0 0 8ch;white-space:nowrap;
   min-height:var(--tap,44px);padding:0;background:none;border:0;text-align:left;cursor:pointer;display:flex;align-items:center}
 .lwweek .lwlab{flex:none;color:var(--acc)}
@@ -1233,7 +1236,7 @@ const APPS = [
   { id: 'train',  nm: 'TRAIN',  ic: '⛭', file: 'train/index.html',  ds: 'the training log — sets, reps, records',     shares: 'the training log + ticks', phone: 1 },
   { id: 'checkin', nm: 'CHECK IN', ic: '◎', file: 'checkin/index.html', ds: 'photos, weight and how the week went', shares: 'weight, with STATUS', phone: 1 },
   { id: 'flow',   nm: 'FLOW',   ic: '◇', file: 'flow/index.html',   ds: 'BLOCK’s flow on the phone, today’s notes and bullets', shares: 'the flow walk, notes and bullets', phone: 1 },
-  { id: 'kitchen', nm: 'KITCHEN', ic: '▥', file: 'kitchen/index.html', ds: 'what is on the shelf, the week of meals, and what is short', shares: 'foods, meals and purchases', phone: 1 },
+  { id: 'kitchen', nm: 'KITCHEN', ic: '▥', file: 'kitchen/index.html', ds: 'the shelf, the groceries, the week of meals, and what is short', shares: 'foods, meals and purchases', phone: 1 },
   { id: 'style',  nm: 'STYLE',  ic: '◧', file: 'style/index.html',  ds: 'pick, compare, edit and add themes',         shares: 'the themes every app wears' },
   { id: 'arc',    nm: 'ARC',    ic: '◇', file: 'arc/index.html',    ds: 'mind canvas — think, map, plan',            solo: 1, mine: 1 },
   { id: 'wealth', nm: 'WEALTH', ic: '▩', file: 'wealth/index.html', ds: 'clients, bills, pots and what is actually left', shares: 'spending and accounts', mine: 1 },
@@ -1247,7 +1250,7 @@ const APPS = [
   { id: 'system', nm: 'NOTICE', ic: '▣', file: 'system/index.html', ds: 'text in, a status window out', mine: 1, phone: 1 },
   { id: 'speak',  nm: 'SPEAK',  ic: '◍', file: 'speak/index.html',  ds: 'talk to the camera, measured',               shares: 'ticks', mine: 1, phone: 1 },
   { id: 'mix',    nm: 'ELEMENT',    ic: '◉', file: 'mix/index.html',    ds: 'what to weigh out today, in grams',          shares: 'the food and the doses', mine: 1, nodock: 1 },
-  { id: 'receipts', nm: 'RECEIPTS', ic: '▤', file: 'receipts/index.html', ds: 'a photo of a receipt, turned into rows', shares: 'spending and what was bought', mine: 1 },
+  { id: 'receipts', nm: 'RECEIPTS', ic: '▤', file: 'receipts/index.html', ds: 'GCash and bank slips, turned into rows', shares: 'spending', mine: 1 },
 ];
 const app = id => APPS.find(a => a.id === id);
 
@@ -2457,7 +2460,7 @@ const textBlock = s => esc(String(s || '').trim()).replace(/\n/g, '<br>');
      empty list reads as after live sync drops it.
    A widget showing one stretch keeps `days`, a single pick. */
 const PERIODS = [
-  ['d7', 'Last 7 days', '7D'], ['d14', 'Last 14 days', '14D'], ['d30', 'Last 30 days', '30D'],
+  ['d3', 'Last 3 days', '3D'], ['d7', 'Last 7 days', '7D'], ['d14', 'Last 14 days', '14D'], ['d30', 'Last 30 days', '30D'],
   ['d90', 'Last 90 days', '90D'], ['d180', 'Last 180 days', '180D'], ['d365', 'Last 365 days', '365D'],
   ['wk', 'This week', 'WEEK'], ['lwk', 'Last week', 'LAST WK'], ['mo', 'This month', 'MONTH'],
   ['lmo', 'Last month', 'LAST MO'], ['yr', 'This year', 'YEAR'], ['all', 'All time', 'ALL'],
@@ -3742,7 +3745,8 @@ const WIDGETS = {
     parts: [['trained', 'Times trained'], ['meals', 'Meals tracked'], ['logged', 'Days logged'], ['bullets', 'Bullets written'],
       ['sleep', 'Sleep'], ['weight', 'Weight'], ['mood', 'Mood'], ['energy', 'Energy'], ['kcal', 'Calories'], ['p', 'Protein'], ['steps', 'Steps']],
     cols: cfg => ((cfg && cfg.cols) || WIDGETS.workdone.periodsDef()).map(id => periodOf(id)).filter(Boolean),
-    sub: cfg => WIDGETS.workdone.cols(cfg).map(p => p.label.toLowerCase()).join(', '),
+    /* "last 3, 7, 30 days": said in full three times it wrapped the title */
+    sub: cfg => { const c = WIDGETS.workdone.cols(cfg); return c.every(p => /^d\d/.test(p.id)) ? 'last ' + c.map(p => p.n).join(', ') + ' days' : c.map(p => p.label.toLowerCase()).join(', '); },
     draw(body, cfg) {
       const today = LifeOS.day(), cols = WIDGETS.workdone.cols(cfg);
       const from = cols.reduce((a, p) => p.from < a ? p.from : a, today);
@@ -5612,9 +5616,23 @@ const WIDGETS = {
       const e = i < L.starts.length - 1 ? Math.min(L.starts[i + 1] - 1, last) : last;
       return 'Week ' + (i + 1) + ' · ' + s + (e === s ? '' : '–' + e) + ' ' + Day.label(from, { month: 'short' });
     },
-    week: () => [0, 1, 2, 3, 4, 5, 6].map(i => Day.shift(LifeOS.day(), -i)),
+    /* 7 days of summaries, or 3 with every entry and event under its day
+       (Tom, 2026-12-29: "I can see my log entries ... for the past 3 days") */
+    days: [[3, '3 days, with entries'], [7, '7 days']], day0: 7,
+    nmFor: cfg => cfg && cfg.days === 3 ? 'LOG 3 DAYS' : 'LOG WEEK',
+    week: n => [0, 1, 2, 3, 4, 5, 6].slice(0, n || 7).map(i => Day.shift(LifeOS.day(), -i)),
+    lines: d => Rec.all('note', { date: d }).filter(r => { const p = r.payload || {}; return (p.kind === 'entry' || p.kind === 'event') && !p.cancelled && !p.src && String(p.text || '').trim(); })
+      .map(r => ({ text: r.payload.text, at: WIDGETS.logweek.at(r) })).sort((a, b) => a.at - b.at),
+    /* minutes into its day: the time typed, else when it was written if that
+       was the same day; -1 when neither says */
+    at(r) {
+      const m = String(r.payload.at || '').match(/^(\d+):(\d+)/);
+      if (m) return +m[1] * 60 + +m[2];
+      const t = r.payload.t ? new Date(r.payload.t) : null;
+      return t && Day.calendar(t) === r.date ? t.getHours() * 60 + t.getMinutes() : -1;
+    },
     note: d => ((Rec.get('day', d, '') || {}).note || '').trim(),
-    sub: () => { const n = WIDGETS.logweek.week().filter(d => WIDGETS.logweek.note(d)).length; return n + ' of 7 days written'; },
+    sub: cfg => { const d = WIDGETS.logweek.week(cfg && cfg.days), n = d.filter(x => WIDGETS.logweek.note(x)).length; return n + ' of ' + d.length + ' days written'; },
     recap: from => ((Rec.get('recap', from, 'week') || {}).text || '').trim(),
     /* LOG's saveSummary and its week dialog's save, letter for letter */
     save(kind, d, raw) {
@@ -5633,8 +5651,8 @@ const WIDGETS = {
         else if (cur) Rec.del('recap', d, 'week');
       }
     },
-    draw(body) {
-      const L = WIDGETS.logweek, today = LifeOS.day(), days = L.week();
+    draw(body, cfg) {
+      const L = WIDGETS.logweek, three = !!cfg && cfg.days === 3, today = LifeOS.day(), days = L.week(cfg && cfg.days);
       const row = (cls, kind, d, lab, text, none) => {
         const r = el('div', cls);
         const b = el('button', 'lwlab mb-press', esc(lab));
@@ -5663,10 +5681,13 @@ const WIDGETS = {
         body.appendChild(r);
         requestAnimationFrame(fit);
       };
-      [...new Set(days.map(L.weekOf))].forEach(from =>
+      if (!three) [...new Set(days.map(L.weekOf))].forEach(from =>
         row('lwweek', 'week', from, L.weekName(from), L.recap(from), 'No week summary yet'));
-      days.forEach(d => row('lwday' + (d === today ? ' today' : ''), 'day', d,
-        d === today ? 'Today' : Day.label(d, { weekday: 'short' }) + ' ' + +d.slice(8), L.note(d), 'Not written'));
+      days.forEach(d => {
+        row('lwday' + (d === today ? ' today' : ''), 'day', d,
+          d === today ? 'Today' : Day.label(d, { weekday: 'short' }) + ' ' + +d.slice(8), L.note(d), 'Not written');
+        if (three) L.lines(d).forEach(x => body.appendChild(el('div', 'lwln', '<i>' + (x.at < 0 ? '' : esc(MIN2(x.at))) + '</i><span>' + esc(x.text) + '</span>')));
+      });
     },
   },
 
@@ -6918,6 +6939,72 @@ Object.assign(WIDGETS, {
         };
         list.appendChild(r);
       });
+      body.appendChild(list);
+    },
+  },
+
+  /* Tom, 2026-12-29: "I know how many calories I have left. I know what I
+     have to eat." What is left of STATUS's targets, then what KITCHEN has
+     planned for today and not eaten, then the foods he logs that still fit,
+     most protein for the calories first. One tap logs the serving FOODS
+     would. A planned one opens KITCHEN, which owns the tick. */
+  eat: {
+    nm: 'EAT', w: 4, h: 5, app: 'status', to: ['status', 'food'],
+    about: 'Calories and protein left today, what KITCHEN has planned, and your foods that still fit. One tap logs one.',
+    parts: [['plan', 'Planned in KITCHEN'], ['fits', 'Foods that fit']],
+    left() {
+      const t = statusTargets(), o = {}, of = Number(t.kcal) || 0, ofP = Number(t.p) || 0;
+      const kcal = macroToday('kcal', o), p = macroToday('p');
+      return { of: of, kcal: of - kcal, ate: kcal, ofP: ofP, p: ofP - p, miss: o.all - o.known };
+    },
+    plan() {
+      const day = LifeOS.day(), F = Rec.map('food') || {};
+      return Rec.all('kplan', { date: day }).filter(r => r.payload && F[r.payload.food] && !Rec.has('meal', day, 'kitchen-' + r.key))
+        .sort((a, b) => 'blds'.indexOf(a.payload.slot) - 'blds'.indexOf(b.payload.slot) || (a.payload.ord || 0) - (b.payload.ord || 0))
+        .map(r => { const f = F[r.payload.food], m = parseFloat(r.payload.mult) || 1, b = f.base || {};
+          return { name: f.name, slot: r.payload.slot, kcal: (parseFloat(b.kcal) || 0) * m, p: (parseFloat(b.p) || 0) * m }; });
+    },
+    /* one serving of a food he has logged, with the protein to be worth
+       offering; a food with no calories on it cannot be said to fit, and a
+       serving past half the day's calories is a pack, not a meal */
+    fits() {
+      const L = WIDGETS.eat.left();
+      return WIDGETS.foods.list().filter(f => f.uses).map(f => {
+        const s = foodServe(f), m = parseFloat(s.mult) || 1, b = f.base || {};
+        return { f: f, s: s, kcal: (parseFloat(b.kcal) || 0) * m, p: (parseFloat(b.p) || 0) * m };
+      }).filter(x => x.kcal > 0 && x.p >= 10 && (!L.of || x.kcal <= Math.min(L.kcal, L.of / 2))).sort((a, b) => b.p / b.kcal - a.p / a.kcal);
+    },
+    sub: () => { const L = WIDGETS.eat.left(); return Math.round(L.ate).toLocaleString() + ' kcal eaten'; },
+    draw(body, cfg) {
+      const E = WIDGETS.eat, L = E.left(), n = v => Math.round(Math.abs(v)).toLocaleString();
+      body.appendChild(Chart.header({ size: 'sm', value: n(L.of ? L.kcal : L.ate), unit: L.of ? (L.kcal < 0 ? 'kcal over' : 'kcal left') : 'kcal eaten',
+        sub: [L.ofP ? (L.p > 0 ? n(L.p) + 'g protein left' : 'protein done') : '', L.miss ? L.miss + ' logged with no calories' : ''].filter(Boolean).join(', ') }).el);
+      const list = el('div', 'rowlist'), fig = x => n(x.kcal) + ' kcal · ' + n(x.p) + 'g P';
+      const P = partOn(cfg, 'plan') ? E.plan() : [], NM = { b: 'Breakfast', l: 'Lunch', d: 'Dinner', s: 'Snack' };
+      if (P.length) list.appendChild(el('div', 'mb-group', 'PLANNED'));
+      P.forEach(x => {
+        const r = el('button', 'row qpick mb-press');
+        r.type = 'button';
+        r.innerHTML = '<span class="n">' + esc(x.name) + '</span><span class="d">' + esc(NM[x.slot] || '') + '</span><span class="d">' + fig(x) + '</span>';
+        r.onclick = ev => { ev.stopPropagation(); goTo(['kitchen']); };
+        list.appendChild(r);
+      });
+      const F = partOn(cfg, 'fits') ? E.fits().slice(0, 12) : [];
+      if (F.length) list.appendChild(el('div', 'mb-group', L.of ? 'FITS WHAT IS LEFT' : 'MOST PROTEIN'));
+      F.forEach(x => {
+        const r = el('button', 'row qpick mb-press');
+        r.type = 'button';
+        r.innerHTML = '<span class="n">' + esc(x.f.name) + '</span><span class="d">' + fig(x) + '</span>';
+        r.title = x.s.label;
+        r.setAttribute('aria-label', 'Log ' + x.f.name + ', ' + x.s.label);
+        r.onclick = ev => {
+          ev.stopPropagation();
+          const undo = logFood(x.f);
+          UI.undo('<b>' + esc(x.f.name) + '</b> logged, ' + esc(x.s.label), undo);
+        };
+        list.appendChild(r);
+      });
+      if (!P.length && !F.length) list.appendChild(el('div', 'empty', L.of && L.kcal <= 0 ? 'Calories are used up' : 'No logged food fits'));
       body.appendChild(list);
     },
   },
@@ -9035,12 +9122,13 @@ function cutCards(nodes) {
        that no longer fits goes whole below. Only a box actually cut. */
     body.querySelectorAll('*').forEach(e => {
       if (!(e.scrollWidth > e.clientWidth + 1 && e.firstChild && !e.closest('[data-own-cut]') && getComputedStyle(e).textOverflow === 'ellipsis')) return;
-      /* two lines at most: in a box too narrow for that (a todo beside its
+      /* three lines at most (two until 2026-12-29, when a 53-letter block in
+         a 5-wide TODAY lost its words and kept its time): in a box too narrow for that (a todo beside its
          tick in the smallest card) wrapping stood one word on each line,
          400px tall, and the card showed nothing, so the "…" stays */
       const h = e.offsetHeight;
       e.classList.add('sz-wrap');
-      if (e.offsetHeight > h * 2.2) e.classList.remove('sz-wrap');
+      if (e.offsetHeight > h * 3.2) e.classList.remove('sz-wrap');
     });
     /* the padding is read at 100% and drawn in the card's zoom: unscaled, a
        chart that fills a card zoomed out counted as a few pixels over and

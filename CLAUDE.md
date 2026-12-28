@@ -284,9 +284,9 @@ An app may read any type. It writes only the types it owns.
 | `screen` | **status**, only inside STATUS.exe | the program's file name, lowercase, no `.exe`, dated | `{app, s}` — seconds that program was in front while he was at the PC (keyboard or mouse touched in the last 2 minutes). Never a window title |
 | `deskon` | **status**, only inside STATUS.exe | `''`, dated | `{on: [[from, to], ...]}` — minutes of the day he was at the PC, breaks under 10 minutes joined. When he left the desk at night is read from these |
 | `day` | **status**; **log** writes `note`, the day's summary, and `why`, what made the difference | `''` | `{note, why, rest}` |
-| `food` | **status** names the shape; **portion** writes it too | food id | the label as printed, plus your own servings. `base` may also carry any key in `shared/nutrients.js`, and every writer MERGES into `base` rather than rebuilding it: STATUS's food editor rebuilt it until 2026-09-22 and would have wiped all of them on one Update; **kitchen** adds a food typed in it and a 1 piece serving |
+| `food` | **status** names the shape; **portion** writes it too | food id | the label as printed, plus your own servings. `base` may also carry any key in `shared/nutrients.js`, and every writer MERGES into `base` rather than rebuilding it: STATUS's food editor rebuilt it until 2026-09-22 and would have wiped all of them on one Update; **kitchen** adds a food typed in it, named off a receipt or read off a label, a 1 piece serving, and recipes (`recipe`) |
 | `meal` | **status** | timestamp id | one logged serving, numbers frozen in; **kitchen** writes one per planned food marked eaten, key `kitchen-<plan key>`, `src: 'kitchen'` |
-| `spend` | **status** | timestamp id | `{amt, acct, note, t}` |
+| `spend` | **status**; **kitchen** and **receipts** write one per slip saved, `via: 'receipt'`, never one already logged | timestamp id | `{amt, acct, note, t}` |
 | `acct` | **status** | account id | `{name, order}` |
 | `shot` | **status** | photo id | a shrunk photo of a label or receipt |
 | `habit` | quest, later | | a todolist, once STATUS took the measurements |
@@ -361,7 +361,11 @@ An app may read any type. It writes only the types it owns.
 | `postspeech` | **OUTER HEAVEN**, through Backup.exe's inbox; **speak** reads it | the post's id, dated the post day | how Tom spoke in one posted Story or reel, shaped like a `take`: `{m, hits, ev, tx, kind, link, raw, how}`; `raw` false for a reel CLIP cut (ums and gaps removed). Ums are a floor, pauses from Whisper word times. Spec in the SPEAK side-session notes |
 | `draftmade` | **OUTER HEAVEN**, through Backup.exe's inbox; **speak** reads it | the take's key, undated | `{take, doc, post, day, kind, permalink, grade, at}` — a SPEAK draft was posted. SPEAK marks its own `draft` done from it; the inbox never writes `draft` |
 | `flow` `fbox` `farrow` `fwalk` | **block** (`shared/flow.js`); **home** and **status** write `fwalk` on a pick | `flow` the flow id; `fbox` `farrow` `fid\|id`; `fwalk` the flow id, dated the day the walk began | `flow` `{name, start, ord, short}`; `fbox` `{name, kind: g r t d, x, y, at, floor}`; `farrow` `{a, b, label, gap (minutes, 0 immediately), sleep: 'short' or 'enough'}`; `fwalk` `{steps: [{box, arrow, t, j, jd, n}]}`, `j` the STATUS entry the step wrote, `n` the lines written while there `[{k, d}]`. See `block/CLAUDE.md`, the Flow tab |
-| `buy` | **receipts**; **kitchen** writes it too, for a purchase typed by hand, since clients have no RECEIPTS | `<receipt key>-<line>`, dated the receipt day; KITCHEN's is a timestamp id, dated the day bought | `{food, text, qty, unit, each, amount, shop, receipt}` — one line off a receipt. `unit` is `kg`, `g`, `L`, `ml`, `pc` or blank, and any field may be missing. KITCHEN's is `{food, text, qty, unit, t, src: 'kitchen'}` and never comes with a `spend` |
+| `kcook` | **kitchen** | uid, dated the day cooked | `{food, n, t, items: [{food, mult}]}` — a batch of a recipe cooked |
+| `kwant` | **kitchen** | uid, undated | `{text, food, t}` — one thing typed on the To buy list. `food` only when the words are one food's name |
+| `receipt` | **receipts**; the reader on the PC through Store.exe; **kitchen** files shop receipts and labels | the photo's name, undated | `{file, src: receipt gcash bank label other, date, merchant, total, lines: [{text, plain, qty, unit, each, amount, edible}], label, unsure, state: new filed skipped, spend, shelf}` — one photo the PC read. A GCash or bank slip is filed in RECEIPTS |
+| `alias` | **kitchen** | a shop's wording, normalised, undated | `{food}` or `{off: 1}` — what that wording is, answered once |
+| `buy` | **kitchen**, from a receipt's lines or typed by hand; **receipts** wrote it until 2026-12-29 | `<receipt key>-<line>`, dated the receipt day; KITCHEN's is a timestamp id, dated the day bought | `{food, text, qty, unit, each, amount, shop, receipt}` — one line off a receipt. `unit` is `kg`, `g`, `L`, `ml`, `pc` or blank, and any field may be missing. KITCHEN's is `{food, text, qty, unit, t, src: 'kitchen'}` and never comes with a `spend` |
 | `phone` `pplace` `papp` | **the shared layer** (`shared/phone.js`) | `phone` undated `''`; `pplace` the send time, dated; `papp` the app's slug, dated | `phone` `{at, k, n}`: when the iPhone was last heard and with what. `pplace` `{lat, lon, t}`: where the phone was when the Shortcut ran. `papp` `{name, spans: [[from, to]], open}`: one app's open spans that day, from the Shortcut's app automations, a span past 4 hours dropped as a missed close |
 
 ### Many writers is fine. Replacing a payload you did not read is not
@@ -471,8 +475,8 @@ which cannot flatter you. Read it before touching any app's CSS.
 Chosen **per app**, so ARC can be Doodle while BLOCK is Ice. **Block is the
 default** (Tom, 2026-09-14): an app with no theme chosen opens in Block, with a
 gold accent, `#F0B323`. It sits first in `skins.json` because first is what
-`Skins.restore` falls back to, so keep it first. Eighteen of them, in
-`skins.json` (twenty-three since the five reel themes, 2026-10-05; twenty-four since Dot grid, the bullet journal, 2026-12-01; twenty-five since Blank page, 2026-12-02), and every one differs by more than its colours. Ember, Violet,
+`Skins.restore` falls back to, so keep it first. They live in
+`skins.json`, and every one differs by more than its colours. Ember, Violet,
 Matrix and Mono were dropped on 2026-08-21: they were Ice with a different
 accent hex and nothing else. Changing one colour is an edit in STYLE, not a
 whole theme. `_smoke.html` now fails if two themes share a shape.
@@ -683,9 +687,8 @@ could not see before? If it only makes him feel good, it is decoration.
 ## Testing, not optional
 
 There is no test framework and Tom cannot test code himself. **Check whether `node`
-exists before relying on it** (`node --version`); as of 2026-08-20 it is not
-installed here, so any brief telling you to extract the script and run `node --check`
-cannot be followed literally. Use the browser instead, which is better anyway
+exists before relying on it** (`node --version`): cloud sessions have it, Tom's PC
+does not (checked 2026-12-29). Use the browser either way, which is better than `node --check`
 because it runs the real thing rather than only parsing it:
 
 1. Serve the folder on a port of your own, bound to this PC only:
@@ -890,7 +893,7 @@ answer, or take it out.
 
 - **Never draw text on top of an accent fill.** A bar, a chip or a progress
   strip painted `var(--accent)` is a different colour in every theme, so no
-  one text colour is readable over all eighteen, and a PARTIAL fill puts the
+  one text colour is readable over all of them, and a PARTIAL fill puts the
   same label on two backgrounds at once — `--accent-fg` cannot save that
   either. Cap the fill short of the top and keep the label in the band above
   it, scaling every fill the same so what the bars are read for is untouched.
@@ -1190,12 +1193,16 @@ own brief since 2026-09-22.
 | `coach/` | COACH, Tom's clients in a PC box. Tom only. Brief: `coach/CLAUDE.md`. |
 | `loadout/` | TOOLS (LOADOUT until 2026-11-30), tools for changing a pattern; equipped tools are QUESTS todos. Client build, desktop only, also `Personal Design Toolkit.exe` on its own. Brief: `loadout/CLAUDE.md`. |
 | `forge/` | FORGE, the program builder. Weeks of days of exercises, sent through COACH to TRAIN. Tom only, desktop only. Brief: `forge/CLAUDE.md`. |
-| `receipts/` | RECEIPTS, a receipt photo turned into rows. Tom only. Brief: `receipts/CLAUDE.md`. |
+| `receipts/` | RECEIPTS, GCash and bank slips turned into rows; shop receipts and labels are KITCHEN's. Tom only. Brief: `receipts/CLAUDE.md`. |
 | `flow/` | FLOW, BLOCK's flow on the phone: the travel card (`Flow.card`), today's notes and bullets. Phone, client build. Brief: `flow/CLAUDE.md`. |
 | `bullet/` | BULLET, one screen that writes a bullet. An address on no roster or dock, found from STATUS, Settings, BULLETS. Client build. Brief: `bullet/CLAUDE.md`. |
 | `review/` | REVIEW, the belief database: claims about training and nutrition, the studies for and against each, every study's shortcomings, a PRESENT mode. Tom only, desktop; read-only on a phone. Brief: `review/CLAUDE.md`. |
 | `sheet/` | CHARACTER SHEET. Feats from TRAIN and STATUS as NOTICE windows, with a history; the pixel character is paused. Held out of the client build for now. Brief: `sheet/CLAUDE.md`. |
-| `kitchen/` | KITCHEN, the shelf, the week of meals and targets and gaps. Client build. Brief: `kitchen/CLAUDE.md`. |
+| `kitchen/` | KITCHEN, the shelf, groceries and receipts, the week of meals and targets and gaps. Client build. Brief: `kitchen/CLAUDE.md`. |
+| `calcount/` | CALCOUNT, a Filipino calorie tracker sold to strangers. A guest here, not a Motherbase app: loads nothing from `shared/`, shares no data. Brief: `calcount/CLAUDE.md`. |
+| `codex/` | CODEX, Tom's Skool bracket database as a game. Tom only, a guest like CALCOUNT. Brief: `codex/CLAUDE.md`. |
+| `reckon/` | RECKON, mental arithmetic up a ladder. Tom only, a guest like CALCOUNT. Brief: `reckon/CLAUDE.md`. |
+| `library/` | Not an app: Tom's exercise library as data, built by a script and never edited by hand. Brief: `library/CLAUDE.md`. |
 | `_template/` | The starter app, and the reference for how a phone-native app in this suite is built. |
 | `shared/` | The foundation. `_smoke.html` must pass at desktop and phone width. Every app loads it. |
 

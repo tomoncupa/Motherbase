@@ -184,10 +184,11 @@ The same reasoning is why `tick` is the one shared row: one cell, one activity,
 one day, and later save wins. Deduplication is only safe where the identity is
 exact.
 
-### 12. One fact, one row, one writer
+### 12. One fact, one row, merged and never rebuilt
 
 From `CLAUDE.md`, repeated because it is the one that has already cost data.
-Rows, never a blob. `tick` is the single deliberate exception.
+Rows, never a blob. Many apps may write the same row (Tom, 2026-09-06), as long
+as each one reads it, changes its own fields and writes it back whole.
 
 ### 14. Right click and long press, everywhere
 
@@ -294,7 +295,7 @@ called testers until 2026-09-14, and not the coaching clients in WEALTH.
 | FORGE | `forge/` | desktop only | no, Tom only | The program builder, built 2026-09-24. Works like BLOCK: days are lanes, exercises are plates dragged in from a bin, and weeks run along the top. Each exercise carries sets, a rep range, first-set load, RIR (0-3 unless set) and rest, per the Algrowrithm; a later week says only what changes. Every program is published into COACH's PROGRAMS, and SEND puts it on a client and saves the file their TRAIN opens, one routine per week. |
 | TOOLS | `loadout/` | desktop only | yes, since 2026-11-24 | Tools for changing a pattern: 214 worksheets on a wall, pick a few, try them, keep what works, and see on My pattern whether they are working. A tool being tried is a QUESTS todo and can serve a QUESTS goal. Also sold on as Personal Design Toolkit.exe, the same app on its own. |
 | REVIEW | `review/` | desktop, a lighter phone view | no, Tom only | A belief database (Tom, 2026-12-11): each claim he holds about training and nutrition, every study for and against it, each study's shortcomings, Claude's read, and a PRESENT mode for talks. |
-| KITCHEN | `kitchen/` | everywhere | yes, since 2026-09-28 | "Pantry inventory, meal planner, nutritional guide" (Tom, 2026-09-28). What is on the shelf: receipts add, eating subtracts, a hand count corrects either. The week's meals planned from it. Daily targets for calories, protein, fibre, vitamins and minerals, how today and the planned week meet them, and which foods on the shelf close a gap. |
+| KITCHEN | `kitchen/` | everywhere | yes, since 2026-09-28 | "Pantry inventory, meal planner, nutritional guide" (Tom, 2026-09-28). What is on the shelf: receipts add, eating subtracts, a hand count corrects either. Groceries: the list to buy, and each receipt the PC read (Tom, 2026-12-29: grocery and kitchen "should pretty much be the same app"). The week's meals planned from it. Daily targets for calories, protein, fibre, vitamins and minerals, how today and the planned week meet them, and which foods on the shelf close a gap. |
 
 ARC, BLOCK and STYLE are not meant to work on a phone. Tom, 2026-09-14.
 
@@ -483,8 +484,8 @@ screen here.
 
 **Function.** Plan what you eat from what you have.
 
-The shelf is the input, the plan is the job, and the guide is the check on
-the plan.
+The shelf is the input, groceries fill it, the plan is the job, and the guide
+is the check on the plan.
 
 **In hand:** a few taps on a phone after shopping or when something runs out;
 the week planned in one sitting, on a phone or at a desk.
@@ -498,7 +499,7 @@ time.
 **Never:** a plan built by itself. It holds what the person picks (law 1).
 Never a verdict, a grade or praise: numbers only. Never a nutrient it does
 not know counted as zero; a total says what it could not count. Never a
-spend: money is STATUS's and WEALTH's, and a receipt has already written one.
+spend but the one on a receipt he saves, and never one already logged.
 
 ### FORGE — `forge/` · desktop only · Tom only
 
