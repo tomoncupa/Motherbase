@@ -335,9 +335,8 @@ Time in an app (optional, two automations per app): **App**, pick Instagram,
 Is Opened, Run Immediately, one **Get Contents of URL** with `k` = `app`,
 `v` = `Instagram open`. The same with Is Closed and `Instagram close`.
 
-**Watched on Tom's iPhone:** steps, 2026-12-28 18:45, sent by the automation
-(Tom's word). **Not watched yet:** a second automatic send (none by 02:56 the
-next morning), a night of sleep, places and app time.
+**Watched on Tom's iPhone:** steps, 2026-12-28 18:45, by hand while
+installing it (Tom, 2026-12-29). **Not watched yet:** the automation, a night of sleep, places and app time.
 
 ---
 
