@@ -192,3 +192,14 @@ Tom: "Things should definitely not have distinct draggable handles, that's visua
 ## 1.0.46, 2026-12-19: Your three
 
 PLAN's Quests to do opens with up to three tasks for the day shown, one for each main quest first (`Tasks.three`). **Pick** makes it due that day and marks it (`pick`), which puts it on top of QUESTS's Today. **Swap** offers another and writes nothing. Take off clears the mark and the date. Past days show none.
+
+## 1.0.47, 2026-12-29: events made in PLAN
+
+Tom: "let me create events from plan view". Before this a blank hour did nothing and his own events were not drawn on PLAN at all. Rules that stand:
+
+- **An event is a journal line** (`note`, `kind: 'event'`, `cal: 1`), written by `Journal.add`, so LOG's Calendar, STATUS and HOME show the same row. It carries **no `src`**: HOME's look-back leaves out any line with one. PLAN labels it LOG. It is never written to Google (PLAN reads Google only).
+- **Making one:** press a blank hour (an hour long, on the half hour; the quarter when zoomed), drag blank hours for its length (`plBlankPress`), or the + in the calendar's header, which starts with no times. "Dentist 3pm" typed as the name sets the time unless the time boxes were changed.
+- **The box** (`plEventBox`) sits on the page beside a dashed draft (`PL.draft`), so a redraw never touches the typing. Enter saves, Escape drops it, a press elsewhere saves words typed and drops an empty box; a press on the calendar does only that.
+- **On the day** (`plDrawEvent`): click changes it, dragging moves it, either edge resizes it, right-click has Edit and Delete, all with Undo. An event with no time is a chip in the header beside Google's all-day ones.
+- **Lane:** the quests' half, packed with them; with Google events read, the lane of Google's words. A timed event's length counts in the planned hours.
+- Tested in headless Chromium on the demo at 1920 with a real mouse, faked Google events included. The real Google fetch was not run.
