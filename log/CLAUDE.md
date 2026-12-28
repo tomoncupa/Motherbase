@@ -18,6 +18,35 @@ same day, when it became the view over STATUS's journal: STATUS's
 `NOTE_KINDS` had already been routing entries, events and ideas "to LOG, the
 journal module" before this app existed.
 
+**On a phone it is a view of its own** (LOG 1.0.43), below, "The phone".
+
+---
+
+## The phone
+
+Tom, 2026-12-29: *"we definitely need a separate view. Not just a resized one
+between desktop and PC."* Under `PHONE_MQ` (narrower than 700px, or a phone
+held sideways) the PHONE block at the end of `index.html` draws `#ph`, and the
+desktop's header and page are off the screen and never drawn. Widening the
+window starts the desktop. The desktop views get no phone-width fixes.
+
+- **Day**: the days slide along the top, a swipe turns one, the day's contexts,
+  what he trained, its lines, the figures and text columns he has switched on.
+- **Weeks**: the past weeks down one page, newest first, by his week groups with
+  what he wrote about each; a run of three or more days with no lines is one row.
+- **Month**: up to four dots a day for its lines, a bar for each context, the
+  pressed day's lines under it.
+- **Lists**: the quick lists.
+- **One box at the bottom** writes to the day on screen (today, on Weeks). It is
+  never redrawn, so a sync cannot wipe a half-typed line. It starts as an Entry.
+  A day to come takes an event or a todo only, `cal: 1`, a todo written today
+  and due then, as Calendar does.
+
+It keeps no rules of its own: `indexJournal`, `bulletHTML`, `noteDialog`,
+`lineMenu`, `Journal.add` and the list functions are the desktop's. Every kind
+shows, by time; the desktop's filters are per desktop view. Claude's choices,
+not Tom's: the four screens, opening on Day, the box at the bottom.
+
 ---
 
 ## FUNCTION, in one sentence

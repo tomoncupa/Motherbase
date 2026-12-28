@@ -280,7 +280,7 @@ called testers until 2026-09-14, and not the coaching clients in WEALTH.
 | HOME | `index.html` | desktop | yes | The hub for everything. |
 | BLOCK | `block/` | desktop only | yes | Routines, mostly daily. Since 2026-09-14, an Every tab for Blocks that repeat every few days, weeks or months, and a Habits tab (Anytime until 2026-10-18) for habits done a number of times a week, fortnight or month on any day, with a tick grid and a streak. |
 | STATUS | `status/` | everywhere | yes | The tracker, built for fast input. |
-| LOG | `log/` | desktop | yes, since 2026-09-14 | The journal module. Brings every bullet type together. |
+| LOG | `log/` | desktop, with a phone view of its own | yes, since 2026-09-14 | The journal module. Brings every bullet type together. |
 | QUESTS | `quest/` | everywhere | yes, since 2026-09-14 | Todo bullets, pulled from STATUS and BLOCK. Answers "what's next to be done". |
 | WEALTH | `wealth/` | desktop | no, Tom only | Money. Reads spending, and the statements that matter. |
 | ARC | `arc/` | desktop only | no, Tom only since 2026-09-14 | Mind mapping, and presentations. **Planned:** a teach mode that builds skill trees out of actionable steps. Those steps are todo bullets, so it works with QUESTS. |
