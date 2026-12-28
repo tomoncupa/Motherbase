@@ -105,7 +105,8 @@ Do not break these. Ask first if you think one needs to change.
    Not just "does not break" there.
 
    **Everything else is a desktop app**: the home screen, ARC, BLOCK, FORM,
-   FOODDÉX, LOG, WEALTH, STYLE and FORGE.
+   FOODDÉX, LOG, WEALTH, STYLE and FORGE. LOG has a separate phone view
+   (Tom, 2026-12-29), built to the phone rules.
 
    **ARC, BLOCK and STYLE are desktop only.** Tom, 2026-09-14: they are not
    meant to work on a phone. FORGE, built 2026-09-24 to work like BLOCK, is
