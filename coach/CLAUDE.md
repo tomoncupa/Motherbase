@@ -495,3 +495,10 @@ client, and Tom's own `set`, `exercise` and `tick` counts did not move.
 ## Blank sets and reps (1.0.39, 2026-12-28)
 
 - `planLine` skips what a program leaves out ("3 sets", "8-15 reps", or nothing), and `PLAN` carries `nr`, the set range, to the client. The rule and Tom's words: `forge/CLAUDE.md`, Sets and reps may be blank.
+
+## The clients are there at once (1.0.40, 2026-12-29)
+
+- Tom: "why does coach have to load my actual clients after a short while? Why not locally saved???" They were saved, in IndexedDB. On his iPad COACH painted at 0.5 s and the store was ready at 6.7 s, since the fast half (localStorage, about 5M characters) had filled, a client row written then kept only its IndexedDB copy, and that came back with every row of every app. The box showed the five decoys and the picked client was dropped (`sel` was cleared because its row was not in yet).
+- **`MB_READS` / `MB_LATER` / `MB_FIRST`** at the top of the file (`shared/CLAUDE.md`). A type COACH starts reading goes in `MB_READS`, always one `link()` or `keepAll` reads: they write when they find nothing. Clients, blocks and lifts stay in the fast half; the last 42 days of sets and sessions are read before the rest.
+- **`coming()`** is true until IndexedDB has answered. While it is: no decoys unless a real client is on screen, the pick is kept, all-time numbers show `…`, Strength and the range say Loading, `link()` pairs nothing.
+- Watched in headless Chromium at 6x slower, on made-up rows in the counts of his backup (30,875) with the client rows missing from the fast half: before, decoys at 0.5 s, clients at 1.2 s and the picked client lost; after, clients, decoys and the picked client in the first paint (0.5 s), last sessions at 1.0 s, everything at 1.4 s. **Not timed on his iPad**: read `open.coach` on its `device` row.
