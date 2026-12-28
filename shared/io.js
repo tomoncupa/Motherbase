@@ -29,8 +29,8 @@
    every backup and on every sheet, so a file found later says what wrote it.
 
    Bumped by hand, and only when something changed that a person would notice
-   or that changes the shape of stored data. VERSIONS.md says what each one
-   did. */
+   or that changes the shape of stored data. The git log says what each
+   one did. */
 const VERSION = '0.1.18';
 
 const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';

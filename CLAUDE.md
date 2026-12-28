@@ -467,8 +467,8 @@ which cannot flatter you. Read it before touching any app's CSS.
 Chosen **per app**, so ARC can be Doodle while BLOCK is Ice. **Block is the
 default** (Tom, 2026-09-14): an app with no theme chosen opens in Block, with a
 gold accent, `#F0B323`. It sits first in `skins.json` because first is what
-`Skins.restore` falls back to, so keep it first. Eighteen of them, in
-`skins.json` (twenty-three since the five reel themes, 2026-10-05; twenty-four since Dot grid, the bullet journal, 2026-12-01; twenty-five since Blank page, 2026-12-02), and every one differs by more than its colours. Ember, Violet,
+`Skins.restore` falls back to, so keep it first. They live in
+`skins.json`, and every one differs by more than its colours. Ember, Violet,
 Matrix and Mono were dropped on 2026-08-21: they were Ice with a different
 accent hex and nothing else. Changing one colour is an edit in STYLE, not a
 whole theme. `_smoke.html` now fails if two themes share a shape.
@@ -679,9 +679,8 @@ could not see before? If it only makes him feel good, it is decoration.
 ## Testing, not optional
 
 There is no test framework and Tom cannot test code himself. **Check whether `node`
-exists before relying on it** (`node --version`); as of 2026-08-20 it is not
-installed here, so any brief telling you to extract the script and run `node --check`
-cannot be followed literally. Use the browser instead, which is better anyway
+exists before relying on it** (`node --version`): cloud sessions have it, Tom's PC
+does not (checked 2026-12-29). Use the browser either way, which is better than `node --check`
 because it runs the real thing rather than only parsing it:
 
 1. Serve the folder on a port of your own, bound to this PC only:
@@ -886,7 +885,7 @@ answer, or take it out.
 
 - **Never draw text on top of an accent fill.** A bar, a chip or a progress
   strip painted `var(--accent)` is a different colour in every theme, so no
-  one text colour is readable over all eighteen, and a PARTIAL fill puts the
+  one text colour is readable over all of them, and a PARTIAL fill puts the
   same label on two backgrounds at once — `--accent-fg` cannot save that
   either. Cap the fill short of the top and keep the label in the band above
   it, scaling every fill the same so what the bars are read for is untouched.
@@ -1192,6 +1191,10 @@ own brief since 2026-09-22.
 | `review/` | REVIEW, the belief database: claims about training and nutrition, the studies for and against each, every study's shortcomings, a PRESENT mode. Tom only, desktop; read-only on a phone. Brief: `review/CLAUDE.md`. |
 | `sheet/` | CHARACTER SHEET. Feats from TRAIN and STATUS as NOTICE windows, with a history; the pixel character is paused. Held out of the client build for now. Brief: `sheet/CLAUDE.md`. |
 | `kitchen/` | KITCHEN, the shelf, the week of meals and targets and gaps. Client build. Brief: `kitchen/CLAUDE.md`. |
+| `calcount/` | CALCOUNT, a Filipino calorie tracker sold to strangers. A guest here, not a Motherbase app: loads nothing from `shared/`, shares no data. Brief: `calcount/CLAUDE.md`. |
+| `codex/` | CODEX, Tom's Skool bracket database as a game. Tom only, a guest like CALCOUNT. Brief: `codex/CLAUDE.md`. |
+| `reckon/` | RECKON, mental arithmetic up a ladder. Tom only, a guest like CALCOUNT. Brief: `reckon/CLAUDE.md`. |
+| `library/` | Not an app: Tom's exercise library as data, built by a script and never edited by hand. Brief: `library/CLAUDE.md`. |
 | `_template/` | The starter app, and the reference for how a phone-native app in this suite is built. |
 | `shared/` | The foundation. `_smoke.html` must pass at desktop and phone width. Every app loads it. |
 
