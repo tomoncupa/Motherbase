@@ -1,6 +1,15 @@
 # RECEIPTS
 
-A photo of a receipt becomes a spending row and a record of what was bought.
+A GCash or bank slip becomes a spending row.
+
+**Shop receipts and nutrition labels are KITCHEN's since 1.0.5 (2026-12-29).**
+Tom: grocery and kitchen "should pretty much be the same app". The matching,
+the lines, the labels and the `buy`, `alias` and `food` writes moved to
+KITCHEN's GROCERIES tab (`kitchen/CLAUDE.md`, GROCERIES); "The one hard part"
+and "Nutrition labels" below describe rules that hold there now. This app
+shows a button with how many are over there, and still takes every finished
+file out of the folder when it is opened in Chrome. The PC half,
+`tools/receipts/`, still reads both.
 
 This brief governs `receipts/` only. It obeys the master brief at the repo root
 and may add rules but never contradict them. The PC half of the pipe lives in
@@ -39,9 +48,20 @@ scheduled task      ->  tools/receipts/read_receipt.py under pyw, every 5 minute
   likely ones       ->  COPIED into Receipts/in/ (a HEIC becomes a JPEG)
   claude.exe        ->  Receipts/out/<name>.json      one record per photo
   and               ->  Receipts/done/<name>.jpg      the proof, never deleted
-RECEIPTS app        ->  reads out/ through the browser's folder permission
-  one tap           ->  spend / paid / buy / receipt / alias rows
+  receipt, label    ->  Store.exe's writes\ folder, so live sync carries the
+                        `receipt` row to every device; KITCHEN files it
+RECEIPTS app        ->  GCash and bank: reads out/ through the browser's
+  one tap               folder permission, then spend / paid / receipt rows
 ```
+
+**Handing over (`deliver()`, 2026-12-29).** After every run, each receipt or
+label in `out/` not yet a row is written to Store.exe's `writes\` folder
+(`NATIVE.md`, Changing a row). `rows.db` is asked first, tombstones included,
+so one he skipped or deleted never comes back; `sent.json` beside `seen.json`
+says what was handed over, and one that never landed goes again after a day.
+No Store.exe, or a store still filling: nothing is sent and the next run asks
+again. GCash and bank slips are NOT sent: most are spends he has already
+typed. `MB_STORE` points it at another folder for a test.
 
 ## The camera roll
 
@@ -87,9 +107,9 @@ dropped by hand.
 |---|---|---|
 | Money out | `spend` `{amt, acct, note, t, via:'receipt'}` | STATUS's type. The same row a "paid 250 - lunch" bullet writes, so WEALTH counts it with no new plumbing |
 | Money in | `paid` `{amt, acct, client:'', note, t}` | WEALTH's type. No client is what WEALTH already calls a one-off |
-| A line matched to a food | `buy` `{food, text, qty, unit, each, amount, shop, receipt}` | this app |
+| A line matched to a food | `buy` `{food, text, qty, unit, each, amount, shop, receipt}` | written by KITCHEN |
 | The receipt itself | `receipt`, keyed by the photo's name | this app. Proof of purchase, which had no home before |
-| A shop's wording | `alias`, keyed by the normalised text | this app |
+| A shop's wording | `alias`, keyed by the normalised text | written by KITCHEN |
 | A nutrition label | `food` `{name, brand, base:{amt, unit, src:'label', ...figures}, serves}` | STATUS names the shape, FOODDÉX writes it too. The same row FOODDÉX saves |
 | The morning brief | `brief` `{text, todo, t, src}`, dated its day | OUTER HEAVEN's `jobs/brief.py` drops `out/brief-<date>.json` with `src: 'brief'`. Goes straight in, never the waiting list; a stored brief with the same `t` or newer is left alone. The folder is the only door from his PC into the store: the suite is https, the board http (1.0.2) |
 
@@ -182,8 +202,8 @@ the card, the filed list and the undo for nothing.
   `date_from`; the sentence is what he sees.
 - Chrome hands a folder permission back as "ask" after the tab closes, so the
   first poll of a session asks once. That is the browser, not the app.
-- A `buy` row is written and nothing reads it yet. FOODDÉX is the natural
-  reader — what a food costs per gram of protein, and where he buys it.
+- A `buy` row's price is stored and nothing shows it yet: what a food costs per
+  gram of protein, and where he buys it.
 
 ## Needs from the foundation
 

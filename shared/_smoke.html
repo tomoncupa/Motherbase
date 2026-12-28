@@ -17,6 +17,7 @@
 <script src="goals.js"></script>
 <script src="tasks.js"></script>
 <script src="flow.js"></script>
+<script src="strip.js"></script>
 <script src="muscles.js"></script>
 <script src="muscle-key.js"></script>
 <script src="mobile.js"></script>
@@ -4918,6 +4919,35 @@ async function run() {
     ok('phone: a place lands as its own dated row', pl === 1 && pr.lat === 14.59951 && pr.lon === 120.98422);
     Rec.del('pplace', D, String(t0));
     ok('phone: a parcel it does not know changes nothing', P._take({ k: 'safari', v: 'x' }, t0) === 0 && P._take(null, t0) === 0);
+  }
+
+  /* ---- STATUS's desktop strip (shared/strip.js, 2026-12-29) ----
+     One rule for what the strip says and what Play does, read by STATUS and by
+     the Windows program. On rows of its own, set aside and put back. */
+  {
+    const D0 = Day.today(), S0 = window.Strip;
+    ok('strip: loaded', !!S0 && typeof S0.play === 'function');
+    const kept = Rec.all('note').filter(r => r.payload && r.payload.run && !r.payload.dur).map(r => [r.date, r.key, r.payload]);
+    kept.forEach(k => Rec.patch('note', k[0], k[1], { run: undefined }));
+    const wasAuto = Rec.setting('status', 'desk.autoclock');
+    Rec.setting('status', 'desk.autoclock', 0);
+    const mine = [], w = S0.write('Smoke strip line');
+    mine.push(w);
+    const l = S0.last();
+    ok('strip: a line written is the last line', l && l.key === w && l.payload.kind === S0.kind(), l && l.payload.text);
+    ok('strip: nothing timed, the clock is idle and Play offers to time that line', S0.clock().idle && S0.playIs(false).does === (S0.startable() ? 'time' : ''));
+    ok('strip: words in the box make Play a write', S0.playIs(true).does === 'write');
+    const did = S0.play('Smoke strip timed'), r = S0.running();
+    if (r) mine.push(r.key);
+    ok('strip: Play writes the words and times them', did === 'write' && r && r.payload.text === 'Smoke strip timed' && !S0.clock().idle && S0.playIs(false).does === 'stop');
+    const did2 = S0.play(''), e = r && Rec.get('note', D0, r.key);
+    ok('strip: Play again stops it and leaves its length', did2 === 'stop' && !S0.running() && e && e.dur >= 1 && e.run === undefined);
+    ok('strip: a line starts from its own time, never from the future', S0.runFrom(D0, '00:00') === new Date(D0 + 'T00:00:00').getTime() && Math.abs(S0.runFrom(Day.shift(D0, 1), '09:00') - Date.now()) < 1000);
+    ok('strip: the clock reads hours, minutes, seconds', S0.clockText(3725000) === '1:02:05' && S0.clockText(-5) === '0:00:00');
+    mine.forEach(k => Rec.del('note', D0, k));
+    kept.forEach(k => Rec.patch('note', k[0], k[1], { run: k[2].run }));
+    Rec.setting('status', 'desk.autoclock', wasAuto == null ? 0 : wasAuto);
+    Journal.publishNotes(D0, 'status');
   }
 
   /* every promised check settles before anything is counted */

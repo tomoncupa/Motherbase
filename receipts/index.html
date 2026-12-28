@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.4, 2026-10-22">
+<meta name="mb-version" content="1.0.5, 2026-12-29">
 <title>RECEIPTS</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -125,19 +125,16 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
    that another app would have wanted. Money becomes a `spend` row, which is
    the same row STATUS writes when he types "paid 250 - lunch" and the same row
    WEALTH counts. Money in becomes a `paid` row with no client, which is what
-   WEALTH already calls a one-off. The only rows that are this app's own are
-   the receipt itself — the proof of purchase, which had no home before — what
-   was bought, and what a shop's wording turned out to mean.
+   WEALTH already calls a one-off. The only row that is this app's own is
+   the receipt itself, the proof of purchase, which had no home before.
 
-   ── the one hard part ──
-
-   Two shops name the same product differently. PUREGOLD prints CHKN BRST FRZ,
-   S&R prints CHICKEN BREAST BONELESS, and FOODDÉX holds one food called
-   "Chicken breast, raw". Nothing out on the PC can resolve that, because the
-   foods live in here. So the reader copies the wording exactly, this app
-   ranks his real foods against it, and Tom taps the right one ONCE. That tap
-   is kept as an `alias` row, so the same wording from the same shop never
-   asks again. A guess is always shown as a guess and never saves itself.
+   Shop receipts and nutrition labels are checked in KITCHEN since 2026-12-29
+   (Tom: groceries and the kitchen are "different parts of the same beast"),
+   beside the shelf they fill: matching a shop's wording to a food, `buy` and
+   `alias` rows and labels all moved there. This app keeps the GCash and bank
+   slips, which are money and nothing else. A file it takes in from the
+   folder still becomes a `receipt` row whatever it is; KITCHEN shows the
+   ones that are its own.
 
    ── why a folder rather than a cloud ──
 
@@ -157,8 +154,8 @@ const APP = {
   id: 'receipts',
   name: 'Receipts',
   icon: '🧾',
-  blurb: 'photos of receipts, turned into rows',
-  types: ['receipt', 'buy', 'alias'],
+  blurb: 'GCash and bank slips, turned into rows',
+  types: ['receipt'],
 };
 
 Skins.load('../shared/skins.json').then(() => { Skins.restore(APP.id);
@@ -305,7 +302,7 @@ function take(rec, name, tally) {
        needs `food` to mean WHICH food, so the reader's answer is renamed on
        the way in and the name is free for the id it becomes. */
     lines: (Array.isArray(rec.lines) ? rec.lines : []).map(ln => ({
-      text: String(ln.text || ''), qty: num(ln.qty, null), unit: ln.unit || '',
+      text: String(ln.text || ''), plain: ln.plain ? String(ln.plain) : '', qty: num(ln.qty, null), unit: ln.unit || '',
       each: num(ln.each, null), amount: num(ln.amount, null),
       edible: ln.food !== false, food: null,
     })),
@@ -345,92 +342,25 @@ document.getElementById('files').onchange = async e => {
   else UI.toast(got ? got + ' brought in' : 'nothing new in those files', { bad: !got });
 };
 
-/* ── matching a line to a food ────────────────────────────────────────────
-
-   Shop wording is upper case, abbreviated, and carries a pack size the food
-   itself does not have: OATS QUAKER 800G against "Oats, rolled". So the size,
-   the count and the units come off before anything is compared, and what is
-   left is scored word against word. A word he already taught us is worth more
-   than one we matched ourselves, which is the whole point of the alias.
-
-   The threshold is deliberately high. A wrong food saved quietly is worse
-   than a question, and the question is one tap.                            */
-
-const SIZE = /\b\d+(\.\d+)?\s*(kg|g|gr|grams?|l|ml|lt|liters?|litres?|pcs?|pc|s|x)\b/gi;
-const NOISE = /\b(frz|frozen|fresh|chilled|pack|packs|packet|asstd|assorted|brand|the|and|of|w)\b/gi;
-const norm = t => String(t || '').toLowerCase()
-  .replace(SIZE, ' ').replace(/[^a-z0-9 ]+/g, ' ')
-  .replace(NOISE, ' ').replace(/\s+/g, ' ').trim();
-const words = t => norm(t).split(' ').filter(w => w.length > 2);
-
-const foods = () => Rec.map('food');
-const aliases = () => Rec.map('alias');
-
-/** How well a food's name answers a shop's wording, 0 to 1. */
-function score(text, food) {
-  const a = words(text), b = words((food.name || '') + ' ' + (food.brand || ''));
-  if (!a.length || !b.length) return 0;
-  let hit = 0;
-  a.forEach(w => {
-    if (b.some(x => x === w || (x.length > 4 && w.length > 4 && (x.startsWith(w) || w.startsWith(x))))) hit++;
-  });
-  /* Both directions count. Matched against the shop's wording alone,
-     "Gatorade" answers GATORADE BLUE 500ML only half as well as it should,
-     because BLUE is on one side and nothing balances it. Matched against the
-     food's name alone, a food called "Egg" answers every line with the word
-     egg in it. So the score is the pair: how much of each side the other one
-     explains. */
-  return (2 * hit) / (a.length + b.length);
-}
-
-/** What this line probably is: a taught answer, a guess, or nothing. */
-function guess(text) {
-  const key = norm(text);
-  const al = aliases()[key];
-  if (al) return al.food === null ? { food: null, taught: true, off: true }
-                                  : { food: al.food, taught: true };
-  let best = null, bs = 0;
-  Object.entries(foods()).forEach(([id, f]) => {
-    const s = score(text, f);
-    if (s > bs) { bs = s; best = id; }
-  });
-  /* A guess is offered, never applied. `taught` is what makes a line save, and
-     only his own tap sets it. */
-  return bs >= 0.5 ? { food: best, taught: false, sure: bs } : { food: null, taught: false };
-}
-
-const foodName = id => { const f = foods()[id]; return f ? (f.name || id) : ''; };
-const teach = (text, foodId) => Rec.set('alias', null, norm(text), {
-  text: text, food: foodId, at: Date.now() });
-
 /* ── the screen ───────────────────────────────────────────────────────────  */
 
+/* a shop receipt or a label is KITCHEN's to check */
+const inKitchen = r => r.src === 'receipt' || r.src === 'label';
 const pending = () => Rec.all('receipt')
   .map(r => Object.assign({ key: r.key }, r.payload))
-  .filter(r => r.state === 'new')
+  .filter(r => r.state === 'new' && !inKitchen(r))
   .sort((a, b) => String(b.date + b.time).localeCompare(String(a.date + a.time)));
 
 const filedLately = () => Rec.all('receipt')
   .map(r => Object.assign({ key: r.key }, r.payload))
-  .filter(r => r.state === 'filed')
+  .filter(r => r.state === 'filed' && !inKitchen(r))
   .sort((a, b) => (b.filed_at || 0) - (a.filed_at || 0)).slice(0, 8);
 
 /* what he is about to save, per receipt, while the card is open */
 const draft = Object.create(null);
 function draftFor(r) {
   if (draft[r.key]) return draft[r.key];
-  return draft[r.key] = {
-    acct: r.account || '',
-    /* Dishwashing liquid is not a question. It is money, it is already in the
-       total, and asking which food it is would be the app being stupid at
-       him. Only an edible line gets looked up. */
-    lines: r.lines.map(ln => {
-      if (!ln.edible) return { food: null, off: true, taught: true, sure: 0 };
-      if (ln.food) return { food: ln.food, off: false, taught: true, sure: 1 };
-      const g = guess(ln.text);
-      return { food: g.food || null, off: !!g.off, taught: !!g.taught, sure: g.sure || 0 };
-    }),
-  };
+  return draft[r.key] = { acct: r.account || '' };
 }
 
 const accts = () => Rec.all('acct').map(r => r.payload).filter(Boolean)
@@ -447,14 +377,23 @@ function draw() {
   const m = document.getElementById('main');
   m.innerHTML = '';
 
+  const theirs = Rec.all('receipt').filter(r => r.payload && r.payload.state === 'new' && inKitchen(r.payload)).length;
+  if (theirs) {
+    const k = document.createElement('button');
+    k.className = 'mb-btn mb-press mb-tap';
+    k.textContent = theirs + (theirs === 1 ? ' SHOP RECEIPT OR LABEL' : ' SHOP RECEIPTS AND LABELS') + ' IN KITCHEN';
+    k.onclick = () => { location.href = '../kitchen/index.html?tab=groc'; };
+    m.appendChild(k);
+  }
+
   const wait = pending();
   if (!wait.length) {
     const c = document.createElement('div');
     c.className = 'card';
     c.innerHTML = '<h2>NOTHING WAITING</h2><div class="empty">' +
-      (dir ? 'Watching <b>' + esc(dirName) + '</b>: a receipt or nutrition label sent to the Receipts folder turns up here.'
+      (dir ? 'Watching <b>' + esc(dirName) + '</b>: a GCash or bank slip from your photos turns up here.'
            : (canFolder()
-              ? 'Press <b>FOLDER</b> once and point it at <b>Receipts/out</b>, and every finished receipt turns up here.'
+              ? 'Press <b>FOLDER</b> once and point it at <b>Receipts/out</b>, and every finished slip turns up here.'
               : 'This browser cannot watch a folder: press <b>FOLDER</b> and pick the finished receipt files, or open RECEIPTS in Chrome on the PC.')) +
       '</div>';
     m.appendChild(c);
@@ -469,10 +408,7 @@ function draw() {
     done.forEach(r => {
       const row = document.createElement('div');
       row.className = 'filed';
-      row.innerHTML = r.src === 'label'
-        ? '<span>' + esc(r.label.name || 'Label') + '</span>' +
-          '<span class="pes">' + Day.label(r.date) + ' · FOODDÉX</span>'
-        : '<span>' + esc(r.merchant || r.src) + '</span>' +
+      row.innerHTML = '<span>' + esc(r.merchant || r.src) + '</span>' +
           '<span class="pes">' + Day.label(r.date) + ' · ' + peso(r.total) + '</span>';
       c.appendChild(row);
     });
@@ -481,7 +417,6 @@ function draw() {
 }
 
 function card(r) {
-  if (r.src === 'label') return labelCard(r);
   const d = draftFor(r);
   const c = document.createElement('div');
   c.className = 'card';
@@ -532,13 +467,6 @@ function card(r) {
     c.appendChild(row);
   }
 
-  if (r.lines.length) {
-    const box = document.createElement('div');
-    box.className = 'lines';
-    r.lines.forEach((ln, i) => box.appendChild(lineRow(r, ln, i, d)));
-    c.appendChild(box);
-  }
-
   const acts = document.createElement('div');
   acts.className = 'acts';
   const save = document.createElement('button');
@@ -555,93 +483,6 @@ function card(r) {
   acts.appendChild(skip);
   c.appendChild(acts);
   return c;
-}
-
-function lineRow(r, ln, i, d) {
-  const st = d.lines[i];
-  const row = document.createElement('div');
-  row.className = 'line' + (st.off ? ' off' : '');
-
-  const txt = document.createElement('div');
-  txt.className = 'txt';
-  const qty = ln.qty != null ? ln.qty + (ln.unit && ln.unit !== 'pc' ? ln.unit : (ln.qty > 1 ? '×' : '')) : '';
-  txt.innerHTML = '<div class="nm">' + esc(ln.text) + '</div>' +
-    (qty ? '<div class="sub">' + esc(qty) + (ln.each != null ? ' at ' + peso(ln.each) : '') + '</div>' : '');
-  row.appendChild(txt);
-
-  const pes = document.createElement('div');
-  pes.className = 'pes';
-  pes.textContent = peso(ln.amount);
-  row.appendChild(pes);
-
-  const b = document.createElement('button');
-  b.className = 'mb-btn mb-press mb-tap match';
-  const paint = () => {
-    row.className = 'line' + (st.off ? ' off' : '');
-    b.classList.toggle('ask', !st.off && !st.food);
-    b.textContent = st.off ? 'NOT FOOD'
-      : st.food ? (st.taught ? '' : '? ') + foodName(st.food)
-      : 'WHICH FOOD?';
-  };
-  b.onclick = () => pickFood(ln, st, paint);
-  paint();
-  row.appendChild(b);
-  return row;
-}
-
-/** The question, when it cannot resolve. Ranked by how well each food answers
-    the wording, so the right one is usually the first thing under his thumb. */
-function pickFood(ln, st, paint) {
-  Mobile.feedback('open');
-  UI.dialog({
-    title: ln.text.toUpperCase(), width: 460,
-    body: (body, h) => {
-      const search = UI.field('name', { placeholder: 'Search foods' });
-      body.appendChild(search);
-      const box = document.createElement('div');
-      box.className = 'pick';
-      body.appendChild(box);
-
-      const fill = () => {
-        box.innerHTML = '';
-        const typed = (search.value || '').toLowerCase().trim();
-        const ranked = Object.entries(foods()).map(([id, f]) => ({
-          id: id, f: f,
-          s: typed ? (String(f.name || '').toLowerCase().includes(typed) ? 1 : 0) : score(ln.text, f),
-        })).filter(x => x.s > 0).sort((a, b) => b.s - a.s).slice(0, 12);
-
-        const opt = (label, why, fn) => {
-          const bt = document.createElement('button');
-          bt.className = 'mb-press mb-tap';
-          bt.innerHTML = '<span>' + esc(label) + '</span>' +
-            (why ? '<span class="why">' + esc(why) + '</span>' : '');
-          bt.onclick = fn;
-          box.appendChild(bt);
-        };
-        ranked.forEach(x => opt(x.f.name || x.id, x.f.brand || '', () => {
-          st.food = x.id; st.off = false; st.taught = true;
-          teach(ln.text, x.id);
-          paint(); h.close();
-          UI.toast('<b>' + esc(ln.text) + '</b> is ' + esc(x.f.name || x.id) + ' from now on');
-        }));
-        if (!ranked.length) {
-          const p = document.createElement('div');
-          p.className = 'empty';
-          p.innerHTML = typed ? 'No food by that name yet. Add it in FOODDÉX and it appears here.'
-                              : 'No food here looks like this. Type a few letters of the one you mean.';
-          box.appendChild(p);
-        }
-        opt('This is not food', 'never ask again', () => {
-          st.off = true; st.food = null; st.taught = true;
-          teach(ln.text, null);
-          paint(); h.close();
-        });
-      };
-      search.oninput = fill;
-      fill();
-    },
-    actions: [{ label: 'CANCEL' }],
-  });
 }
 
 /* ── writing the rows ─────────────────────────────────────────────────────
@@ -672,31 +513,9 @@ function file(r, d) {
     back.push(() => Rec.del('spend', when, mkey));
   }
 
-  let bought = 0, asked = 0;
-  r.lines.forEach((ln, i) => {
-    const st = d.lines[i];
-    if (!st || st.off) return;
-    /* A guess he has not looked at is not an answer. The money still files —
-       that is the row he came to confirm — and the food simply is not claimed
-       to be anything. */
-    if (!st.food || !st.taught) { if (ln.edible) asked++; return; }
-    const key = r.key + '-' + i;
-    Rec.set('buy', when, key, {
-      food: st.food, text: ln.text, qty: num(ln.qty, null), unit: ln.unit || '',
-      each: num(ln.each, null), amount: num(ln.amount, null),
-      shop: r.merchant || '', receipt: r.key,
-    });
-    back.push(() => Rec.del('buy', when, key));
-    bought++;
-  });
-
   const was = Rec.get('receipt', null, r.key);
   const now = Object.assign({}, was, {
     state: 'filed', filed_at: Date.now(), acct: d.acct, spend: mkey, total: total,
-    lines: r.lines.map((ln, i) => Object.assign({}, ln, {
-      food: (d.lines[i] && d.lines[i].food) || null,
-      off: !!(d.lines[i] && d.lines[i].off),
-    })),
   });
   Rec.set('receipt', null, r.key, now);
   back.push(() => Rec.set('receipt', null, r.key, was));
@@ -704,183 +523,8 @@ function file(r, d) {
   binFile(r.file);
 
   Mobile.feedback('success');
-  UI.undo(peso(total) + ' ' + (r.direction === 'in' ? 'in' : 'out') +
-    (bought ? ', ' + bought + (bought === 1 ? ' food' : ' foods') : '') +
-    (asked ? ', ' + asked + ' left unnamed' : ''),
+  UI.undo(peso(total) + ' ' + (r.direction === 'in' ? 'in' : 'out'),
     () => { back.reverse().forEach(f => f()); draw(); });
-}
-
-/* ── a nutrition label ────────────────────────────────────────────────────
-
-   Tom, 2026-09-23: "I want the receipt reader to also accept nutrition facts
-   to feed into FOODDEX". Same Shortcut, same folder, same reader; this card
-   turns what it read into a `food` row, the one FOODDÉX and STATUS both read.
-
-   It asks for two things only: the name, because a nutrition panel often has
-   none printed near it, and the amount the figures are for, if the reader
-   could not make it out. Every figure is shown and none is typed here. A
-   wrong one is corrected in FOODDÉX, which marks it "label, corrected".
-
-   A food he already has keeps its own base amount. The label's figures are
-   scaled to it rather than the food being moved to the label's, because
-   every saved serving and the price are stored against that amount and would
-   all be wrong in silence if it changed underneath them.                   */
-
-const FIGS = [['kcal', 'Calories', ''], ['p', 'Protein', 'g'], ['c', 'Carbs', 'g'],
-  ['f', 'Fat', 'g'], ['na', 'Sodium', 'mg'], ['k', 'Potassium', 'mg'],
-  ['ca', 'Calcium', 'mg'], ['caff', 'Caffeine', 'mg']];
-const sameName = (a, b) => String(a).trim().toLowerCase().replace(/\s+/g, ' ') ===
-                           String(b).trim().toLowerCase().replace(/\s+/g, ' ');
-const twinFood = name => {
-  const e = Object.entries(foods()).find(([, f]) => f && sameName(f.name || '', name));
-  return e ? Object.assign({ id: e[0] }, e[1]) : null;
-};
-const r2 = v => Math.round(v * 100) / 100;
-
-function labelCard(r) {
-  const L = r.label;
-  const d = draft[r.key] || (draft[r.key] = { name: L.name || '', amt: null });
-  const c = document.createElement('div');
-  c.className = 'card';
-
-  const top = document.createElement('div');
-  top.className = 'top';
-  top.innerHTML = '<span class="who"></span><span class="amt"></span>';
-  c.appendChild(top);
-  const when = document.createElement('div');
-  when.className = 'when';
-  when.innerHTML = [L.brand && esc(L.brand), 'nutrition label', Day.label(r.date)].filter(Boolean).join(' · ');
-  c.appendChild(when);
-
-  const save = document.createElement('button');
-  const head = () => {
-    top.querySelector('.who').textContent = d.name.trim() || 'Nutrition label';
-    const a = L.amt != null ? L.amt : d.amt;
-    top.querySelector('.amt').textContent = a > 0 ? 'per ' + a + ' ' + L.unit : '';
-    const tw = d.name.trim() && twinFood(d.name);
-    save.textContent = tw ? 'UPDATE ' + String(tw.name).toUpperCase() : 'SAVE TO FOODDÉX';
-  };
-
-  const nm = UI.field('name', { placeholder: 'What is it called?', value: d.name });
-  nm.oninput = () => { d.name = nm.value; head(); };
-  const nrow = UI.row('Name', 'as it shows in FOODDÉX', nm);
-  nrow.style.marginTop = 'var(--s-3)';
-  c.appendChild(nrow);
-
-  if (L.amt == null) {
-    const amt = UI.field('amount', { placeholder: 'Per how many ' + L.unit + '?', value: d.amt || '' });
-    amt.oninput = () => {
-      d.amt = parseFloat(String(amt.value).replace(/[^0-9.]/g, ''));
-      if (!isFinite(d.amt)) d.amt = null;
-      head();
-    };
-    const row = UI.row('Figures are for', 'the reader could not read it', amt);
-    row.style.marginTop = 'var(--s-3)';
-    c.appendChild(row);
-  }
-
-  if (r.unsure && r.unsure.length) {
-    const w = document.createElement('div');
-    w.className = 'warn';
-    w.innerHTML = '<b>Check this one against the photo.</b><ul>' +
-      r.unsure.map(u => '<li>' + esc(u) + '</li>').join('') + '</ul>';
-    c.appendChild(w);
-  }
-
-  const grid = document.createElement('div');
-  grid.className = 'figs';
-  const cell = (label, v, unit) => {
-    const f = document.createElement('div');
-    f.className = 'fig' + (v == null ? ' none' : '');
-    f.innerHTML = '<div class="k">' + esc(label) + '</div><div class="v">' +
-      (v == null ? 'not printed' : esc(String(v)) + (unit ? ' ' + unit : '')) + '</div>';
-    grid.appendChild(f);
-  };
-  FIGS.forEach(([k, label, unit]) => cell(label, L[k], unit));
-  (window.Nutrients ? Nutrients.LIST : []).forEach(x => {
-    if (typeof L.more[x.k] === 'number') cell(x.label, L.more[x.k], x.unit);
-  });
-  if (L.pc) cell('One piece', L.pc, L.unit);
-  c.appendChild(grid);
-
-  const acts = document.createElement('div');
-  acts.className = 'acts';
-  save.className = 'mb-btn go mb-press mb-tap';
-  save.onclick = () => saveLabel(r, d);
-  acts.appendChild(save);
-  const sp = document.createElement('div'); sp.className = 'spacer'; acts.appendChild(sp);
-  const skip = document.createElement('button');
-  skip.className = 'mb-btn mb-press mb-tap';
-  skip.textContent = 'NOT A FOOD';
-  skip.title = 'Keep it, write no food';
-  skip.onclick = () => drop(r);
-  acts.appendChild(skip);
-  c.appendChild(acts);
-  head();
-  return c;
-}
-
-function saveLabel(r, d) {
-  const L = r.label, name = String(d.name || '').trim();
-  if (!name) return UI.toast('Give it a name first', { bad: true });
-  const amt = L.amt != null ? L.amt : num(d.amt, null);
-  if (!(amt > 0)) return UI.toast('What amount are the figures for? Type it first.', { bad: true });
-  const was = twinFood(name);
-  if (!was) return writeLabel(r, name, amt, null);
-  if (was.base && was.base.unit && was.base.unit !== L.unit) {
-    return UI.toast(esc(was.name) + ' is kept per ' + esc(was.base.unit) + ' and this label is per ' +
-      esc(L.unit) + '. Give this one another name, or change it in FOODDÉX.', { bad: true });
-  }
-  UI.confirm('You already have a food called ' + was.name,
-    'Update it with the figures off this label? Cancel instead and change the name, if this is really a different thing.')
-    .then(ok => { if (ok) writeLabel(r, was.name, amt, was); });
-}
-
-function writeLabel(r, name, amt, was) {
-  const L = r.label;
-  /* What the label printed, and nothing it did not. A blank is "not known",
-     so a figure this label leaves out keeps whatever the food already had. */
-  const read = {};
-  FIGS.forEach(([k]) => { if (typeof L[k] === 'number') read[k] = L[k]; });
-  const extra = window.Nutrients ? Nutrients.keys() : [];
-  Object.keys(L.more).forEach(k => {
-    if (extra.indexOf(k) >= 0 && typeof L.more[k] === 'number') read[k] = L.more[k];
-  });
-
-  const id = was ? was.id : newId();
-  let food;
-  if (was) {
-    const at = num(was.base && was.base.amt, 0) > 0 ? was.base.amt : amt;
-    const k = at / amt;
-    Object.keys(read).forEach(n => { read[n] = r2(read[n] * k); });
-    const base = Object.assign({}, was.base || {}, read, { amt: at, unit: L.unit, src: 'label' });
-    const serves = (was.serves || []).slice();
-    if (L.pc > 0 && !serves.some(s => s.label === '1 piece')) serves.unshift({ label: '1 piece', mult: L.pc / at });
-    food = Object.assign({}, was, { base: base, serves: serves, brand: was.brand || L.brand || '' });
-  } else {
-    food = {
-      id: id, name: name, brand: L.brand || '', cat: '',
-      base: Object.assign({ amt: amt, unit: L.unit, src: 'label' }, read),
-      serves: L.pc > 0 ? [{ label: '1 piece', mult: L.pc / amt }] : [],
-      dflt: 0, uses: 0, shot: null,
-    };
-  }
-  Rec.set('food', null, id, food);
-
-  const before = Rec.get('receipt', null, r.key);
-  Rec.set('receipt', null, r.key, Object.assign({}, before, {
-    state: 'filed', filed_at: Date.now(), food: id,
-    label: Object.assign({}, L, { name: name }),
-  }));
-  delete draft[r.key];
-  binFile(r.file);
-
-  Mobile.feedback('success');
-  UI.undo('<b>' + esc(name) + '</b> ' + (was ? 'updated' : 'added') + ' in FOODDÉX', () => {
-    if (was) Rec.set('food', null, id, was); else Rec.del('food', null, id);
-    Rec.set('receipt', null, r.key, before);
-    draw();
-  });
 }
 
 /** Keep the receipt, write nothing. A parking receipt is proof of purchase and
@@ -891,7 +535,7 @@ function drop(r) {
   delete draft[r.key];
   binFile(r.file);
   Mobile.haptic('warn');
-  UI.undo('kept the ' + (r.src === 'label' ? 'label' : 'receipt') + ', wrote nothing', () => { Rec.set('receipt', null, r.key, was); draw(); });
+  UI.undo('kept the receipt, wrote nothing', () => { Rec.set('receipt', null, r.key, was); draw(); });
 }
 
 /** The JSON was the transit copy. The photo stays in done/ as the proof, and
