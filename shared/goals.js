@@ -398,7 +398,7 @@
   const inner = text => {
     const s = String(text || '').trim();
     if (!s || INNER.test(s) || !OUTSIDE.test(s)) return '';
-    return 'That names something outside you. What do you do, think or feel when it happens? That part is the obstacle you can plan for.';
+    return 'Outside your control. Write what you do when it happens.';
   };
   const runOf = (key, d) => g.Rec.get('wrun', d, key) || null;
   /* true kept, false not today, null not known: his tap, else the cue todo ticked */
