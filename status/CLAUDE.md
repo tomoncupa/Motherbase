@@ -79,7 +79,7 @@ From the build stories 1.0.66 to 1.0.136, moved to `HISTORY.md` on 2026-12-29. T
 - **Nothing he types into may wait for `Rec.ready`.** Before asking him to time an open, read `open.status` on his device rows: `d` is when the journal was up, `log` the last ten.
 
 **Journal**
-- LOG's day summary is always the first row and is the day row's `note` (1.0.79).
+- LOG's day summary was always the first row (the day row's `note`, 1.0.79). Hidden since 1.0.140 with every other day line, by `Day.line` in `shared/day.js`; What made the difference is the first row now.
 - An emptied Start saves `notime: 1` and shows no time (1.0.77). "Tasks in the journal" off hides todos and leaves the rows alone (1.0.121).
 - No "no backup in a while" toast (1.0.91).
 
@@ -91,7 +91,7 @@ From the build stories 1.0.66 to 1.0.136, moved to `HISTORY.md` on 2026-12-29. T
 
 **Status check**
 - The day's first check goes up the moment he sits down after 3 hours or more away, from 4am on (`deskBack`), and waits for nothing else, live sync included (1.0.81, 1.0.108, 1.0.132). SAVE sets `desk.newday`.
-- It asks sleep and weight if not logged, yesterday's steps, yesterday's summary if empty and percent of food tracked, and shows today's `brief` (1.0.76, 1.0.99, 1.0.110).
+- It asks sleep and weight if not logged, yesterday's steps, yesterday's summary if empty (hidden with `Day.line`) and percent of food tracked, and shows today's `brief` (1.0.76, 1.0.99, 1.0.110).
 - A question answered elsewhere leaves an open check unless he has typed in it (`checkShown`) (1.0.108).
 - `deskHeld` holds a timed check while he is away or a full-screen app is in front; one he opens himself is never held and restarts the timer (1.0.107, 1.0.134).
 - `desk.how` is Whole screen, Red dot or Pop up; the dot stays until the check is answered (1.0.94, 1.0.95).
