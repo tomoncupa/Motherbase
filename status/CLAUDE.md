@@ -20,6 +20,15 @@ stays small enough for per-module sessions.
 - Report past 1024px is CSS columns; Day keeps one column. `draw()` holds a draw that arrives mid-draw (`drawOnce`).
 - Install files: `status/manifest.json` and its icons.
 
+## The week look-back (Tom, 2026-12-29; 1.0.138)
+
+Tom: "We want to know what happened, why, and how to improve it." He turned down two drafts that were forms (a table with "What did this week teach you?" was "an eyesore" and "a bad prompt"; a pick-a-day form was not the best we can do). What he approved reads his rows first and asks for one change.
+- **When.** After SAVE on the first check of the day, STATUS.exe only, in the check's own window (`lookOpen`, `lookDraw`), once per ended week. Handled is `look` on the week's `recap` row or the setting `look.done`; missed days offer it the next morning. Skip this week is there because it asks for thought, unlike the check.
+- **Which week.** LOG's week groups that are seven days (from the 1st, 8th, 15th, 22nd). Days after the 28th belong to no look-back.
+- **What happened.** One headline: training when it moved two days or more, else whichever of training, sleep, mood and energy moved most beside its last eight weeks. A summary that names a body part counts as trained (`lookSaid`), said on screen, and Save ticks it.
+- **Why.** `lookFactors` is a fixed list with the one direction worth offering. Eight weeks, at least 8 days on each side, a real gap (looser for training, a yes or no a day), else no reason is shown and it asks. It is a pattern, never called a cause. "Something else" keeps a reason away for eight weeks, "That's it" for four.
+- **Next.** The next look-back opens on the last change with Did it, Some days, Didn't (`look.did`).
+
 ## New chapter (Tom, 2026-11-16; 1.0.98)
 
 The rule is `shared/chapter.js`; `Chapter.from('status')` is the day STATUS counts from.

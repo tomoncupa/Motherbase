@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.137, 2026-12-29">
+<meta name="mb-version" content="1.0.138, 2026-12-29">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -966,6 +966,53 @@ body.checking .deskx { display: none; }
    what is still missing, which is the only thing worth knowing at that point. */
 .nwgo.waiting { background: var(--nw-panel); color: var(--nw-mute); border-color: var(--nw-line); }
 
+/* ── the week look-back (Tom, 2026-12-29) ──
+   The check's own window, read top to bottom: what happened, why, what to
+   change. No table and no boxes round the reading, only round the writing. */
+.lk {
+  gap: var(--s-6); align-items: stretch; text-align: left;
+  font-family: var(--nw-body); font-size: var(--f-4); line-height: 1.5; color: var(--nw-ink);
+}
+.lk > * { flex: none; }
+.lk .lkk { font-size: var(--f-2); color: var(--nw-mute); margin-bottom: var(--s-1); }
+.lk .lkq { margin-bottom: var(--s-2); }
+.lk .lkh { font-family: var(--nw-face); font-weight: 500; color: var(--nw-ink); letter-spacing: normal; text-transform: none; font-size: var(--f-6); line-height: 1.3; margin: 0; }
+.lk p { margin: 0; max-width: 62ch; overflow-wrap: anywhere; }
+.lkwk {
+  display: grid; grid-template-columns: max-content repeat(7, minmax(0, 1fr));
+  column-gap: var(--s-1); align-items: center; justify-items: center;
+  margin-top: var(--s-4); font-size: var(--f-2); color: var(--nw-mute);
+}
+.lkwk > .lkn { justify-self: start; padding-right: var(--s-2); }
+.lkwk > .lkdot { margin: var(--s-2) 0; }
+.lkwk > .lkv { color: var(--nw-ink); min-height: var(--s-6); display: flex; align-items: center; }
+.lkdot { display: block; width: var(--s-4); height: var(--s-4); border-radius: 50%; border: 1px solid var(--nw-mute); }
+.lkdot.on { background: var(--nw-mute); }
+.lkdot.main.on { background: var(--nw-acc); border-color: var(--nw-acc); }
+.lkday {
+  min-width: min(100%, var(--tap)); width: 100%; min-height: var(--tap); padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: none; border: 0; cursor: pointer;
+}
+.lkrow { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-3); }
+.lkb {
+  min-height: var(--tap); padding: var(--s-2) var(--s-4); text-align: left;
+  font-family: var(--nw-face); font-weight: 500; font-size: var(--f-4);
+  background: none; color: var(--nw-ink); border: 1px solid var(--nw-line);
+  border-radius: var(--radius-sm); cursor: pointer;
+}
+.lkb.on, .lkb.save { border-color: var(--nw-acc); }
+.lkb.quiet { border-color: transparent; color: var(--nw-mute); }
+.lk textarea {
+  display: block; width: 100%; box-sizing: border-box; min-height: var(--s-9); resize: vertical;
+  font-family: var(--nw-body); font-size: var(--f-4); line-height: 1.5;
+  color: var(--nw-ink); background: var(--nw-panel2);
+  border: 1px solid var(--nw-line); border-radius: var(--radius-sm); padding: var(--s-3);
+}
+.lk textarea:focus { outline: none; border-color: var(--nw-acc); }
+.lk [hidden] { display: none; }
+.lkmsg { align-self: center; font-size: var(--f-2); color: var(--nw-ink); }
+
 /* The chevron never moves, in either mode: one button, fixed to the window's
    top right corner, which is the corner the host holds still while the window
    changes size. */
@@ -1234,7 +1281,7 @@ IO.register({
   app: APP.id, name: APP.name, types: APP.types,
   /* the rows STATUS shows that other apps write, from their own sheet tabs:
      todos from QUESTS and LOG, foods from FOODDÉX, spending from WEALTH */
-  reads: { quest: ['note'], log: ['note', 'day'], portion: ['food'], wealth: ['spend', 'acct'], train: ['session'] },
+  reads: { quest: ['note'], log: ['note', 'day', 'recap'], portion: ['food'], wealth: ['spend', 'acct', 'sesh'], coach: ['sesh'], train: ['session'] },
   sheets: function () { return exportSheets(); },
   tables: [
     { name: 'Food', type: 'food', cols: [
@@ -10696,7 +10743,7 @@ let checkDoing = '';     /* "what are you doing now", as typed */
 let checkShown = [];
 let checkBrief = false;   /* the morning check was drawn with a brief */
 Rec.on(() => {
-  if (!checkOn) return;
+  if (!checkOn || lookOn) return;
   const now = checkFields().map(f => f.id);
   if (checkShown.some(id => now.indexOf(id) < 0 && checkVals[id] == null)) checkDraw();
   /* the day's brief landing after the morning check went up */
@@ -10822,6 +10869,350 @@ function checkDraw() {
   box.appendChild(win);
 }
 
+/* ── the week look-back ──
+   Tom, 2026-12-29: "We want to know what happened, why, and how to improve
+   it", then "Build it", to open once after the morning check when a week
+   ends. The first drafts were forms that asked him to do the thinking; this
+   one reads his rows first. It says the one thing that moved most, offers
+   what goes with it over eight weeks, and asks for one change.
+
+   A week is one of LOG's week groups that is seven days long, from the 1st,
+   8th, 15th or 22nd; the odd days after the 28th are counted in no week.
+   What he saves is LOG's own `recap` week row: `text` is what LOG shows, and
+   `look` is {head, m, f, ok, why, fix, did}. */
+const LOOK_DAYS = 56;
+const LOOK_MIN = 8;      /* days needed on each side before two are compared */
+function lookWeek(today) {
+  const n = +today.slice(8);
+  let from;
+  if (n >= 8) from = today.slice(0, 8) + (n >= 29 ? '22' : n >= 22 ? '15' : n >= 15 ? '08' : '01');
+  else from = Day.shift(today.slice(0, 8) + '01', -1).slice(0, 8) + '22';
+  return { from: from, to: Day.shift(from, 6) };
+}
+/** the week's row, wherever in the week LOG keyed it */
+function lookRow(w) {
+  if (Rec.get('recap', w.from, 'week')) return w.from;
+  const r = Rec.all('recap').filter(x => x.key === 'week' && x.date > w.from && x.date <= w.to).sort((a, b) => a.date < b.date ? -1 : 1)[0];
+  return r ? r.date : w.from;
+}
+/* A day his summary says he trained and TRAIN never got: "Legs" with no sets.
+   Checked on his rows, 2026-12-29: nine summaries name a part, TRAIN had eight
+   of those days and the ninth was a session he had not logged. It is marked on
+   the look-back, a press takes it off, and Save ticks Trained for the rest. */
+const LOOK_PART = /\b(chest|legs?|shoulders?|arms)\b/i, LOOK_NOT = /\b(no|not|never|skip\w*|miss\w*|sore|hurts?|pain\w*|injur\w*)\b|n't\b/i;
+let lookOff = {};
+function lookSaid(d) {
+  if (lookOff[d] || trainedOn(d)) return false;
+  const t = String((Rec.get('day', d, '') || {}).note || '');
+  return LOOK_PART.test(t) && !LOOK_NOT.test(t);
+}
+const lookTrained = d => trainedOn(d) || lookSaid(d) ? 1 : 0;
+/* what can move in a week. `per` is the smallest change worth saying. */
+function lookMeasures() {
+  const out = [{ id: 'trained', name: 'Trained', yes: 1, per: 1, val: lookTrained }];
+  const add = (key, o) => {
+    const f = quickField(key);
+    if (f) out.push(Object.assign({ id: key, name: f.label, val: d => logged(d, f.id) ? Grade.value(d, f.id) : null }, o));
+  };
+  add('sleep', { per: .5 });
+  add('mood', { per: .4 });
+  add('energy', { per: .4 });
+  return out;
+}
+/* What a day can have in it that might go with a measure. `sign` is the only
+   direction that is offered: training more after short sleep is in his rows
+   too, and it is no reason to sleep less. */
+function lookFactors(m) {
+  const slept = quickField('sleep');
+  const late = { id: 'late', name: 'Up late', val: d => {
+    const r = Rec.get('deskon', d, '');
+    if (!r || !Array.isArray(r.on)) return null;
+    return Math.max.apply(null, [0].concat(r.on.filter(x => x[0] < 360).map(x => x[1]))) >= 180 ? 1 : 0;
+  } };
+  const short = { id: 'short', name: 'Slept under 7', val: d => slept && logged(d, slept.id) ? (Grade.value(d, slept.id) < 7 ? 1 : 0) : null };
+  const coach = { id: 'coach', name: 'Coached', val: d => Rec.all('sesh', { date: d }).length ? 1 : 0 };
+  const train = { id: 'trained', name: 'Trained', val: lookTrained };
+  const F = (f, sign, say, fix, a, b) => Object.assign({}, f, { sign: sign, say: say, fix: fix, a: a, b: b });
+  if (m.id === 'trained') return [
+    F(coach, 1, "You train more on days you coach.", 'Train before I go home from coaching', 'coaching days', 'other days'),
+    F(late, -1, 'You train less after a night at the PC past 3am.', 'Shut the PC by 2am', 'days after one', 'other days'),
+    F(short, -1, 'You train less after sleeping under 7 hours.', 'Get 7 hours before a training day', 'short-sleep days', 'other days'),
+  ];
+  if (m.id === 'sleep') return [
+    F(late, -1, 'You sleep less after a night at the PC past 3am.', 'Shut the PC by 2am', 'on those nights', 'on the others'),
+  ];
+  const n = String(m.name).toLowerCase();
+  return [
+    F(train, 1, 'Your ' + n + ' is higher on days you train.', 'Train one more day than this week', 'on those days', 'on the others'),
+    F(short, -1, 'Your ' + n + ' is lower after sleeping under 7 hours.', 'Get 7 hours of sleep', 'on those days', 'on the others'),
+  ];
+}
+const lookMean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const lookVar = a => { const m = lookMean(a); return a.length > 1 ? a.reduce((x, y) => x + (y - m) * (y - m), 0) / (a.length - 1) : 0; };
+/** a week's figure: how many days, or the average of at least four */
+function lookFigure(m, from) {
+  const v = Day.range(from, Day.shift(from, 6)).map(m.val).filter(x => x != null);
+  if (m.yes) return v.reduce((a, b) => a + b, 0);
+  return v.length >= 4 ? lookMean(v) : null;
+}
+const lookNum = v => String(Math.round(v * 10) / 10);
+function lookHead(m, from) {
+  const now = lookFigure(m, from);
+  if (now == null) return null;
+  const past = [];
+  for (let i = 1; i <= 8; i++) past.push(lookFigure(m, Day.shift(from, -7 * i)));
+  const known = past.filter(x => x != null);
+  /* someone who logs none of it is told nothing about it */
+  if (!known.length || (m.yes && !now && !known.some(x => x))) return null;
+  let was = null, when = '';
+  [[past[0], 'the week before'], [past[1], 'two weeks ago']].some(x => {
+    if (x[0] == null) return false;
+    if (was == null || Math.abs(now - x[0]) >= m.per) { was = x[0]; when = x[1]; }
+    return Math.abs(now - x[0]) >= m.per;
+  });
+  if (was == null) return null;
+  const dir = Math.abs(now - was) < m.per ? 0 : now > was ? 1 : -1;
+  const n = lookNum(now);
+  const what = m.yes ? 'You trained ' + n + ' day' + (n === '1' ? '' : 's')
+    : m.id === 'sleep' ? 'You slept ' + n + ' hours a night'
+    : 'Your ' + String(m.name).toLowerCase() + ' averaged ' + n;
+  const say = what + ', ' + (dir ? (dir > 0 ? 'up' : 'down') + ' from ' + lookNum(was) + ' ' + when
+    : (m.yes ? 'the same as ' : 'about the same as ') + when);
+  /* How unusual this week is beside the eight before it. Training that moved
+     two days or more is the headline whatever else moved. */
+  const z = Math.abs(now - lookMean(known)) / Math.max(m.per, Math.sqrt(lookVar(known)));
+  return { m: m, dir: dir, say: say, z: !dir ? -1 : m.yes && Math.abs(now - was) >= 2 ? 99 : z + (dir < 0 ? .5 : 0) };
+}
+/** what goes with the measure over eight weeks, or null when nothing stands out */
+function lookWhy(m, w) {
+  const span = Day.range(Day.shift(w.to, 1 - LOOK_DAYS), w.to);
+  const said = Rec.all('recap').filter(r => r.key === 'week' && r.date < w.from && r.date >= span[0] && r.payload.look && r.payload.look.m === m.id);
+  const recent = Day.shift(w.from, -28);
+  return lookFactors(m).map(f => {
+    /* one he called wrong stays away for eight weeks, one he agreed with for four */
+    if (said.some(r => r.payload.look.f === f.id && (!r.payload.look.ok || r.date >= recent))) return null;
+    const A = [], B = [];
+    span.forEach(d => { const k = f.val(d), v = m.val(d); if (k != null && v != null) (k ? A : B).push(v); });
+    if (A.length < LOOK_MIN || B.length < LOOK_MIN) return null;
+    const a = lookMean(A), b = lookMean(B);
+    const gap = (a - b) * f.sign;
+    if (gap < (m.yes ? .15 : m.id === 'sleep' ? .5 : .3)) return null;
+    let se;
+    if (m.yes) { const p = lookMean(A.concat(B)); se = Math.sqrt(p * (1 - p) * (1 / A.length + 1 / B.length)); }
+    else se = Math.sqrt(lookVar(A) / A.length + lookVar(B) / B.length);
+    const t = se ? gap / se : 9;
+    /* a yes or no a day says little in eight weeks, so the bar is lower: it is
+       offered as a possible reason, with its counts, for him to turn down */
+    if (t < (m.yes ? 1.3 : 2)) return null;
+    const sum = x => x.reduce((p, q) => p + q, 0);
+    return { f: f, t: t, text: f.say + ' In eight weeks ' + (m.yes
+      ? 'you trained on ' + sum(A) + ' of ' + A.length + ' ' + f.a + ' and ' + sum(B) + ' of ' + B.length + ' ' + f.b + '.'
+      : 'it averaged ' + lookNum(a) + ' ' + f.a + ' and ' + lookNum(b) + ' ' + f.b + '.') };
+  }).filter(Boolean).sort((a, b) => b.t - a.t)[0] || null;
+}
+/** everything the look-back says, or null when there is nothing to say.
+    `keep` holds it on the measure and reason already on the screen. */
+function lookRead(w, keep) {
+  const ms = lookMeasures().filter(m => !keep || m.id === keep.m);
+  const h = ms.map(m => lookHead(m, w.from)).filter(Boolean).sort((a, b) => b.z - a.z)[0];
+  if (!h) return null;
+  const y = lookWhy(h.m, w);
+  const last = Rec.all('recap').filter(r => r.key === 'week' && r.date < w.from && r.date >= Day.shift(w.from, -35) && r.payload.look && r.payload.look.fix)
+    .sort((a, b) => a.date < b.date ? 1 : -1)[0] || null;
+  return { w: w, head: h, why: y, last: last };
+}
+/** the week to look back on now, or null: one handled already is done with */
+function lookDue() {
+  const w = lookWeek(Day.today());
+  if (S.get('look.done', '') >= w.from) return null;
+  if ((Rec.get('recap', lookRow(w), 'week') || {}).look) return null;
+  return w;
+}
+
+let lookOn = null;   /* the look-back on the screen, with what has been typed */
+/** put it up in the check's window, or go straight on when there is nothing */
+function lookOpen(done) {
+  const w = lookDue();
+  if (!w) { done(); return; }
+  lookOff = {};
+  lookOn = { w: w, done: done, ok: null, why: '', fix: '', did: '' };
+  const mine = lookOn;
+  /* It counts rows, so it waits for all of them. A store too slow to answer
+     leaves it for the next morning rather than counting half a week. */
+  let late = false;
+  const quit = () => { if (lookOn === mine && !mine.up) { late = true; lookOn = null; done(); } };
+  const slow = setTimeout(quit, 4000);
+  Rec.need('set').then(() => Rec.whole()).then(r => {
+    if (late || lookOn !== mine) return;
+    clearTimeout(slow);
+    if (r && r.ok === false) { quit(); return; }
+    let x = null;
+    try { x = lookRead(w); } catch (e) { console.error(e); }
+    if (!x) { quit(); return; }
+    mine.up = true; mine.x = x;
+    lookDraw();
+  });
+}
+function lookDraw() {
+  const L = lookOn, box = document.getElementById('statuscheck');
+  if (!L || !box) return;
+  const st = Notice.wear(box, checkStyle()), x = L.x, m = x.head.m, days = Day.range(L.w.from, L.w.to);
+  box.innerHTML = '';
+  const win = el('div', 'nwin lk');
+  const msg = el('span', 'lkmsg');
+  msg.setAttribute('aria-live', 'polite');
+  const btn = (label, cls, fn) => { const b = el('button', 'lkb' + (cls ? ' ' + cls : ''), esc(label)); b.type = 'button'; b.onclick = fn; return b; };
+  const area = (key, label) => {
+    const t = document.createElement('textarea');
+    t.rows = 2; t.value = L[key]; t.setAttribute('aria-label', label);
+    t.oninput = () => { L[key] = t.value; msg.textContent = ''; paint(); };
+    return t;
+  };
+  win.appendChild(el('div', 'nwhead', esc(Notice.bracket(st, 'WEEK LOOK-BACK'))));
+
+  if (x.last) {
+    const s = el('section');
+    s.appendChild(el('div', 'lkk', 'Last time you said you would'));
+    s.appendChild(el('p', '', esc(x.last.payload.look.fix)));
+    const row = el('div', 'lkrow');
+    [['yes', 'Did it'], ['some', 'Some days'], ['no', "Didn't"]].forEach(o => {
+      const b = btn(o[1], L.did === o[0] ? 'on' : '', () => {
+        L.did = o[0];
+        [].forEach.call(row.children, c => { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', c === b); });
+        Mobile.feedback('tick');
+      });
+      b.setAttribute('aria-pressed', L.did === o[0]);
+      row.appendChild(b);
+    });
+    s.appendChild(row);
+    win.appendChild(s);
+  }
+
+  /* what happened */
+  const s1 = el('section');
+  s1.appendChild(el('div', 'lkk', 'What happened, ' + esc(Day.label(L.w.from, { day: 'numeric', month: 'long' })) + ' to ' + esc(Day.label(L.w.to, { day: 'numeric', month: 'long' }))));
+  s1.appendChild(el('h2', 'lkh', esc(x.head.say)));
+  const wk = el('div', 'lkwk');
+  wk.appendChild(el('span'));
+  days.forEach(d => wk.appendChild(el('span', '', esc(Day.label(d, { weekday: 'short' })))));
+  const dots = (name, val, main) => {
+    wk.appendChild(el('span', 'lkn', esc(name)));
+    days.forEach(d => {
+      const v = val(d), dot = el('span', 'lkdot' + (main ? ' main' : '') + (v ? ' on' : ''));
+      const say = Day.label(d, { weekday: 'long' }) + ', ' + name.toLowerCase() + ': ' + (v ? 'yes' : 'no');
+      /* A day trained and never logged in TRAIN is marked here, with one
+         press; one TRAIN itself holds is TRAIN's to change. */
+      const f = name === 'Trained' ? quickField('trained') : null;
+      const mine = f && evList(d, f.id).length > 0;
+      if (f && (!v || mine)) {
+        const b = el('button', 'lkday'); b.type = 'button';
+        b.setAttribute('aria-label', say); b.setAttribute('aria-pressed', !!v); b.title = 'Trained this day';
+        b.onclick = () => {
+          if (mine) Rec.del('ev', d, f.id); else if (v) lookOff[d] = 1; else if (lookOff[d]) delete lookOff[d]; else evAdd(d, f.id, 1);
+          Mobile.feedback(v ? 'untick' : 'tick');
+          const why = L.x.why;
+          L.x = lookRead(L.w, { m: m.id }) || L.x;
+          /* the reason he may have answered stays the one on the screen */
+          if (why && (!L.x.why || L.x.why.f.id !== why.f.id)) L.x.why = why;
+          Mobile.keepScroll(box, 'look', lookDraw);
+        };
+        b.appendChild(dot); wk.appendChild(b);
+      } else { dot.setAttribute('role', 'img'); dot.setAttribute('aria-label', say); wk.appendChild(dot); }
+    });
+  };
+  if (x.why && x.why.f.id !== m.id) dots(x.why.f.name, x.why.f.val, false);
+  if (m.yes) dots(m.name, m.val, true);
+  else {
+    wk.appendChild(el('span', 'lkn', esc(m.name)));
+    days.forEach(d => { const v = m.val(d); wk.appendChild(el('span', 'lkv', v == null ? '-' : lookNum(v))); });
+  }
+  s1.appendChild(wk);
+  const said = days.filter(lookSaid);
+  if (m.yes && quickField('trained')) s1.appendChild(el('div', 'lkk', said.length
+    ? said.map(d => Day.label(d, { weekday: 'long' })).join(' and ') + (said.length > 1 ? ' come' : ' comes') + ' from your summary. Press a day to change it.'
+    : 'Press a day you trained but did not log.')).style.marginTop = 'var(--s-2)';
+  win.appendChild(s1);
+
+  /* why */
+  const s2 = el('section');
+  const wrote = days.map(d => [d, String((Rec.get('day', d, '') || {}).why || '').trim()]).filter(a => a[1]);
+  if (wrote.length) {
+    s2.appendChild(el('div', 'lkk', 'What you wrote made the difference'));
+    wrote.forEach(a => s2.appendChild(el('p', '', '<span style="color:var(--nw-mute)">' + esc(Day.label(a[0], { weekday: 'long' })) + ':</span> ' + esc(a[1]))));
+    s2.lastChild.style.marginBottom = 'var(--s-4)';
+  }
+  const other = el('div');
+  if (x.why) {
+    s2.appendChild(el('div', 'lkk', 'Possible reason'));
+    s2.appendChild(el('p', '', esc(x.why.text)));
+    const row = el('div', 'lkrow');
+    [[1, "That's it"], [0, 'Something else']].forEach(o => {
+      const b = btn(o[1], L.ok === o[0] ? 'on' : '', () => {
+        L.ok = o[0]; msg.textContent = '';
+        [].forEach.call(row.children, c => { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', c === b); });
+        Mobile.feedback('tick'); paint();
+        if (!o[0]) UI.focusSoon(other.querySelector('textarea'));
+      });
+      b.setAttribute('aria-pressed', L.ok === o[0]);
+      row.appendChild(b);
+    });
+    s2.appendChild(row);
+    other.style.marginTop = 'var(--s-3)';
+  }
+  other.appendChild(el('div', 'lkq', x.why ? 'What was it?' : 'What made the difference?'));
+  other.appendChild(area('why', x.why ? 'What was it?' : 'What made the difference?'));
+  s2.appendChild(other);
+  win.appendChild(s2);
+
+  /* what to do about it */
+  const s3 = el('section'), ask = x.head.dir > 0 ? 'What will you keep doing next week?' : 'What will you change next week?';
+  s3.appendChild(el('div', 'lkq', ask));
+  const fix = area('fix', ask);
+  s3.appendChild(fix);
+  const use = x.why ? btn('Use "' + x.why.f.fix + '"', '', () => { L.fix = fix.value = x.why.f.fix; msg.textContent = ''; paint(); fix.focus(); }) : null;
+  if (use) { const r = el('div', 'lkrow'); r.appendChild(use); s3.appendChild(r); }
+  win.appendChild(s3);
+
+  const end = el('div', 'lkrow');
+  end.style.marginTop = '0';
+  end.appendChild(btn('Save', 'save', () => {
+    const need = x.why && L.ok == null ? 'Pick a reason first'
+      : (!x.why || !L.ok) && !L.why.trim() ? 'Write what it was first'
+      : !L.fix.trim() ? 'Write one thing for next week first' : '';
+    if (need) { msg.textContent = need; Mobile.feedback('warn'); return; }
+    lookSave();
+  }));
+  end.appendChild(btn('Skip this week', 'quiet', () => { S.set('look.done', L.w.from); lookEnd(); }));
+  end.appendChild(msg);
+  win.appendChild(end);
+
+  function paint() {
+    other.hidden = !!(x.why && L.ok !== 0);
+    if (use) use.parentNode.hidden = !!L.fix.trim() || L.ok === 0;
+  }
+  paint();
+  box.appendChild(win);
+}
+function lookSave() {
+  const L = lookOn, x = L.x, at = lookRow(L.w), cur = Rec.get('recap', at, 'week') || {};
+  const tf = quickField('trained');
+  if (tf && x.head.m.yes) Day.range(L.w.from, L.w.to).filter(lookSaid).forEach(d => evAdd(d, tf.id, 1));
+  const why = x.why && L.ok ? x.why.f.say : L.why.trim(), fix = L.fix.trim();
+  const look = { head: x.head.say, m: x.head.m.id, why: why, fix: fix, ok: x.why ? L.ok : 1 };
+  if (x.why) look.f = x.why.f.id;
+  /* His own words for the week, if LOG already has some, stay on top. */
+  const mine = 'Why: ' + why + '\nNext week: ' + fix;
+  Rec.patch('recap', at, 'week', { text: (cur.text ? cur.text + '\n' : '') + mine, look: look });
+  if (x.last && L.did) {
+    const p = Rec.get('recap', x.last.date, 'week');
+    if (p && p.look) Rec.patch('recap', x.last.date, 'week', { look: Object.assign({}, p.look, { did: L.did }) });
+  }
+  S.set('look.done', L.w.from);
+  Mobile.feedback('success');
+  lookEnd();
+}
+function lookEnd() { const done = lookOn && lookOn.done; lookOn = null; if (done) done(); }
+
 /** put it up, and tell the launcher to give it the screen */
 function checkOpen(only) {
   checkOn = true;
@@ -10884,15 +11275,21 @@ function checkSave() {
      be walking away that closed it, and walking away is no longer something
      this can be done to. */
   if (deskAskedNight) { S.set('desk.nightOff', deskAskedNight); deskAskedNight = ''; }
-  if (checkMorn.length || deskFirst) { S.set('desk.newday', d); checkMorn = []; deskFirst = false; }
-  checkOn = false;
-  document.body.classList.remove('checking');
-  deskAsking = false;
+  const morning = checkMorn.length || deskFirst;
+  if (morning) { S.set('desk.newday', d); checkMorn = []; deskFirst = false; }
   /* the phone asks three hours after this, wherever it was answered */
   S.set('check.at', Date.now());
-  deskTitle();
-  deskBar();
-  draw();
+  const close = () => {
+    checkOn = false;
+    document.body.classList.remove('checking');
+    deskAsking = false;
+    deskTitle();
+    deskBar();
+    draw();
+  };
+  /* The answers are in. When a week has ended, the same window carries on
+     into the look-back, so the screen is given back once. */
+  if (morning) lookOpen(close); else close();
 }
 
 /* ── the status check on a phone (D3, 2026-10-05) ──
@@ -11437,7 +11834,7 @@ function drawDeskTab(pane) {
   pane.appendChild(UI.row('Window', '', UI.segmented(
     Notice.list(),
     checkStyle(),
-    v => { S.set('desk.style', v); if (checkOn) checkDraw(); })));
+    v => { S.set('desk.style', v); if (checkOn && !lookOn) checkDraw(); })));
   pane.appendChild(el('div', 'note',
     'The same four windows NOTICE makes its pictures out of.'));
   const demo = el('button', 'mb-btn mb-press mb-tap', 'SHOW ME ONE');
