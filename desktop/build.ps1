@@ -71,15 +71,22 @@ Free-Exe $menu
 
 if ($LASTEXITCODE -ne 0) { Write-Output "Main Menu build failed."; exit $LASTEXITCODE }
 
-# ── SPEAK.exe, the practice widget on top of everything. Tom only, so not in Setup ──
+# ── SPEAK.exe: the four buttons are native, a take is the page. Tom only, so not in Setup ──
 $speak = Join-Path $dir 'SPEAK.exe'
 Free-Exe $speak
-& $csc -nologo -target:winexe -out:"$speak" -win32icon:"$dir\speak.ico" `
-  -reference:System.dll -reference:System.Windows.Forms.dll -reference:System.Drawing.dll `
+$net = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
+$store = Join-Path $lib 'store'
+$inside = Get-ChildItem $store -Filter *.dll | ForEach-Object { "-resource:$($_.FullName),$($_.Name)" }
+& "$net\csc.exe" -nologo -target:winexe -platform:x64 -out:"$speak" -win32icon:"$dir\speak.ico" `
+  -reference:System.dll -reference:System.Core.dll -reference:System.Numerics.dll -reference:System.Windows.Forms.dll -reference:System.Drawing.dll `
   -reference:System.Web.Extensions.dll `
+  -reference:"$net\WPF\PresentationFramework.dll" -reference:"$net\WPF\PresentationCore.dll" -reference:"$net\WPF\WindowsBase.dll" `
+  -reference:"$net\WPF\WindowsFormsIntegration.dll" -reference:"$net\System.Xaml.dll" `
+  -reference:"$store\Jint.dll" -reference:"$store\Acornima.dll" `
   -reference:"$lib\Microsoft.Web.WebView2.Core.dll" `
   -reference:"$lib\Microsoft.Web.WebView2.WinForms.dll" `
-  (Join-Path $dir 'SpeakApp.cs') (Join-Path $dir 'SpeakRefine.cs') (Join-Path $dir 'Hosted.cs') (Join-Path $dir 'AutoSign.cs')
+  @inside (Join-Path $dir 'SpeakApp.cs') (Join-Path $dir 'SpeakRefine.cs') (Join-Path $dir 'Hosted.cs') (Join-Path $dir 'AutoSign.cs') `
+  (Join-Path $dir 'native\Native.cs') (Join-Path $dir 'native\SpeakMini.cs')
 
 if ($LASTEXITCODE -ne 0) { Write-Output "SPEAK build failed."; exit $LASTEXITCODE }
 

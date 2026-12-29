@@ -23,6 +23,15 @@ static class Refine
 {
     static readonly JavaScriptSerializer json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
 
+    /* a take still being written or judged: its page must stay open for the answer */
+    static int going;
+    public static bool Busy { get { lock (lives) return going > 0 || lives.Count > 0; } }
+    static void Go(Action<string> send, Func<object> work)
+    {
+        Interlocked.Increment(ref going);
+        new Thread(() => { try { send(json.Serialize(work())); } finally { Interlocked.Decrement(ref going); } }) { IsBackground = true }.Start();
+    }
+
     public static void Ask(string body, Action<string> log, Action<string> send)
     {
         Dictionary<string, object> m;
@@ -36,7 +45,7 @@ static class Refine
            nothing the page sends can become another argument */
         string model = Convert.ToString(m.ContainsKey("model") ? m["model"] : "");
         if (model != "haiku" && model != "sonnet") model = "";
-        new Thread(() => send(json.Serialize(Run(id, prompt, log, model)))) { IsBackground = true }.Start();
+        Go(send, () => Run(id, prompt, log, model));
     }
 
     static Dictionary<string, object> Run(string id, string prompt, Action<string> log, string model)
@@ -102,7 +111,7 @@ static class Refine
         string ext = Convert.ToString(m.ContainsKey("ext") ? m["ext"] : "webm");
         string b64 = Convert.ToString(m.ContainsKey("b64") ? m["b64"] : "");
         if (id == "" || b64 == "") return;
-        new Thread(() => send(json.Serialize(HearRun(id, ext, b64, log)))) { IsBackground = true }.Start();
+        Go(send, () => HearRun(id, ext, b64, log));
     }
 
     static Dictionary<string, object> HearRun(string id, string ext, string b64, Action<string> log)
@@ -272,7 +281,7 @@ static class Refine
             lock (lives) lives.Remove(safe);
             string id = S("id");
             tell(new Dictionary<string, object> { { "op", "end" }, { "path", run.File }, { "from", m["from"] } });
-            new Thread(() =>
+            Go(send, () =>
             {
                 var res = new Dictionary<string, object> { { "mb", "hear" }, { "id", id } };
                 bool ok = false;
@@ -287,8 +296,8 @@ static class Refine
                 }
                 if (ok) { try { File.Delete(run.File); } catch { } }
                 else res = HearFile(id, run.File, log);
-                send(json.Serialize(res));
-            }) { IsBackground = true }.Start();
+                return res;
+            });
         }
     }
 

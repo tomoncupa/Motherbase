@@ -113,15 +113,21 @@ The panel is `shared/claude.js`; the window side is `ClaudeBridge.cs`.
 Tom, 2026-11-10: "an always on overlay widget, so I can start a mini practice
 whenever." He chose a PC widget of its own over a button on STATUS.
 
-- A small window, 300 by 116 inside, on top of every other window, with
-  Windows' own title bar coloured like the page so it drags and snaps.
-- One button, **TABLE TOPIC**. It starts a take at once. The window grows to
-  440 by 760 for the take and its numbers, keeping its top left corner where
-  that fits, and goes back to where it was a second after the numbers close.
-  The page asks for each size (`speak/index.html`, the widget).
-- It opens `speak/index.html?widget=1` at the hosted address and shares
-  `data` with STATUS and the Main Menu, so a take made here is in SPEAK
-  everywhere.
+- It sits in the tray with **no browser running**. A click opens four buttons,
+  SPEAK, FITNESS, OTHER and FREE SPEAK, drawn by Windows
+  (`native/SpeakMini.cs`, since 2026-12-29). Today's takes are counted from
+  Store.exe's copy.
+- Opening the buttons starts the browser behind them. Pressing one shows the
+  take's window, 440 by 760 in the middle of the screen, and presses the same
+  button on `speak/index.html?widget=1`, so what a button does is written
+  once, in the page. A second after the numbers close, the buttons come back.
+- A browser window out of sight for ten minutes is closed, unless a take is
+  running or being written or judged (`LetGo`). SPEAK.log says when.
+- Claude's work on his takes happens in the page, so after a day with takes
+  the full app is opened unseen just after midnight and two minutes after a
+  start with Windows (`Overnight`), then let go the same way.
+- It shares `data` with STATUS and the Main Menu, so a take made here is in
+  SPEAK everywhere.
 - The microphone and camera are allowed without a prompt in this window only.
 - **Start with Windows** is on from its first open: `SPEAK.lnk` in the
   user's Startup folder (the Run key until 2026-11-23, which Windows skipped
