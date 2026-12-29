@@ -339,14 +339,10 @@ straps go on after a couple of working sets. (HISTORY.md: Setup on one line, and
   set N, warmups out, muted and slanted, never stored. His own comment
   replaces it; the comment box shows it as the placeholder.
 - **Setup is not on TRACK** (1.0.100, Tom 2026-12-01: "Remove setup options
-  in the main view its too clutter"). It lived under SAVE from 1.0.86 to
-  1.0.99. Now More, **Setup** (first item) opens the SETUP sheet: NEXT SET
-  (THIS SET with a set loaded) is the line (`setupLine` with no pencil):
-  chips for toggles, small boxes for settings, then the list of fields.
-  **It is exactly what SAVE or UPDATE records**, and changing it writes
-  nothing until then. It carries by itself, so most sets never open it; a
-  set row still says what changed. A set's comment box also edits a past
-  set's setup. Do not put it back on TRACK.
+  in the main view its too clutter"). It is one sheet, **Grip, Stance &
+  Setup**, from a tap on the exercise's name, More, or a set's comment box.
+  From TRACK it is exactly what SAVE or UPDATE records; from a comment box it
+  is that set, written as he taps. Do not put it back on TRACK.
 - **The next set takes the last set DONE today, with or without setup**: a
   set with everything off says off. The first set of a session takes the
   first set done last session. A planned set not yet done says nothing
@@ -356,9 +352,9 @@ straps go on after a couple of working sets. (HISTORY.md: Setup on one line, and
   selected the carried setup comes back (`TRAIN.suFromSel`). A past set's
   setup changed in its comment box moves the line only if that set is the
   one the line shows.
-- **Edit Setup saves as it goes**: ADD or Enter saves a field, a removal saves
-  with an UNDO, TOGGLE is the default. A set keeps what it recorded when a
-  field is removed.
+- **The sheet saves as it goes**: a tap is enough, no field to make first.
+  A name he adds saves on ADD or Enter, a removal has an UNDO, and a set
+  keeps what it recorded when a field is removed.
 - **A set row says only what CHANGED in setup** (`setupDiff`, 1.0.87; Tom,
   2026-11-16: "unless anything changes, then it just holds on from the last
   set", so the room goes to comments): "Straps", "Straps off", "Seat 5",
@@ -370,6 +366,41 @@ straps go on after a couple of working sets. (HISTORY.md: Setup on one line, and
   2026-11-16: "edit the text by clicking on the text, not just the text
   box"), as the bubble does; the rest of the row still loads the set, and a
   hold anywhere still lifts it.
+
+### Versions: grip, seated or standing (1.0.115)
+
+Tom, 2026-12-29: "we do need a way to go about when to delineate different
+grips, seated or standing ... We want to know when we're stronger and of
+course, changing context does add noise to the data, but we also want things
+to be organized on the input end." And of Setup: "people are confused also by
+it." His backup that day: setup on 2 of his 292 lifts and 1 client's, every
+field of them a version (Stance, Seated, Isolateral), none a strap or a seat.
+
+- **Different equipment is a different exercise** (dumbbell, cable, barbell,
+  machine): the numbers do not compare. **Grip, position, width, sides and
+  attachment are versions of one exercise** (`TRAIN.VERS`). Straps, belt and
+  seat are setup, noted and never compared.
+- **A version is compared only with itself**: records of all five kinds, the
+  first-session rule, last time, the ghost comment, fills and copies. The
+  coordinator chose this while Tom was away; he has not confirmed it. **Any
+  reader comparing sets of one lift asks `TRAIN.verOf(s)`** (`vsFor`,
+  `lastSetsOf` and `firstDay` take a version; `againstSet` walks a day).
+  Totals, goals, the week and the Records screen's list are the whole lift.
+- **Stored where setup was**: a field on `exercise.setup` (`kind: 'pick'`,
+  `v: 1`, `def`) and a word in `set.su`. A field he made by hand with a
+  version's name counts as one (`TRAIN.verGroup`); `v: 0` never does.
+- **An unmarked set reads as** the field's `def` ("Count as", asked in the
+  sheet), else what the lift's name says, else "Not marked", a version of its
+  own. Never guessed, never written onto an old set.
+- **A suggestion carries its version** (`su` on a `plan` set). Switching
+  version turns the waiting ones into that version's last sets
+  (`TRAIN.versionChanged`); a set he did is never touched.
+- The name in the bar says the version. HISTORY, GRAPH and the records panel
+  have a chip per version once there are two (`verBar`, `TRAIN.histV`).
+- **Merge Into offers to keep the old name's version** on the moved sets
+  (`mergeExercise(from, to, mark)`), and a new lift that is only a version of
+  one here offers that lift first (`TRAIN.verLifts`).
+- COACH and SHEET work out their own records and still read a lift as one.
 
 ### Two sessions in one day (1.0.103)
 

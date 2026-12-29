@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.114, 2026-12-29">
+<meta name="mb-version" content="1.0.115, 2026-12-29">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -766,8 +766,14 @@ main.mb-scroll:has(> #main.mv-r),main.mb-scroll:has(> #main.mv-l){overflow-x:hid
 .setup{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2)}
 .setup .sufield{display:flex;align-items:center;gap:var(--s-2);font-size:var(--f-2);color:var(--text-2)}
 .setup .sufield .mb-input{width:4.5em;min-width:0;text-align:center}
-.setup .ico{margin-left:auto}
-.trackbox > .suline{margin-top:var(--s-3)}
+/* one version group: its name, then the choices */
+.verrow{margin-top:var(--s-3)}
+.verrow .fieldlabel{margin-bottom:var(--s-2)}
+.verrow .was{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2);margin-top:var(--s-2);
+  font-size:var(--f-2);color:var(--text-2)}
+.verrow .was select{width:auto;flex:1 1 8em;min-width:0}
+.verbar{margin-bottom:var(--s-3)}
+.setup .mb-chip.on:hover{color:var(--accent)}
 .sulist .ico{color:var(--text-muted)}
 /* last time and the coach, at the top of a set's comment box (1.0.101) */
 .ctxlines{margin-bottom:var(--s-3)}
@@ -2485,7 +2491,7 @@ TRAIN.importFitNotes = function (buf, onProgress, opts) {
     /* FitNotes' flags arrive as it set them; TRAIN's rule keeps split sets
        apart, so they are worked out again once everything is in. */
     TRAIN.recomputePRs();
-    Rec.setting(APP.id, 'prRule', 5);
+    Rec.setting(APP.id, 'prRule', 6);
     Object.keys(days).forEach(TRAIN.assertTick);
     return stats;
   }
@@ -3818,9 +3824,19 @@ function drawChrome() {
     logo.style.cssText = '';
   } else {
     logo.textContent = title;
+    /* The version the next SAVE records, beside the name: the one thing
+       about setup worth seeing all the time, at no height on TRACK (1.0.115). */
+    var vt = onTraining && TRAIN.exercises()[TRAIN.exId] ? TRAIN.verText(TRAIN.exId, TRAIN.suNow(TRAIN.exId, TRAIN.date)) : '';
+    if (vt) { var vb = UI.el('b'); vb.textContent = vt; logo.appendChild(document.createTextNode(' · ')); logo.appendChild(vb); }
     logo.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
     fitTitle(logo);
   }
+  /* the name is the way in: a tap opens Grip, Stance & Setup */
+  if (onTraining && TRAIN.exercises()[TRAIN.exId]) {
+    logo.setAttribute('role', 'button');
+    logo.setAttribute('aria-label', logo.textContent + '. Change grip, stance or setup');
+    logo.onclick = function () { TRAIN.setupDialog(TRAIN.exId, true); };
+  } else { logo.removeAttribute('role'); logo.removeAttribute('aria-label'); logo.onclick = null; }
   if (onWorkout) drawDateBar();
   if (onTraining) {
     [].forEach.call(document.getElementById('tabs').children, function (b) {
@@ -4469,7 +4485,7 @@ TRAIN.autoFill = function (exId, date) {
   if (TRAIN.mineOn(date, exId).length) return 0;
   var prev = TRAIN.lastSetsOf(exId, date);
   if (!prev.length) return 0;
-  var n = writeFilled(exId, date, prev.map(function (x) { return { kg: x.kg, r: x.r, dist: x.dist, dur: x.dur }; }));
+  var n = writeFilled(exId, date, prev.map(function (x) { return { kg: x.kg, r: x.r, dist: x.dist, dur: x.dur, su: TRAIN.verSu(x) }; }));
   TRAIN.reindex();
   TRAIN.assertTick(date);
   return n;
@@ -4721,8 +4737,11 @@ TRAIN.exerciseDialog = function (exId, prefill) {
            Row, Lat Raise beside DB Lateral Raise) is asked about once, 1.0.107.
            Tom, 2026-12-19: "a cleanup of duplicate lifts ... and have it so
            that it never happens again". SAVE again makes it anyway. */
-        var like = !exId && warned !== nm.toLowerCase() ? TRAIN.likeLifts(nm) : [];
-        if (like.length) {
+        var asVer = !exId && warned !== nm.toLowerCase() ? TRAIN.verLifts(nm) : [];
+        var like = !exId && warned !== nm.toLowerCase() ? TRAIN.likeLifts(nm).filter(function (k) {
+          return !asVer.some(function (v) { return v.id === k; });
+        }) : [];
+        if (like.length || asVer.length) {
           warned = nm.toLowerCase();
           var old = bodyEl && bodyEl.querySelector('.likebox');
           if (old) old.remove();
@@ -4730,6 +4749,15 @@ TRAIN.exerciseDialog = function (exId, prefill) {
           var say = UI.el('p', 'empty');
           say.textContent = 'This looks like a lift you already have. Use it, or press SAVE again to make ' + nm + ' anyway.';
           box.appendChild(say);
+          /* Seated Dumbbell Curl beside Dumbbell Curl is that lift, done
+             seated: one tap opens it already set to Seated (1.0.115) */
+          asVer.slice(0, 2).forEach(function (v) {
+            var uv = UI.el('button', 'mb-btn go mb-press mb-tap');
+            uv.type = 'button';
+            uv.textContent = 'Use ' + all[v.id].name + ', ' + v.words;
+            uv.onclick = function () { if (dlg && dlg.close) dlg.close(); TRAIN.openVersion(v.id, v.su); };
+            box.appendChild(uv);
+          });
           like.slice(0, 3).forEach(function (k) {
             var use = UI.el('button', 'mb-btn mb-press mb-tap');
             use.type = 'button';
@@ -4810,8 +4838,7 @@ function drawTrack(m) {
      order. Its working sets in order, which is what set 1, set 2 and set 3
      below are each compared with. It is also the number that decides today's
      load. */
-  var vs = TRAIN.vsFor(date, exId, TRAIN.compareCtx(date));
-  var then = vs ? workOn(vs.date, exId) : [];
+  var against = TRAIN.againstSet(date, exId, TRAIN.compareCtx(date));
   /* Last time and the coach's line left TRACK in 1.0.101 (Tom, 2026-12-02:
      "So much clutter, hide these behind set comments"): they are at the
      top of every set's comment box now (contextLines). */
@@ -4921,12 +4948,13 @@ function drawTrack(m) {
     var listCard = UI.el('div', 'trackbox');
     var n = 0, kind = TRAIN.kindOf(exId), prevSu;
     rows.forEach(function (s) {
-      var d = null;
+      var d = null, was = null;
       if (!s.warm) {
         n++;
-        if (vs && TRAIN.counts(s)) {
-          d = TRAIN.setDelta(s, then[n - 1], kind);
-          if (d) d.volUp = TRAIN.volUp(s, then[n - 1], kind, d);
+        was = against(s);
+        if (was.vs && TRAIN.counts(s)) {
+          d = TRAIN.setDelta(s, was.b, kind);
+          if (d) d.volUp = TRAIN.volUp(s, was.b, kind, d);
         }
       }
       /* Setup says only what CHANGED from the set before, never the parts
@@ -4946,7 +4974,7 @@ function drawTrack(m) {
          notes ... unless anything is written, just keep it there"). Never
          stored on today's set. */
       var ghost = '';
-      if (!s.warm && !String(s.note || '').trim() && then[n - 1]) ghost = String(then[n - 1].note || '').trim();
+      if (!s.warm && !String(s.note || '').trim() && was.b) ghost = String(was.b.note || '').trim();
       listCard.appendChild(trainingSetRow(s, s.warm ? 0 : n, date, showChk, d, suSaid, ghost));
     });
     /* Hold a set and drag it to put it in another place; let go without
@@ -5344,9 +5372,9 @@ function trainingSetRow(s, n, date, showChk, delta, suSaid, ghost) {
     chk.onclick = function (e) {
       e.stopPropagation();
       var tick = { done: s.done ? 0 : 1 };
-      if (tick.done && TRAIN.pending(s) && !s.su && ((TRAIN.exercises()[s.ex] || {}).setup || []).length) {
-        var csu = TRAIN.carriedSetup(s.ex, date);
-        if (csu) tick.su = csu;
+      if (tick.done && TRAIN.pending(s) && ((TRAIN.exercises()[s.ex] || {}).setup || []).length) {
+        var csu = TRAIN.overlaySu(s.ex, TRAIN.carriedSetup(s.ex, date), s.su);
+        if (Object.keys(csu).length) tick.su = csu;
       }
       TRAIN.patchSet(s.key, date, tick);
       Mobile.feedback(s.done ? 'untick' : 'tick');
@@ -5419,10 +5447,10 @@ function setMenu(s, date, e) {
    2026-12-02: "So much clutter, hide these behind set comments"). Last
    time's sets are each a press that loads it into the steppers as ghosts
    (Tom, 2026-11-09), closing the box; nothing is saved. Null with neither. */
-function contextLines(exId, date, close) {
+function contextLines(exId, date, close, forVer) {
   var f = TRAIN.fieldsOf(exId);
-  var vs = TRAIN.vsFor(date, exId, TRAIN.compareCtx(date));
-  var then = vs ? workOn(vs.date, exId) : [];
+  var ver = forVer === undefined ? TRAIN.verNow(exId, date) : forVer, vs = TRAIN.vsFor(date, exId, TRAIN.compareCtx(date), ver);
+  var then = vs ? workOn(vs.date, exId, ver) : [];
   var coachSays = TRAIN.planFor(date, exId);
   if (!then.length && !coachSays) return null;
   var box = UI.el('div', 'ctxlines');
@@ -5463,7 +5491,7 @@ function commentDialog(s, date, ghost) {
   UI.dialog({
     title: 'COMMENT', width: 420,
     body: function (b, h) {
-      var ctx = contextLines(s.ex, date, function () { h.close(); });
+      var ctx = contextLines(s.ex, date, function () { h.close(); }, TRAIN.pending(s) && !s.su ? undefined : TRAIN.verOf(s));
       if (ctx) b.appendChild(ctx);
       /* last session's comment as the placeholder: faded, never saved */
       var i = noteEl = UI.field('note', { value: s.note || '', placeholder: ghost ? 'Last time: ' + ghost : 'Comment', label: 'Comment' });
@@ -5510,7 +5538,8 @@ function commentDialog(s, date, ghost) {
    Every past workout for this exercise, newest first, exactly as logged. */
 function drawHistory(m) {
   /* as logged: a suggestion never taken is not history */
-  var all = TRAIN.historyOf(TRAIN.exId).filter(TRAIN.counts);
+  verBar(m, TRAIN.exId, draw);
+  var all = TRAIN.histV(TRAIN.exId).filter(TRAIN.counts);
   if (!all.length) {
     var e = UI.el('div', 'empty');
     e.textContent = 'No sets recorded';
@@ -5559,8 +5588,8 @@ function drawHistory(m) {
     }));
     var sets = UI.el('div', 'sets');
     byDate[d].forEach(function (s) {
-      var nt = String(s.note || '').trim();
-      var row = UI.el('div', 'setrow' + (nt ? ' has-note' : ''));
+      var nt = [TRAIN.verText(s.ex, s.su), String(s.note || '').trim()].filter(Boolean).join(' · ');
+      var row = UI.el('div', 'setrow' + (String(s.note || '').trim() ? ' has-note' : ''));
       row.innerHTML = '<span class="cmt">' + BUBBLE + '</span>' +
         (nt ? '<span class="hnote">' + UI.esc(nt) + '</span>' : '<span class="grow"></span>') + setCols(s);
       /* Hold a set (or right click) to copy it, comment and all, onto the
@@ -5623,7 +5652,8 @@ function drawGraph(m) {
   var exId = TRAIN.exId;
   /* Every set that counts, warmups too: a total adds them all. A max is a
      record and is read off working sets only. */
-  var all = TRAIN.historyOf(exId).filter(TRAIN.counts);
+  verBar(m, exId, draw);
+  var all = TRAIN.histV(exId).filter(TRAIN.counts);
   if (!all.length) {
     var e = UI.el('div', 'empty'); e.textContent = 'No sets recorded'; m.appendChild(e);
     return;
@@ -5820,7 +5850,7 @@ TRAIN.setVolume = function (exId, range) {
   range = range || {};
   var f = TRAIN.fieldsOf(exId);
   if (f.indexOf('r') < 0) return null;
-  var hist = TRAIN.historyOf(exId).filter(TRAIN.counts);
+  var hist = TRAIN.histV(exId).filter(TRAIN.counts);
   if (!hist.length) return null;
   var loaded = hist.filter(function (s) { return (s.kg || 0) !== 0; }).length;
   /* an assisted lift is read in reps until a bodyweight says what it lifted */
@@ -6034,7 +6064,7 @@ TRAIN.VBS_MAX = 8;
 TRAIN.volBySet = function (exId, range) {
   range = range || {};
   var U = TRAIN.unit(exId), byDay = {};
-  TRAIN.historyOf(exId).forEach(function (s) {
+  TRAIN.histV(exId).forEach(function (s) {
     if (!TRAIN.counts(s) || s.warm) return;
     if ((range.from && s.date < range.from) || (range.to && s.date > range.to)) return;
     (byDay[s.date] = byDay[s.date] || []).push(s);
@@ -6553,22 +6583,23 @@ TRAIN.heavyWord = function (exId) { return TRAIN.isAssisted(exId) ? 'Least help'
    bar: a later set has to beat them. TRAIN.firstDay is that day. */
 TRAIN.PR_SCALE = 1000;
 /* The first day this movement has a working set that counts. */
-TRAIN.firstDay = function (exId) {
+TRAIN.firstDay = function (exId, ver) {
   var c = TRAIN._first;
   if (!c || c.built !== TRAIN.idx.built) c = TRAIN._first = { built: TRAIN.idx.built, ex: {} };
-  if (c.ex[exId] !== undefined) return c.ex[exId];
+  var ck = ver === undefined ? exId : exId + '\n' + ver;
+  if (c.ex[ck] !== undefined) return c.ex[ck];
   var d = null;
   TRAIN.historyOf(exId).forEach(function (x) {
-    if (!x.warm && TRAIN.counts(x) && (d === null || x.date < d)) d = x.date;
+    if (!x.warm && TRAIN.counts(x) && (d === null || x.date < d) && (ver === undefined || TRAIN.verOf(x) === ver)) d = x.date;
   });
-  return (c.ex[exId] = d);
+  return (c.ex[ck] = d);
 };
 TRAIN.recomputePRs = function (only) {
   var exs = TRAIN.exercises(), changed = 0;
   var ids = only && only.length ? only.filter(function (id) { return exs[id]; }) : Object.keys(exs);
   var rd = function (kg) { return Math.round((kg || 0) * TRAIN.PR_SCALE) / TRAIN.PR_SCALE; };
   ids.forEach(function (id) {
-    var list = TRAIN.historyOf(id), first = TRAIN.firstDay(id);
+    var list = TRAIN.historyOf(id);
     var work = list.filter(function (x) { return !x.warm && TRAIN.weighed(x) && (x.r || 0) > 0 && TRAIN.counts(x); })
       .sort(function (a, b) {
         return TRAIN.wk(b) - TRAIN.wk(a) || TRAIN.sr(b) - TRAIN.sr(a) ||
@@ -6582,10 +6613,11 @@ TRAIN.recomputePRs = function (only) {
        a list of records of their own, because ten reps with a rest in them
        is not ten reps; Tom asked on 2026-10-18 for the rest to be weighed
        instead. This is where TRAIN stops agreeing with FitNotes' 537 flags. */
-    var isPr = {}, maxR = 0;
+    /* each version of a lift keeps records of its own (1.0.115) */
+    var isPr = {}, maxR = {};
     work.forEach(function (x) {
-      var r = TRAIN.sr(x);
-      if (r > maxR) { if (x.date !== first) isPr[x.key] = 1; maxR = r; }
+      var r = TRAIN.sr(x), v = TRAIN.verOf(x);
+      if (r > (maxR[v] || 0)) { if (x.date !== TRAIN.firstDay(id, v)) isPr[x.key] = 1; maxR[v] = r; }
     });
     list.forEach(function (x) {
       var want = isPr[x.key] ? 1 : 0;
@@ -6617,6 +6649,7 @@ TRAIN.recordsFor = function (exId, range) {
   var days = {};
   hist.forEach(function (s) {
     if ((range.from && s.date < range.from) || (range.to && s.date > range.to)) return;
+    if (range.ver != null && TRAIN.verOf(s) !== range.ver) return;
     /* a warmup counts as a set, as it does everywhere in TRAIN since
        2026-10-05, and is never a record */
     /* a suggestion still waiting is not training (TRAIN.counts, 1.0.82) */
@@ -8383,7 +8416,7 @@ TRAIN.deleteExercise = function (id) {
    The kept one keeps its own name, group, type, unit and step; a favourite,
    a note or setup fields it lacks come across. One undo puts every row back
    exactly as it was. */
-TRAIN.mergeExercise = function (fromId, toId) {
+TRAIN.mergeExercise = function (fromId, toId, mark) {
   var exs = TRAIN.exercises(), from = exs[fromId], to = exs[toId];
   if (!from || !to || fromId === toId) return null;
   var was = [], sets = 0, days = {};
@@ -8398,7 +8431,14 @@ TRAIN.mergeExercise = function (fromId, toId) {
   };
   Rec.all('set').forEach(function (r) {
     if (!r.payload || r.payload.ex !== fromId) return;
-    move('set', r.date, r.key, { ex: toId }); sets++; days[r.date] = 1;
+    /* `mark` (1.0.115): the moved sets keep saying what the old name said,
+       {field id: 'Seated'}; and a version the old lift only implied is
+       written down, since its default does not come across */
+    var ch = { ex: toId }, own = r.payload.su || {}, add = {};
+    (from.setup || []).forEach(function (f) { if (f.def && !own[f.id]) add[f.id] = f.def; });
+    Object.keys(mark || {}).forEach(function (k) { add[k] = mark[k]; });
+    if (Object.keys(add).length) ch.su = Object.assign(add, own);
+    move('set', r.date, r.key, ch); sets++; days[r.date] = 1;
   });
   Rec.all('progex').forEach(function (r) {
     if (r.payload && r.payload.ex === fromId) move('progex', r.date, r.key, { ex: toId });
@@ -8423,7 +8463,12 @@ TRAIN.mergeExercise = function (fromId, toId) {
   if (from.note && !to.note) carry.note = from.note;
   var su = (to.setup || []).slice(), have = {};
   su.forEach(function (f) { have[f.id] = 1; });
-  (from.setup || []).forEach(function (f) { if (!have[f.id]) { su.push(f); carry.setup = su; } });
+  (from.setup || []).concat(Object.keys(mark || {}).map(TRAIN.verField)).forEach(function (f) {
+    if (!f || have[f.id]) return;
+    have[f.id] = 1;
+    f = copyObj(f); delete f.def;      /* said about the old lift, not this one */
+    su.push(f); carry.setup = su;
+  });
   if (Object.keys(carry).length) move('exercise', null, toId, carry);
   var gone = copyObj(Rec.get('exercise', null, fromId));
   Rec.del('exercise', null, fromId);
@@ -8453,22 +8498,39 @@ TRAIN.confirmMerge = function (fromId, toId) {
   var exs = TRAIN.exercises(), from = exs[fromId], to = exs[toId];
   if (!from || !to) return;
   var n = TRAIN.historyOf(fromId).length;
-  /* UI.confirm escapes its own text */
-  UI.confirm('Merge ' + from.name + ' into ' + to.name + '?',
-    (n ? n.toLocaleString() + (n === 1 ? ' set moves' : ' sets move') : 'Its routines and goals move') +
-    ' to ' + to.name + ', and ' + from.name + ' is deleted.',
-    { yes: 'MERGE' }).then(function (yes) {
-      if (!yes) return;
-      var did = TRAIN.mergeExercise(fromId, toId);
-      if (!did) return;
-      TRAIN.pickInto = null;
-      TRAIN.openExercise(toId);
-      Mobile.haptic('success');
-      UI.undo('<b>' + UI.esc(from.name) + '</b> merged into <b>' + UI.esc(to.name) + '</b>', function () {
-        did.undo();
-        draw();
-      });
+  var says = (n ? n.toLocaleString() + (n === 1 ? ' set moves' : ' sets move') : 'Its routines and goals move') +
+    ' to ' + to.name + ', and ' + from.name + ' is deleted.';
+  var go = function (mark) {
+    var did = TRAIN.mergeExercise(fromId, toId, mark);
+    if (!did) return;
+    TRAIN.pickInto = null;
+    TRAIN.openExercise(toId);
+    Mobile.haptic('success');
+    UI.undo('<b>' + UI.esc(from.name) + '</b> merged into <b>' + UI.esc(to.name) + '</b>', function () {
+      did.undo();
+      draw();
     });
+  };
+  /* What the old name says and the kept one does not: Seated Dumbbell Curl
+     into Dumbbell Curl keeps its sets as Seated (1.0.115). */
+  var mark = {}, a = TRAIN.readVer(from.name), b = TRAIN.readVer(to.name);
+  Object.keys(a).forEach(function (k) { if (a[k] !== b[k]) mark[k] = a[k]; });
+  var words = Object.keys(mark).map(function (k) { return mark[k]; }).join(' · ');
+  if (!words || !n) {
+    /* UI.confirm escapes its own text */
+    UI.confirm('Merge ' + from.name + ' into ' + to.name + '?', says, { yes: 'MERGE' }).then(function (yes) { if (yes) go(); });
+    return;
+  }
+  var keep = true;
+  UI.dialog({
+    title: 'MERGE', width: 440,
+    body: function (el) {
+      var t = UI.el('div', 'empty'); t.textContent = says; el.appendChild(t);
+      el.appendChild(UI.row('Mark its sets as ' + words, 'Then they only compare with ' + words + ' sets',
+        UI.toggle(1, function (v) { keep = !!v; })));
+    },
+    actions: [{ label: 'CANCEL' }, { label: 'MERGE', kind: 'go', fn: function () { setTimeout(function () { go(keep ? mark : null); }, 60); } }],
+  });
 };
 
 TRAIN.toggleFav = function (id) {
@@ -9644,11 +9706,14 @@ TRAIN.recordsCard = function (exId) {
 TRAIN.recordsSheet = function (exId) {
   var ex = TRAIN.exercises()[exId];
   if (!ex) return;
-  var rec = TRAIN.recordsFor(exId), kind = TRAIN.kindOf(exId), U = TRAIN.unitLabel(exId);
+  var kind = TRAIN.kindOf(exId), U = TRAIN.unitLabel(exId);
   UI.dialog({
     title: 'PERSONAL RECORDS', width: 460,
-    body: function (b) {
+    body: function recBody(b) {
+      b.innerHTML = '';
+      var ver = TRAIN.verPicked(exId), rec = TRAIN.recordsFor(exId, { ver: ver });
       var g = UI.el('div', 'mb-group'); g.textContent = ex.name.toUpperCase(); b.appendChild(g);
+      verBar(b, exId, function () { Mobile.keepScroll ? Mobile.keepScroll(b, 'recs', function () { recBody(b); }) : recBody(b); draw(); });
       if (!rec.sets) {
         var e = UI.el('div', 'empty'); e.textContent = 'No personal records found'; b.appendChild(e);
         return;
@@ -9673,7 +9738,7 @@ TRAIN.recordsSheet = function (exId) {
          best is listed here and no set wears a symbol; say why. */
       if (rec.workouts === 1 && rec.maxWeight) {
         var one = UI.el('div', 'empty');
-        one.textContent = Day.label(TRAIN.firstDay(exId)) + ' was the first session and set the bar. Records count from the next one.';
+        one.textContent = Day.label(TRAIN.firstDay(exId, ver == null ? undefined : ver)) + ' was the first session and set the bar. Records count from the next one.';
         b.appendChild(one);
       }
       b.appendChild(body);
@@ -9695,7 +9760,7 @@ TRAIN.recordsSheet = function (exId) {
       /* The block's own records, which started again when it did. */
       var ph = TRAIN.phaseOn(Day.today());
       if (ph && rec.maxWeight) {
-        var br = TRAIN.recordsFor(exId, { from: ph.from, to: ph.to || Day.today() });
+        var br = TRAIN.recordsFor(exId, { from: ph.from, to: ph.to || Day.today(), ver: ver });
         var gb = UI.el('div', 'mb-group'); gb.textContent = ph.p.name.toUpperCase(); b.appendChild(gb);
         if (br.maxWeight) b.appendChild(recLine(TRAIN.heavyWord(exId),
           TRAIN.showWeight(br.maxWeight.kg, br.maxWeight.u, exId) + ' ' + U + ' × ' + TRAIN.repsText(br.maxWeight), br.maxWeight.date));
@@ -9722,12 +9787,13 @@ TRAIN.recordsSheet = function (exId) {
         });
       }
 
-      var prs = TRAIN.historyOf(exId).filter(function (s) { return s.pr; }).slice(-30).reverse();
+      var prs = TRAIN.historyOf(exId).filter(function (s) { return s.pr && (ver == null || TRAIN.verOf(s) === ver); }).slice(-30).reverse();
       if (prs.length) {
         var h3 = UI.el('div', 'mb-group'); h3.textContent = 'PERSONAL RECORD HISTORY'; b.appendChild(h3);
         prs.forEach(function (s) {
           b.appendChild(recLine(Day.label(s.date),
-            (s.kg ? TRAIN.showWeight(s.kg, s.u, exId) + ' ' + U + ' × ' : '') + TRAIN.repsText(s), ''));
+            (s.kg ? TRAIN.showWeight(s.kg, s.u, exId) + ' ' + U + ' × ' : '') + TRAIN.repsText(s) +
+              (ver == null && TRAIN.verText(exId, s.su) ? ' · ' + UI.esc(TRAIN.verText(exId, s.su)) : ''), ''));
         });
       }
     },
@@ -10348,10 +10414,12 @@ TRAIN.gymDialog = function () {
    taken as it is. */
 var FILL_NAMES = ["Don't populate any sets", 'Copy previous sets', 'Use predefined sets'];
 
-TRAIN.lastSetsOf = function (exId, before) {
+TRAIN.lastSetsOf = function (exId, before, ver) {
   /* what he did, never a suggestion left untouched, or the next one would
      be built on it */
-  var hist = TRAIN.historyOf(exId).filter(function (s) { return s.date < before && !s.warm && TRAIN.counts(s); });
+  var hist = TRAIN.historyOf(exId).filter(function (s) {
+    return s.date < before && !s.warm && TRAIN.counts(s) && (ver === undefined || TRAIN.verOf(s) === ver);
+  });
   if (!hist.length) return [];
   var d = hist[hist.length - 1].date;
   return hist.filter(function (s) { return s.date === d; });
@@ -10360,15 +10428,15 @@ TRAIN.lastSetsOf = function (exId, before) {
 TRAIN.fillFor = function (px, date, forLogAll) {
   var prev = TRAIN.lastSetsOf(px.ex, date);
   if ((px.fill | 0) === 1) {
-    if (prev.length) return prev.map(function (s) { return { kg: s.kg, r: s.r, dist: s.dist, dur: s.dur }; });
+    if (prev.length) return prev.map(function (s) { return { kg: s.kg, r: s.r, dist: s.dist, dur: s.dur, su: TRAIN.verSu(s) }; });
   } else if ((px.fill | 0) === 3 && px.sets && px.sets.length) {
     /* Programmed by a coach. Tom, 2026-09-22: "First set only but they
        should still see their other sets from last session." So set one is
        the coach's, and every set after it is what was done last time. */
     var c = px.sets[0];
     var first = { kg: c.kg == null ? ((prev[0] || {}).kg || 0) : c.kg, r: c.r == null ? ((prev[0] || {}).r || 0) : c.r,
-                  dist: c.dist || 0, dur: c.dur || 0 };
-    return [first].concat(prev.slice(1).map(function (s) { return { kg: s.kg, r: s.r, dist: s.dist, dur: s.dur }; }));
+                  dist: c.dist || 0, dur: c.dur || 0, su: prev[0] ? TRAIN.verSu(prev[0]) : undefined };
+    return [first].concat(prev.slice(1).map(function (s) { return { kg: s.kg, r: s.r, dist: s.dist, dur: s.dur, su: TRAIN.verSu(s) }; }));
   } else if ((px.fill | 0) === 2 && px.sets && px.sets.length) {
     return px.sets.map(function (s, i) {
       var p = prev[i] || prev[prev.length - 1] || {};
@@ -10386,10 +10454,13 @@ TRAIN.fillFor = function (px, date, forLogAll) {
 function writeFilled(exId, date, list) {
   var n = TRAIN.setsOn(date).length;
   list.forEach(function (s) {
-    Rec.set('set', date, TRAIN.newId(), TRAIN.stampSn({
+    var p = {
       ex: exId, kg: s.kg || 0, r: s.r || 0, u: TRAIN.unit(exId), done: 0, plan: 1, pr: 0, prf: 0,
       dist: s.dist || 0, dur: s.dur || 0, note: '', ord: ++n,
-    }, date));
+    };
+    /* which version it was done as comes with the numbers (1.0.115) */
+    if (s.su) p.su = copyObj(s.su);
+    Rec.set('set', date, TRAIN.newId(), TRAIN.stampSn(p, date));
   });
   return list.length;
 }
@@ -10959,7 +11030,7 @@ function loadDraft(s, asGhost) {
      time's setup is never loaded: today's carries on. drawTrack puts the
      carried setup back once nothing is selected. */
   if (!asGhost && (s.su || !TRAIN.pending(s))) {
-    TRAIN.draftSU = copyObj(s.su || {});
+    TRAIN.draftSU = TRAIN.pending(s) ? TRAIN.overlaySu(s.ex, TRAIN.lastSetup(s.ex, s.date), s.su) : copyObj(s.su || {});
     TRAIN.suFor = s.ex;
     TRAIN.suFromSel = true;
   }
@@ -11289,8 +11360,8 @@ TRAIN.blankSet = function (s) {
 TRAIN.fromCoach = function (key) { return String(key || '').indexOf('pex-') === 0; };
 
 /* One exercise's working sets on a day, in the order they were done. */
-function workOn(date, exId) {
-  return TRAIN.setsOn(date).filter(function (s) { return s.ex === exId && !s.warm; })
+function workOn(date, exId, ver) {
+  return TRAIN.setsOn(date).filter(function (s) { return s.ex === exId && !s.warm && (ver === undefined || TRAIN.verOf(s) === ver); })
     .sort(function (a, b) { return (a.ord || 0) - (b.ord || 0) || TRAIN.setStamp(a) - TRAIN.setStamp(b); });
 }
 
@@ -11518,7 +11589,7 @@ TRAIN.nextSteps = function (reps, band) {
 TRAIN.suggestFill = function (px, date) {
   var prev = TRAIN.lastSetsOf(px.ex, date);
   if (!prev.length) return TRAIN.fillFor(px, date, true);
-  var list = prev.map(function (q) { return { kg: q.kg, r: q.r, dist: q.dist, dur: q.dur }; });
+  var list = prev.map(function (q) { return { kg: q.kg, r: q.r, dist: q.dist, dur: q.dur, su: TRAIN.verSu(q) }; });
   var band = TRAIN.topBand(px, prev.length), first = list[0];
   if (band && ((+first.kg || 0) !== 0 || TRAIN.goesBelow(px.ex))) {
     var ex = TRAIN.exercises()[px.ex], step = TRAIN.toKg(TRAIN.increment(ex), TRAIN.unit(px.ex));
@@ -11984,8 +12055,11 @@ TRAIN.compareCtx = function (date) {
   }
   return { sess: sess, named: named };
 };
-TRAIN.vsFor = function (date, exId, ctx) {
-  var has = function (d) { return TRAIN.setsOn(d).some(function (s) { return s.ex === exId && !s.warm && TRAIN.counts(s); }); };
+/* `ver` (1.0.115): only days with this version of the lift, so seated is
+   set against seated. Undefined asks about the whole lift. */
+TRAIN.vsFor = function (date, exId, ctx, ver) {
+  var same = function (s) { return ver === undefined || TRAIN.verOf(s) === ver; };
+  var has = function (d) { return TRAIN.setsOn(d).some(function (s) { return s.ex === exId && !s.warm && TRAIN.counts(s) && same(s); }); };
   var s = ctx.move ? {} : ctx.sess;
   if (!ctx.move && s.vs && s.vs < date && has(s.vs)) return { date: s.vs, why: 'picked' };
   /* Most recent wins. Tom, 2026-10-24: Lat Pulldown in a session named Quick
@@ -11993,11 +12067,26 @@ TRAIN.vsFor = function (date, exId, ctx) {
      since under another name was never looked at. So the day is always the
      last time the lift was done, and the name or the copy only says why. */
   var h = TRAIN.historyOf(exId), last = null;
-  for (var j = h.length - 1; j >= 0; j--) if (h[j].date < date && !h[j].warm && TRAIN.counts(h[j])) { last = h[j].date; break; }
+  for (var j = h.length - 1; j >= 0; j--) if (h[j].date < date && !h[j].warm && TRAIN.counts(h[j]) && same(h[j])) { last = h[j].date; break; }
   if (!last) return null;
   if (!ctx.move && ctx.named.indexOf(last) > -1) return { date: last, why: 'name' };
   if (!ctx.move && s.from === last) return { date: last, why: 'copy' };
   return { date: last, why: 'last' };
+};
+
+/* Hands back, for each working set of a day in turn, the set it is measured
+   against: set N of a version against set N of that version last time. */
+TRAIN.againstSet = function (date, exId, ctx) {
+  var book = {}, now;
+  return function (s) {
+    var v = TRAIN.pending(s) && !s.su ? (now === undefined ? (now = TRAIN.verNow(exId, date)) : now) : TRAIN.verOf(s);
+    var k = book[v];
+    if (!k) {
+      var vs = TRAIN.vsFor(date, exId, ctx, v);
+      k = book[v] = { vs: vs, then: vs ? workOn(vs.date, exId, v) : [], n: 0 };
+    }
+    return { vs: k.vs, b: k.then[k.n++] };
+  };
 };
 
 /* One set against the same set last time. Tom, 2026-09-15: "I want to see how
@@ -12110,14 +12199,15 @@ TRAIN.dayCompare = function (date, off, mode) {
               reps: 0, pctSum: 0, pctN: 0 };
   groups.forEach(function (g) {
     if (off && off[g.ex]) return;
-    var row = { vs: TRAIN.vsFor(date, g.ex, ctx), bySet: {}, up: 0, down: 0, same: 0, reps: 0, pctSum: 0, pctN: 0 };
+    var against = TRAIN.againstSet(date, g.ex, ctx);
+    var row = { vs: null, bySet: {}, up: 0, down: 0, same: 0, reps: 0, pctSum: 0, pctN: 0 };
     out.byEx[g.ex] = row;
-    if (!row.vs) return;
-    var then = workOn(row.vs.date, g.ex), kind = TRAIN.kindOf(g.ex), n = 0;
+    var kind = TRAIN.kindOf(g.ex);
     g.sets.forEach(function (s) {
       if (s.warm) return;
-      var b = then[n++];
-      if (!TRAIN.counts(s)) return;
+      var was = against(s), b = was.b;
+      if (!row.vs) row.vs = was.vs;
+      if (!was.vs || !TRAIN.counts(s)) return;
       var d = row.bySet[s.key] = TRAIN.setDelta(s, b, kind);
       d.volUp = TRAIN.volUp(s, b, kind, d);
       var mk = !b ? 'new' : d.dir > 0 ? 'up' : d.dir < 0 ? 'down' : 'same';
@@ -12148,7 +12238,6 @@ TRAIN.recordHits = function (exId, date) {
   var f = TRAIN.fieldsOf(exId);
   if (f[0] !== 'w' || f[1] !== 'r') return [];
   var rd = function (kg) { return Math.round((kg || 0) * TRAIN.PR_SCALE) / TRAIN.PR_SCALE; };
-  if (date === TRAIN.firstDay(exId)) return [];
   var ph = TRAIN.phaseOn(date);
   var hist = TRAIN.historyOf(exId).filter(function (x) {
     return !x.warm && TRAIN.weighed(x) && x.r > 0 && x.date <= date && TRAIN.counts(x);
@@ -12160,7 +12249,9 @@ TRAIN.recordHits = function (exId, date) {
   var hits = [];
   hist.forEach(function (s) {
     if (s.date !== date) return;
-    var prior = hist.filter(function (x) { return before(x, s); });
+    var v = TRAIN.verOf(s);
+    if (date === TRAIN.firstDay(exId, v)) return;
+    var prior = hist.filter(function (x) { return before(x, s) && TRAIN.verOf(x) === v; });
     var stands = function (list) {
       return list.length > 0 && !list.some(function (x) { return TRAIN.wk(x) >= TRAIN.wk(s) && TRAIN.sr(x) >= TRAIN.sr(s); });
     };
@@ -12169,7 +12260,7 @@ TRAIN.recordHits = function (exId, date) {
   });
   return hits.filter(function (h) {
     return !hits.some(function (o) {
-      return o !== h && TRAIN.wk(o.s) >= TRAIN.wk(h.s) && TRAIN.sr(o.s) >= TRAIN.sr(h.s) &&
+      return o !== h && TRAIN.verOf(o.s) === TRAIN.verOf(h.s) && TRAIN.wk(o.s) >= TRAIN.wk(h.s) && TRAIN.sr(o.s) >= TRAIN.sr(h.s) &&
         (TRAIN.wk(o.s) > TRAIN.wk(h.s) || TRAIN.sr(o.s) > TRAIN.sr(h.s));
     });
   });
@@ -12224,7 +12315,6 @@ TRAIN.prKinds = function (exId) {
   };
   /* The movement's first session earns nothing (Tom, 2026-11-09), and its
      sets still set the bar for every set after it. */
-  var first = TRAIN.firstDay(exId);
   /* Weight and reps are against EVERYTHING before the set, not one rep
      count or one weight (2026-11-09): until 1.0.82 the barbell asked only
      sets at exactly these reps and the crown only sets at exactly this
@@ -12232,8 +12322,10 @@ TRAIN.prKinds = function (exId) {
      had been done. Weight: some earlier set had at least these reps, and
      this is heavier than the heaviest of them. Reps: some earlier set was
      at least this heavy, and these reps beat the most of them. */
-  var prior = [], vol = 0;
+  var seen = {};
   work.slice().sort(when).forEach(function (s) {
+    var ver = TRAIN.verOf(s), was = seen[ver] || (seen[ver] = { prior: [], vol: 0, first: TRAIN.firstDay(exId, ver) });
+    var prior = was.prior, vol = was.vol, first = was.first;
     var k = {}, sr = TRAIN.sr(s), w = TRAIN.wk(s), v = TRAIN.volS(s);
     var topW = null, topR = null;
     prior.forEach(function (p) {
@@ -12247,7 +12339,7 @@ TRAIN.prKinds = function (exId) {
       if (prior.length && v > vol + 1e-6) k.vol = 1;
     }
     prior.push({ w: w, r: sr });
-    vol = Math.max(vol, v);
+    was.vol = Math.max(vol, v);
     out[s.key] = k;
   });
   /* the still-standing rule, one block at a time */
@@ -12257,11 +12349,11 @@ TRAIN.prKinds = function (exId) {
     if (ph) (blocks[ph.from] = blocks[ph.from] || []).push(s);
   });
   Object.keys(blocks).forEach(function (b) {
-    var maxR = 0;
+    var maxR = {};
     blocks[b].sort(function (a, c) { return TRAIN.wk(c) - TRAIN.wk(a) || TRAIN.sr(c) - TRAIN.sr(a) || when(a, c); })
       .forEach(function (s) {
-        var r = TRAIN.sr(s);
-        if (r > maxR) { if (s.date !== first) out[s.key].block = 1; maxR = r; }
+        var r = TRAIN.sr(s), v = TRAIN.verOf(s);
+        if (r > (maxR[v] || 0)) { if (s.date !== seen[v].first) out[s.key].block = 1; maxR[v] = r; }
       });
   });
   return out;
@@ -13033,6 +13125,7 @@ function setupDiff(prev, su, exId) {
     var a = val(prev, d.id), b = val(su, d.id);
     if (a === b) return '';
     if (d.kind === 'toggle') return b ? d.name : d.name + ' off';
+    if (TRAIN.isVer(d)) return b || d.name + ' not marked';
     return b ? d.name + ' ' + b : d.name + ' off';
   }).filter(Boolean).join(' · ');
 }
@@ -13052,7 +13145,7 @@ function setupText(su, exId) {
   if (!su) return '';
   var defs = ((TRAIN.exercises()[exId] || {}).setup) || [];
   return defs.filter(function (d) { return su[d.id] != null && su[d.id] !== '' && su[d.id] !== 0; })
-    .map(function (d) { return d.kind === 'toggle' ? d.name : d.name + ' ' + su[d.id]; }).join(' · ');
+    .map(function (d) { return d.kind === 'toggle' ? d.name : TRAIN.isVer(d) ? String(su[d.id]) : d.name + ' ' + su[d.id]; }).join(' · ');
 }
 /* How the set felt, one tap, inside its comment box. Tom, 2026-09-22: "Set
    comments should have either an RIR or set quality options". Which one is a
@@ -13098,183 +13191,393 @@ function rateFor(s, date) {
   return wrap;
 }
 
-/* The setup controls, inside one set's comment box. A change is written to
-   that set straight away and becomes what the next set carries. */
+/* ═══════════════════ VERSIONS (1.0.115) ═══════════════════
+   Tom, 2026-12-29: "we do need a way to go about when to delineate different
+   grips, seated or standing ... We want to know when we're stronger and of
+   course, changing context does add noise to the data, but we also want
+   things to be organized on the input end", and of Setup, "people are
+   confused also by it".
+
+   A VERSION is how a lift is done: grip, width, position, one side or both,
+   the cable attachment. Picked from a ready list, no field to make first. It
+   lives where setup always did, one field on `exercise.setup` (`kind`
+   'pick', `v` 1) and one word on `set.su`. Records, last time and fills
+   compare a version with itself only (TRAIN.verOf). Different equipment is a
+   different exercise, since the numbers do not compare.
+   SETUP is the rest (straps, belt, seat): noted, never compared.
+
+   A set with nothing marked reads as the field's `def`, which he answers
+   once ("Count them as"), else what the lift's name says (Seated Cable Row),
+   else it stays "Not marked", a version of its own. Nothing is guessed and
+   no old set is rewritten. */
+TRAIN.VERS = [
+  { id: 'v-pos', name: 'Position', opts: [['Standing', /\bstanding\b/i], ['Seated', /\bseated\b/i], ['Lying', /\blying\b/i],
+    ['Kneeling', /\bkneeling\b/i], ['Chest supported', /\bchest[ -]supported\b/i]], legacy: /^(stance|position|seated|standing|lying|kneeling)\b/i },
+  { id: 'v-grip', name: 'Grip', opts: [['Overhand', /\b(overhand|pronated)\b/i], ['Neutral', /\b(neutral|parallel[ -]grip)\b/i],
+    ['Underhand', /\b(underhand|supinated)\b/i], ['Mixed', /\bmixed[ -]grip\b/i]], legacy: /^(grip|overhand|underhand|neutral)\b/i },
+  { id: 'v-width', name: 'Width', opts: [['Close', /\b(close|narrow)\b/i], ['Medium', null], ['Wide', /\bwide\b/i]], legacy: /^(width|wide|close|narrow)\b/i },
+  { id: 'v-side', name: 'Sides', opts: [['Both sides', null], ['One side', /\b(one|single|1)[ -](arm|leg|side)(ed)?\b|\bunilateral\b/i]],
+    legacy: /^(sides?|arms?|isolateral|iso|unilateral|(one|single|1)[ -](arm|leg|side))\b/i },
+  { id: 'v-hand', name: 'Attachment', opts: [['Straight bar', /\bstraight[ -]bar\b/i], ['Rope', /\brope\b/i], ['V-bar', /\bv[ -]?bar\b/i],
+    ['EZ bar', null], ['Handle', null], ['Cuff', /\bcuff(ed)?\b/i]], legacy: /^(attachment|handle)\b/i,
+    only: /\b(cable|rope|v[ -]?bar|pull ?-?downs?|push ?-?downs?|face ?pulls?|cuffed)\b/i },
+];
+TRAIN.GEAR = [['g-straps', 'Straps', 'toggle'], ['g-belt', 'Belt', 'toggle'], ['g-wraps', 'Wraps', 'toggle'], ['g-seat', 'Seat', 'value']];
+TRAIN.verGroup = function (d) {
+  return TRAIN.VERS.filter(function (g) { return g.id === d.id || (d.v == null && g.legacy.test(d.name || '')); })[0] || null;
+};
+/* Fields he made by hand before 1.0.115 (Stance, Seated, Isolateral) were all
+   versions; his names say so. */
+TRAIN.isVer = function (d) { return d.v === 1 || !!TRAIN.verGroup(d); };
+TRAIN.verField = function (id) {
+  var g = TRAIN.VERS.filter(function (x) { return x.id === id; })[0];
+  return g ? { id: g.id, name: g.name, kind: 'pick', v: 1 } : null;
+};
+/* What a name says about how it is done: {'v-pos': 'Seated'} */
+TRAIN.readVer = function (name) {
+  var out = {};
+  TRAIN.VERS.forEach(function (g) {
+    g.opts.some(function (o) { if (o[1] && o[1].test(name || '')) { out[g.id] = o[0]; return true; } return false; });
+  });
+  return out;
+};
+/* The version fields of a lift with what an unmarked set reads as. Held
+   until the exercise rows change: verOf runs on every set of a redraw. */
+TRAIN.verFields = function (exId) {
+  var exs = TRAIN.exercises(), c = TRAIN._verC;
+  if (!c || c.exs !== exs) c = TRAIN._verC = { exs: exs, f: {} };
+  if (c.f[exId]) return c.f[exId];
+  var ex = exs[exId] || {}, said = null;
+  return (c.f[exId] = (ex.setup || []).filter(TRAIN.isVer).map(function (d) {
+    if (d.def == null && d.kind !== 'toggle' && !said) said = TRAIN.readVer(ex.name);
+    var g = TRAIN.verGroup(d);
+    return { id: d.id, name: d.name, kind: d.kind, def: d.def || (d.kind !== 'toggle' && g && said && said[g.id]) || '' };
+  }));
+};
+TRAIN.verKey = function (exId, su) {
+  var f = TRAIN.verFields(exId), out = '';
+  for (var i = 0; i < f.length; i++) {
+    var v = su && su[f[i].id];
+    v = v == null || v === '' || v === 0 ? f[i].def : f[i].kind === 'toggle' ? f[i].name : String(v).trim();
+    if (v) out += (out ? '|' : '') + f[i].id + '=' + v.toLowerCase();
+  }
+  return out;
+};
+TRAIN.verOf = function (s) { return TRAIN.verKey(s.ex, s.su); };
+/* only the version part of a set's setup, for a suggestion built on it */
+TRAIN.verSu = function (s) {
+  var out = {}, any = false;
+  TRAIN.verFields(s.ex).forEach(function (f) { var v = s.su && s.su[f.id]; if (v) { out[f.id] = v; any = true; } });
+  return any ? out : undefined;
+};
+TRAIN.verText = function (exId, su) {
+  if (!su) return '';
+  return TRAIN.verFields(exId).filter(function (f) { return su[f.id]; })
+    .map(function (f) { return f.kind === 'toggle' ? f.name : String(su[f.id]); }).join(' · ');
+};
+/* What the next SAVE records: the line he set, else what carries. */
+TRAIN.suNow = function (exId, date) {
+  return TRAIN.suFor === exId && (TRAIN.sel || !TRAIN.suFromSel) ? TRAIN.draftSU || {} : TRAIN.lastSetup(exId, date);
+};
+TRAIN.verNow = function (exId, date) { return TRAIN.verKey(exId, TRAIN.suNow(exId, date)); };
+/* A suggestion says its own version; straps and seat carry from the last
+   set done. */
+TRAIN.overlaySu = function (exId, carry, su) {
+  var out = copyObj(carry || {});
+  if (!su || !Object.keys(su).length) return out;
+  TRAIN.verFields(exId).forEach(function (f) { delete out[f.id]; });
+  Object.keys(su).forEach(function (k) { out[k] = su[k]; });
+  return out;
+};
+/* Every version with sets in it, most sets first. */
+TRAIN.verList = function (exId) {
+  if (!TRAIN.verFields(exId).length) return [];
+  var by = {}, out = [];
+  TRAIN.historyOf(exId).forEach(function (s) {
+    if (!TRAIN.counts(s)) return;
+    var k = TRAIN.verOf(s), o = by[k];
+    if (!o) {
+      o = by[k] = { key: k, n: 0, name: '' };
+      o.name = TRAIN.verFields(exId).map(function (f) {
+        var v = s.su && s.su[f.id];
+        return !v ? f.def : f.kind === 'toggle' ? f.name : String(v);
+      }).filter(Boolean).join(' · ') || 'Not marked';
+      out.push(o);
+    }
+    o.n++;
+  });
+  return out.sort(function (a, b) { return b.n - a.n; });
+};
+/* The version HISTORY, GRAPH and the records panel are showing; null is all. */
+TRAIN.verPicked = function (exId) {
+  var p = TRAIN.verPick;
+  return p && p.ex === exId && TRAIN.verList(exId).some(function (v) { return v.key === p.key; }) ? p.key : null;
+};
+TRAIN.histV = function (exId) {
+  var k = TRAIN.screen === 'training' && TRAIN.tab !== 'track' ? TRAIN.verPicked(exId) : null, h = TRAIN.historyOf(exId);
+  return k == null ? h : h.filter(function (s) { return TRAIN.verOf(s) === k; });
+};
+function verBar(box, exId, then) {
+  var list = TRAIN.verList(exId);
+  if (list.length < 2) return;
+  var on = TRAIN.verPicked(exId), bar = UI.el('div', 'setup verbar');
+  [{ key: null, name: 'All' }].concat(list).forEach(function (v) {
+    bar.appendChild(suChip(v.name, v.key === on, function () {
+      TRAIN.verPick = v.key == null ? null : { ex: exId, key: v.key };
+      then();
+    }));
+  });
+  box.appendChild(bar);
+}
+function suChip(name, on, fn) {
+  var c = UI.el('button', CHIP + ' mb-press mb-tap' + (on ? ' on' : ''));
+  c.type = 'button';
+  c.textContent = name;
+  c.setAttribute('aria-pressed', on ? 'true' : 'false');
+  c.onclick = function () { Mobile.feedback('select'); fn(); };
+  return c;
+}
+/* Lifts here that a new name is only a version of: the same words once the
+   grip, position and the rest come off. */
+TRAIN.verLifts = function (name) {
+  var said = TRAIN.readVer(name), all = TRAIN.exercises();
+  if (!Object.keys(said).length) return [];
+  var bare = function (nm) {
+    TRAIN.VERS.forEach(function (g) { g.opts.forEach(function (o) { if (o[1]) nm = nm.replace(o[1], ' '); }); });
+    return TRAIN.liftWords(nm.replace(/\bgrip\b/i, ' ')).sort().join(' ');
+  };
+  var mine = bare(name);
+  if (!mine) return [];
+  return Object.keys(all).filter(function (k) { return all[k] && all[k].name && bare(all[k].name) === mine; }).map(function (k) {
+    var has = TRAIN.readVer(all[k].name), su = {};
+    /* a lift named Seated is not where Standing goes */
+    if (Object.keys(said).some(function (g) { return has[g] && has[g] !== said[g]; })) return { words: '' };
+    Object.keys(said).forEach(function (g) { if (said[g] !== has[g]) su[g] = said[g]; });
+    return { id: k, su: su, words: Object.keys(su).map(function (g) { return su[g]; }).join(' · ') };
+  }).filter(function (v) { return v.words; });
+};
+/* Make sure the lift has a field before a set says something in it. */
+TRAIN.needField = function (exId, f) {
+  var defs = copyObj((TRAIN.exercises()[exId] || {}).setup || []);
+  if (defs.some(function (d) { return d.id === f.id; })) return;
+  defs.push(f);
+  TRAIN.patchExercise(exId, { setup: defs });
+  TRAIN._exC = null;
+};
+TRAIN.openVersion = function (exId, su) {
+  Object.keys(su).forEach(function (id) { TRAIN.needField(exId, TRAIN.verField(id)); });
+  TRAIN.autoFill(exId, TRAIN.date);
+  TRAIN.openExercise(exId);
+  TRAIN.draftSU = TRAIN.overlaySu(exId, TRAIN.suNow(exId, TRAIN.date), su);
+  TRAIN.suFor = exId;
+  TRAIN.versionChanged(exId, TRAIN.date);
+  draw();
+};
+/* He switched version: the suggestions still waiting become that version's
+   own last sets, so standing never opens on seated numbers. A version never
+   done keeps the numbers there. Nothing he did is touched. */
+TRAIN.versionChanged = function (exId, date) {
+  var mine = TRAIN.mineOn(date, exId), ver = TRAIN.verKey(exId, TRAIN.draftSU);
+  var picked = TRAIN.sel ? mine.filter(function (s) { return s.key === TRAIN.sel; })[0] : null;
+  if (picked && !TRAIN.pending(picked)) return;      /* a set he did: UPDATE decides */
+  var prev = TRAIN.lastSetsOf(exId, date, ver);
+  var k = mine.filter(function (s) { return !TRAIN.pending(s) && !s.warm && TRAIN.verOf(s) === ver; }).length;
+  var say = TRAIN.verSu({ ex: exId, su: TRAIN.draftSU });
+  mine.filter(TRAIN.pending).forEach(function (s) {
+    var ch = { su: say }, p = s.warm ? null : prev[k++];
+    if (p) { ch.kg = p.kg || 0; ch.r = p.r || 0; ch.dist = p.dist || 0; ch.dur = p.dur || 0; }
+    TRAIN.patchRow('set', date, s.key, ch);
+  });
+  TRAIN.reindex();
+  var keep = TRAIN.draftSU, next = TRAIN.sel ? TRAIN.mineOn(date, exId).filter(function (s) { return s.key === TRAIN.sel; })[0] : prev[k];
+  if (next) { loadDraft(next, true); TRAIN.draftSU = keep; }
+};
+
+/* In a set's comment box: what it was done with, and the way to change it. */
 function setupFor(s, date) {
-  var ex = TRAIN.exercises()[s.ex] || {};
-  var defs = ex.setup || [];
-  var su = {};
-  Object.keys(s.su || {}).forEach(function (k) { su[k] = s.su[k]; });
+  var said = setupText(s.su, s.ex);
+  var b = UI.el('button', 'mb-btn mb-press mb-tap');
+  b.type = 'button';
+  b.textContent = said || 'Grip, stance & setup';
+  if (said) b.setAttribute('aria-label', 'Change grip, stance or setup: ' + said);
+  b.onclick = function () {
+    TRAIN.setupDialog(s.ex, { s: s, date: date, then: function () { b.textContent = setupText(s.su, s.ex) || 'Grip, stance & setup'; } });
+  };
   var wrap = UI.el('div', 'setup');
   wrap.style.marginTop = 'var(--s-3)';
-  /* The setup line follows this change only where this set is what it
-     shows: the set loaded in the steppers, or, with none loaded, the last
-     set done, which is the one the next set carries. Fixing set 1 after
-     set 3 no longer hands set 1's setup to set 4 (1.0.84). */
-  var keep = function () {
-    TRAIN.patchSet(s.key, date, { su: Object.keys(su).length ? su : undefined });
-    s.su = su;
-    var shown = TRAIN.sel ? TRAIN.sel === s.key
-      : (TRAIN.setsOn(date).filter(function (x) { return x.ex === s.ex && !TRAIN.pending(x); }).pop() || {}).key === s.key;
-    if (shown && TRAIN.suFor === s.ex) TRAIN.draftSU = copyObj(su);
-    draw();
-  };
-  defs.forEach(function (d) {
-    if (d.kind === 'toggle') {
-      var c = UI.el('button', CHIP + ' mb-press mb-tap' + (su[d.id] ? ' on' : ''));
-      c.type = 'button';
-      c.textContent = d.name;
-      c.setAttribute('aria-pressed', su[d.id] ? 'true' : 'false');
-      c.onclick = function () {
-        if (su[d.id]) delete su[d.id]; else su[d.id] = 1;
-        c.classList.toggle('on', !!su[d.id]);
-        c.setAttribute('aria-pressed', su[d.id] ? 'true' : 'false');
-        Mobile.feedback('select');
-        keep();
-      };
-      wrap.appendChild(c);
-    } else {
-      var w = UI.el('label', 'sufield');
-      w.appendChild(document.createTextNode(d.name));
-      var i = UI.field('text', { value: su[d.id] == null ? '' : String(su[d.id]) });
-      i.setAttribute('aria-label', d.name);
-      i.onchange = function () { var v = i.value.trim(); if (v) su[d.id] = v; else delete su[d.id]; keep(); };
-      w.appendChild(i);
-      wrap.appendChild(w);
-    }
-  });
-  var ed = UI.el('button', CHIP + ' mb-press mb-tap');
-  ed.type = 'button';
-  ed.textContent = defs.length ? 'Edit Setup' : 'Add Setup';
-  ed.onclick = function () { TRAIN.setupDialog(s.ex); };
-  wrap.appendChild(ed);
+  wrap.appendChild(b);
   return wrap;
 }
 
-/* The setup line under SAVE (1.0.84, moved there in 1.0.86): what SAVE or UPDATE will
-   record, changed in place. Toggles are chips, settings small boxes, and
-   the pencil edits the list. Nothing at all on an exercise with no setup,
-   so the screen costs no room for it; Add Setup is in More and in a set's
-   comment box. It changes only the draft: nothing is written until SAVE. */
-function setupLine(exId, ex, noPencil) {
-  var defs = (ex && ex.setup) || [];
-  if (!defs.length) return null;
-  var su = TRAIN.draftSU || (TRAIN.draftSU = {});
-  var box = UI.el('div', 'setup suline');
-  defs.forEach(function (d) {
-    if (d.kind === 'toggle') {
-      var c = UI.el('button', CHIP + ' mb-press mb-tap' + (su[d.id] ? ' on' : ''));
-      c.type = 'button';
-      c.textContent = d.name;
-      c.setAttribute('aria-pressed', su[d.id] ? 'true' : 'false');
-      c.onclick = function () {
-        if (su[d.id]) delete su[d.id]; else su[d.id] = 1;
-        c.classList.toggle('on', !!su[d.id]);
-        c.setAttribute('aria-pressed', su[d.id] ? 'true' : 'false');
-        Mobile.feedback('select');
-      };
-      box.appendChild(c);
+/* One sheet, two uses. From TRACK (`at` true) it is what the next SAVE or
+   UPDATE records. From a set's comment box (`at` {s, date}) it is that set,
+   written as he taps. */
+TRAIN.setupDialog = function (exId, at) {
+  if (!TRAIN.exercises()[exId]) return;
+  var one = at && at.s ? at : null, date = one ? one.date : TRAIN.date;
+  if (!one && TRAIN.suFor !== exId) { TRAIN.suFor = exId; TRAIN.draftSU = TRAIN.lastSetup(exId, date); TRAIN.suFromSel = false; }
+  var su = copyObj(one ? one.s.su || {} : TRAIN.draftSU || {});
+  var box = null, name = null, kind = 'toggle';
+  var changed = function (ver) {
+    if (one) {
+      TRAIN.patchSet(one.s.key, date, { su: Object.keys(su).length ? copyObj(su) : undefined });
+      one.s.su = copyObj(su);
+      if (ver) TRAIN.recomputePRs([exId]);
+      /* the line follows only where this set is what it shows (1.0.84) */
+      var shown = TRAIN.sel ? TRAIN.sel === one.s.key
+        : (TRAIN.setsOn(date).filter(function (x) { return x.ex === exId && !TRAIN.pending(x); }).pop() || {}).key === one.s.key;
+      if (shown && TRAIN.suFor === exId) TRAIN.draftSU = copyObj(su);
+      if (one.then) one.then();
     } else {
+      TRAIN.draftSU = copyObj(su);
+      if (ver) TRAIN.versionChanged(exId, date);
+    }
+    draw();
+    paint();
+  };
+  var put = function (f, v) {
+    if (su[f.id] === v) delete su[f.id];
+    else { TRAIN.needField(exId, f); su[f.id] = v; }
+    changed(TRAIN.isVer(f));
+  };
+  var writeDefs = function (defs) {
+    TRAIN.patchExercise(exId, { setup: defs.length ? defs : undefined });
+    TRAIN._exC = null;
+    TRAIN.reindex();
+    TRAIN.recomputePRs([exId]);
+    draw();
+    paint();
+  };
+  var paint = function () {
+    if (!box) return;
+    var ex = TRAIN.exercises()[exId], defs = ex.setup || [];
+    box.innerHTML = '';
+    var hist = TRAIN.historyOf(exId).filter(TRAIN.counts);
+    var g1 = UI.el('div', 'mb-group'); g1.textContent = 'VERSION'; box.appendChild(g1);
+    var h1 = UI.el('div', 'empty'); h1.textContent = 'Each version keeps its own records and last time.'; box.appendChild(h1);
+    TRAIN.VERS.forEach(function (g) {
+      var own = defs.filter(function (d) { return TRAIN.verGroup(d) === g; });
+      if (!own.length && g.only && !g.only.test(ex.name)) return;
+      (own.length ? own : [TRAIN.verField(g.id)]).forEach(function (d) {
+        var opts = g.opts.map(function (o) { return o[0]; }), low = {};
+        opts.forEach(function (o) { low[o.toLowerCase()] = 1; });
+        if (d.kind !== 'toggle') {
+          var used = 0;
+          hist.concat([{ su: su }]).forEach(function (s) {
+            var v = s.su && String(s.su[d.id] || '').trim();
+            if (!v) return;
+            used++;
+            if (!low[v.toLowerCase()]) { low[v.toLowerCase()] = 1; opts.push(v); }
+          });
+          if (!used && own.length > 1 && d.id !== g.id) return;     /* a hand-made twin never used */
+        }
+        var row = UI.el('div', 'verrow'), lab = UI.el('div', 'fieldlabel'), chips = UI.el('div', 'setup');
+        lab.textContent = d.name.toUpperCase();
+        row.appendChild(lab);
+        if (d.kind === 'toggle') chips.appendChild(suChip(d.name, !!su[d.id], function () { put(d, 1); }));
+        else opts.forEach(function (o) {
+          chips.appendChild(suChip(o, String(su[d.id] || '').trim().toLowerCase() === o.toLowerCase(), function () {
+            put(d, String(su[d.id] || '').trim().toLowerCase() === o.toLowerCase() ? su[d.id] : o);
+          }));
+        });
+        row.appendChild(chips);
+        /* the sets from before he marked any: he says once what they were */
+        var open = own.length && d.kind !== 'toggle' ? hist.filter(function (s) { return !(s.su && s.su[d.id]); }).length : 0;
+        if (open) {
+          var was = UI.el('label', 'was'), sel = document.createElement('select');
+          was.appendChild(document.createTextNode(open.toLocaleString() + (open === 1 ? ' set' : ' sets') + ' not marked. Count as'));
+          sel.className = SEL;
+          sel.setAttribute('aria-label', 'Count unmarked sets as');
+          [''].concat(opts).forEach(function (o) {
+            var e = document.createElement('option'); e.value = o; e.textContent = o || 'Not marked'; sel.appendChild(e);
+          });
+          var f = TRAIN.verFields(exId).filter(function (x) { return x.id === d.id; })[0];
+          sel.value = opts.filter(function (o) { return f && o.toLowerCase() === String(f.def).toLowerCase(); })[0] || '';
+          sel.onchange = function () {
+            writeDefs(defs.map(function (x) { x = copyObj(x); if (x.id === d.id) { if (sel.value) x.def = sel.value; else delete x.def; } return x; }));
+            /* the waiting suggestions may now have a last time to copy */
+            if (!one) { TRAIN.versionChanged(exId, date); draw(); }
+          };
+          was.appendChild(sel);
+          row.appendChild(was);
+        }
+        box.appendChild(row);
+      });
+    });
+
+    var g2 = UI.el('div', 'mb-group'); g2.textContent = 'SETUP'; box.appendChild(g2);
+    var h2 = UI.el('div', 'empty'); h2.textContent = 'Noted on the set. Never changes a record.'; box.appendChild(h2);
+    var gear = defs.filter(function (d) { return !TRAIN.isVer(d); });
+    TRAIN.GEAR.forEach(function (x) {
+      if (!gear.some(function (d) { return d.id === x[0] || d.name.toLowerCase() === x[1].toLowerCase(); })) gear.push({ id: x[0], name: x[1], kind: x[2] });
+    });
+    var line = UI.el('div', 'setup');
+    gear.forEach(function (d) {
+      if (d.kind === 'toggle') return line.appendChild(suChip(d.name, !!su[d.id], function () { put(d, 1); }));
       var w = UI.el('label', 'sufield');
       w.appendChild(document.createTextNode(d.name));
       var i = UI.field('text', { value: su[d.id] == null ? '' : String(su[d.id]) });
       i.setAttribute('aria-label', d.name);
-      i.oninput = function () { var v = i.value.trim(); if (v) su[d.id] = v; else delete su[d.id]; };
+      /* typed straight onto what SAVE records; no redraw under the caret */
+      i.oninput = function () {
+        var v = i.value.trim();
+        if (v) { TRAIN.needField(exId, d); su[d.id] = v; } else delete su[d.id];
+        if (!one) TRAIN.draftSU = copyObj(su);
+      };
+      if (one) i.onchange = function () { changed(false); };
       w.appendChild(i);
-      box.appendChild(w);
+      line.appendChild(w);
+    });
+    box.appendChild(line);
+
+    /* only what he made himself can be taken off the list */
+    var mine = defs.filter(function (d) { return !/^[vg]-(pos|grip|width|side|hand|straps|belt|wraps|seat)$/.test(d.id); });
+    if (mine.length) {
+      var g3 = UI.el('div', 'mb-group'); g3.textContent = 'ADDED BY YOU'; box.appendChild(g3);
+      var list = UI.el('div', 'sulist');
+      mine.forEach(function (d) {
+        var del = UI.el('button', 'ico mb-press mb-tap');
+        del.type = 'button';
+        del.innerHTML = ico('del');
+        del.setAttribute('aria-label', 'Remove ' + d.name);
+        del.onclick = function () {
+          var before = copyObj((TRAIN.exercises()[exId] || {}).setup || []);
+          writeDefs(before.filter(function (x) { return x.id !== d.id; }));
+          /* the sets keep what they recorded; only the field is gone */
+          UI.undo(UI.esc(d.name) + ' removed', function () { writeDefs(before); });
+        };
+        list.appendChild(UI.row(d.name, '', del));
+      });
+      box.appendChild(list);
     }
-  });
-  if (noPencil) return box;
-  var ed = UI.el('button', 'ico mb-press mb-tap');
-  ed.type = 'button';
-  ed.innerHTML = ico('edit');
-  ed.setAttribute('aria-label', 'Edit setup');
-  ed.onclick = function () { TRAIN.setupDialog(exId); };
-  box.appendChild(ed);
-  return box;
-}
-/* `draft` (More, Setup, on TRACK): the sheet also shows what the next SAVE
-   or UPDATE records, changed in place, above the list of fields. That line
-   lived on TRACK under SAVE from 1.0.86 to 1.0.99. */
-TRAIN.setupDialog = function (exId, draft) {
-  var ex = TRAIN.exercises()[exId];
-  if (!ex) return;
-  /* One step (1.0.84): ADD, or Enter, saves the field there and then, and
-     a removal is saved at once with an UNDO. Until then ADD only staged it
-     and SAVE wrote it, so a field typed, added and then CANCELled was lost.
-     TOGGLE comes first: most of what he names is on or off. */
-  var defs = copyObj(ex.setup || []), name = null, kind = 'toggle', paint = null;
-  var write = function () {
-    TRAIN.patchExercise(exId, { setup: defs.length ? copyObj(defs) : undefined });
-    draw();
   };
   var addOne = function () {
     var nm = String(name.value || '').trim();
     if (!nm) { UI.toast('Please enter a name', { bad: true }); UI.focusSoon(name); return false; }
-    if (defs.some(function (d) { return d.name.toLowerCase() === nm.toLowerCase(); })) {
+    var defs = copyObj((TRAIN.exercises()[exId] || {}).setup || []);
+    if (defs.concat(TRAIN.GEAR.map(function (x) { return { name: x[1] }; })).some(function (d) { return d.name.toLowerCase() === nm.toLowerCase(); })) {
       UI.toast('That name is already used', { bad: true });
       return false;
     }
-    defs.push({ id: (nm.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'x') + '-' + Date.now().toString(36).slice(-4),
-                name: nm, kind: kind });
+    /* `v: 0`: added here, so it is setup whatever it is called */
+    defs.push({ id: (nm.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'x') + '-' + Date.now().toString(36).slice(-4), name: nm, kind: kind, v: 0 });
     name.value = '';
-    write();
-    paint();
+    writeDefs(defs);
     Mobile.feedback('select');
-    UI.focusSoon(name);
     return true;
   };
   UI.dialog({
-    title: 'SETUP', width: 440,
+    title: 'GRIP, STANCE & SETUP', width: 460,
     body: function (b) {
-      var who = UI.el('div', 'empty'); who.textContent = ex.name; b.appendChild(who);
-      var now = null, nowHead = null;
-      if (draft && TRAIN.suFor === exId) {
-        nowHead = UI.el('div', 'mb-group');
-        nowHead.textContent = TRAIN.sel ? 'THIS SET' : 'NEXT SET';
-        b.appendChild(nowHead);
-        now = UI.el('div', 'sunow');
-        b.appendChild(now);
-        var g0 = UI.el('div', 'mb-group'); g0.textContent = 'FIELDS'; b.appendChild(g0);
-      }
-      var list = UI.el('div', 'sulist');
-      b.appendChild(list);
-      paint = function () {
-        if (now) {
-          now.innerHTML = '';
-          var line = setupLine(exId, { setup: defs }, true);
-          if (line) now.appendChild(line);
-          else { var e0 = UI.el('div', 'empty'); e0.textContent = 'Add a field below, then set it here.'; now.appendChild(e0); }
-          var hint = UI.el('div', 'empty');
-          hint.textContent = TRAIN.sel ? 'UPDATE records it.' : 'SAVE records it, and it carries to the next set.';
-          if (line) now.appendChild(hint);
-        }
-        list.innerHTML = '';
-        if (!defs.length) { var none = UI.el('div', 'empty'); none.textContent = 'Nothing yet'; list.appendChild(none); }
-        defs.forEach(function (d, i) {
-          var del = UI.el('button', 'ico mb-press mb-tap');
-          del.type = 'button';
-          del.innerHTML = ico('del');
-          del.setAttribute('aria-label', 'Remove ' + d.name);
-          del.onclick = function () {
-            var gone = defs.splice(i, 1)[0];
-            write(); paint();
-            /* the sets keep what they recorded; only the field is gone */
-            UI.undo(UI.esc(gone.name) + ' removed', function () {
-              defs.splice(Math.min(i, defs.length), 0, gone);
-              write(); paint();
-            });
-          };
-          list.appendChild(UI.row(d.name, d.kind === 'toggle' ? 'Toggle' : 'Setting', del));
-        });
-      };
+      var who = UI.el('div', 'empty');
+      who.textContent = TRAIN.exercises()[exId].name + (one ? ', this set' : TRAIN.sel ? ', this set. UPDATE records it' : ', from the next set on');
+      b.appendChild(who);
+      box = UI.el('div'); b.appendChild(box);
       paint();
-      var g = UI.el('div', 'mb-group'); g.textContent = 'ADD'; b.appendChild(g);
-      name = UI.field('text', { label: 'Name' });
+      var g = UI.el('div', 'mb-group'); g.textContent = 'ADD YOUR OWN SETUP'; b.appendChild(g);
+      name = UI.field('text', { label: 'Name', placeholder: 'Back pad' });
       b.appendChild(UI.row('Name', '', name));
-      b.appendChild(UI.row('Type', 'A toggle is on or off. A setting holds a number or a word.',
-        UI.segmented([{ id: 'toggle', name: 'TOGGLE' }, { id: 'value', name: 'SETTING' }], kind,
-          function (v) { kind = v; })));
+      b.appendChild(UI.row('What it holds', '', UI.segmented([{ id: 'toggle', name: 'ON OR OFF' }, { id: 'value', name: 'A NUMBER' }], kind, function (v) { kind = v; })));
       var add = UI.el('button', 'mb-btn mb-press mb-tap');
       add.type = 'button'; add.style.width = '100%'; add.textContent = 'ADD';
       add.onclick = function (ev) { ev.preventDefault(); addOne(); };
@@ -13282,14 +13585,11 @@ TRAIN.setupDialog = function (exId, draft) {
       Mobile.form(b, addOne);
     },
     actions: [
-      /* everything is saved as it happens; DONE also adds a name typed
-         and not yet added, so nothing typed is lost */
-      { label: 'DONE', kind: 'go', fn: function () {
-        if (String(name.value || '').trim() && !addOne()) return false;
-      } },
+      /* everything is saved as it happens; DONE also adds a name typed and
+         not yet added, so nothing typed is lost */
+      { label: 'DONE', kind: 'go', fn: function () { if (String(name.value || '').trim() && !addOne()) return false; } },
     ],
   });
-  if (!defs.length) UI.focusSoon(name);
 };
 
 /* ═══════════════════ NAVIGATION ═══════════════════ */
@@ -13342,7 +13642,7 @@ document.getElementById('when').onclick = function () {
 TRAIN.copyPreviousSets = function (exId) {
   var prev = TRAIN.lastSetsOf(exId, TRAIN.date);
   if (!prev.length) return UI.toast('No sets recorded', { bad: true });
-  var n = writeFilled(exId, TRAIN.date, prev.map(function (x) { return { kg: x.kg, r: x.r, dist: x.dist, dur: x.dur }; }));
+  var n = writeFilled(exId, TRAIN.date, prev.map(function (x) { return { kg: x.kg, r: x.r, dist: x.dist, dur: x.dur, su: TRAIN.verSu(x) }; }));
   TRAIN.reindex();
   TRAIN.assertTick(TRAIN.date);
   draw();
@@ -13403,7 +13703,7 @@ document.getElementById('moreBtn').onclick = function (e) {
   if (scr === 'training') {
     var id = TRAIN.exId, date = TRAIN.date;
     items = [
-      { label: 'Setup', fn: function () { TRAIN.setupDialog(id, true); } },
+      { label: 'Grip, Stance & Setup', fn: function () { TRAIN.setupDialog(id, true); } },
       { label: 'Add Warmups', fn: function () { TRAIN.addWarmups(id, date); } },
       { label: 'Copy Previous Sets', fn: function () { TRAIN.copyPreviousSets(id); } },
       { label: 'Plate Calculator', fn: function () {
@@ -14015,9 +14315,9 @@ function boot() {
      never again unless something changes. 4 (1.0.83): an assisted lift's
      records go the other way, less help is stronger. 5 (1.0.85): a set
      below zero is a record too, and 0 on a lift that goes below zero. */
-  if (Rec.setting(APP.id, 'prRule') !== 5 && Rec.count('set')) {
+  if (Rec.setting(APP.id, 'prRule') !== 6 && Rec.count('set')) {
     TRAIN.recomputePRs();
-    Rec.setting(APP.id, 'prRule', 5);
+    Rec.setting(APP.id, 'prRule', 6);
   }
   /* back where he was; the first paint may have put it back already */
   if (!TRAIN.placed && !TRAIN.placeTouched) TRAIN.placeBack();
