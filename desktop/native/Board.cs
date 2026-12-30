@@ -62,7 +62,7 @@ class Bag
 /* ══ the rules, on a thread of their own ══ */
 class Brain
 {
-    static readonly string[] FILES = { "day.js", "records.js", "journal.js", "fit.js", "today.js", "dose.js", "chapter.js", "e1rm.js", "goals.js", "tasks.js", "measure.js", "muscles.js", "element.js", "cards.js" };
+    static readonly string[] FILES = { "day.js", "records.js", "journal.js", "fit.js", "flow.js", "today.js", "dose.js", "chapter.js", "e1rm.js", "goals.js", "tasks.js", "measure.js", "muscles.js", "element.js", "cards.js" };
 
     /* The home screen's list of apps and the order he put them in are read
        out of index.html itself, so an app added there is in this dock too.
@@ -70,11 +70,11 @@ class Brain
     const string GLUE = @"
 var CARD={today:['TODAY','','info',['block']],next:['NEXT 3 TASKS','quest','',['quest','today']],logcal:['LOG CALENDAR','log','',['log']],
   logweek:['LOG WEEK','log','',['log']],workdone:['WORK DONE','','done',null],eat:['EAT','status','',['status','food']],
-  toweigh:['ELEMENT DOSES','mix','',['over','mix']],thisweek:['THIS WEEK','quest','',['quest','goals']]};
+  toweigh:['ELEMENT DOSES','mix','',['over','mix']],thisweek:['THIS WEEK','quest','',['quest','goals']],flow:['FLOW','block','',['block','flow'],1]};
 var _tr=null,_undo=null;
 function _cards(){var s=Rec.setting('lifeos','board.std');return s&&typeof s=='object'&&Array.isArray(s.cards)?s.cards:null}
 function _why(){var l=_cards();if(!l)return 'no 1920 board of his own yet';if(!Day.line)return 'the day line is off';
-  var n=l.filter(function(c){return !(c&&CARD[c.t]&&c.q&&c.x&&!(c.t=='next'&&c.n===1))})[0];return n===undefined?'':'no native drawing of '+(n?n.t+(CARD[n.t]?' at full size':''):'a card')}
+  var n=l.filter(function(c){return !(c&&CARD[c.t]&&(c.q||c.t=='flow')&&c.x&&!(c.t=='next'&&c.n===1))})[0];return n===undefined?'':'no native drawing of '+(n?n.t+(CARD[n.t]?' at full size':''):'a card')}
 function _from(){var t=Day.today(),f=Day.shift(t,-45);(_cards()||[]).forEach(function(c){if(c&&c.t=='workdone')Cards.workCols(c).forEach(function(p){if(p.from<f)f=p.from})});return f}
 /* what a goal counts from every day there is, so it is asked for by name */
 function _goals(){return JSON.stringify(Goals.aims().map(function(a){return a.src||null}).filter(Boolean).map(function(s){return [s.kind||'',s.ex||s.field||s.act||'']}))}
@@ -85,12 +85,13 @@ function _type(id,g){_typed[Day.today()+id]=g}
 var DRAW={
   today:function(c){var M=Cards.today(c),f=function(r){return {name:r.name,link:r.link||'',kind:r.kind,at:r.at,act:r.act,say:r.say}};return {top:M.top?f(M.top):null,none:M.none,rows:M.rows.map(f),times:M.times,foot:M.foot}},
   next:function(c){var M=Cards.next(c,true);return {none:M.none,rows:M.rows.map(function(x){return x.k!='bullet'?x:{k:'bullet',grp:x.grp,act:x.act,offer:x.offer||0,line:_line(x.r),btns:x.btns}})}},
+  flow:function(){var f=Flow.openFlow(),h=f&&Flow.here(f);return f?{fid:f,face:Flow.face(f),sub:h.box?'at '+h.box.name:h.free?'off the flow':'not started'}:{none:1,sub:'none set up'}},
   thisweek:function(){return Cards.thisweek()},eat:function(c){return Cards.eat(c,true)},
   toweigh:function(c){return Cards.doses(c,function(x){return _typed[Day.today()+x.id]})},workdone:function(c){return Cards.workdone(c)},logweek:function(c){return Cards.logweek(c)},
   logcal:function(c,off){if(!_tr&&Cards.partOn(c,'trn'))_tr=Muscles.trained(Rec);var M=Cards.month(off,c,_tr);
     M.weeks.forEach(function(w){w.days.forEach(function(d){d.lines=d.lines.map(Cards.calLine)});w.bars=w.bars.map(function(b){return {name:b.p.name,slot:b.p.slot,from:b.p.from,say:b.p.name+', '+Day.short(b.p.from)+' to '+Day.short(b.p.to),a:b.a,n:b.n,l:b.l,cl:b.more[0],cr:b.more[1]}})});return M}};
 /* one card, or all of them: each as text, so a card that says what it said is not drawn again */
-function _one(i,off){var c=_cards()[i],m=CARD[c.t];return JSON.stringify({i:i,t:c.t,zoom:c.zoom||1,nm:c.t=='logweek'&&c.days===3?'LOG 3 DAYS':m[0],app:m[1],ic:m[2],to:m[3],slot:0,off:off,d:DRAW[c.t](c,off)})}
+function _one(i,off){var c=_cards()[i],m=CARD[c.t];return JSON.stringify({i:i,t:c.t,zoom:c.zoom||1,q:c.q||0,nm:c.t=='logweek'&&c.days===3?'LOG 3 DAYS':m[0],app:m[1],ic:m[2],to:m[3],tint:m[4]||1,slot:0,off:off,d:DRAW[c.t](c,off)})}
 function _board(off){var y=_why(),l=_cards()||[],r=Rec.setting('lifeos','boardReach2');
   return JSON.stringify({why:y,reach:r&&r.std||0,spots:y?[]:l.map(function(c){return {t:c.t,x:c.x,y:c.y,w:c.w,h:c.h}}),cards:y?[]:l.map(function(c,i){return _one(i,off)}),
     dock:typeof APPS=='undefined'?[]:dockOrder().map(function(id){return APPS.filter(function(a){return a.id==id})[0]}).filter(Boolean).map(function(a){return {id:a.id,nm:a.nm,ds:a.ds,mine:a.mine||0}})})}
@@ -174,7 +175,7 @@ function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1
         bool some = false;
         var q = new List<string[]>();
         Ask(t, q, "setting", "length(row) < 200000");
-        foreach (string x in new[] { "field", "activity", "food", "aim", "project", "exercise", "excat", "ftag", "period", "chapter", "pnum" }) Ask(t, q, x, "");
+        foreach (string x in new[] { "field", "activity", "food", "aim", "project", "exercise", "excat", "ftag", "period", "chapter", "pnum", "flow", "fbox", "farrow" }) Ask(t, q, x, "");
         some |= q.Count > 0 && rules.Feed(rows, q);
         if (t == null || t.Contains("setting") || from == "")
         {
@@ -190,6 +191,7 @@ function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1
         foreach (string x in new[] { "tick", "session", "dose", "kplan", "plan", "wrun", "recap" }) Ask(t, q, x, "date >= ?", Ago(45));
         Ask(t, q, "note", "date < ? and deleted = 0 and row like '%\"kind\":\"todo\"%' and row not like '%\"done\":1%'", from);
         Ask(t, q, "note", "date < ? and updated_at >= ?", from, late);
+        Ask(t, q, "fwalk", "date >= ?", Ago(62));          /* what he did after the same words before (flow.js, frees) */
         if (t == null) q.Add(new[] { "type = 'take' and deleted = 0 limit 1" });
         some |= rules.Feed(rows, q);
         q.Clear();
@@ -581,9 +583,20 @@ class Board : Grid
         string app = b.S("app");
         var ic = app != "" ? Look.Has("svg:app." + app) ? Paint.Art(Look.Svg("svg:app." + app), 16) : null : Look.Icon(b.S("ic"), 16, Look.Brush("--text-2"));
         if (ic != null) { ic.Margin = new Thickness(0, 0, 8, 0); ic.VerticalAlignment = VerticalAlignment.Center; name.Children.Add(ic); }
-        var words = Paint.Label(b.S("nm"), 12, .2, Look.Brush("--text-2"), true);
+        /* a card not kept short says its name brighter, with its app's colour down the side and a line at the right */
+        bool full = !b.B("q");
+        double side = full ? 12 : PAD, top = full ? 38 : 40;
+        g.RowDefinitions[0].Height = new GridLength(top);
+        if (full) { name.Margin = new Thickness(side, 12, 0, 0); name.VerticalAlignment = VerticalAlignment.Top; }
+        var words = Paint.Label(b.S("nm"), full ? 14 : 12, .2, Look.Brush(full ? "--text-1" : "--text-2"), true);
         name.Children.Add(words);
         head.Children.Add(name);
+        if (full)
+        {
+            head.Children.Add(new Border { Width = 3, HorizontalAlignment = HorizontalAlignment.Left, Background = Look.Brush("--data-" + b.S("tint")) });
+            var sub = Paint.Trim(Paint.Say(b.O("d").S("sub"), 12, Look.Brush("--text-muted"), null, FontWeights.SemiBold));
+            sub.HorizontalAlignment = HorizontalAlignment.Right; sub.Margin = new Thickness(130, 4, 48, 0); head.Children.Add(sub);
+        }
         var dots = Press(Look.Icon("more", 16, Look.Brush("--text-muted")), "Card menu", null);
         dots.Width = 32; dots.Height = 32; dots.HorizontalAlignment = HorizontalAlignment.Right; dots.Margin = new Thickness(0, 8, 11, 0);
         dots.Click += (o, e) => CardMenu(i, b, dots);
@@ -594,7 +607,7 @@ class Board : Grid
         g.MouseRightButtonUp += (o, e) => { CardMenu(i, b, null); e.Handled = true; };
 
         double z = b.N("zoom") <= 0 ? 1 : b.N("zoom");
-        double iw = (w - 2 * PAD) / z, ih = (h - 40) / z;
+        double iw = (w - 2 * side) / z, ih = (h - top) / z;
         FrameworkElement body;
         Bag d = b.O("d");
         switch (b.S("t"))
@@ -605,10 +618,11 @@ class Board : Grid
             case "eat": body = Eat(d, iw, ih - PAD); break;
             case "toweigh": body = Doses(d, iw, ih - PAD); break;
             case "workdone": body = Work(d, iw, ih - PAD); break;
+            case "flow": body = Travel(d, iw, ih - side); break;
             case "logweek": body = Days(i, d, iw, ih - PAD); break;
             default: body = Month(d, iw, ih - PAD); break;
         }
-        body.Width = iw; body.Margin = new Thickness(PAD, 0, PAD, 0); body.HorizontalAlignment = HorizontalAlignment.Left; body.VerticalAlignment = VerticalAlignment.Top;
+        body.Width = iw; body.Margin = new Thickness(side, 0, side, 0); body.HorizontalAlignment = HorizontalAlignment.Left; body.VerticalAlignment = VerticalAlignment.Top;
         if (z != 1) body.LayoutTransform = new ScaleTransform(z, z);
         SetRow(body, 1); g.Children.Add(body);
         /* the corner that resizes it */
@@ -779,6 +793,87 @@ class Board : Grid
         for (int i = n; i < rows.Count; i++) if (heads == null || !heads.Contains(rows[i])) gone++;
         if (gone > 0 && more != null) { var t = Quiet(gone + more); t.Margin = new Thickness(0, 4, 0, 4); s.Children.Add(t); }
         return s;
+    }
+
+    /* ══ FLOW ══ where he is on top, one line down the left into every way out
+       (shared/flow.js, Flow.face says it, Flow.card draws the page's) */
+    static Color Over(string token, double share, Color under) { return Paint.Mix(under, Look.Colour(token), share / 100); }
+    static Border Plate(string token, UIElement what, double high)
+    {
+        Color s = Look.Colour("--surface-1"), bg = Look.Colour("--bg");
+        Func<string, double> n = k => Look.HasToken(k) ? Look.Px(k) : 0;
+        Color a = Over(token, n("--plate-tint"), s), z = Over(token, n("--plate-tint-2"), s);
+        var r = new CornerRadius(Look.HasToken("--radius-sm") ? Look.Px("--radius-sm") : 4);
+        var inside = new Border { Child = what, Background = new LinearGradientBrush(a, z, 90), CornerRadius = r, BorderThickness = new Thickness(1), MinHeight = high,
+            BorderBrush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 3), MappingMode = BrushMappingMode.Absolute, GradientStops = {
+                new GradientStop(Over(token, Math.Max(n("--plate-rim"), n("--plate-edge")), a), 0), new GradientStop(Over(token, Math.Max(n("--plate-rim"), n("--plate-edge")), a), .6), new GradientStop(Over(token, n("--plate-edge"), Look.Colour("--border")), .7) } } };
+        return new Border { Child = inside, CornerRadius = r, Background = new SolidColorBrush(Over(token, n("--plate-under"), bg)), Padding = new Thickness(0, 0, 0, 2), Margin = new Thickness(0, 0, 0, -2) };
+    }
+    /* one line where it fits, from max down to min; under min it wraps */
+    static TextBlock Named(string s, double max, double min, double w)
+    {
+        var t = Paint.Say(s, max, Look.Brush("--text-1"), Look.Display, FontWeights.SemiBold);
+        t.HorizontalAlignment = HorizontalAlignment.Left;
+        for (double px = max; px >= min; px--) { t.FontSize = px; if (Paint.Wide(t) <= w) return t; }
+        return Paint.Wrap(t, min * 1.2);
+    }
+    FrameworkElement Travel(Bag d, double w, double h)
+    {
+        if (d.B("none"))
+        {
+            var s = new StackPanel(); s.Children.Add(Quiet("No flows."));
+            var b = Boxed("MAKE ONE", "Make a flow in BLOCK", () => Open("[\"block\",\"flow\"]")); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 12, 0, 0); s.Children.Add(b);
+            return s;
+        }
+        Func<string, string> tone = k => k == "r" ? "--danger" : k == "t" ? "--warn" : k == "d" ? "--info" : "--success";
+        Bag f = d.O("face"), at = f.O("top");
+        const double IN = 32;
+        FrameworkElement top;
+        if (f.Has("top"))
+        {
+            var says = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 12, 16, 12) };
+            says.Children.Add(Named(at.S("name"), 20, 14, w - 36));
+            bool first = true;
+            foreach (string x in at.W("notes")) { var t = Paint.Wrap(Paint.Say(x, 12, Look.Brush("--text-2"), null, FontWeights.Medium), 16); t.Margin = new Thickness(0, first ? 8 : 4, 0, 0); first = false; says.Children.Add(t); }
+            if (at.B("off"))
+            {
+                var g = new Grid { MinHeight = 128 };
+                g.Children.Add(new Rectangle { Fill = Look.Brush("--surface-1"), Stroke = Look.Brush("--accent"), StrokeThickness = 2, StrokeDashArray = new DoubleCollection { 3, 2 }, RadiusX = 4, RadiusY = 4 });
+                g.Children.Add(says); top = g;
+            }
+            else top = Plate(tone(at.S("kind")), says, 128);
+        }
+        else
+        {
+            var dot = new Grid { Width = 32, Height = 32, HorizontalAlignment = HorizontalAlignment.Left };
+            dot.Children.Add(new Ellipse { Fill = Paint.Tint("--accent", .25) }); dot.Children.Add(new Ellipse { Fill = Look.Brush("--accent"), Margin = new Thickness(4) });
+            top = dot;
+        }
+        var all = new Canvas { Height = h };
+        double y = Paint.High(top, w);
+        top.Width = f.Has("top") ? w : 32; all.Children.Add(top);
+        double from = y; y += IN;
+        if (f.S("say") != "") { var t = Paint.Wrap(Paint.Say(f.S("say"), 12, Look.Brush("--text-muted")), 16); t.Width = w - IN; Canvas.SetLeft(t, IN); Canvas.SetTop(t, y + 8); all.Children.Add(t); }
+        Brush line = Look.Brush("--border-strong");
+        foreach (Bag x in f.L("ways"))
+        {
+            var says = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 8, 16, 8) };
+            says.Children.Add(Named(x.S("name"), 18, 12, w - IN - 36));
+            if (x.S("why") != "") { var t = Paint.Say(x.S("why"), 12, Look.Brush("--text-2")); t.Margin = new Thickness(0, 4, 0, 0); says.Children.Add(t); }
+            string act = "[\"flow\"," + d.Json("fid") + "," + x.Json("b") + "," + x.Json("id") + "]";
+            var face = Plate(tone(x.S("kind")), says, 64);
+            double high = Paint.High(face, w - IN);
+            if (y + high > h + .5) break;                       /* what does not fit is left off whole */
+            var b = Press(face, x.S("name"), () => Act(act));
+            b.ToolTip = null; b.Width = w - IN; b.Height = high; b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.Tag = "grip";
+            Canvas.SetLeft(b, IN); Canvas.SetTop(b, y); all.Children.Add(b);
+            if (x.B("sug")) { var o = new Rectangle { Width = w - IN + 8, Height = high + 8, Stroke = Look.Brush("--accent"), StrokeThickness = 2, RadiusX = 6, RadiusY = 6, IsHitTestVisible = false }; Canvas.SetLeft(o, IN - 4); Canvas.SetTop(o, y - 4); all.Children.Add(o); }
+            double m = Math.Round(y + high / 2);
+            all.Children.Add(new System.Windows.Shapes.Path { Stroke = line, StrokeThickness = 2, IsHitTestVisible = false, Data = Geometry.Parse(string.Format(CultureInfo.InvariantCulture, "M16,{0} L16,{1} Q16,{2} 22,{2} L25,{2}", from, m - 6, m)) });
+            all.Children.Add(new System.Windows.Shapes.Path { Fill = line, IsHitTestVisible = false, Data = Geometry.Parse(string.Format(CultureInfo.InvariantCulture, "M30,{0} L22,{1} L22,{2} Z", m, m - 5, m + 5)) });
+            y += high + 12;
+        }
+        return all;
     }
 
     /* ══ TODAY ══ */
