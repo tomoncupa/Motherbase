@@ -568,14 +568,14 @@ and Profile fit 390px without sideways scroll. (HISTORY.md: Testing (the brief's
 
 ## Sends
 
-- **When a set was done** (1.0.119, Tom 2026-12-30): `at` is the first tick,
+- **When a set was done** (1.0.120, Tom 2026-12-30): `at` is the first tick,
   `in` the first SAVE, ms, written once in `TRAIN.stampTime`; off and on again
   keeps the first; none is written within 2 minutes of the last set of the
   same lift. Read with `TRAIN.setTime`. A session starts at its first set and
   ends on END SESSION (`TRAIN.endSession`); a later set opens it again; one
   forgotten 90 minutes ends at its last set (`closeForgotten`). Times are only
   written on a day being trained (`TRAIN.liveDay`).
-- **After each session, by itself, once the client says yes** (1.0.119):
+- **After each session, by itself, once the client says yes** (1.0.120):
   `autoSend` 1 or 0, asked at the first end, only at the client address
   (`TRAIN.hasCoach`). `sendQuiet` posts the same whole log; `sentAt` lets the
   next open send what ended while TRAIN was closed.
