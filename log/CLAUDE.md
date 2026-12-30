@@ -100,10 +100,12 @@ visible without reading anything.
 
 ## What shows, what counts, and on which day
 
-Tom, 2026-09-13: every kind counts, and a post is an ordinary bullet. So a day
-has **one count**, the number of bullets, and months and weeks say
-"34 bullets". The filter bar decides which kinds show, and the counts follow
-it.
+**LOG shows no number of bullets, in any view** (LOG 1.0.48). Tom, 2026-12-30:
+*"Hide the number of bullets part it's not actually that useful of a viwe."*
+Weeks, months, quarters and years show their name and his summary only, and
+Month, Quarter and Year have no kind switches, since those only chose what was
+counted. This replaces the counts he asked for on 2026-09-13. A post is still
+an ordinary bullet, and the filter panel decides which kinds show.
 
 The day rules are STATUS's (`notes()` in `status/index.html`), so a day never
 reads one way there and another here:
@@ -126,7 +128,7 @@ you turned up for.
 **Week and month summaries** are LOG's own `recap` rows, key `week` or
 `month`, dated on the period's first day. Tom, 2026-09-13: day summaries
 visible zoomed out, "same idea for weeks and months". Written by clicking the
-week or month block, shown under its count with as many lines as the block
+week or month block, shown under its name with as many lines as the block
 has room for.
 
 **The day graph** is read from STATUS and never written. Mood and energy are

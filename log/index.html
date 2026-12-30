@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.47, 2026-12-30">
+<meta name="mb-version" content="1.0.48, 2026-12-30">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -182,7 +182,7 @@ main.dragging{cursor:grabbing;user-select:none}
 
 /* ── a week, month, quarter or year block ──
    Neighbours alternate between two surfaces, bigger units take the stronger
-   line, and name, count and writing each start at the same left edge. */
+   line, and name and writing each start at the same left edge. */
 .blk{position:absolute;left:0;right:0;top:0;background:var(--surface-1);
   padding:var(--s-2) var(--s-3) 0;line-height:var(--lh-tight);cursor:pointer}
 .col .blk:nth-child(even){background:var(--surface-2)}
@@ -190,14 +190,11 @@ main.dragging{cursor:grabbing;user-select:none}
 .stick{position:sticky;top:calc(var(--headh) + var(--s-2))}
 .blk .lab{display:block;font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--tl, var(--f-4));
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.blk .tot{display:block;margin-top:var(--s-1);font-size:var(--ts, var(--f-2));color:var(--text-muted);white-space:nowrap}
-.blk.zero .tot{opacity:.6}
 /* Tom, 2026-12-01: the week label "much smaller, almost transparent even.
    The alternate color blocking does the work there." */
 .c-w .blk .lab{font-family:var(--font-body);font-weight:var(--w-body);font-size:var(--f-2);color:var(--text-muted);opacity:.6}
-.c-w .blk .tot{opacity:.6}
 .blk.bare{padding:0}
-.blk.bare .stick,.blk.lab-only .tot{display:none}
+.blk.bare .stick{display:none}
 .ws{margin-top:var(--s-2);font-size:var(--ts, var(--f-2));line-height:var(--lh-tight);color:var(--text-1);
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--ln);overflow:hidden;
   overflow-wrap:anywhere}
@@ -1291,7 +1288,8 @@ function publishNotes(d) { return Journal.publishNotes(d, APP.id); }
 const viewId = () => LEVELS[level] ? LEVELS[level].id : 'm';
 const perView = (key, dflt) => { const m = S.get(key + 'v', null); return m && m[viewId()] !== undefined ? m[viewId()] : S.get(key, dflt); };
 const setPerView = (key, v) => S.set(key + 'v', Object.assign({}, S.get(key + 'v', null) || {}, { [viewId()]: v }));
-const shown = () => { if (isPhone()) return NOTE_KINDS.map(k => k.id); const v = perView('show', null); return Array.isArray(v) ? v.filter(k => k !== 'none') : NOTE_KINDS.map(k => k.id); };
+/* Month, Quarter and Year draw no bullets, so no kind can be switched off there. */
+const shown = () => { if (isPhone() || (LEVELS[level] || {}).far) return NOTE_KINDS.map(k => k.id); const v = perView('show', null); return Array.isArray(v) ? v.filter(k => k !== 'none') : NOTE_KINDS.map(k => k.id); };
 const sortMode = () => isPhone() ? 'time' : perView('sort', 'time');
 const SORTS = [{ id: 'time', name: 'By time' }, { id: 'manual', name: 'As arranged' }, { id: 'newest', name: 'Latest first' },
   { id: 'kind', name: 'By kind' }, { id: 'az', name: 'A to Z' }];
@@ -1387,7 +1385,6 @@ function indexJournal() {
   byDay.forEach(list => list.sort(cmp));
   doneBy.forEach(list => list.sort((a, b) => (a.doneAt || a.t || 0) - (b.doneAt || b.t || 0)));
 }
-const counted = d => (byDay.get(d) || []).filter(x => !x.open && !x.p.cancelled && !x.movedAway).length;
 
 /* ══════════════════════ THE DAY GRAPH ══════════════════════
    Read from STATUS, never written. The left edge is the earliest weigh-in,
@@ -1680,12 +1677,8 @@ function buildTimeline(first, last) {
      that groups days without lines. */
   weeks.forEach(w => { for (let k = 0; k < w.n; k++) dayList[w.i0 + k].alt = w.gi % 2 === 1; });
 
-  const pre = [0];
-  days.forEach((d, i) => { pre.push(pre[i] + counted(d)); });
-  return { y0, y1, first, last, days, years, quarters, months, weeks, dayList, pre };
+  return { y0, y1, first, last, days, years, quarters, months, weeks, dayList };
 }
-const countOf = p => T.pre[p.i0 + p.n] - T.pre[p.i0];
-const bullets = n => n + (n === 1 ? ' bullet' : ' bullets');
 const ascIdx = date => clamp(Day.diff(date, T.first), 0, T.days.length - 1);
 /* List draws one day, so every day is the one on the page. */
 const domIdx = date => listMode() ? 0 : desc() ? T.days.length - 1 - ascIdx(date) : ascIdx(date);
@@ -1846,14 +1839,11 @@ function aggHTML(p, col) {
   const cls = ['blk'];
   if (p.from.slice(5) === '01-01') cls.push('y0');
   else if (p.from.slice(8) === '01') cls.push('m0');
-  const n = countOf(p);
-  if (!n) cls.push('zero');
   if (col === 'w') cls.push(p.gi % 2 ? 'alt' : 'pln');
   const rc = recapOf(kind, p.p0, p.to);
   const range = Day.label(p.from) + (p.n > 1 ? ' to ' + Day.label(p.to) : '') + ' ' + p.from.slice(0, 4);
   return '<div class="' + cls.join(' ') + '" data-kind="' + kind + '" data-p0="' + p.p0 + '" data-from="' + p.from + '" data-to="' + p.to + '" title="' + attr(rc || range) + '">' +
     '<div class="stick"><span class="lab">' + esc(p.label) + '</span>' +
-    (n ? '<span class="tot" title="' + bullets(n) + '">' + n + '</span>' : '') +
     (rc ? '<div class="ws" hidden>' + esc(rc) + '</div>' : '') +
     '</div></div>';
 }
@@ -1864,8 +1854,8 @@ const xHeadsHTML = () => visibleX().filter(k => !(oneMode() && (xDef(k) || {}).k
   '<span class="rz" data-col="' + k + '" title="Drag to resize"></span></div>').join('');
 
 /* ── the List view's days ──
-   Newest at the top, back to the first record. Each row is the day's name,
-   its line, and the count every other view shows. */
+   Newest at the top, back to the first record. Each row is the day's name
+   and its line. */
 /* The days down the side: every day in List, the week group in Week. */
 function weekDays() {
   const a = unitStart(focus), z = Day.shift(nextStart(a), -1);
@@ -2017,7 +2007,7 @@ function tlFill(force) {
       (note ? '<div class="tl-sum">' + esc(note) + '</div>' : '') +
       (list.length ? '<div class="tl-bls">' + list.map(bulletHTML).join('') + '</div>' : '');
     else if (z === 'scan') inner = '<button type="button" class="tl-dn" aria-label="Open ' + attr(Day.label(d, { weekday: 'long', day: 'numeric', month: 'long' })) + '">' + +d.slice(8) + '</button>';
-    dy += '<div class="tl-day' + cls + '" data-from="' + d + '"' + (z === 'read' ? '' : ' title="' + attr(Day.label(d, { weekday: 'short', day: 'numeric', month: 'long' }) + (n ? ', ' + n + (n === 1 ? ' line' : ' lines') : '')) + '"') + '>' + inner + '</div>';
+    dy += '<div class="tl-day' + cls + '" data-from="' + d + '"' + (z === 'read' ? '' : ' title="' + attr(Day.label(d, { weekday: 'short', day: 'numeric', month: 'long' })) + '"') + '>' + inner + '</div>';
   }
   const pad = tlA * W + 'px';
   $('tlax').style.paddingLeft = pad; $('tlax').innerHTML = ax;
@@ -2344,8 +2334,7 @@ function measure() {
   document.body.style.setProperty('--datews', widest('small') + 'px');
   const stick = inner => '<div class="stick">' + inner + '</div>';
   M.lab = h('blk', stick('<span class="lab">January 2026</span>'));
-  M.full = h('blk', stick('<span class="lab">January 2026</span><span class="tot">0 bullets</span>'));
-  M.wsLine = h('blk', stick('<span class="lab">January 2026</span><span class="tot">0 bullets</span><div class="ws" style="--ln:1">Line</div>')) - M.full;
+  M.wsLine = h('blk', stick('<span class="lab">January 2026</span><div class="ws" style="--ln:1">Line</div>')) - M.lab;
   pr.innerHTML = '';
 }
 
@@ -2400,14 +2389,14 @@ function layoutAgg() {
     if (y1 !== b.top) { b.el.style.top = y1 + 'px'; b.top = y1; }
     if (y2 - y1 !== b.h) { b.el.style.height = (y2 - y1) + 'px'; b.h = y2 - y1; }
     const px = b.h;
-    const s = px < M.lab ? 'bare' : px < M.full ? 'lab-only' : '';
+    const s = px < M.lab ? 'bare' : '';
     if (s !== b.state) {
       if (b.state) b.el.classList.remove(b.state);
       if (s) b.el.classList.add(s);
       b.state = s;
     }
     if (b.ws) {
-      const ln = s ? 0 : Math.max(0, Math.floor((px - M.full) / Math.max(1, M.wsLine)));
+      const ln = s ? 0 : Math.max(0, Math.floor((px - M.lab) / Math.max(1, M.wsLine)));
       if (ln !== b.lines) {
         b.ws.style.setProperty('--ln', ln);
         b.ws.hidden = ln < 1;
@@ -2906,20 +2895,21 @@ function toggleEl(label, on, onChange, sw) {
 }
 /* The panel holds only what changes the view that is on (Tom, 2026-12-01:
    "This menu should be different per view, dont be sloppy"). Month, Quarter
-   and Year draw no lines, so there the kinds only decide what is counted and
-   there is no sort or grouping; Day and List have no order of days; the week
+   and Year draw no lines, so they have no kinds, sort or grouping; Day and List have no order of days; the week
    choice is Week's alone and the notebook 3 Days'. */
 function drawBar() {
   const bar = $('bar');
   bar.innerHTML = '';
   const L = LEVELS[level], lines = !L.far, oneDay = !!L.one || (!!L.list && !L.pair && !L.wk) || PANE;
   bar.appendChild(UI.el('div', 'bt', L.name + ' view'));
-  const g = UI.el('div', 'grp');
-  g.appendChild(UI.el('span', 'k', lines ? 'Show' : 'Count'));
-  const kinds = NOTE_KINDS.map(k => k.id);
-  NOTE_KINDS.forEach(k => g.appendChild(toggleEl(k.plural, shown().indexOf(k.id) > -1,
-    on => { setPerView('show', orNone(kinds.filter(v => v === k.id ? on : shown().indexOf(v) > -1))); })));
-  bar.appendChild(g);
+  if (lines) {
+    const g = UI.el('div', 'grp');
+    g.appendChild(UI.el('span', 'k', 'Show'));
+    const kinds = NOTE_KINDS.map(k => k.id);
+    NOTE_KINDS.forEach(k => g.appendChild(toggleEl(k.plural, shown().indexOf(k.id) > -1,
+      on => { setPerView('show', orNone(kinds.filter(v => v === k.id ? on : shown().indexOf(v) > -1))); })));
+    bar.appendChild(g);
+  }
 
   /* Two orders that used to share the word "newest": the lines inside a
      day, and the days themselves. Named apart. */
