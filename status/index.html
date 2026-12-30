@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.146, 2026-12-30">
+<meta name="mb-version" content="1.0.147, 2026-12-30">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1570,6 +1570,9 @@ function mendFields() {
     mine.forEach(strayDel);
   });
   const home = Object.values(fields()).filter(f => f && f.lost && f.id);
+  /* That switch-off was for the tile only (Tom, 2026-12-30): back on, with no
+     tile, so the check asks it. `tile` is then set, so this happens once. */
+  home.filter(f => !f.on && f.tile == null).forEach(f => Rec.patch('field', null, f.id, { on: 1, tile: 0 }));
   if (home.length !== 1) return;   /* with two there is no telling whose they are */
   Rec.all('ev').filter(strayKey).forEach(r => {
     const e = evList(r.date, home[0].id).slice();
@@ -5176,7 +5179,7 @@ function islandCard(d, opts) {
      left steps on screen twice, once big and once small. */
   const heroId = h.id || heroPick();
 
-  liveFields().filter(f => dueToday(f, d) && f.id !== heroId).forEach(f => {
+  liveFields().filter(f => f.tile !== 0 && dueToday(f, d) && f.id !== heroId).forEach(f => {
     const v = value(d, f.id);
     let cls = (v == null ? 'todo' : '') + (isPillar(f.id) ? ' pillar' : ' aside');
     let pct = null;
@@ -5422,17 +5425,8 @@ function drawJournal(m) {
   sum.onclick = () => summarySheet(d);
   /* hidden everywhere since 2026-12-29: `Day.line`, shared/day.js */
   if (Day.line) wrap.appendChild(sum);
-  /* ── and what made the difference, under it ──
-     Tom, 2026-12-29: one line a day on why it went the way it did, written
-     here on the phone and read side by side in LOG. `why` on the day row. */
-  const whyTx = (Rec.get('day', d, '') || {}).why || '';
-  const why = el('div', 'note-row mb-bullet jsum jwhy');
-  why.innerHTML = '<button class="k" type="button" tabindex="-1" aria-label="Why"></button>' +
-    '<span class="tx">' + (whyTx ? '<span class="muted">Why: </span>' + esc(whyTx) : '<span class="muted">Why</span>') + '</span>';
-  why.querySelector('.k').innerHTML = noteSvg('entry');
-  why.querySelector('.k').style.cursor = 'inherit';
-  why.onclick = () => summarySheet(d, 'why');
-  wrap.appendChild(why);
+  /* The Why line under it went 2026-12-30 (Tom: "Why is there now a why in
+     status"). Anything typed in it stays as `why` on the day row. */
   list.forEach((x, i) => {
     const r = el('div', 'note-row mb-bullet' + (x.done && !x.movedAway ? ' done' : '') + (x.cancelled ? ' cancelled' : ''));
     /* ── two targets, two meanings ──
@@ -5497,13 +5491,13 @@ function drawJournal(m) {
 
 /* The day's summary, written the way LOG's saveSummary writes it: the rest
    of the day row carried across, an empty summary taken off. */
-function summarySheet(d, field) {
-  const k = field || 'note';
+function summarySheet(d) {
+  const k = 'note';
   let ta = null;
-  openSheet(k === 'why' ? 'Why' : 'Day summary', body => {
+  openSheet('Day summary', body => {
     ta = document.createElement('textarea');
     ta.rows = 2;
-    ta.setAttribute('aria-label', k === 'why' ? 'Why' : 'Day summary');
+    ta.setAttribute('aria-label', 'Day summary');
     ta.value = (Rec.get('day', d, '') || {})[k] || '';
     const save = () => {
       const v = ta.value.trim(), cur = Rec.get('day', d, '') || {};
@@ -8187,7 +8181,9 @@ function toggleRow(label, sub, on, fn) {
   r.appendChild(t);
   r.onclick = e => {
     if (e.target.closest('button, a, input, select, textarea')) return;
-    fn(!on);
+    /* the switch moves itself: in a field's editor nothing redraws it */
+    on = !on; t.classList.toggle('on', on);
+    fn(on);
   };
   return r;
 }
@@ -8363,6 +8359,7 @@ function drawTrackTab(pane) {
     /* Said out loud, for the same reason the food link is: a field missing
        from the chart looks identical to a field with no data. */
     if (f.viz === 0) bits.push('not charted');
+    if (f.tile === 0) bits.push('no tile');
     const row = toggleRow(f.label, bits.join(' \u00b7 '), !!f.on, on => {
       Rec.set('field', null, f.id, Object.assign({}, f, { on: on ? 1 : 0 }));
       drawSettingsPane('track'); draw();
@@ -8850,6 +8847,10 @@ function newFieldForm(pane, existing) {
   let viz = f.viz == null ? 1 : (f.viz ? 1 : 0);
   const vizRow = toggleRow('Show in the visualiser', 'The 28-day grid on Trends', !!viz, v => { viz = v ? 1 : 0; });
   pane.appendChild(vizRow);
+  /* Tom, 2026-12-30: "I want the godforce tile off but it should still ask me
+     during routine check ins". `tile` 0 takes it off Today and nothing else. */
+  let onDay = f.tile !== 0;
+  pane.appendChild(toggleRow('Tile on Today', 'Off hides the tile and nothing else', onDay, v => { onDay = !!v; }));
   /* Tom, 2026-09-18: "Let people configure the FAB". A big button in the +
      sheet, for something logged now and then rather than every day. */
   let fab = fabOn(f);
@@ -8915,6 +8916,7 @@ function newFieldForm(pane, existing) {
     else delete spec.max;
     if (measure !== 'scale') { delete spec.lo; delete spec.names; }
     spec.fab = fab ? 1 : 0;
+    if (!onDay || f.tile != null) spec.tile = onDay ? 1 : 0;
 
     if (days.length && days.length < 7) spec.days = days.slice().sort(); else delete spec.days;
     if (on('when') && slot) spec.slot = slot; else delete spec.slot;
