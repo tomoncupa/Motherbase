@@ -61,22 +61,30 @@ foreach ($f in @('Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinFo
 }
 
 # ── the Main Menu, the suite in an ordinary window ──
+# Tom's copy opens on a native board (native\Board.cs), so it is built the way
+# SPEAK is; a client's copy never loads that half.
 $menu = Join-Path $dir 'Main Menu.exe'
 Free-Exe $menu
-& $csc -nologo -target:winexe -out:"$menu" -win32icon:"$dir\menu.ico" `
-  -reference:System.dll -reference:System.Windows.Forms.dll -reference:System.Drawing.dll `
+$net = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
+$store = Join-Path $lib 'store'
+$inside = Get-ChildItem $store -Filter *.dll | ForEach-Object { "-resource:$($_.FullName),$($_.Name)" }
+& "$net\csc.exe" -nologo -target:winexe -platform:x64 -out:"$menu" -win32icon:"$dir\menu.ico" `
+  -reference:System.dll -reference:System.Core.dll -reference:System.Numerics.dll -reference:System.Windows.Forms.dll -reference:System.Drawing.dll `
+  -reference:System.Web.Extensions.dll `
+  -reference:"$net\WPF\PresentationFramework.dll" -reference:"$net\WPF\PresentationCore.dll" -reference:"$net\WPF\WindowsBase.dll" `
+  -reference:"$net\WPF\UIAutomationTypes.dll" -reference:"$net\WPF\UIAutomationProvider.dll" `
+  -reference:"$net\WPF\WindowsFormsIntegration.dll" -reference:"$net\System.Xaml.dll" `
+  -reference:"$store\Jint.dll" -reference:"$store\Acornima.dll" `
   -reference:"$lib\Microsoft.Web.WebView2.Core.dll" `
-  -reference:"$lib\Microsoft.Web.WebView2.WinForms.dll" -reference:System.Web.Extensions.dll -reference:System.Core.dll `
-  (Join-Path $dir 'MenuApp.cs') (Join-Path $dir 'ClaudeBridge.cs') (Join-Path $dir 'Downloads.cs') (Join-Path $dir 'Hosted.cs') (Join-Path $dir 'SetupPage.cs') (Join-Path $dir 'Updater.cs') (Join-Path $dir 'AutoSign.cs')
+  -reference:"$lib\Microsoft.Web.WebView2.WinForms.dll" `
+  @inside (Join-Path $dir 'MenuApp.cs') (Join-Path $dir 'ClaudeBridge.cs') (Join-Path $dir 'Downloads.cs') (Join-Path $dir 'Hosted.cs') (Join-Path $dir 'SetupPage.cs') (Join-Path $dir 'Updater.cs') (Join-Path $dir 'AutoSign.cs') `
+  (Join-Path $dir 'native\Native.cs') (Join-Path $dir 'native\Board.cs') (Join-Path $dir 'native\Front.cs')
 
 if ($LASTEXITCODE -ne 0) { Write-Output "Main Menu build failed."; exit $LASTEXITCODE }
 
 # ── SPEAK.exe: the four buttons are native, a take is the page. Tom only, so not in Setup ──
 $speak = Join-Path $dir 'SPEAK.exe'
 Free-Exe $speak
-$net = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
-$store = Join-Path $lib 'store'
-$inside = Get-ChildItem $store -Filter *.dll | ForEach-Object { "-resource:$($_.FullName),$($_.Name)" }
 & "$net\csc.exe" -nologo -target:winexe -platform:x64 -out:"$speak" -win32icon:"$dir\speak.ico" `
   -reference:System.dll -reference:System.Core.dll -reference:System.Numerics.dll -reference:System.Windows.Forms.dll -reference:System.Drawing.dll `
   -reference:System.Web.Extensions.dll `
