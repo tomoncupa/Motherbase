@@ -971,6 +971,19 @@ to-dos."
   check, click the words, STATUS opened with the check up; the same from the
   home screen's TODAY card; BLOCK's menu publishing the link into the plan.
 
+## The mini calendar (2026-12-30, `ui.js`)
+
+Tom: "Of course I want the same mini calendar", of LOG's, for every app.
+**Every `<input type="date">` gets it from one listener in `ui.js`**, so an app
+writes a plain date box and never a calendar of its own for it. A press opens
+it, typing still works, a pick fires `input` then `change`. On a touch screen
+the phone's own picker opens. `UI.day(input, {span, pick})` shades days or runs
+something after a pick; `UI.openDay(input, anchor)` opens it from another
+control (BLOCK's date label). Clear shows unless the box is `required`. It is
+a shadow root because apps' own `button` rules reached into it, and what the
+host needs is `!important` because an app's `*{padding:0}` beats `:host`.
+One `ui:` smoke check.
+
 ## Ctrl+Z (2026-11-02, `ui.js`)
 
 Tom: "add a ctrl z feature", "everywhere". Every `UI.undo` is kept (30,

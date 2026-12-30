@@ -27,6 +27,8 @@ const beep = (cue, o) => { if (g.Sfx) g.Sfx.play(cue, o); };
    app that has not been wired to it yet — the LEGACY block at the bottom puts
    back the desktop styling those pieces used to have, so nothing an older app
    already relies on loses its face. */
+/* the calendar drawing out of icons.js, as a mask */
+const DAY_IC = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></svg>') + '")';
 function css() {
   if (document.getElementById('mb-ui-css')) return;
   const s = el('style'); s.id = 'mb-ui-css';
@@ -46,6 +48,14 @@ function css() {
 .mb-shotx{min-height:var(--tap);padding:0 var(--s-5);border-radius:var(--radius-sm);
   border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;
   font:inherit;font-size:var(--f-2);cursor:pointer}
+/* ── a date box ── the mini calendar's (openDay). The browser's own mark is
+   near black on a dark theme, so it is redrawn in the theme's ink, and a press
+   on it falls through to the box. */
+@media not all and (pointer:coarse){
+input[type=date]:not(:disabled){cursor:pointer}
+input[type=date]::-webkit-calendar-picker-indicator{pointer-events:none;opacity:1;background:var(--text-2,currentColor);
+  -webkit-mask:${DAY_IC} center/contain no-repeat;mask:${DAY_IC} center/contain no-repeat}
+}
 /* ── a fold in a settings tab (UI.more) ── */
 .mb-more{margin-top:var(--s-4,16px);border-top:1px solid var(--border,#1e2a38)}
 .mb-more-h{display:flex;align-items:center;justify-content:space-between;width:100%;
@@ -968,6 +978,183 @@ document.addEventListener('focusin', e => {
   n.addEventListener('mouseup', up);
   setTimeout(() => n.removeEventListener('mouseup', up), 400);
 });
+
+/* ══════════════ THE MINI CALENDAR ══════════════
+   Tom, 2026-12-30: "This should open up a convenient mini calendar", and then,
+   of the other apps, "Of course I want the same mini calendar". Built in LOG,
+   moved here the same day.
+
+   Every `<input type="date">` in every app gets it from one listener, so an
+   app writes a plain date box and calls nothing. A press anywhere on the box
+   opens a small month, typing the date still works and the month follows it, a
+   pick closes it: what flatpickr and Pikaday do. On a finger the phone's own
+   picker opens instead, flatpickr's default too.
+
+   It hangs beside the box, so a dialog cannot take a press on it for one
+   outside, and in the top layer, so nothing clips it. It is a shadow root, so
+   no app's `button` rule reaches in; the theme's tokens do.
+
+     UI.day(input, { span: () => [from, to], pick: d => {} })
+        what a box may add: days to shade, and a call after a pick.
+     UI.openDay(input, anchor)
+        opens it from something that is not the box, as BLOCK's date label.
+
+   Clear is offered when the box holds a date, unless the box is `required`.
+   min and max are read off the box. */
+const DAY_OPT = new WeakMap();
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_CSS = `
+:host{position:fixed!important;inset:auto;margin:0!important;padding:0!important;border:0!important;background:none!important;opacity:1!important;
+  width:calc(var(--s-10,128px) * 2)!important;box-sizing:border-box!important;overflow:visible!important}
+.day{box-sizing:border-box;padding:var(--s-3,12px);cursor:default;user-select:none;
+  background:var(--surface-3,Canvas);color:var(--text-1,CanvasText);border:var(--border-width,1px) solid var(--border-strong,currentColor);
+  border-radius:var(--radius-lg,14px);box-shadow:var(--e-4,none);font-family:var(--font-body,system-ui);font-size:var(--f-2,14px);
+  font-weight:400;font-style:normal;line-height:1.4;letter-spacing:normal;text-transform:none;text-align:left;white-space:normal}
+button{background:none;border:0;margin:0;padding:0;font:inherit;color:var(--text-1,CanvasText);cursor:pointer}
+.mh{display:flex;align-items:center;gap:var(--s-1,4px);margin-bottom:var(--s-2,8px)}
+.mh b{flex:1;font-family:var(--font-display,system-ui);font-weight:var(--w-bold,700)}
+.mh button{display:grid;place-items:center;width:var(--s-6,32px);height:var(--s-6,32px);border-radius:var(--radius-full,99px);color:var(--text-2,CanvasText)}
+.mg{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.mw{font-size:var(--f-1,12px);color:var(--text-muted,GrayText);line-height:var(--s-5,24px)}
+.md{aspect-ratio:1;min-width:0;display:grid;place-items:center;border-radius:var(--radius-full,99px);color:var(--text-2,CanvasText);font-variant-numeric:tabular-nums}
+.md.o{color:var(--text-muted,GrayText)}
+.md.in{background:var(--surface-1,Canvas);border-radius:0}
+.md.t{color:var(--accent,Highlight);font-weight:var(--w-bold,700)}
+.md.on{background:var(--accent,Highlight);color:var(--accent-fg,HighlightText);font-weight:var(--w-bold,700);border-radius:var(--radius-full,99px)}
+.md:disabled{opacity:.35;cursor:default}
+.mh button:hover,.md:not(.on):not(:disabled):hover,.df button:hover{background:var(--surface-2,Canvas)}
+.df{display:flex;justify-content:space-between;margin-top:var(--s-1,4px)}
+.df button{min-height:var(--s-6,32px);padding:0 var(--s-2,8px);border-radius:var(--radius-sm,8px)}
+`;
+const isDay = n => !!n && n.tagName === 'INPUT' && n.type === 'date';
+/* the phone's own picker, and any browser with no popovers, keep the box as it was */
+const dayOurs = () => !matchMedia('(pointer: coarse)').matches && !!HTMLElement.prototype.showPopover && !!g.Day;
+let dayPop = null;   /* the one that is open: {input, anchor, host, shut} */
+
+function openDay(input, anchor) {
+  if (dayPop) { const same = dayPop.input === input; if (same && input.isConnected) return; dayPop.shut(); }
+  if (input.disabled || input.readOnly) return;
+  const by = anchor || input, o = DAY_OPT.get(input) || {}, D = g.Day, today = D.today();
+  if (!dayOurs()) { if (anchor) { try { input.showPicker(); } catch (e) { input.focus(); input.click(); } } return; }
+  /* LOG's Week starts Monday is the only switch there is for it */
+  const mon = !!(g.Rec && g.Rec.setting && g.Rec.setting('log', 'calFrom') === 'mon') ? 1 : 0;
+  /* a year half typed reads as 0002, 0020, 0202: the month waits for the rest */
+  const val = () => DAY_RE.test(input.value) && input.value >= '1900' ? input.value : '';
+  const off = d => !!((input.min && d < input.min) || (input.max && d > input.max));
+  const first = d => d.slice(0, 8) + '01';
+  const turn = (d, k) => { const m = +d.slice(0, 4) * 12 + +d.slice(5, 7) - 1 + k; return String(Math.floor(m / 12)).padStart(4, '0') + '-' + String(m % 12 + 1).padStart(2, '0') + '-01'; };
+  const say = (d, f) => new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8), 12).toLocaleDateString('en-US', f);
+  const ico = (role, alt) => (g.Icons && g.Icons.svg) ? g.Icons.svg(role, { size: 16 }) : alt;
+  let at = first(val() || today), cur = val() || today;
+  const host = el('div', 'mb-day'), root = host.attachShadow({ mode: 'open' }), box = el('div', 'day');
+  host.setAttribute('popover', 'manual');
+  host.setAttribute('role', 'dialog');
+  host.setAttribute('aria-label', 'Pick a day');
+  root.appendChild(el('style', null, DAY_CSS));
+  root.appendChild(box);
+
+  const draw = () => {
+    const v = anchor ? cur : val(), a = D.shift(at, -((D.dow(at) - mon + 7) % 7)), sp = (o.span && o.span()) || [];
+    let h = '';
+    for (let i = 0; i < 7; i++) h += '<span class="mw">' + say(D.shift(a, i), { weekday: 'narrow' }) + '</span>';
+    for (let i = 0; i < 42; i++) {
+      const d = D.shift(a, i);
+      h += '<button type="button" class="md' + (d.slice(0, 7) !== at.slice(0, 7) ? ' o' : '') + (d === today ? ' t' : '') +
+        (sp[0] && sp[1] && d >= sp[0] && d <= sp[1] ? ' in' : '') + (d === v ? ' on' : '') + '" data-d="' + d + '"' + (off(d) ? ' disabled' : '') +
+        (d === v ? ' aria-current="date"' : '') + ' aria-label="' + esc(say(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) + '">' + +d.slice(8) + '</button>';
+    }
+    const ar = (dir, name) => '<button type="button" data-m="' + dir + '" aria-label="' + name + '">' + (dir < 0 ? ico('prev', '&lt;') : ico('next', '&gt;')) + '</button>';
+    box.innerHTML = '<div class="mh"><b>' + esc(say(at, { month: 'long', year: 'numeric' })) + '</b>' + ar(-1, 'The month before') + ar(1, 'The month after') + '</div><div class="mg">' + h + '</div>' +
+      '<div class="df">' + (off(today) ? '<span></span>' : '<button type="button" data-d="' + today + '">Today</button>') +
+      (val() && !input.required && !anchor ? '<button type="button" data-d="">Clear</button>' : '') + '</div>';
+    /* Tab goes on to the next box, not through forty-odd days */
+    box.querySelectorAll('button').forEach(b => { b.tabIndex = -1; });
+  };
+  const place = () => {
+    const b = by.getBoundingClientRect(), h = host.offsetHeight, w = host.offsetWidth, m = 8;
+    const y = b.bottom + m / 2 + h <= innerHeight - m ? b.bottom + m / 2 : b.top - m / 2 - h;
+    host.style.left = Math.max(m, Math.min(innerWidth - w - m, b.left)) + 'px';
+    host.style.top = Math.max(m, Math.min(innerHeight - h - m, y)) + 'px';
+  };
+  const pick = d => {
+    const was = input.value;
+    input.value = d;
+    shut();
+    if (input.value !== was) ['input', 'change'].forEach(t => input.dispatchEvent(new Event(t, { bubbles: true })));
+    if (o.pick) o.pick(input.value);
+    buzz('select');
+  };
+  const shut = () => {
+    if (!dayPop || dayPop.host !== host) return;
+    dayPop = null;
+    host.remove();
+    removeEventListener('pointerdown', away, true);
+    removeEventListener('keydown', key, true);
+    removeEventListener('resize', shut);
+    document.removeEventListener('scroll', slid, true);
+    input.removeEventListener('input', typed);
+    by.removeEventListener('blur', left);
+  };
+  const slid = e => { if (e.target !== host) place(); };
+  const typed = () => { if (val()) { at = first(val()); draw(); } };
+  const left = () => setTimeout(() => { if (document.activeElement !== by && document.hasFocus()) shut(); }, 0);
+  const away = e => {
+    const t = e.target;
+    if (!input.isConnected) return shut();
+    if (t === host || by.contains(t)) return;
+    shut();
+    /* a press on the shade closes the month, not the dialog he is filling in */
+    if (t.classList && t.classList.contains('mb-veil') || (t.contains && t !== document.body && t !== document.documentElement && t.contains(input))) {
+      e.stopPropagation();
+      const eat = c => { c.stopPropagation(); c.preventDefault(); };
+      addEventListener('click', eat, { capture: true, once: true });
+      setTimeout(() => removeEventListener('click', eat, true), 400);
+    }
+  };
+  const STEP = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+  const key = e => {
+    if (!input.isConnected) return shut();
+    const mine = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (e.key === 'Escape') { mine(); shut(); return; }
+    if (e.target !== by) return;
+    /* in the box the arrows already move the date; from a label they move here */
+    if (e.key === 'Enter') { mine(); if (anchor && !off(cur)) pick(cur); else shut(); }
+    else if (anchor && STEP[e.key]) { mine(); cur = D.shift(cur, STEP[e.key]); at = first(cur); draw(); }
+    else if (e.key === ' ' || e.key === 'F4') { mine(); shut(); }
+  };
+  /* the caret stays in the box, so typing carries on */
+  host.onpointerdown = host.onmousedown = e => e.preventDefault();
+  host.onclick = e => {
+    /* inside a label a press would count as one on the box and open it again */
+    e.preventDefault(); e.stopPropagation();
+    const b = e.composedPath()[0].closest && e.composedPath()[0].closest('button');
+    if (!b || b.disabled) return;
+    if (b.dataset.m) { at = turn(at, +b.dataset.m); draw(); }
+    else pick(b.dataset.d);
+  };
+  dayPop = { input: input, anchor: by, host: host, shut: shut };
+  input.insertAdjacentElement('afterend', host);
+  draw();
+  host.showPopover();
+  place();
+  addEventListener('pointerdown', away, true);
+  addEventListener('keydown', key, true);
+  addEventListener('resize', shut);
+  document.addEventListener('scroll', slid, true);
+  input.addEventListener('input', typed);
+  by.addEventListener('blur', left);
+}
+addEventListener('click', e => {
+  if (!isDay(e.target) || !dayOurs()) return;
+  e.preventDefault();                    /* or the browser's own opens too */
+  openDay(e.target);
+}, true);
+addEventListener('keydown', e => {
+  if (dayPop || !isDay(e.target) || !dayOurs()) return;
+  if (e.key === ' ' || e.key === 'F4' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); openDay(e.target); }
+}, true);
+UI.day = (input, o) => { DAY_OPT.set(input, o || {}); return input; };
+UI.openDay = openDay;
 
 /* ── the plain dialog ──
    Reached only when mobile.js is not loaded. Same markup as the sheet so the

@@ -1076,6 +1076,23 @@ async function run() {
     });
     return attempt(5);
   });
+  ok('ui: any date box opens the mini calendar, and a pick writes the box and says so (a finger gets its own picker)', () => {
+    const box = document.createElement('div'), i = document.createElement('input');
+    i.type = 'date'; i.min = '2026-02-10'; i.value = '2026-02-14';
+    box.appendChild(i); document.body.appendChild(box);
+    const heard = [];
+    i.addEventListener('input', () => heard.push('input')); i.addEventListener('change', () => heard.push('change'));
+    const press = n => n.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true }));
+    try {
+      press(i);
+      const pop = box.querySelector('.mb-day');
+      if (matchMedia('(pointer: coarse)').matches || !HTMLElement.prototype.showPopover) return !pop;
+      const day = d => pop.shadowRoot.querySelector('.md[data-d="' + d + '"]');
+      const drawn = day('2026-02-14').classList.contains('on') && day('2026-02-09').disabled;
+      press(day('2026-02-20'));
+      return drawn && i.value === '2026-02-20' && heard.join() === 'input,change' && !box.querySelector('.mb-day');
+    } finally { box.remove(); }
+  });
   ok('ui: every segment is a full tap target', (() => {
     const seg = UI.segmented([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], 'a', () => {});
     document.body.appendChild(seg);

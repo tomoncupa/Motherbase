@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.50, 2026-12-30">
+<meta name="mb-version" content="1.0.51, 2026-12-30">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -512,24 +512,6 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
 .gmini .md.s{background:var(--surface-3);color:var(--text-1)}
 .gmini .md.t{background:var(--accent);color:var(--accent-fg);font-weight:var(--w-bold)}
 .gmini .mh button:hover,.gmini .md:not(.t):hover{background:var(--surface-2)}
-.daybox{position:relative;display:inline-flex}
-.daybox>.mb-input{padding-right:var(--s-7);cursor:pointer}
-.daybox>.mb-input::-webkit-calendar-picker-indicator{display:none}
-.daybox>.ic{position:absolute;right:var(--s-3);top:0;bottom:0;display:grid;place-items:center;color:var(--text-2);pointer-events:none}
-.daybox>.mb-input:disabled{cursor:default}
-.daybox>.mb-input:disabled+.ic{opacity:.4}
-.daypop{position:fixed;inset:auto;margin:0;width:calc(var(--s-10) * 2);padding:var(--s-3);cursor:default;
-  background:var(--surface-3);color:var(--text-1);border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-lg);box-shadow:var(--e-4)}
-.daypop .md{font-size:var(--f-2);font-variant-numeric:tabular-nums}
-.daypop .md.in{background:var(--surface-1);border-radius:0}
-.daypop .md.t{background:none;color:var(--accent);font-weight:var(--w-bold)}
-.daypop .md.in.t{background:var(--surface-1)}
-.daypop .md.on,.daypop .md.on.t{background:var(--accent);color:var(--accent-fg);font-weight:var(--w-bold);border-radius:var(--radius-full)}
-.daypop .md:disabled{opacity:.35;cursor:default}
-.daypop .md:not(.on):not(:disabled):hover{background:var(--surface-2)}
-.daypop .df{display:flex;justify-content:space-between;margin-top:var(--s-1)}
-.daypop .df button{min-height:var(--s-6);padding:0 var(--s-2);background:none;border:0;border-radius:var(--radius-sm);font:inherit;font-size:var(--f-2);color:var(--text-1);cursor:pointer}
-.daypop .df button:hover{background:var(--surface-2)}
 .gchk{display:flex;flex-direction:column}
 .gchk .gk,.gside .gk{font-size:var(--f-1);color:var(--text-muted);margin-bottom:var(--s-1)}
 .gchk button{display:flex;align-items:center;gap:var(--s-3);min-height:var(--s-6);padding:0 var(--s-2);background:none;border:0;border-radius:var(--radius-sm);
@@ -665,10 +647,7 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
 .gform .ti:focus{border-bottom-color:var(--accent)}
 .gform .ti::placeholder{color:var(--text-muted)}
 .gform .wh{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-1);color-scheme:var(--g-scheme,normal)}
-.gform .wh .daybox{flex:1 0 auto}
 .gform .wh .mb-input{width:auto;flex:1 0 auto;font-size:var(--f-2);min-width:0;padding-left:var(--s-2);padding-right:var(--s-2)}
-.gform .wh .daybox>.mb-input{padding-right:var(--s-6)}
-.gform .wh .daybox>.ic{right:var(--s-2)}
 .gform .mb-seg{max-width:100%}
 .gdl{display:flex;flex-direction:column;gap:var(--s-1)}
 .gdl .gc,.gdl .gsp{position:relative;left:0;top:0;width:auto;height:auto;min-height:var(--s-6)}
@@ -3144,7 +3123,7 @@ function drawLogSettings(pane) {
     di.type = 'date'; di.className = 'mb-input'; di.max = TODAY;
     di.value = S.get('start', '') || '';
     di.onchange = () => { S.set('start', di.value && di.value <= TODAY ? di.value : ''); touched = false; };
-    box.appendChild(UI.row('Timeline starts', 'Blank starts at your first record, ' + Day.label(first) + ' ' + first.slice(0, 4), dayBox(di, { clear: true })));
+    box.appendChild(UI.row('Timeline starts', 'Blank starts at your first record, ' + Day.label(first) + ' ' + first.slice(0, 4), dayBox(di, { blank: true })));
 
     const side = opts();
     OFFERABLE.filter(l => l.cols.length).forEach(l => {
@@ -3933,102 +3912,13 @@ function miniHTML() {
   const ar = (dir, name) => '<button type="button" data-mini="' + dir + '" aria-label="' + name + '">' + Icons.svg(dir < 0 ? 'prev' : 'next', { size: 16 }) + '</button>';
   return '<div class="gmini"><div class="mh"><b>' + MONTHS[+m0.slice(5, 7) - 1] + ' ' + m0.slice(0, 4) + '</b>' + ar(-1, 'The month before') + ar(1, 'The month after') + '</div><div class="mg">' + g + '</div></div>';
 }
-/* A date box that opens a small month (Tom, 2026-12-30: "This should open up
-   a convenient mini calendar"). A press anywhere on the box opens it, typing
-   the date still works and the month follows it, and a pick closes it, the
-   way flatpickr and Pikaday do. On a finger the phone's own picker opens
-   instead, flatpickr's default too. It is a popover inside the box, so the
-   dialog around it cannot clip it or take a press on it for one outside.
-   `o`: `span` hands back [from, to] to shade, `clear` offers a blank,
-   `pick` runs after a day is picked. min and max are read off the input. */
+/* What a date box here adds to the shared mini calendar (`UI.day`, shared/ui.js,
+   which began in this file): `span` hands back [from, to] to shade, `pick` runs
+   after a day is picked, `blank` lets it be cleared. */
 function dayBox(input, o) {
   o = o || {};
-  if (matchMedia('(pointer: coarse)').matches || !HTMLElement.prototype.showPopover) return input;
-  const wrap = UI.el('span', 'daybox'), ic = UI.el('span', 'ic', Icons.svg('calendar', { size: 18 }));
-  let el = null, at = '';
-  const val = () => DATE_OK.test(input.value) ? input.value : '';
-  const off = d => !!((input.min && d < input.min) || (input.max && d > input.max));
-  const shut = () => {
-    if (!el) return;
-    el.remove(); el = null;
-    window.removeEventListener('pointerdown', away, true);
-    window.removeEventListener('resize', shut);
-    document.removeEventListener('scroll', slid, true);
-  };
-  const slid = e => { if (el && !el.contains(e.target)) place(); };
-  const away = e => {
-    if (!input.isConnected) { shut(); return; }
-    if (wrap.contains(e.target)) return;
-    shut();
-    /* a press on the shade closes the month, not the box he is filling in */
-    if (e.target.closest('.mb-veil') && !e.target.closest('.mb-sheet')) {
-      e.stopPropagation();
-      const eat = c => { c.stopPropagation(); c.preventDefault(); };
-      window.addEventListener('click', eat, { capture: true, once: true });
-      setTimeout(() => window.removeEventListener('click', eat, true), 400);
-    }
-  };
-  const place = () => {
-    const b = input.getBoundingClientRect(), h = el.offsetHeight, w = el.offsetWidth, g = 8;
-    const y = b.bottom + g / 2 + h <= innerHeight - g ? b.bottom + g / 2 : b.top - g / 2 - h;
-    el.style.left = Math.max(g, Math.min(innerWidth - w - g, b.left)) + 'px';
-    el.style.top = Math.max(g, Math.min(innerHeight - h - g, y)) + 'px';
-  };
-  const draw = () => {
-    const v = val(), a = wkStart(at), [s, z] = (o.span && o.span()) || ['', ''];
-    let g = '';
-    for (let i = 0; i < 7; i++) g += '<span class="mw">' + WEEKDAYS[Day.dow(Day.shift(a, i))][0] + '</span>';
-    for (let i = 0; i < 42; i++) {
-      const d = Day.shift(a, i);
-      g += '<button type="button" class="md' + (d.slice(0, 7) !== at.slice(0, 7) ? ' o' : '') + (d === TODAY ? ' t' : '') + (s && z && d >= s && d <= z ? ' in' : '') + (d === v ? ' on' : '') +
-        '" data-d="' + d + '"' + (off(d) ? ' disabled' : '') + (d === v ? ' aria-current="date"' : '') + ' aria-label="' + attr(longDay(d)) + '">' + +d.slice(8) + '</button>';
-    }
-    const ar = (dir, name) => '<button type="button" data-m="' + dir + '" aria-label="' + name + '">' + Icons.svg(dir < 0 ? 'prev' : 'next', { size: 16 }) + '</button>';
-    el.innerHTML = '<div class="gmini"><div class="mh"><b>' + MONTHS[+at.slice(5, 7) - 1] + ' ' + at.slice(0, 4) + '</b>' + ar(-1, 'The month before') + ar(1, 'The month after') + '</div><div class="mg">' + g + '</div></div>' +
-      '<div class="df">' + (off(TODAY) ? '<span></span>' : '<button type="button" data-d="' + TODAY + '">Today</button>') + (o.clear && v ? '<button type="button" data-d="">Clear</button>' : '') + '</div>';
-    /* Tab goes on to the next box, not through forty-odd days; the arrow keys
-       already move the date in the box. */
-    el.querySelectorAll('button').forEach(x => { x.tabIndex = -1; });
-  };
-  const open = () => {
-    if (el || input.disabled) return;
-    at = (val() || TODAY).slice(0, 8) + '01';
-    el = UI.el('div', 'daypop');
-    el.setAttribute('popover', 'manual');
-    el.setAttribute('role', 'dialog');
-    el.setAttribute('aria-label', 'Pick a day');
-    /* the caret stays in the box, so typing carries on */
-    el.onpointerdown = el.onmousedown = e => e.preventDefault();
-    el.onclick = e => {
-      /* inside a label a press would count as one on the box and open it again */
-      e.preventDefault(); e.stopPropagation();
-      const b = e.target.closest('button');
-      if (!b || b.disabled) return;
-      if (b.dataset.m) { at = monthOn(at, +b.dataset.m); draw(); return; }
-      const was = input.value;
-      input.value = b.dataset.d;
-      shut();
-      if (input.value !== was) input.dispatchEvent(new Event('change', { bubbles: true }));
-      if (o.pick) o.pick(input.value);
-      Mobile.feedback('select');
-    };
-    wrap.appendChild(el);
-    draw();
-    el.showPopover();
-    place();
-    window.addEventListener('pointerdown', away, true);
-    window.addEventListener('resize', shut);
-    document.addEventListener('scroll', slid, true);
-  };
-  input.addEventListener('click', e => { e.preventDefault(); open(); });
-  input.addEventListener('input', () => { if (el && val()) { at = val().slice(0, 8) + '01'; draw(); } });
-  input.addEventListener('blur', () => setTimeout(() => { if (el && !wrap.contains(document.activeElement) && document.hasFocus()) shut(); }, 0));
-  wrap.addEventListener('keydown', e => {
-    if (el && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); e.stopPropagation(); shut(); }
-    else if (e.key === ' ' || e.key === 'F4' || (e.altKey && e.key === 'ArrowDown')) { e.preventDefault(); if (el) shut(); else open(); }
-  }, true);
-  wrap.appendChild(input); wrap.appendChild(ic);
-  return wrap;
+  input.required = !o.blank;
+  return UI.day ? UI.day(input, o) : input;
 }
 function sideHTML() {
   const chk = (id, name, on, cls, css) => '<button type="button" role="checkbox" aria-checked="' + on + '" data-chk="' + id + '" class="' + (cls || '') + '"' + (css ? ' style="' + css + '"' : '') + '>' +
