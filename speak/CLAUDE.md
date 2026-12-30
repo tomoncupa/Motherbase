@@ -223,7 +223,7 @@ The coach's strip is the take's player; each fault carries up to six moments (`a
 
 ## FITNESS TOPIC and the fitness bank, added 2026-11-16 (SPEAK 1.0.13)
 
-FITNESS TOPIC (`FT`, `forceAsr`) takes prompts in order `Shoot:` task, `Topic:` task, Skool term, viewer question (`fitPrompt`). Each answer is an `answer` row under 64KB so it syncs and reaches the sheet; the recording stays on the device. The transcript is on by default. (HISTORY.md: FITNESS TOPIC and the fitness bank, added 2026-11-16 (SPEAK 1.0.13))
+FITNESS TOPIC (`FT`, `forceAsr`) takes prompts in order `Topic:` task whose notes say `**Answer by:** YYYY-MM-DD` and the date is not past (soonest first, 1.0.60), `Shoot:` task, `Topic:` task, Skool term, viewer question (`fitPrompt`). Each answer is an `answer` row under 64KB so it syncs and reaches the sheet; the recording stays on the device. The transcript is on by default. (HISTORY.md: FITNESS TOPIC and the fitness bank, added 2026-11-16 (SPEAK 1.0.13))
 
 ## SPEAK PRACTICE, OTHER TOPIC and compare your answer, added 2026-11-16 (SPEAK 1.0.14)
 

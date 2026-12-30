@@ -1285,7 +1285,8 @@ function wireReload(nav) {
    file it loaded and when; sw.js answers with the ones whose kept copy has
    changed since, and the version on the network's copy of this page. If
    either says old, and he has not touched the page since it opened or came
-   back, it reopens with ?fresh=1, network first, and says "Updated to 1.0.68".
+   back, it reloads, onto the copies sw.js has just kept, and says "Updated to
+   1.0.68".
    If he has touched it, nothing happens under his thumb: the newer copy is
    already kept, so the next open has it, and the next long resume asks again.
 
@@ -1354,9 +1355,11 @@ function catchUp(nav, root) {
       } catch (e) {}
       Mobile.catchUp.reopened = true;
       try { if (g.UI && g.UI.commitFocused) g.UI.commitFocused(); } catch (e) {}
-      var u = new URL(g.location.href);
-      u.searchParams.set('fresh', '1');
-      g.location.replace(u.href);
+      /* An ordinary reload: sw.js has just kept every newer file, so the new
+         code opens from the phone. Until 2026-12-30 this went out with
+         ?fresh=1 and fetched all of it a second time, a slow open after
+         every push. */
+      g.location.reload();
     };
     try { sw.postMessage({ mb: 'check', page: g.location.href, files: loaded(), fetch: !!refetch }, [ch.port2]); } catch (e) {}
   }

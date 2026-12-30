@@ -173,12 +173,16 @@ story that fits the device row.
   Either one means old code. Asked 1s after `load`, and on a resume after
   `Mobile.freshGap` (15 minutes) hidden or a page-cache restore, where it
   first asks the network for every file itself.
-- **The reopen** is `?fresh=1` (network first for 20s), only if he has not
+- **The reopen** is an ordinary reload since 2026-12-30, onto the copies the
+  check has just kept. It was `?fresh=1`, which fetched all of it a second
+  time: 1.3 s against 0.07 s on a 250 ms connection. Only if he has not
   pressed a key or touched the page since it opened or came back, only
   within 8s of asking, at most once a minute per tab. It toasts "Updated to
   1.0.68." (`mb.updated` = `auto`) and leaves why in sessionStorage
   `mb.catchUp`. Touched: nothing moves, the newer copy is already kept, and
   the next open or long resume has it.
+- **A kept file is refreshed `LATER_MS` (1.5 s) after it is handed over**
+  (2026-12-30), so the network never competes with the page drawing.
 - **CHANGED** is a cache of its own, `mbmeta`, address to time, written only
   when the network's copy differs from the kept one BY CONTENT. GitHub Pages
   restamps every file (ETag and Last-Modified) on every push of anything, so
@@ -663,7 +667,9 @@ and 2.05 s once TRAIN had opened once; TRAIN's first paint 0.87 s to 0.47 s.
   says "none". Two `first:` smoke checks.
   On such a page anything that must see a type it did not name waits on
   `Rec.need(type)` first, as for sets. `Rec.drawn()` marks an app's first
-  usable screen; `report.js` keeps the last ten in `open.<app>.log`.
+  usable screen; `report.js` keeps the last ten in `open.<app>.log`:
+  day, version, screen up, rows in, code arrived, first paint, and `reload`
+  when it was one. Code late means the network or sw.js, not the store.
   Seven `list:` smoke checks.
 - **Sets are kept out of the open** (`records.js`, KEPT OUT; the root brief's
   data model has the rules). Rec.ready waits for a kept-out type only when

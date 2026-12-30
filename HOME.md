@@ -932,6 +932,10 @@ The card is drawn as LOG's rebuilt Calendar (Tom: "very close to Google Calendar
 - **Copied from LOG, change both:** `lcInks` is `calInks`, the order is `calLines`, the lanes are `spanBars`. A todo's earlier days no longer show it, as in LOG.
 - The day's line still takes two lines here (LOG gives it one): most of his days hold nothing else.
 
+## 1.0.169, 2026-12-30: the day summary is back
+
+Hidden by mistake the day before (`log/CLAUDE.md`, The day summary always shows), so everything below about the day line no longer holds. RECAP and LOG WEEK read a week through `Journal.weekText`.
+
 ## 1.0.162, 2026-12-29: the day line hidden, spans called contexts
 
 Tom: "rename span to contexts" and "Delete the dayline concept entirely from everywhere I think or just hide it completely for now". `Day.line` in `shared/day.js` is the one switch (`log/CLAUDE.md` has the list).
@@ -953,3 +957,22 @@ Tom, on his 1920 board: "it's quite cluttered when you look at everything in tot
   - EAT: the number big, six foods. ELEMENT DOSES: the first drink with something left is open, a finished one steps out of the way. WORK DONE: no headings and no day counts; a figure from under half its days is grey, the count on hover.
 - `.qfoot` sits at the card's foot with its room kept, and `cutCards` leaves it alone: cut, there was no way to close the list.
 - Looked at for this: Apple's widgets page (balance density, one glance then a longer look, 16 margins) and `linuz90/fab-dashboard` on GitHub (small cards stay flat).
+
+## 1.0.168, 2026-12-30: a board for a 3440 x 1440 screen
+
+Tom: "we could use a 3440 1440 mode cant we". Until now that screen wore the Wide (3840 x 1080) board shrunk to 87%.
+- **The fourth board**, `uw`, row `lifeos.board.uw`, called 3440 on the board button. A window 2880 to 3640 wide AND 1150 or taller wears it. Both are asked, so a window dragged narrower on the 3840 x 1080 screen keeps Wide.
+- **How it starts** (`startUw`, worked out in memory, saved on the first change like every board): the 1920 board's cards, edges and zoom opened out to 43 by 30 units (`spread`), and a right-hand column of the first three widgets his own Wide board has and the 1920 one lacks. Somebody with no Wide board of their own gets LOG CALENDAR and WORK DONE in that column (Tom: it is for "everyone"). Reset on this board goes back to that.
+- Stretching the cards without the zoom left each about half empty, so the zoom goes up with them, except on charts that read zoom as fewer days.
+- `MenuApp.cs` `SizeFor` knows `uw`: 3440 wide, or maximised where that fills the screen.
+- **Also fixed, every board:** a card dropped or resized onto others was saved before they were pushed aside, so a reload found two cards on one spot and could swap them. Saved again after the draw.
+[TESTED] headless Chromium at 3438 x 1353 on his boards from the backup: 15 of 15 (nothing written on open, no overlap, a real title drag kept over a reload, 1920 and Wide rows unchanged, the pick, Reset). [UNTESTED] a real 3440 x 1440 screen.
+
+## 1.0.170, 2026-12-30: a card moves by its name too
+
+Tom: "I seem unable to change the locations of widgets". The name in a card's title is a link to its app, and it refused every drag; only the empty part of the title moved a card. Now a press on the name opens the app and a drag from it moves the card (`startMove`, 4px of slop, `liftCard`), and a mouse no longer opens the card menu by holding the title or pulling it away fast (`Mobile.hold` there is a thumb's; right click is the mouse's).
+[TESTED] headless Chromium, real mouse drags on his boards from the backup, grabbed by the icon, the name, the middle and the right of the title, half of them held 0.7 s first: 57 of 57 landed where dropped on the 3440, 1920, Wide and Small boards; a press on a name still opens its app.
+
+## 1.0.171, 2026-12-30: a press on LOG CALENDAR takes a bullet or a summary
+
+Tom: "I should be able to pick if it's a bullet or a summary for that day". The day's sheet (`logDaySheet`) has Bullet and Summary at the top. Bullet is as before and is what it opens on. Summary shows one box holding the day's summary, already filled when there is one; Enter or SAVE saves and closes, CANCEL leaves it, saving it empty removes it. A press on a summary, on the card or in the sheet, goes straight to it. Words typed before switching come along when that day has no summary. A day to come has no summary, so no choice. Saved by LOG WEEK's `save`.

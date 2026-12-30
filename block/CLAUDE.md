@@ -193,7 +193,7 @@ Tom: "Things should definitely not have distinct draggable handles, that's visua
 
 PLAN's Quests to do opens with up to three tasks for the day shown, one for each main quest first (`Tasks.three`). **Pick** makes it due that day and marks it (`pick`), which puts it on top of QUESTS's Today. **Swap** offers another and writes nothing. Take off clears the mark and the date. Past days show none.
 
-## 1.0.47, 2026-12-29: no day line in PLAN's Log
+## 1.0.47, 2026-12-29: no day line in PLAN's Log (undone 2026-12-30, `Day.line` is true)
 
 The Log pane no longer reads `day.note` (`Day.line`, `shared/day.js`). It says how many blocks were done, or nothing.
 

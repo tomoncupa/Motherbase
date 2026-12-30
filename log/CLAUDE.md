@@ -32,12 +32,13 @@ window starts the desktop. The desktop views get no phone-width fixes.
 
 - **Day**: the days slide along the top, a swipe turns one, the day's contexts,
   what he trained, its lines, the figures and text columns he has switched on.
-- **Weeks**: the past weeks down one page, newest first, by his week groups with
+- **Week**: the past weeks down one page, newest first, by his week groups with
   what he wrote about each; a run of three or more days with no lines is one row.
 - **Month**: up to four dots a day for its lines, a bar for each context, the
   pressed day's lines under it.
-- **Lists**: the quick lists.
-- **One box at the bottom** writes to the day on screen (today, on Weeks). It is
+- **Year** (LOG 1.0.50): every week's summary, a month a block, newest first; a press
+  writes. The header has the year, since the months name themselves.
+- **One box at the bottom** writes to the day on screen (today, on Week and Year). It is
   never redrawn, so a sync cannot wipe a half-typed line. It starts as an Entry.
   A day to come takes an event or a todo only, `cal: 1`, a todo written today
   and due then, as Calendar does.
@@ -56,7 +57,7 @@ Interface Guidelines are the standard. Keep these:
 - A tab keeps its place when he leaves it and comes back; a new day starts at
   the top. Pressing the tab he is on goes to the top (Day: to today).
 - What is done to a whole list is behind its three dots. The write box's hint is
-  only the day the line goes to ("Today") or "Item"; the plus beside it says
+  only the day the line goes to ("Today"); the plus beside it says
   add, and the full name is in the aria-label.
 - The month turns by arrows or a sideways swipe on its grid.
 - Motion is the shared layer's job, not this block's.
@@ -100,10 +101,12 @@ visible without reading anything.
 
 ## What shows, what counts, and on which day
 
-Tom, 2026-09-13: every kind counts, and a post is an ordinary bullet. So a day
-has **one count**, the number of bullets, and months and weeks say
-"34 bullets". The filter bar decides which kinds show, and the counts follow
-it.
+**LOG shows no number of bullets, in any view** (LOG 1.0.48). Tom, 2026-12-30:
+*"Hide the number of bullets part it's not actually that useful of a viwe."*
+Weeks, months, quarters and years show their name and his summary only, and
+Month, Quarter and Year have no kind switches, since those only chose what was
+counted. This replaces the counts he asked for on 2026-09-13. A post is still
+an ordinary bullet, and the filter panel decides which kinds show.
 
 The day rules are STATUS's (`notes()` in `status/index.html`), so a day never
 reads one way there and another here:
@@ -126,7 +129,7 @@ you turned up for.
 **Week and month summaries** are LOG's own `recap` rows, key `week` or
 `month`, dated on the period's first day. Tom, 2026-09-13: day summaries
 visible zoomed out, "same idea for weeks and months". Written by clicking the
-week or month block, shown under its count with as many lines as the block
+week or month block, shown under its name with as many lines as the block
 has room for.
 
 **The day graph** is read from STATUS and never written. Mood and energy are
@@ -177,7 +180,9 @@ differently. LOG still gathers the readings itself, because the calendar draws
 a year at a time off its own indexes and going back to the store per day per
 column would be slow; what is shared is the rule, not the reading.
 
-**Lists** (LOG 1.0.33) are LOG's own too: `qlist`, one quick list
+**Lists are gone from LOG since 1.0.50** (Tom, 2026-12-30: *"Log remove lists"*;
+he had never made one). No screen draws them; both types stay declared and
+registered so any row already written stays in backups and the sheet. They were: `qlist`, one quick list
 (key its id, undated, `{name, ord, made}`), and `qitem`, one item on one
 (key `<list id>|<item id>`, undated, `{text, done, doneAt, ord, t}`). One
 row per item, so a tick on one device and an add on another both survive.
@@ -317,8 +322,15 @@ Spent) is read and never written.
 | **Trained, in Calendar** (LOG 1.0.42): each day TRAIN has working sets on starts with a dumbbell and the body parts, most sets first (Chest, Back, Legs), quiet because it is not a line he wrote. A press lists the lifts, their groups and sets. `Muscles.trained` in `shared/muscles.js` is the one reader, HOME's LOG CALENDAR asks it too. Sets are loaded only once this view is opened. Trained in the side panel turns it off. | Tom's Todoist: "I want to see what muscle group I trained in calendar view" |
 | **Calendar's text grows with the room** (`gridText`): four sizes, the largest one that hides no line and cuts no name the smallest would have shown. | Tom's Todoist: "give it dynamic font adjustment" |
 | **List keeps its place.** It scrolls to the open day only when another day is chosen; every save or sync used to throw it back there. | Tom's Todoist: "list view bounces me out of seeing the last date when I scroll" |
-| **The day line is hidden everywhere** (LOG 1.0.41). Tom, 2026-12-29: "Delete the dayline concept entirely from everywhere I think or just hide it completely for now". One switch, `Day.line` in `shared/day.js`, false: LOG's Summary column, the Timeline's and Calendar's Day line, "Write about it" on a day and Find in the journal; HOME's LOG CALENDAR, LOG WEEK and RECAP; STATUS's Day summary and the morning's "Yesterday's summary"; BLOCK's Plan log. `day.note` is never deleted and still counts a day as logged. Any new screen reads it through `noteOf`, never the row. While hidden, List and Week name a day by three of its own lines (`dayHolds`). Rules above that speak of the summary hold again when it is back. Week, month, quarter and year recaps and What made the difference stay. | Tom, 2026-12-29 |
-| **Why** (the column said What made the difference until 1.0.44): one line a day on why it went the way it did. `why` on STATUS's `day` row, beside `note`. STATUS writes it under the Day summary (its Journal, the phone); LOG shows it as a day column beside Summary, shown until hidden, and can write it. LOG 1.0.39, STATUS 1.0.137. Tom's own "Trained/ Why Not Trained" column is separate and untouched. | Tom, 2026-12-29 |
+| **The day summary always shows** (LOG 1.0.47). Claude hid it everywhere on 2026-12-29, taking "dayline" for the summary. **"The dayline means the graphs charting energy mood caffeine"** (Tom, 2026-12-30), so those lines behind each day are what is hidden (`DAY_GRAPH` in `index.html`, false; its code, setting and every reading stay). `Day.line` in `shared/day.js` is true and stays true. The phone's Day has a Summary box. The rules above about the graph apply only if it comes back. | Tom, 2026-12-30: *"yes, why tf was that removed"* |
+| **A week's cell holds only his summary.** The look-back (STATUS) used to copy its answers into `recap.text` as "Why: ... Plan: ...", and the Why was Claude's sentence. They stay in `look`; `Journal.weekText` takes the copy off an older row, and the week's box shows the look-back read only under his words. A row with a `look` is never deleted by emptying the summary. LOG 1.0.47. | Tom, 2026-12-30: *"Thats not really a weekly summary"* |
+| **A todo Alice wrote is not his log.** Tagged `alice` from Todoist, it is never in What got done, and one closed after the day it was for is on no day in LOG. STATUS, QUESTS and Todoist keep it. LOG 1.0.47. | Tom, 2026-12-30: *"I might not want this for my log"*; the rule is Claude's |
+| **Loud and quiet in Month.** A week is one band, its block and its days on one surface, a strong line where the next begins. His summary is bold and brightest, what he typed under What got done steps back, ticks behind that; weekday names and days with nothing on them are muted. LOG 1.0.47. | Tom, 2026-12-30: *"there's not a long of visual distinction again"*; drawn by Claude |
+| **A date box opens a small month** (`dayBox`, LOG 1.0.49): a context's From and To, an event's day on the Calendar, Timeline starts in Settings. A press anywhere on the box opens it, typing still works and the month follows, a pick or Escape closes it. From and To shade the days between, and a From picked past To brings To with it. On a touch screen the phone's own picker opens instead. A new date box in LOG goes through `dayBox`. Drawn on flatpickr (native picker on a phone, typing kept) and Pikaday (opens on a press, stays on screen). | Tom, 2026-12-30: *"This should open up a convenient mini calendar"* |
+| **Why** (the column said What made the difference until 1.0.44): one line a day on why it went the way it did, `why` on STATUS's `day` row. Built by Claude on 2026-12-29 and never written in by Tom. Off in LOG until switched on in Settings, Day columns, since 1.0.47; STATUS still has it under the Day summary. Tom's own "Trained/ Why Not Trained" column is separate and untouched. | Tom, 2026-12-30: *"why is that there? Who put that there?"* |
+| **The views are Day, Week, Month, Year** (LOG 1.0.50). List, 2 Days, 3 Days and Quarter are `off: true` on their LEVELS entries, as Weeks is: deleting that puts one back. Calendar and Timeline are `apart`: two buttons on the right of the header, off the strip and the mouse side buttons; a press on the open one goes back to the view before it. What the strip offers is the setting `strip` (the old `views` was a choice among ten and is not read). Supersedes every earlier row about those views and about LISTS. | Tom, 2026-12-30: *"Views should be Day Week Month Year. Seperate calendar and timeline away from these"* |
+| **Year** is a page of its own (`yr`, `yrHTML`): every week group with what he wrote about it, a month a block with the month's own summary beside its weeks, scrolling through the years. The header names only the month at the top, and an arrow turns the whole months on screen. A name opens its week or month, the space beside it writes. A quarter shows only where one was written about. Nothing in it is a day. | Tom, 2026-12-30: *"Year view should show week summaries, it's switcher doesnt need to show the date anymore maybe just The starting month of what's currently visible"* |
+| **Timeline has the whole window.** From 2400px wide the other half always held a day, today until another was picked. HIDE DAY / SHOW DAY in the header (`paneOn`, per view) takes that half away or brings it back; Timeline starts without it, every other view with it. Read as what he meant; Timeline itself could always be scrolled off today, and a sync leaves it there. | Tom, 2026-12-30: *"What if I want to see timeline without today visible?"* |
 | LOG left open past midnight moves to the new day (`rollDay`); a side block's summary is dated on the real first day of its week, month, quarter or year (`p0`), and one saved on a clipped date is still found (`recapRow`); an all-off switch list is saved as `['none']`, since live sync drops an empty one. LOG 1.0.39, the rest of the 2026-10-08 audit. | Claude, 2026-12-29 |
 
 ## Found in STATUS, not fixed
@@ -334,7 +346,7 @@ the words.
 ## The layout rule
 
 Each view is a number of days that fill the screen (Day 1, 2 Days, 3 Days,
-Week 7, Weeks 14, Month 31, Quarter 92, Year 366). That sets `dayHeight`, the
+Week 7, Weeks 14, Month 31, Quarter 92; Year is a page of its own). That sets `dayHeight`, the
 least a day may be. A day grows past it to fit its bullets, so no day is ever
 cut off. Side blocks (weeks, months, quarters, the year) are not calculated
 from `dayHeight`: each is placed by measuring where its first and last day
@@ -398,4 +410,8 @@ fewer would make Month not a month.
 
 ## Needs from the foundation
 
-Nothing waiting. (Marks floored to 3 to 1 on all four grounds by `skins.js`, 2026-10-22.)
+`dayBox` (the small month on a date box) lives in LOG only. The other apps' date
+boxes (HOME, STATUS, BLOCK, WEALTH, TRAIN, COACH, CHECK IN) still open the
+browser's own from a dark icon; moving it to `shared/ui.js` would give it to all.
+
+(Marks floored to 3 to 1 on all four grounds by `skins.js`, 2026-10-22.)

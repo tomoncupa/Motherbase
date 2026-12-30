@@ -292,8 +292,8 @@ function desk() {
 
    A week is one of LOG's week groups that is seven days long, from the 1st,
    8th, 15th or 22nd; the odd days after the 28th are counted in no week.
-   What he saves is LOG's own `recap` week row: `text` is what LOG shows, and
-   `look` is {head, m, f, ok, why, fix, did}. */
+   What he saves is `look` on LOG's `recap` week row, never `text`, which is
+   his own summary. `look` is {head, m, f, ok, why, fix, did}. */
 const LOOK_DAYS = 56;
 const LOOK_MIN = 8;      /* days needed on each side before two are compared */
 function lookWeek(today) {
@@ -492,13 +492,13 @@ function lookNeed(x, a) {
     : !String(a.fix || '').trim() ? 'Plan is empty' : '';
 }
 function lookSave(x, a) {
-  const w = x.w, at = lookRow(w), cur = R().get('recap', at, 'week') || {}, tf = quick('trained');
+  const w = x.w, at = lookRow(w), tf = quick('trained');
   if (tf && x.head.m.yes) lookDays(w).filter(lookSaid).forEach(d => reading(d, tf.id, 1));
   const why = x.why && a.ok ? x.why.f.say : String(a.why).trim(), fix = String(a.fix).trim();
   const look = { head: x.head.say, m: x.head.m.id, why: why, fix: fix, ok: x.why ? a.ok : 1 };
   if (x.why) look.f = x.why.f.id;
-  /* his own words for the week, if LOG already has some, stay on top */
-  R().patch('recap', at, 'week', { text: (cur.text ? cur.text + '\n' : '') + 'Why: ' + why + '\nPlan: ' + fix, look: look });
+  /* kept apart from `text`, his own summary of the week (Tom, 2026-12-30) */
+  R().patch('recap', at, 'week', { look: look });
   if (x.last && a.did) {
     const p = R().get('recap', x.last.date, 'week');
     if (p && p.look) R().patch('recap', x.last.date, 'week', { look: Object.assign({}, p.look, { did: a.did }) });

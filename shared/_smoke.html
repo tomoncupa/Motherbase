@@ -18,6 +18,7 @@
 <script src="tasks.js"></script>
 <script src="flow.js"></script>
 <script src="strip.js"></script>
+<script src="today.js"></script>
 <script src="check.js"></script>
 <script src="food.js"></script>
 <script src="muscles.js"></script>
@@ -4790,7 +4791,8 @@ async function run() {
     const SELF = { addEventListener: (t, f) => { on[t] = f; }, registration: { scope: SCOPE }, location: new URL(SCOPE + 'sw.js'),
       skipWaiting: () => Promise.resolve(), clients: { claim: () => Promise.resolve() } };
     let ran = false;
-    try { new Function('self', 'caches', 'fetch', src)(SELF, C, net); ran = !!(on.fetch && on.message); } catch (e) { ran = false; }
+    const asks = { n: 0 };
+    try { new Function('self', 'caches', 'fetch', src.replace(/LATER_MS = \d+/, 'LATER_MS = 80'))(SELF, C, (...a) => { asks.n++; return net(...a); }); ran = !!(on.fetch && on.message); } catch (e) { ran = false; }
     ok('catch-up: sw.js runs in a stand-in worker', ran);
     if (ran) {
       const open = (path, nav) => {
@@ -4815,8 +4817,11 @@ async function run() {
       o = open('shared/day.js'); await o.resp; await o.done;
       server['train/index.html'] = page('1.0.68'); stamp.n++;
       const t0 = Date.now() - 1;
+      const asked0 = asks.n;
       o = open('train/', true);
       const got = await o.resp;
+      /* one level under a slow open: thirty of these at once, while the page draws */
+      ok('catch-up: a kept file is handed over before the network is asked about it', asks.n === asked0, ' — asked ' + (asks.n - asked0));
       await o.done;
       const now = await kept('train/');
       ok('catch-up: an open is handed the phone copy at once, marked no-cache',
@@ -5060,6 +5065,27 @@ async function run() {
     Journal.publishNotes(D0, 'status');
   }
 
+  /* ---- HOME's TODAY card (shared/today.js, 2026-12-30) ---- on a day two years back ----
+     One rule for what is on a day and what a tick writes, read by HOME and by ROOM's native wallpaper. */
+  {
+    const T = window.Today, d = Day.shift(Day.today(), -730);
+    ok('today: loaded', !!T && typeof T.items === 'function');
+    Rec.set('plan', d, 'routine', { date: d, blocks: [{ name: 'Smoke gym', s: 600, dur: 60, actId: 'smoke-gym' }, { name: 'Smoke read', s: 1300, dur: 30, actId: 'smoke-read' }] });
+    Rec.set('note', d, 'smoke-t1', { kind: 'todo', text: 'Smoke call', at: '09:00', by: '09:30', t: 1 });
+    Rec.set('note', d, 'smoke-t2', { kind: 'entry', text: 'Smoke woke', at: '07:10', t: 2 });
+    const it = T.items(d), names = it.map(x => x.name).join('|');
+    ok('today: in the order it happens, blocks and bullets together', names === 'Smoke woke|Smoke call|Smoke gym|Smoke read', names);
+    ok('today: a range todo lasts start to end, an entry has nothing to tick', it[1].dur === 30 && it[1].canTick && !it[0].canTick);
+    const tk = it.filter(x => x.canTick);
+    ok('today: running wins, then what was dropped, then next', T.nowNext(tk, 610).state === 'running' && T.nowNext(tk, 700).it.name === 'Smoke call' && T.nowNext(tk.slice(1), 700).state === 'loose' && T.nowNext(tk.slice(2), 700).state === 'next');
+    T.tick(it[2], d);
+    const after = T.items(d);
+    ok('today: a block tick writes its tick row and sinks it under what is left', Rec.has('tick', d, 'smoke-gym') && after[after.length - 1].name === 'Smoke gym' && after[after.length - 1].done);
+    T.tick(after.filter(x => x.key === 'smoke-t1')[0], d);
+    ok('today: a todo tick goes through the journal', !!(Rec.get('note', d, 'smoke-t1') || {}).done);
+    Rec.del('tick', d, 'smoke-gym'); Rec.del('plan', d, 'routine'); Rec.del('note', d, 'smoke-t1'); Rec.del('note', d, 'smoke-t2');
+  }
+
   /* ---- a food's servings and the guess (shared/food.js, 2026-12-29) ---- on a day two years back ---- */
   {
     const G = window.Food, d = Day.shift(Day.today(), -730), get = k => Rec.get('meal', d, k);
@@ -5113,7 +5139,9 @@ async function run() {
     ok('look: it says what is missing before it saves', !!C.look.need(x, { why: '', fix: 'b' }) && !!C.look.need(x, { why: 'a', fix: '' }) && C.look.need(x, { why: 'a', fix: 'b' }) === '');
     C.look.save(x, { ok: null, why: 'Late', fix: 'Sleep', did: '' });
     const rc = Rec.get('recap', '2024-03-01', 'week');
-    ok('look: his own words for the week stay on top', rc.text === 'His words\nWhy: Late\nPlan: Sleep' && rc.look.fix === 'Sleep');
+    ok('look: his summary of the week is left as he wrote it', rc.text === 'His words' && rc.look.fix === 'Sleep');
+    ok('look: an answer copied into an older summary is not shown as his', Journal.weekText({ text: 'His words\nWhy: Late\nPlan: Sleep', look: rc.look }) === 'His words' &&
+      Journal.weekText({ text: 'Why: Late\nPlan: Sleep', look: rc.look }) === '' && Journal.weekText({ text: 'Why: mine' }) === 'Why: mine');
     Rec.del('recap', '2024-03-01', 'week'); Rec.del('field', null, 'smoke-mood');
     rows.forEach((r, i) => { if (kept[i]) Rec.set(r[0], r[1], r[2], kept[i]); else Rec.del(r[0], r[1], r[2]); });
     KEYS.forEach((q, i) => { if (was[i] == null) Rec.del('setting', null, 'status.' + q); else set(q, was[i]); });
