@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.171, 2026-12-30">
+<meta name="mb-version" content="1.0.172, 2026-12-30">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -929,6 +929,12 @@ body.dragging #cardframes{z-index:0}
 #grid > .w.short > .w-head .wic{color:var(--dim)}
 #grid > .w.short > .w-head .sub,#grid > .w.short > .w-head .c{display:none}
 #grid > .w.short > .w-head .wdots{margin-left:auto}
+/* the remove button beside the menu, as on every other card: with the line
+   at the right gone it landed on the name, and no drag started there */
+@media (hover:hover) and (pointer:fine){
+  #grid > .w.short:hover > .w-head .x{margin-left:auto}
+  #grid > .w.short:hover > .w-head .wdots{margin-left:0}
+}
 #grid > .w.short:before{display:none}
 #grid > .w.short > .w-body{padding:0 var(--s-4) var(--s-4)}
 .w.short .row{padding-left:0;padding-right:0}
@@ -9180,6 +9186,8 @@ function drawHome() {
     x.setAttribute('aria-label', 'Remove ' + W.nm);
     x.onclick = ev => {
       ev.stopPropagation();
+      /* the end of a drag that began here, not a press */
+      if (Date.now() - movedAt < 400) return;
       const gone = layout.splice(i, 1)[0];
       saveLayout(); drawHome();
       Mobile.haptic('warn');
@@ -9682,7 +9690,7 @@ addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => {
    the pointer, which could not leave a gap. --- */
 let moving = null, movedAt = 0;
 function startMove(ev, i) {
-  if (ev.target.closest('.x') || ev.button) return;
+  if (ev.button) return;
   ev.preventDefault();
   const node = ev.currentTarget.parentElement;
   /* nothing is lifted until the pointer has gone a few pixels, so a press on
