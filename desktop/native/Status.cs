@@ -152,7 +152,7 @@ partial class Board
     /* the screen that is up steps aside */
     void Leave()
     {
-        qOn = lOn = sOn = bOn = cOn = false;
+        qOn = lOn = sOn = bOn = cOn = false; PaperOff();
         foreach (Grid g in new[] { quest, log, stat, block, coach }) if (g != null) g.Visibility = Visibility.Collapsed;
     }
     Grid Host { get { return qOn ? quest : sOn ? stat : bOn ? block : cOn ? coach : log; } }

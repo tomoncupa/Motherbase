@@ -572,6 +572,7 @@ partial class Board : Grid
         if (lOn) { stale = true; LogAgain(); return; }
         if (sOn) { stale = true; StatAgain(); return; }
         if (bOn) { stale = true; BlockAgain(); return; }
+        if (pOn != null) { stale = true; return; }      /* it hears of its own rows */
         if (cOn) { stale = true; CoAgain(); CoAfter(); return; }
         stale = false;
         int o = off, a = ++asking;
@@ -774,7 +775,7 @@ partial class Board : Grid
     void Keys(object o, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && dragEnds != null) { e.Handled = true; dragEnds(false); return; }
-        if (Keyboard.FocusedElement is TextBox) return;
+        if (Keyboard.FocusedElement is TextBox || pOn != null && pOn.View.IsKeyboardFocusWithin) return;
         if ((qOn || lOn || sOn || bOn || cOn) && Host.Children.OfType<Grid>().Any(g => g.Focusable)) return;     /* a box is open over it */
         if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; TakeBack(); return; }
         if (bOn && bNow != null && BlockKey(e)) { e.Handled = true; return; }

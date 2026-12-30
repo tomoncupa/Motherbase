@@ -26,21 +26,24 @@ namespace Paper
 class Runner
 {
     readonly Thread t; readonly ConcurrentQueue<Action> todo = new ConcurrentQueue<Action>(); readonly AutoResetEvent bell = new AutoResetEvent(false); volatile bool stop, shown = true, asleep; public Site S; public Paint P; public Hand H; public int Typed, Step; public void Again() { fresh = true; } readonly Action<Shot> show; readonly Action<Runner> begin; string said = null; bool fresh = true;
+    /* what the engine keeps is shared by every page there is, so they take turns */
+    static readonly object turn = new object();
     public Runner(Site s, Action<Runner> first, Action<Shot> to) { S = s; show = to; begin = first; t = new Thread(Loop, 48 << 20) { IsBackground = true, Name = "page " + s.App }; t.SetApartmentState(ApartmentState.STA); t.Start(); }
     public void Do(Action a) { todo.Enqueue(a); bell.Set(); }
     public void Shown() { shown = true; bell.Set(); }
     public bool Asleep { set { Do(() => { asleep = value; S.Hidden = value; S.Turn(() => S.D.Fire(S.D.Doc, S.D.Event("visibilitychange"))); fresh = true; }); } }
-    public void Stop() { stop = true; bell.Set(); }
+    public Action Ended; public void Stop() { stop = true; bell.Set(); }
     /* waits for an answer, but never for long: the window must not hang on the page */
     public bool Ask(Func<bool> f, bool or) { bool r = or; var done = new ManualResetEventSlim(false); Do(() => { try { r = f(); } finally { done.Set(); } }); return done.Wait(80) ? r : or; }
     void Loop()
     {
-        try { P = new Paint(S.D) { Folder = S.Folder }; H = new Hand(S); S.D.Pixels = P.Pixels; begin(this); S.Start(); } catch (Exception x) { S.Log("start: " + x); }
+        lock (turn) try { Css.Wide = S.W; Css.Tall = S.H; P = new Paint(S.D) { Folder = S.Folder }; H = new Hand(S); S.D.Pixels = P.Pixels; begin(this); S.Start(); } catch (Exception x) { S.Log("start: " + x); }
         var last = System.Diagnostics.Stopwatch.StartNew(); while (!stop)
         {
-            Action a; bool any = false; for (int i = 0; i < 200 && todo.TryDequeue(out a); i++) { any = true; Action b = a; S.Turn(b); } double due = S.Tick(); bool want = fresh || S.D.Dirty || S.D.Drawn || S.Moving; if (stop) break; if (want && shown && !asleep) { double gone = last.Elapsed.TotalMilliseconds; if (S.Moving && !any && !fresh && gone < 15) { bell.WaitOne((int)(16 - gone)); continue; } last.Restart(); try { Picture(); } catch (Exception x) { S.Log("draw: " + x); S.D.Drawn = S.D.Dirty = false; } continue; }
+            Action a; bool any = false; double due; bool want; lock (turn) { Css.Wide = S.W; Css.Tall = S.H; for (int i = 0; i < 200 && todo.TryDequeue(out a); i++) { any = true; Action b = a; S.Turn(b); } due = S.Tick(); want = fresh || S.D.Dirty || S.D.Drawn || S.Moving; } if (stop) break; if (want && shown && !asleep) { double gone = last.Elapsed.TotalMilliseconds; if (S.Moving && !any && !fresh && gone < 15) { bell.WaitOne((int)(16 - gone)); continue; } last.Restart(); lock (turn) try { Css.Wide = S.W; Css.Tall = S.H; Picture(); } catch (Exception x) { S.Log("draw: " + x); S.D.Drawn = S.D.Dirty = false; } continue; }
             if (!todo.IsEmpty) continue; bell.WaitOne(due < 0 ? -1 : (int)Math.Min(60000, Math.Ceiling(due) + (due > 0 ? 1 : 0)));
         }
+        if (Ended != null) Ended();
     }
     void Picture()
     {
@@ -97,7 +100,7 @@ class View : Canvas
         s.Go = u => Dispatcher.BeginInvoke(new Action(() => Open(u))); s.D.Went = n => { string u = n.Get("href"); if (u != null && u != "" && !u.StartsWith("#")) Dispatcher.BeginInvoke(new Action(() => Open(u))); }; s.Copy = t => Dispatcher.BeginInvoke(new Action(() => { try { Clipboard.SetText(t); } catch (Exception) { } })); s.D.Pick = Picks;
         R = new Runner(s, r => { r.H.List = Listed; begin(r); }, shot => Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(() => Take(shot)))); SizeChanged += (o, e) => { double w = ActualWidth, h = ActualHeight; if (w > 0 && h > 0) R.Do(() => s.Resize(Math.Round(w), Math.Round(h))); }; IsVisibleChanged += (o, e) => R.Asleep = !IsVisible;
     }
-    public void Close() { gone = true; R.Stop(); }
+    public void Close(Action then = null) { gone = true; R.Ended = then; R.Stop(); }
     void Take(Shot x)
     {
         if (gone) return; last = x; selfGone = true; if (top == null) { top = new Pane(this); Children.Add(top); } Field had = field; field = null; top.Show(x.Top); if (field == null && box != null) { bool mine = box.IsKeyboardFocused; var b = box; box = null; var up = VisualTreeHelper.GetParent(b) as Panel; if (up != null) up.Children.Remove(b); if (mine || IsKeyboardFocusWithin) Focus(); } Cursor = Arrow(x.Cursor); if ((string)tip.Content != x.Tip) { tip.IsOpen = false; tip.Content = x.Tip; ToolTip = x.Tip == null ? null : tip; } if (box == null) coming = false; if (x.Step > done) done = x.Step; if (x.Typed == typed) ahead = false; Drawn(x.Ms); R.Shown(); if (!ready) { ready = true; Ready(); }
