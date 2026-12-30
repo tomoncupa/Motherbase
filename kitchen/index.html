@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.12, 2026-12-29">
+<meta name="mb-version" content="1.0.13, 2026-12-30">
 <title>KITCHEN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -3930,8 +3930,26 @@ addEventListener('resize', () => {
   if (wideNow) masonT = setTimeout(() => document.querySelectorAll('.kx-mason').forEach(mason), 150);
 });
 
+/* ── where he was, after the phone dropped the page (Mobile.keepPlace) ── */
+foodSheet = Mobile.placed('food', foodSheet);
+countSheet = Mobile.placed('count', countSheet);
+keepSheet = Mobile.placed('keep', keepSheet);
+const PLACE = Mobile.keepPlace({
+  id: APP.id,
+  skip: TABS.indexOf(LINKED) >= 0,
+  get: () => ({ tab: TAB, q: SQ, out: OUT_OPEN, day: PDAY, per: GPER }),
+  put: s => {
+    if (TABS.indexOf(s.tab) >= 0) TAB = s.tab;
+    SQ = s.q || ''; OUT_OPEN = !!s.out; PDAY = s.day || PDAY; GPER = s.per || GPER;
+  },
+  sheets: {
+    food: { fn: foodSheet, fresh: a => (food(a[0]) ? a : null) },
+    count: { fn: countSheet },
+    keep: { fn: keepSheet },
+  },
+});
 draw();            /* paint what localStorage has now */
-Rec.ready(() => { draw(); followOn = true; followSoon(); });   /* again once IndexedDB (big rows) has merged in */
+Rec.ready(() => { draw(); PLACE.settle(); followOn = true; followSoon(); });   /* again once IndexedDB (big rows) has merged in */
 </script>
 </body>
 </html>

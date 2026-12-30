@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.15, 2026-12-29">
+<meta name="mb-version" content="1.0.16, 2026-12-30">
 <title>CHECK IN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -2935,7 +2935,13 @@ function drawPeople(p) {
    arrive from IndexedDB a moment later, so draw again when they land. */
 Rec.on(soon);
 Day.on(soon);
-Rec.ready(draw);
+/* where he was, after the phone dropped the page (Mobile.keepPlace) */
+const PLACE = Mobile.keepPlace({
+  id: APP.id,
+  get: () => ({ view: view, day: day, who: who, a: cmpA, b: cmpB, pose: progPose }),
+  put: s => { view = s.view || view; day = s.day || day; who = s.who || ''; cmpA = s.a || null; cmpB = s.b || null; progPose = s.pose || progPose; },
+});
+Rec.ready(() => { draw(); PLACE.settle(); });
 draw();
 </script>
 </body>

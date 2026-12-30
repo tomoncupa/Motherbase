@@ -986,6 +986,27 @@ a shadow root because apps' own `button` rules reached into it, and what the
 host needs is `!important` because an app's `*{padding:0}` beats `:host`.
 One `ui:` smoke check.
 
+## Keeping his place (2026-12-30, `mobile.js`)
+
+Tom: "minimize for a few minutes and we're already losing place and getting
+wonky when we reopen". iOS throws a minimized page away, so coming back is a
+fresh open and anything held only in memory is gone.
+
+- **Every phone app hands its screen to `Mobile.keepPlace`** (`id`, `get`,
+  `put`, `sheets`, `scroll`), runs before its first draw, and calls `settle()`
+  in `Rec.ready`. The comment above it in the file has the whole contract.
+- **A new sheet that takes typing** is wrapped in `Mobile.placed(name, fn)` and
+  named in `sheets`. Its arguments must be plain JSON. `chips: 1` only where a
+  press on a chip chooses; where it saves, coming back would save it again.
+- **A box on the page itself** gets `data-draft="name"`.
+- Kept two hours, the same day, this device only, never a row, never in a frame.
+- **Never write a place with `localStorage` alone.** A phone's can be full and
+  refuse in silence; `placeSet` asks `Rec.spare` for room, then uses the tab's.
+- The reload that picks up a new version (`catchUp`) waits while a sheet is up
+  or a line is half typed.
+- Prove it with `tools/place-check.py` (WebKit on the PC, `--engine chromium`
+  in the cloud). It cannot show the real keyboard or iOS dropping the page.
+
 ## Ctrl+Z (2026-11-02, `ui.js`)
 
 Tom: "add a ctrl z feature", "everywhere". Every `UI.undo` is kept (30,

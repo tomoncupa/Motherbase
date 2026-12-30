@@ -179,6 +179,8 @@ body{overscroll-behavior-y:none}
   transform:translateY(100%);
   transition:transform var(--dur-sheet,360ms) var(--ease-sheet,cubic-bezier(.32,.72,0,1))}
 .mb-sheet.on{transform:translateY(0)}
+/* put back where it was (keepPlace), so it does not rise again */
+.mb-placing .mb-sheet,.mb-placing .mb-veil{transition:none}
 /* On a wide screen the same component becomes a centred card. One dialog,
    two shapes — never two different dialogs to keep in step. */
 .mb-sheet.wide{position:fixed;top:50%;bottom:auto;left:50%;right:auto;
@@ -456,19 +458,42 @@ addEventListener('popstate', () => {
 function wireKeyboard() {
   const vv = g.visualViewport;
   if (!vv) return;
-  let raf = 0;
+  let raf = 0, woke = false;
+  const inBox = () => { const a = doc.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };
   const sync = () => {
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => {
       const kb = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
-      const up = kb > 60;
+      /* no box has the caret, so there is no keyboard, whatever the numbers
+         left over from before he minimized the app say */
+      const up = kb > 60 && !(woke && !inBox());
       root.style.setProperty('--kb', (up ? kb : 0) + 'px');
       root.classList.toggle('mb-kb', up);
     });
   };
-  vv.addEventListener('resize', sync);
+  vv.addEventListener('resize', () => { woke = false; sync(); });
   vv.addEventListener('scroll', sync);
   sync();
+
+  /* ── coming back (2026-12-30) ──
+     Minimized with the keyboard up, the box is left (ui.js commitFocused) and
+     the keyboard goes while nothing is listening: no resize is told, so the
+     screen kept its gap for a keyboard that was not there, and the page could
+     stay pushed up under the top of the screen. Measured again on the way
+     back, twice, because the window settles a moment after it is shown. */
+  const back = () => {
+    if (doc.visibilityState === 'hidden') return;
+    [0, 350].forEach(ms => setTimeout(() => {
+      if (inBox()) { sync(); return; }
+      woke = true;
+      sync();
+      const s = doc.scrollingElement;
+      if (s && s.scrollTop && s.scrollHeight - s.clientHeight <= 1) s.scrollTop = 0;
+      else if (s && s.scrollTop && getComputedStyle(doc.body).overflowY === 'hidden') s.scrollTop = 0;
+    }, ms));
+  };
+  doc.addEventListener('visibilitychange', back);
+  g.addEventListener('pageshow', back);
 
   /* A field that opens the keyboard should not then be under it. */
   doc.addEventListener('focusin', e => {
@@ -501,6 +526,8 @@ const KINDS = {
 
 /* Nested sheets are allowed, so the lock counts rather than toggles. */
 let locks = 0;
+/* every sheet that is up, bottom first, for the place (keepPlace) */
+const SHEETS = [];
 function lock() { if (locks++ === 0) root.classList.add('mb-locked'); }
 function unlock() { if (--locks <= 0) { locks = 0; root.classList.remove('mb-locked'); } }
 
@@ -541,8 +568,12 @@ function sheet(o) {
     /* `box` is the name every existing caller uses for the outer element.
        Both names point at the same node — renaming it would break them. */
     body: body, panel: panel, box: panel, veil: veil, wide: wide,
+    /* what would open this sheet again, or null (Mobile.placed) */
+    place: o.place || PLACING,
     close(v) {
       if (closed) return; closed = true;
+      const at = SHEETS.indexOf(handle);
+      if (at >= 0) SHEETS.splice(at, 1);
       if (release) release();
       veil.classList.remove('on');
       panel.classList.remove('on');
@@ -587,6 +618,7 @@ function sheet(o) {
 
   doc.body.appendChild(veil);
   doc.body.appendChild(panel);
+  SHEETS.push(handle);
   lock();
   if (o.dismissable !== false) release = Mobile.trap(() => handle.close());
   if (!wide) dragToDismiss(panel, veil, body, () => handle.close());
@@ -1141,25 +1173,201 @@ const Mobile = {
      it goes to the back and asks for it as it opens. This device's alone: it
      is no record, so it is never a row and never synced.
      `placeGet` answers null once the place is older than `maxAge`. */
+  /* A phone's localStorage can be full, and a full one refused the place and
+     said nothing. So it asks the store to let go of a little (Rec.spare), and
+     failing that keeps it in the tab's own storage, which outlives a page the
+     phone dropped. The newer of the two is the one read. */
   placeSet(id, v) {
-    try {
-      if (v == null) localStorage.removeItem('mb.place.' + id);
-      else localStorage.setItem('mb.place.' + id, JSON.stringify({ at: Date.now(), v: v }));
-    } catch (e) {}
+    var k = 'mb.place.' + id;
+    if (v == null) {
+      [0, 1].forEach(function (i) { try { (i ? sessionStorage : localStorage).removeItem(k); } catch (e) {} });
+      return;
+    }
+    var j = JSON.stringify({ at: Date.now(), v: v });
+    try { localStorage.setItem(k, j); return; } catch (e) {}
+    try { if (g.Rec && Rec.spare && Rec.spare(j.length * 4 + 4000)) { localStorage.setItem(k, j); return; } } catch (e) {}
+    try { sessionStorage.setItem(k, j); } catch (e) {}
   },
   placeGet(id, maxAge) {
-    try {
-      var p = JSON.parse(localStorage.getItem('mb.place.' + id) || 'null'), age = p ? Date.now() - p.at : -1;
-      return p && p.v && age >= 0 && age <= (maxAge || Mobile.PLACE_MS) ? p.v : null;
-    } catch (e) { return null; }
+    var p = null;
+    [0, 1].forEach(function (i) {
+      try {
+        var q = JSON.parse((i ? sessionStorage : localStorage).getItem('mb.place.' + id) || 'null');
+        if (q && (!p || q.at > p.at)) p = q;
+      } catch (e) {}
+    });
+    var age = p ? Date.now() - p.at : -1;
+    return p && p.v && age >= 0 && age <= (maxAge || Mobile.PLACE_MS) ? p.v : null;
   },
   PLACE_MS: 2 * 3600000,
+  keepPlace: keepPlace,
+  placed: placed,
+  placing: () => PLACING,
   pressable(el, fn, kind) {
     el.classList.add('mb-press', 'mb-tap');
     if (fn) el.addEventListener('click', e => { Mobile.feedback(kind || 'select'); fn(e); });
     return el;
   },
 };
+
+/* ══════════════ KEEPING HIS PLACE (2026-12-30) ══════════════
+   Tom: "minimize for a few minutes and we're already losing place and getting
+   wonky when we reopen". An iPhone throws a minimized page away, so coming
+   back is a fresh open. TRAIN and COACH kept their place since 2026-12-29;
+   this is one part every phone app uses.
+
+     const PLACE = Mobile.keepPlace({
+       id: APP.id,
+       get: () => ({ tab: TAB }),         what is on screen, plain JSON
+       put: s => { TAB = s.tab; },        put back BEFORE the first draw; also
+                                          handed how old it is, and false drops it
+       sheets: { note: { fn: a => noteSheet(a), chips: 1 } },
+     });
+     noteSheet = Mobile.placed('note', noteSheet);
+     Rec.ready(() => { draw(); PLACE.settle(); });
+
+   `put` runs at once, so the first paint is already the right screen and the
+   open is no slower. `settle`, once the rows are in, puts back the scroll,
+   the open sheet and what was typed. Kept two hours, the same day, on this
+   device only, and only in the page he opened, never in a frame. `off` turns
+   it off (a widget window); `skip` starts fresh and still keeps the place from
+   here on, for an address that asked for a screen of its own.
+
+   A SHEET comes back when `Mobile.placed` wrapped what opens it: the name and
+   the arguments are remembered, so they must be plain JSON (a sheet handed a
+   callback is left alone). `fresh(args)` may swap old rows for today's, or
+   answer null to leave it shut. Boxes he typed in are filled again, all boxes
+   when `all` says so (a new thing, with nothing underneath to overwrite), and
+   with `chips` the lit chip of each row is pressed. Only give `chips` to a
+   sheet whose chips choose: one that saves on a press would save.
+
+   A box on the page itself keeps its half-typed words with `data-draft="name"`.
+   Only a box that is empty when nothing is being written. */
+let PLACING = null;
+function placed(name, fn) {
+  return function () {
+    const a = [].slice.call(arguments), was = PLACING;
+    let ok = true;
+    a.forEach(x => { if (typeof x === 'function' || (x && x.nodeType)) ok = false; });
+    PLACING = ok ? { n: name, a: a } : null;
+    try { return fn.apply(this, a); } finally { PLACING = was; }
+  };
+}
+const BOXES = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]):not([type=button]),textarea,select';
+const ROWS = '.seg,.chips,.mb-seg,.mb-chips';
+const typedIn = new WeakSet();
+['input', 'change'].forEach(k => doc.addEventListener(k, e => { if (e.target && e.target.nodeType === 1) typedIn.add(e.target); }, true));
+const litOf = row => [].slice.call(row.querySelectorAll('button')).findIndex(b => b.classList.contains('on'));
+function say(el, v) {
+  if (el.value === v) return;
+  el.value = v;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function sheetNote(h, how) {
+  const all = how.all && (how.all === true || how.all === 1 || how.all.apply(null, h.place.a));
+  return {
+    n: h.place.n, a: h.place.a, y: h.body.scrollTop,
+    f: [].map.call(h.panel.querySelectorAll(BOXES), el => all || typedIn.has(el) ? el.value : null),
+    c: how.chips ? [].map.call(h.panel.querySelectorAll(ROWS), litOf) : null,
+  };
+}
+function sheetFill(h, s) {
+  (s.c || []).forEach((lit, i) => {
+    const row = h.panel.querySelectorAll(ROWS)[i];     /* asked for each time: a press may redraw the rest */
+    if (!row || lit < 0 || litOf(row) === lit) return;
+    const b = row.querySelectorAll('button')[lit];
+    if (b) b.click();
+  });
+  (s.f || []).forEach((v, i) => {
+    if (v == null) return;
+    const el = h.panel.querySelectorAll(BOXES)[i];
+    if (el) say(el, v);
+  });
+  h.body.scrollTop = s.y || 0;
+}
+function keepPlace(o) {
+  const none = { settle() {}, save() {}, back: null };
+  let top = false;
+  try { top = g.top === g; } catch (e) {}
+  if ((!top && !o.frame) || o.off) return none;
+  const today = () => g.Day && Day.today ? Day.today() : new Date().toDateString();
+  const boxes = () => [].concat(o.scroll == null ? 'main' : o.scroll);
+  const now = () => { try { return JSON.parse(JSON.stringify(o.get ? o.get() : {})); } catch (e) { return {}; } };
+  const sheets = o.sheets || {};
+  let p = o.skip ? null : Mobile.placeGet(o.id, o.maxAge), live = false, touched = false, was = '';
+  if (p && p.today !== today()) p = null;
+  if (p && o.put) { try { if (o.put(p.s || {}, Date.now() - p.t, p) === false) p = null; } catch (e) { console.warn('[place]', e); p = null; } }
+
+  function save() {
+    if (!live) return;                    /* a page still opening has no place yet */
+    const v = { today: today(), t: Date.now(), s: now(), y: {}, d: {}, h: null };
+    boxes().forEach(q => { const el = doc.querySelector(q); if (el && el.scrollTop) v.y[q] = el.scrollTop; });
+    doc.querySelectorAll('[data-draft]').forEach(el => { if (el.value && el.value.trim()) v.d[el.dataset.draft] = el.value; });
+    for (let i = SHEETS.length - 1; i >= 0 && !v.h; i--) {
+      const h = SHEETS[i], how = h.place && sheets[h.place.n];
+      if (how) v.h = sheetNote(h, how);
+    }
+    Mobile.placeSet(o.id, v);
+  }
+  doc.addEventListener('visibilitychange', () => { if (doc.visibilityState === 'hidden') save(); });
+  g.addEventListener('pagehide', save);
+  ['pointerdown', 'wheel', 'keydown', 'touchstart'].forEach(k =>
+    g.addEventListener(k, () => { touched = true; }, { capture: true, passive: true }));
+
+  const drafts = () => {
+    if (!p || !p.d) return;
+    for (const n in p.d) {
+      const el = doc.querySelector('[data-draft="' + n + '"]');
+      if (el && !el.value) say(el, p.d[n]);
+      if (el) delete p.d[n];
+    }
+  };
+  /* The page can be too short to scroll that far until the last rows land, and
+     a draw can put it back at the top: tried for three seconds after the store
+     is in, and never once he has touched the page or gone somewhere else. */
+  function scrollTo(ends) {
+    if (!p || touched || JSON.stringify(now()) !== was) return;
+    let far = false;
+    boxes().forEach(q => {
+      const el = doc.querySelector(q), y = p.y && p.y[q];
+      if (!el || !y) return;
+      if (Math.abs(el.scrollTop - y) > 1) el.scrollTop = y;
+      if (Math.abs(el.scrollTop - y) > 1) far = true;
+    });
+    const t = ends ? ends - Date.now() : 1;
+    if (t > 0 && (far || !live || t > 2400)) setTimeout(() => scrollTo(ends || (live ? Date.now() + 3000 : 0)), 100);
+  }
+  if (p) setTimeout(() => { was = JSON.stringify(now()); drafts(); scrollTo(0); }, 0);
+
+  function settle() {
+    if (live) return;
+    live = true;
+    if (!p) return;
+    if (!was) was = JSON.stringify(now());
+    drafts();
+    const s = p.h, how = s && sheets[s.n];
+    if (!how || SHEETS.length) return;
+    try {
+      const a = how.fresh ? how.fresh(s.a.slice()) : s.a;
+      if (!a) return;
+      root.classList.add('mb-placing');   /* it was already up: no rise */
+      placed(s.n, how.fn).apply(null, a);
+      const h = SHEETS[SHEETS.length - 1];
+      if (h && h.place && h.place.n === s.n) sheetFill(h, s);
+    } catch (e) { console.warn('[place]', e); }
+    setTimeout(() => root.classList.remove('mb-placing'), 60);
+  }
+  setTimeout(settle, 6000);               /* a store that never answers */
+  return { settle: settle, save: save, back: p && p.s };
+}
+/* Something here would be lost to a reload he did not ask for. */
+function midThing() {
+  if (SHEETS.length) return true;
+  const a = doc.activeElement;
+  if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value) return true;
+  return [].some.call(doc.querySelectorAll('[data-draft]'), el => el.value && el.value.trim());
+}
 
 /* ── the offline cache ──
    Opened from a folder the suite never needed a connection. Opened from an
@@ -1343,6 +1551,8 @@ function catchUp(nav, root) {
       var old = !!(d.ok && ((d.stale && d.stale.length) || versionNewer(d.v, mine)));
       Mobile.catchUp = { why: why, at: asked, old: old, v: d.v || '', mine: mine, stale: d.stale || [], touched: touched, took: Date.now() - asked };
       if (!old || touched || Date.now() - asked > 8000) return;
+      /* a sheet up or a line half typed: the newer copy waits for the next open */
+      if (midThing()) { Mobile.catchUp.held = 'in the middle of something'; return; }
       var last = 0;
       /* per page: the home screen and its app frames share one tab's store */
       var AT = 'mb.autoAt' + (g.top !== g ? ':' + g.location.pathname : '');
