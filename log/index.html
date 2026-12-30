@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.50, 2026-12-30">
+<meta name="mb-version" content="1.0.51, 2026-12-30">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -375,6 +375,10 @@ textarea.sum{display:block;resize:none;field-sizing:content;white-space:pre-wrap
   font-size:var(--ts, var(--f-2));line-height:1;white-space:pre}
 .cal.book .xw{height:auto;min-height:0}
 .cal.book .gd{padding:var(--s-2) 0 0}
+/* a ticked line takes the caret where it is pressed */
+.gl{cursor:text;overflow-wrap:anywhere;border-radius:var(--radius-sm)}
+.cal .gl:hover{color:var(--text-1)}
+.gl:focus{color:var(--text-1);outline:var(--border-width) solid var(--accent);outline-offset:var(--border-width)}
 /* A textarea ignores align-items, so its one line is centred in the day by
    padding the top by half of what the line leaves of the day's height: it sat
    at the top, above the day's date, which showed once a tall window gave
@@ -857,8 +861,8 @@ body.ph #ph{--pw:var(--f-4);--pl:calc(var(--pw) * var(--lh-tight));--pcol:calc(v
 .phv+.pht,.phn+.pht,.bl+.pht{margin-top:var(--s-5)}
 .pht:focus-within{border-color:var(--accent)}
 .pht label{display:block;padding:var(--s-3) var(--s-3) 0;font-size:var(--f-2);line-height:var(--lh-tight);color:var(--text-muted)}
-.pht .gd{padding:var(--s-2) var(--s-3) 0;font-size:var(--pw);line-height:var(--lh-tight);display:flex;flex-direction:column;gap:var(--s-2);color:var(--text-1)}
-.pht .gd span{overflow-wrap:anywhere}
+.pht .gd{padding:var(--s-2) var(--s-3) 0;font-size:var(--pw);line-height:var(--lh-tight);display:flex;flex-direction:column;color:var(--text-1)}
+.pht .gl{min-height:var(--tap);padding:var(--s-3) 0;outline-offset:0}
 .pht .cell{display:block;width:100%;height:auto;min-height:var(--tap);padding:var(--s-2) var(--s-3) var(--s-3);resize:none;overflow:hidden;font:inherit;font-size:var(--pw);line-height:var(--lh-tight);
   color:var(--text-1);background:none;border:0}
 .pht .cell:focus{outline:0}
@@ -1317,7 +1321,7 @@ let lineCount = 0;
    on 12. Read off the journal every draw and never written, so a tick or an
    untick anywhere shows here at once. Not filtered by the Show panel: what
    got done does not depend on which kinds the day is showing. */
-let doneBy = new Map();
+let doneBy = new Map(), doneRow = new Map(); /* the same lines by row, for editing one */
 
 /* Time order is the start, the same as STATUS: Journal.sortClock. */
 function sortClock(p) { return Journal.sortClock(p); }
@@ -1326,7 +1330,7 @@ let indexedFor = '';
 const indexKey = () => shown().join() + '|' + sortMode();
 function indexJournal() {
   indexedFor = indexKey();
-  byDay = new Map(); byKey = new Map(); firstMin = new Map(); doneBy = new Map(); lineCount = 0;
+  byDay = new Map(); byKey = new Map(); firstMin = new Map(); doneBy = new Map(); doneRow = new Map(); lineCount = 0;
   const show = shown();
   Rec.all('note', {}).forEach(r => {
     const p = r.payload;
@@ -1351,7 +1355,9 @@ function indexJournal() {
     if (!day || !DATE_OK.test(day)) return;
     if (kind === 'todo' && p.done && !alice && !p.cancelled && String(p.text || '').trim()) {
       if (!doneBy.has(day)) doneBy.set(day, []);
-      doneBy.get(day).push(p);
+      const y = { key: r.key, date: r.date, day, kind, open: false, p };
+      doneBy.get(day).push(y);
+      doneRow.set(r.date + '|' + r.key, y);
     }
     const c = sortClock(p);
     if (c !== 9999) {
@@ -1390,7 +1396,7 @@ function indexJournal() {
     return sortClock(a.p) - sortClock(b.p) || (a.p.t || 0) - (b.p.t || 0);
   };
   byDay.forEach(list => list.sort(cmp));
-  doneBy.forEach(list => list.sort((a, b) => (a.doneAt || a.t || 0) - (b.doneAt || b.t || 0)));
+  doneBy.forEach(list => list.sort((a, b) => String(a.p.doneAt || '').localeCompare(String(b.p.doneAt || '')) || (a.p.t || 0) - (b.p.t || 0)));
 }
 
 /* ══════════════════════ THE DAY GRAPH ══════════════════════
@@ -1823,7 +1829,7 @@ function dayHTML(p, page) {
       return '<div class="xc xt" data-col="' + k + '"' + cw + '><span class="xl">' + esc(colName(k)) + '</span>' +
         (got.length
           ? '<div class="xw' + (cellOf(p.from, k) ? ' typed' : '') + '"><div class="gd">' +
-            got.map(t => '<span>' + esc(t.text) + '</span>').join('') + '</div>' + box + '</div>'
+            got.map(doneHTML).join('') + '</div>' + box + '</div>'
           : box) + '</div>';
     }
     const v = xValue(def, p.from);
@@ -3293,6 +3299,22 @@ function saveSummary(d, raw, field) {
   if (Object.keys(next).length) Rec.set('day', d, '', next);
   else Rec.del('day', d, '');
 }
+/* A ticked todo in What got done, edited where it stands. Tom, 2026-12-30:
+   "Clicking this should let me edit what's already on. Instead it's just
+   letting me put in a new entry". Only its words are written, merged into
+   the todo, so STATUS and QUESTS say the same; emptied, it is removed with
+   an undo, as everywhere in LOG. */
+const doneHTML = x => '<span class="gl" contenteditable="plaintext-only" role="textbox" enterkeyhint="done" aria-label="Ticked todo" data-d="' + x.date + '" data-k="' + attr(x.key) + '">' + esc(x.p.text) + '</span>';
+const doneOf = el => doneRow.get(el.dataset.d + '|' + el.dataset.k);
+function saveDone(el) {
+  const x = doneOf(el), cur = x && Rec.get('note', x.date, x.key);
+  if (!cur) return;
+  const v = el.textContent.replace(/\s+/g, ' ').trim();
+  if (v === String(x.p.text || '').replace(/\s+/g, ' ').trim()) { el.textContent = x.p.text; return; }
+  if (!v) { removeLine(x); return; }
+  Rec.patch('note', x.date, x.key, { text: v });
+  publishNotes(x.date);
+}
 /* One day's entry in a text column. Trailing space is dropped, the lines
    inside are kept. */
 function saveCell(d, col, raw) {
@@ -3495,7 +3517,10 @@ $('cal').addEventListener('click', e => {
   if (isGrid()) { gridClick(e); return; }
   const lrow = e.target.closest('.lrow');
   if (lrow) { listPick(lrow.dataset.d); return; }
-  if (e.target.closest('.sum, .cell, .rz, .heads')) return;
+  if (e.target.closest('.sum, .cell, .gl, .rz, .heads')) return;
+  /* beside or under the ticked lines is his own box, never a new bullet */
+  const gd = e.target.closest('.gd');
+  if (gd && gd.nextElementSibling && gd.nextElementSibling.offsetWidth) { gd.nextElementSibling.focus(); return; }
   const tickBox = e.target.closest('button.k');
   if (tickBox) { const x = bulletOf(tickBox.closest('.bl')); if (x) tick(x); return; }
   /* The timeline: a span edits, a date opens its day, a bullet edits,
@@ -3523,15 +3548,24 @@ $('cal').addEventListener('click', e => {
 
 /* The day's line saves on Enter and when left; a text column saves when
    left, or on Ctrl+Enter. Escape puts either back. */
-const typingIn = el => !!(el && el.classList && (el.classList.contains('sum') || el.classList.contains('cell')));
+const typingIn = el => !!(el && el.classList && (el.classList.contains('sum') || el.classList.contains('cell') || el.classList.contains('gl')));
 const leaveField = inp => {
-  if (inp.classList.contains('sum')) saveSummary(inp.dataset.d, inp.value);
+  if (inp.classList.contains('gl')) saveDone(inp);
+  else if (inp.classList.contains('sum')) saveSummary(inp.dataset.d, inp.value);
   else saveCell(inp.dataset.d, inp.dataset.col, inp.value);
   if (pendingRebuild) { pendingRebuild = false; soon(); }
+};
+/* Enter saves a ticked line, Escape puts it back; the phone's Day too. */
+const doneKey = e => {
+  const t = e.target;
+  if (!t.classList || !t.classList.contains('gl') || e.isComposing || e.keyCode === 229) return;
+  if (e.key === 'Escape') { const x = doneOf(t); if (x) t.textContent = x.p.text; t.blur(); }
+  else if (e.key === 'Enter') { e.preventDefault(); t.blur(); }
 };
 $('cal').addEventListener('keydown', e => {
   const t = e.target;
   if (!typingIn(t)) return;
+  if (t.classList.contains('gl')) { doneKey(e); return; }
   if (e.key === 'Escape') { t.value = t.defaultValue; t.blur(); return; }
   if (e.key === 'Enter' && (t.classList.contains('sum') || e.ctrlKey || e.metaKey)) { e.preventDefault(); leaveField(t); t.blur(); }
 });
@@ -3560,9 +3594,9 @@ Mobile.hold($('cal'), e => {
   heldAt = Date.now();
   const head = e.target.closest('.heads .c');
   if (head || e.target.closest('.heads')) { columnsMenu(e, head || null); return; }
-  const bl = e.target.closest('.bl, .gc');
+  const bl = e.target.closest('.bl, .gc, .gl');
   if (bl) {
-    const x = bulletOf(bl);
+    const x = bl.classList.contains('gl') ? doneOf(bl) : bulletOf(bl);
     if (x) lineMenu(x, e.clientX, e.clientY);
     return;
   }
@@ -4731,7 +4765,7 @@ function phDayHTML(d) {
     if (def.kind === 'text' || def.kind === 'sum') {
       const got = k === 'done' ? doneBy.get(d) || [] : [], id = 'phx-' + k;
       texts += '<div class="pht"><label for="' + attr(id) + '">' + esc(colName(k)) + '</label>' +
-        (got.length ? '<div class="gd">' + got.map(t => '<span>' + esc(t.text) + '</span>').join('') + '</div>' : '') +
+        (got.length ? '<div class="gd">' + got.map(doneHTML).join('') + '</div>' : '') +
         '<textarea class="cell" id="' + attr(id) + '" rows="1" data-d="' + d + '" data-col="' + attr(k) + '">' + esc(cellOf(d, k)) + '</textarea></div>';
       return;
     }
@@ -4920,6 +4954,7 @@ Mobile.hold(phBody, e => {
   lineMenu(x, e.clientX, e.clientY);
 }, { skip: 'textarea,input,button' });
 phBody.addEventListener('input', e => { if (e.target.classList.contains('cell')) phGrow(e.target); });
+phBody.addEventListener('keydown', doneKey);
 phBody.addEventListener('focusout', e => {
   const t = e.target;
   if (typingIn(t)) leaveField(t);
