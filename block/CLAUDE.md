@@ -216,8 +216,16 @@ Tom: "We should bring back the "not needed" today / can it also detect the time 
 - **Up** is his first journal entry of the day that says so ("Up", "woke up", "starting day"), read by its time in words, else `at`, else when it was written. Not before 3am. If a block was ticked earlier he was up already: within 90 minutes the tick is the time, past that the entry is a nap and nothing moves. The first routine starts then, at most 3 hours early.
 - **Gaps absorb lateness**: a later routine keeps its usual time unless the one before it is still running, then it follows on. Never shift everything by the same amount.
 - **Plans never move**: events, timed todos with a length, entries written ahead of their time, busy Google events (not free, declined or ours). Blocks go after them, whole. A routine that would wait over 15 minutes inside itself starts after the plan instead.
-- **A routine with other people in it never moves**: "Always keep its time" on its menu (`lane.fix`), guessed from its name (coaching, class, meeting, church) until set.
+- **A routine with other people in it never moves**: "Fixed at 7:00pm" on its menu (`lane.fix`), guessed from its name (coaching, class, meeting, church) until set.
 - **The template is never written.** `schedule()` times the date shown; `plain(...)` gives the usual times, which exports, rules and compare use. The day's own choice is one `shift` row, key `fit`: `{off: 1}` for usual times, `{up: "HH:MM"}` when he sets it.
 - **Quiet**: one chip in the date bar ("Up 6:10am", "Fitted", "Usual times"), no warning. Settings has "Fit the day to me" (`S.fit`, on).
 - The published plan carries what it was fitted with (`plan.fit`), so `Fit.plan(day)` re-times it in HOME, QUESTS and STATUS while BLOCK is shut. The native Main Menu cards still show the times as last published.
 - Tested in headless Chromium with made-up entries: Up plus an event typed in BULLET moved an open board by itself; no redraws while idle. Self-test 64 of 66, the same two drag checks failing on main. The real Google fetch was not run.
+
+## 1.0.53, 2026-12-30: a block cascades or is fixed
+
+Tom: "let me set whether a block is cascading or if its fixed at that time". Rules that stand:
+
+- **Two lines on a block's menu, one ticked**: "Cascades with the day" and "Fixed at 11:40am" (`holdItems`, on Day and in PLAN's pop-out). A routine's menu has the same two. Fixed is the block's own start time, the ⚓ it always had (`it.at`), so there is one fact, not two; it holds on every day the block runs. The time offered is the usual one, not where today moved it.
+- **A fixed block never moves**, even when he is late or a plan sits on it. It used to give way. To everything else it is as busy as a plan, other routines included, and its own routine cascades around it, so on a late day the blocks above it can land after it.
+- Tested in headless Chromium: Train fixed and freed with Up at 6:10, kept over a reload and in the published plan.

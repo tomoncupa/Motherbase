@@ -32,7 +32,7 @@ using Microsoft.Web.WebView2.Core;
 class ClaudeBridge
 {
     readonly Form form;
-    readonly CoreWebView2 web;
+    CoreWebView2 web;                      /* a new one each time the page is made again (MenuApp.cs) */
     readonly string origin;
     readonly Action<string> log;
     readonly string room;
@@ -60,6 +60,8 @@ class ClaudeBridge
     /* Every suite page gets the panel's script; nothing else does. The page
        URL is checked in the page as well, so Google's sign-in window, which
        opens in here, never draws it. */
+    public void Attach(CoreWebView2 page) { web = page; Attach(); }
+    public bool Busy { get { return runningId != null || running != null; } }
     public void Attach()
     {
         string o = json.Serialize(origin);

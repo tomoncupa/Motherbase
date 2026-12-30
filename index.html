@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.178, 2026-12-30">
+<meta name="mb-version" content="1.0.179, 2026-12-30">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -8127,28 +8127,8 @@ function seenOrder() {
   const p = pinnedToday();
   return byPlace().filter(i => i !== p);
 }
-/** nothing overlaps: a card that would is pushed down until it does not.
-    Nothing is ever pulled UP, which is what lets a gap stay a gap. */
-function settle(first) {
-  const cols = COLS;
-  const ord = byPlace().filter(i => layout[i].x);
-  if (first != null && ord.indexOf(first) > -1) { ord.splice(ord.indexOf(first), 1); ord.unshift(first); }
-  const done = [];
-  ord.forEach(i => {
-    const c = layout[i];
-    c.w = Math.min(c.w, cols);
-    c.x = Math.max(1, Math.min(c.x, cols - c.w + 1));
-    c.y = Math.max(1, c.y);
-    const hit = o => c.x < o.x + o.w && o.x < c.x + c.w && c.y < o.y + o.h && o.y < c.y + hOf(i);
-    let guard = 0;
-    while (guard++ < 500) {
-      const o = done.find(hit);
-      if (!o) break;
-      c.y = o.y + o.h;
-    }
-    done.push({ x: c.x, y: c.y, w: c.w, h: hOf(i) });
-  });
-}
+/** nothing overlaps (Cards.settle) */
+const settle = first => Cards.settle(layout, COLS, first, effH);
 /** where the grid's cells are, in pixels, right now */
 function gridMetrics() {
   const g = $('#grid'), r = g.getBoundingClientRect();
