@@ -30,7 +30,7 @@ class Node : ObjectInstance
     public Dictionary<string, string> At; public List<Ear> Ears; public string[] Classes = none; static readonly string[] none = new string[0];
     public List<KeyValuePair<string, string>> Inline; internal string inlineOf;
     public Style S, Before, After, Hint; public Box B; public double ScrollX, ScrollY, MaxX, MaxY; public int ScrollV; /* goes up when the page itself moves it */ public bool Scrolls;
-    public string Val, Set0; public bool Checked, Dirty; public int SelA, SelB; public Sheet Canvas;
+    public string Val, Set0; public bool Checked, Dirty; public int SelA, SelB; public Sheet Canvas; public Inner In;
     internal ObjectInstance style, data, classes;
     public Node(Dom d, string tag, ObjectInstance proto) : base(d.E) { D = d; Tag = tag; Prototype = proto; }
     public string Get(string k) { string v; return At != null && At.TryGetValue(k, out v) ? v : null; }
@@ -87,6 +87,9 @@ class Part : ObjectInstance
     public override List<JsValue> GetOwnPropertyKeys(Jint.Runtime.Types t) { if (N.At == null || this != N.data) return base.GetOwnPropertyKeys(t); return N.At.Keys.Where(k => k.StartsWith("data-")).Select(k => (JsValue)Dom.Camel(k.Substring(5))).ToList(); }
 }
 
+/* a page written into a frame (srcdoc). Drawn and asked about, never run: no script of its own. */
+class Inner { public Dom D; public Css.Book Book; public string Src; public double W, H; }
+
 class Dom
 {
     public readonly Engine E; public readonly Node Doc; public Node Root, Head, Body, Focus, Hot, Down; public bool Dirty = true, Drawn = true, Keys; public Style Top; public Css.Book TopBook; public string TopSize;
@@ -97,6 +100,8 @@ class Dom
     public void Changed(Node n, string k) { if (Watch != null) Watch(n, k); }
     public void Toggled(Node n) { }
 
+    /* while the page is still being read, its end is where the reading has got to */
+    public Node Next; int End(Node n) { int i = Next != null && Next.Up == n ? n.Kids.IndexOf(Next) : -1; return i < 0 ? n.Kids.Count : i; }
     public Dom(Engine e)
     {
         E = e; NodeProto = Plain(); Element = Plain(); Element.Prototype = NodeProto; StyleProto = Plain(); ListProto = Plain(); EventProto = Plain();
@@ -142,9 +147,9 @@ class Dom
         Get("innerHTML", n => Html.Write(n, false), (n, v) => { n.Empty(); foreach (Node k in Html.Read(this, Str(v), n.Svg || n.Tag == "svg")) n.Give(k, n.Kids.Count); }); Get("outerHTML", n => Html.Write(n, true), (n, v) => { var p = n.Up; int i = p.Kids.IndexOf(n); n.Take(); foreach (Node k in Html.Read(this, Str(v), p.Svg)) p.Give(k, i++); });
         Meth("insertAdjacentHTML", (n, a) => { string w = Str(Arg(a, 0)); Node p = w.StartsWith("a") && w == "afterend" || w == "beforebegin" ? n.Up : n; int i = w == "beforebegin" ? p.Kids.IndexOf(n) : w == "afterbegin" ? 0 : w == "afterend" ? p.Kids.IndexOf(n) + 1 : p.Kids.Count; foreach (Node k in Html.Read(this, Str(Arg(a, 1)), p.Svg)) p.Give(k, i++); return null; });
         Meth("insertAdjacentElement", (n, a) => { string w = Str(Arg(a, 0)); Node p = w == "afterend" || w == "beforebegin" ? n.Up : n; p.Give((Node)a[1], w == "beforebegin" ? p.Kids.IndexOf(n) : w == "afterbegin" ? 0 : w == "afterend" ? p.Kids.IndexOf(n) + 1 : p.Kids.Count); return a[1]; });
-        Meth("appendChild", (n, a) => { n.Give((Node)a[0], n.Kids.Count); return a[0]; }); Meth("removeChild", (n, a) => { ((Node)a[0]).Take(); return a[0]; });
+        Meth("appendChild", (n, a) => { n.Give((Node)a[0], End(n)); return a[0]; }); Meth("removeChild", (n, a) => { ((Node)a[0]).Take(); return a[0]; });
         Meth("insertBefore", (n, a) => { var b = Arg(a, 1) as Node; n.Give((Node)a[0], b == null ? n.Kids.Count : n.Kids.IndexOf(b)); return a[0]; }); Meth("replaceChild", (n, a) => { var b = (Node)a[1]; int i = n.Kids.IndexOf(b); b.Take(); n.Give((Node)a[0], i); return b; });
-        Meth("append", (n, a) => { Many(n, a, n.Kids.Count); return null; }); Meth("prepend", (n, a) => { Many(n, a, 0); return null; }); Meth("before", (n, a) => { if (n.Up != null) Many(n.Up, a, n.Up.Kids.IndexOf(n)); return null; }); Meth("after", (n, a) => { if (n.Up != null) Many(n.Up, a, n.Up.Kids.IndexOf(n) + 1); return null; });
+        Meth("append", (n, a) => { Many(n, a, End(n)); return null; }); Meth("prepend", (n, a) => { Many(n, a, 0); return null; }); Meth("before", (n, a) => { if (n.Up != null) Many(n.Up, a, n.Up.Kids.IndexOf(n)); return null; }); Meth("after", (n, a) => { if (n.Up != null) Many(n.Up, a, n.Up.Kids.IndexOf(n) + 1); return null; });
         Meth("replaceWith", (n, a) => { var p = n.Up; if (p == null) return null; int i = p.Kids.IndexOf(n); n.Take(); Many(p, a, i); return null; }); Meth("replaceChildren", (n, a) => { n.Empty(); Many(n, a, 0); return null; }); Meth("remove", (n, a) => { n.Take(); return null; });
         Meth("cloneNode", (n, a) => Copy(n, Yes(Arg(a, 0)))); Meth("contains", (n, a) => { var x = Arg(a, 0) as Node; return x != null && n.Holds(x); }); Meth("hasChildNodes", (n, a) => n.Kids.Count > 0); Meth("normalize", (n, a) => null);
         Meth("querySelector", (n, a) => Css.Find(n, Str(Arg(a, 0))).FirstOrDefault() ?? (JsValue)JsValue.Null); Meth("querySelectorAll", (n, a) => List(Css.Find(n, Str(Arg(a, 0)))));
@@ -153,7 +158,7 @@ class Dom
         Meth("getAttribute", (n, a) => (JsValue)n.Get(Str(a[0])) ?? JsValue.Null); Meth("setAttribute", (n, a) => { n.Put(Str(a[0]), Str(Arg(a, 1))); return null; }); Meth("setAttributeNS", (n, a) => { n.Put(Str(a[1]), Str(Arg(a, 2))); return null; }); Meth("removeAttribute", (n, a) => { n.Drop(Str(a[0])); return null; }); Meth("hasAttribute", (n, a) => n.Has(Str(a[0])));
         Meth("toggleAttribute", (n, a) => { string k = Str(a[0]); bool on = a.Length > 1 ? Yes(a[1]) : !n.Has(k); if (on) n.Put(k, ""); else n.Drop(k); return on; });
         Get("attributes", n => { var l = new JsArray(E, 0, 0); if (n.At != null) { int i = 0; foreach (var k in n.At.ToArray()) { var o = Plain(); o.Set("name", k.Key); o.Set("value", k.Value); l.Set(i++, o); } } return l; });
-        Attr("className", "class"); Attr("id", "id"); Attr("title", "title"); Attr("htmlFor", "for"); Attr("type", "type"); Attr("href", "href"); Attr("src", "src"); Attr("placeholder", "placeholder"); Attr("name", "name"); Attr("lang", "lang"); Attr("dir", "dir"); Attr("target", "target"); Attr("rel", "rel"); Attr("alt", "alt"); Attr("min", "min"); Attr("max", "max"); Attr("step", "step"); Attr("inputMode", "inputmode"); Attr("enterKeyHint", "enterkeyhint"); Attr("autocomplete", "autocomplete"); Attr("accept", "accept"); Attr("download", "download"); Attr("autocapitalize", "autocapitalize"); Attr("contentEditable", "contenteditable"); Attr("colSpan", "colspan"); Attr("rowSpan", "rowspan"); Attr("role", "role");
+        Attr("className", "class"); Attr("id", "id"); Attr("title", "title"); Attr("htmlFor", "for"); Attr("type", "type"); Attr("href", "href"); Attr("src", "src"); Attr("srcdoc", "srcdoc"); Attr("placeholder", "placeholder"); Attr("name", "name"); Attr("lang", "lang"); Attr("dir", "dir"); Attr("target", "target"); Attr("rel", "rel"); Attr("alt", "alt"); Attr("min", "min"); Attr("max", "max"); Attr("step", "step"); Attr("inputMode", "inputmode"); Attr("enterKeyHint", "enterkeyhint"); Attr("autocomplete", "autocomplete"); Attr("accept", "accept"); Attr("download", "download"); Attr("autocapitalize", "autocapitalize"); Attr("contentEditable", "contenteditable"); Attr("colSpan", "colspan"); Attr("rowSpan", "rowspan"); Attr("role", "role");
         Flag("disabled", "disabled"); Flag("hidden", "hidden"); Flag("readOnly", "readonly"); Flag("multiple", "multiple"); Flag("open", "open"); Flag("autofocus", "autofocus"); Flag("inert", "inert"); Flag("required", "required"); Flag("defaultChecked", "checked"); Flag("noValidate", "novalidate"); Flag("allowFullscreen", "allowfullscreen");
         Get("draggable", n => n.Get("draggable") == "true", (n, v) => n.Put("draggable", Yes(v) ? "true" : "false")); Get("spellcheck", n => true, (n, v) => { }); Get("tabIndex", n => { int i; return int.TryParse(n.Get("tabindex"), out i) ? i : (n.Tag == "button" || n.Tag == "input" || n.Tag == "a" || n.Tag == "select" || n.Tag == "textarea" ? 0 : -1); }, (n, v) => n.Put("tabindex", Str(v))); Get("maxLength", n => { int i; return int.TryParse(n.Get("maxlength"), out i) ? i : -1; }, (n, v) => n.Put("maxlength", Str(v))); Get("rows", n => { int i; return int.TryParse(n.Get("rows"), out i) ? i : 2; }, (n, v) => n.Put("rows", Str(v))); Get("isContentEditable", n => { for (Node x = n; x != null; x = x.Up) if (x.Has("contenteditable")) return x.Get("contenteditable") != "false"; return false; });
         Get("style", n => n.style ?? (n.style = new Part(n, StyleProto, k => InkOf(n, k), (k, v) => { if (k == "cssText") n.Put("style", v ?? ""); else n.Ink(Kebab(k), v); })), (n, v) => n.Put("style", Str(v)));
@@ -181,7 +186,7 @@ class Dom
         /* being told */
         Meth("addEventListener", (n, a) => { Hear(n.Ears ?? (n.Ears = new List<Ear>()), a); return null; }); Meth("removeEventListener", (n, a) => { if (n.Ears != null) n.Ears.RemoveAll(e => e.Name == Str(a[0]) && e.F == Arg(a, 1)); return null; }); Meth("dispatchEvent", (n, a) => Fire(n, (ObjectInstance)a[0]));
         foreach (string x in "setPointerCapture releasePointerCapture requestFullscreen getAnimations".Split(' ')) { string w = x; Meth(w, (n, a) => { if (w == "setPointerCapture") Held = n; if (w == "releasePointerCapture") Held = null; return w == "getAnimations" ? new JsArray(E, 0, 0) : null; }); } Meth("hasPointerCapture", (n, a) => Held == n);
-        Meth("animate", (n, a) => E.Invoke("_anim")); Get("contentWindow", n => null); Get("contentDocument", n => null); Get("sheet", n => null); Get("content", n => n.Tag == "template" ? (JsValue)n : n.Get("content") ?? "", (n, v) => n.Put("content", Str(v)));
+        Meth("animate", (n, a) => E.Invoke("_anim")); Get("contentWindow", n => null); Get("contentDocument", n => { Settle(); return n.In == null ? null : (JsValue)n.In.D.Doc; }); Get("sheet", n => null); Get("content", n => n.Tag == "template" ? (JsValue)n : n.Get("content") ?? "", (n, v) => n.Put("content", Str(v)));
         Get("viewBox", n => null); Get("namespaceURI", n => n.Svg ? "http://www.w3.org/2000/svg" : "http://www.w3.org/1999/xhtml");
         Meth("getContext", (n, a) => Str(a[0]) == "2d" ? (n.Canvas ?? (n.Canvas = new Sheet(n))) : JsValue.Null); Get("width", n => { double d; return double.TryParse(n.Get("width"), out d) ? d : n.Tag == "canvas" ? 300 : 0; }, (n, v) => { n.Put("width", Str(v)); if (n.Canvas != null) n.Canvas.Clear(); }); Get("height", n => { double d; return double.TryParse(n.Get("height"), out d) ? d : n.Tag == "canvas" ? 150 : 0; }, (n, v) => { n.Put("height", Str(v)); if (n.Canvas != null) n.Canvas.Clear(); });
         Meth("toDataURL", (n, a) => "data:,"); Get("complete", n => true); Get("naturalWidth", n => 0); Get("naturalHeight", n => 0);

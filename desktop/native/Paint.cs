@@ -28,7 +28,7 @@ class Shot { public Sheaf Top; public Field Field; public Node Focus; public str
 
 class Paint
 {
-    readonly Dom d; public Paint(Dom dom) { d = dom; }
+    Dom d; public Paint(Dom dom) { d = dom; }
     Sheaf cur; DrawingGroup g; DrawingContext dc; readonly Pile held = new Pile(); Field field; List<Late> late; public Node Hide; /* being typed in on the window's side */
     class Late { public Box B; public double X, Y, Z; public int N; }
 
@@ -63,7 +63,7 @@ class Paint
     void Kid(Box b, double ox, double oy, bool now)
     {
         Style s = b.S; bool flat = s.Position == "static"; bool item = b.Up != null && (b.Up.Mode == 'f' || b.Up.Mode == 'g'); double z = s.Z != null && (!flat || item) ? s.Z.Value : 0; bool lift = !flat || s.Opacity < 1 || s.MoveX != null || s.Scale != 1 || s.Turn != 0 || s.Z != null && item; if (lift && !now && z >= 0) { late.Add(new Late { B = b, X = ox, Y = oy, Z = z, N = nth++ }); return; }
-        if (s.Position == "fixed") { Begin(new Sheaf { Key = b.N, Still = true }); Mixed(b, 0, 0, s); End(); return; }
+        if (s.Position == "fixed" && within != null) { Mixed(b, within.Value.X, within.Value.Y, s); return; } if (s.Position == "fixed") { Begin(new Sheaf { Key = b.N, Still = true }); Mixed(b, 0, 0, s); End(); return; }
         if (s.Position == "sticky" && b.N != null) { Begin(new Sheaf { Key = b.N, Stick = Pin(b) }); Mixed(b, ox, oy, s); End(); return; } Mixed(b, ox, oy, s);
     }
     static double[] Pin(Box b)
@@ -225,11 +225,20 @@ class Paint
     }
     Drawing Vector(string xml) { var top = new Node(d, "#", d.Element); Html.Fill(d, top, xml, true); var n = top.All().FirstOrDefault(x => x.Tag == "svg"); var o = new DrawingGroup(); if (n == null) return o; double w = Hand.Of(n, "width", 24), h = Hand.Of(n, "height", 24); var was = dc; using (dc = o.Open()) Svg(n, 0, 0, w, h, new Style()); dc = was; return Froze(o); }
 
+    Rect? within;
+    void Within(Inner i, Rect r, double round)
+    {
+        Dom was = d; double w = Css.Wide, h = Css.Tall, rem = Css.Rem; var f = field; d = i.D; Css.Wide = r.Width; Css.Tall = r.Height; Css.Rem = d.Root.S.Size; Node n = d.Root; try
+        {
+            Begin(new Sheaf { Key = n, Roll = true, Clip = Froze(new RectangleGeometry(r, round, round)), SX = n.ScrollX, SY = n.ScrollY, SV = n.ScrollV, MaxX = n.MaxX, MaxY = n.MaxY, VX = r.X, VY = r.Y, VW = r.Width, VH = r.Height, Bar = n.S.Color }); uint bg = Ground; if (bg >> 24 != 0) dc.DrawRectangle(Ink(bg), null, new Rect(r.X, r.Y, Math.Max(r.Width, n.B.W), Math.Max(r.Height + n.MaxY, n.B.H))); within = r; Whole(n.B, r.X, r.Y); End();
+        } finally { within = null; d = was; field = f; Css.Wide = w; Css.Tall = h; Css.Rem = rem; }
+    }
     /* ── what is not words ── */
     void Solid(Box b, double x, double y)
     {
         Node n = b.N; Style s = b.S; double cx = x + b.BL + b.PL, cy = y + b.BT + b.PT, cw = Math.Max(0, b.W - b.SideW), ch = Math.Max(0, b.H - b.SideH); switch (n.Tag)
         {
+            case "iframe": if (n.In != null && n.In.D.Root.B != null) Within(n.In, new Rect(cx, cy, cw, ch), Radii(s, b.W, b.H)[0]); break;
             case "svg": Svg(n, cx, cy, cw, ch, s); break; case "canvas": if (n.Canvas != null && n.Canvas.Inks.Count > 0) Canvas(n, cx, cy, cw, ch); break;
             case "img": { var p = Picture(n.Get("src")); if (p == null || cw <= 0 || ch <= 0) break; Rect r = new Rect(cx, cy, cw, ch); double k = s.Fit == "cover" ? Math.Max(cw / p.Width, ch / p.Height) : s.Fit == "contain" || s.Fit == "scale-down" ? Math.Min(cw / p.Width, ch / p.Height) : 0; Rect z = k == 0 ? r : new Rect(cx + (cw - p.Width * k) / 2, cy + (ch - p.Height * k) / 2, p.Width * k, p.Height * k); var q = Radii(s, b.W, b.H); dc.PushClip(Rounded(r, Less(q, b.BL))); dc.DrawImage(p, z); dc.Pop(); break; }
             case "input": case "textarea": Input(b, n, s, x, y, cx, cy, cw, ch); break;
