@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.173, 2026-12-30">
+<meta name="mb-version" content="1.0.174, 2026-12-30">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -918,8 +918,8 @@ body.dragging #cardframes{z-index:0}
 .mixfeed{position:fixed;width:0;height:0;border:0;visibility:hidden;pointer-events:none}
 .mixq{grid-template-columns:minmax(0,1fr);gap:0}
 .mixq .mixt{padding:0}
-.mixq .mixt .n{font-size:var(--f-2);display:flex;align-items:baseline;gap:var(--s-2)}
-.mixq .mixt .n small{display:inline}
+.mixq .mixt .n{font-size:var(--f-2);white-space:normal}
+.mixq .mixt .n small,.mixq .mixt .u{display:block}
 .mixq .mixt .mb-input{width:4.6em;border-color:transparent;background:transparent}
 .mixq .mixt .mb-input:hover,.mixq .mixt .mb-input:focus{border-color:var(--line)}
 .mixq .mixlab{display:flex;align-items:center;justify-content:space-between;min-height:var(--s-6,32px);color:var(--txt)}
@@ -961,7 +961,11 @@ body.dragging #cardframes{z-index:0}
 .qfold > i{margin-left:auto;font-style:normal;font-size:var(--f-1)}
 .mixq .qfold,.n3 > .qfold{border-top:var(--border-width,1px) solid var(--line)}
 .mixq .qfold > span{font-family:var(--f1);font-size:var(--f-1);letter-spacing:.06em}
+.mixq .qfold{padding:var(--s-2) 0}
+.mixq .qfold > span{flex:1;min-width:0}
 .mixq .qfold > span small{margin-left:var(--s-2);letter-spacing:0;color:var(--dim)}
+.mixq .qfold em{display:block;margin-top:var(--s-1);font-family:var(--f2);font-style:normal;font-size:var(--f-1);letter-spacing:0;color:var(--dim)}
+.mixq .qfold em span{white-space:nowrap}
 @media (hover:hover) and (pointer:fine){ .qfold:hover{color:var(--txt)} }
 .row.qgoal{background:none}
 .qgn{flex:1;min-width:0;overflow-wrap:anywhere;line-height:var(--lh-body,1.4)}
@@ -3699,8 +3703,10 @@ const WIDGETS = {
       } else Rec.del('dose', d, x.id);
       mixToStatus(d);
     },
-    /* The short DOSES: the first drink with something left, its doses one
-       under the other; every other drink is a line that opens it. */
+    /* The short DOSES: the first drink with something left, its powders one
+       under the other by name; every other drink is a line saying what is
+       still to go in it, which opens it to tick. Tom, 2026-12-30, of "K 453
+       mg" over a column of "2 left": "This is unclear to me". */
     brief(body, p, took, row, short) {
       const left = s => s.doses.filter(x => !took[x.id]).length, todo = p.filter(left);
       if (!todo.length) { body.appendChild(el('div', 'empty', 'All taken today.')); return; }
@@ -3710,9 +3716,11 @@ const WIDGETS = {
       p.forEach(s => {
         if (gone.indexOf(s) > -1 && !SHOWN.doseGone) return;
         if (s !== now) {
-          const n = left(s), f = foldLine('', false, () => { SHOWN.dose = s.id; });
-          f.firstChild.innerHTML = short(s);
-          f.insertBefore(el('i', null, n ? n + ' left' : 'taken'), f.lastChild);
+          const f = foldLine('', false, () => { SHOWN.dose = s.id; });
+          const inIt = s.doses.filter(x => !took[x.id]).map(x => [x, WIDGETS.toweigh.ed[LifeOS.day() + '|' + x.id]])
+            .map(a => [a[0], a[1] != null ? a[1] : a[0].g]).filter(a => a[1] > 0)
+            .map(a => '<span>' + esc(({ na: 'Salt', k: 'Potassium', zn: 'Zinc', mg: 'Magnesium' })[a[0].nut] || a[0].name) + ' ' + a[1].toFixed(3) + ' g</span>');
+          f.firstChild.innerHTML = short(s) + '<em>' + (inIt.join(', ') || (left(s) ? 'Nothing to weigh' : 'Taken')) + '</em>';
           f.dataset.grp = s.nm;
           list.appendChild(f);
           return;
@@ -3776,9 +3784,10 @@ const WIDGETS = {
            drink's doses sit side by side on one line. */
         const EL = { na: 'Na', k: 'K', zn: 'Zn', mg: 'Mg' }[x.nut];
         r.title = x.name + ': ' + ({ na: 'sodium', k: 'potassium', zn: 'zinc', mg: 'magnesium' }[x.nut] || '');
-        const nm = el('div', 'n', esc(EL || x.name));
+        const nm = el('div', 'n', esc(isShort(cfg) ? x.name : EL || x.name));
         const got = el('small');
-        const showGot = v => { got.textContent = EL && per ? Math.round(v * per).toLocaleString() + ' mg' : ''; };
+        const min = isShort(cfg) ? ' ' + ({ na: 'sodium', k: 'potassium', zn: 'zinc', mg: 'magnesium' }[x.nut] || '') : '';
+        const showGot = v => { got.textContent = EL && per ? Math.round(v * per).toLocaleString() + ' mg' + min : ''; };
         showGot(g);
         nm.appendChild(got);
         box.addEventListener('input', () => { const v = grams(box.value); if (v != null) showGot(v); });
@@ -3794,7 +3803,10 @@ const WIDGETS = {
         const m = /^pitcher(\d+)$/.exec(s.id);
         const nm = m ? 'PITCHER ' + m[1] : ({ pre: 'PRE-WORKOUT', bottle: 'BOTTLE', meal: 'WITH FOOD', night: 'NIGHT' })[s.id] || s.nm;
         const at = /(\d{1,2}:\d{2} [AP]M)/.exec(s.sub || '');
-        const when = !partOn(cfg, 'sub') ? '' : / PRE-WORKOUT/.test(s.nm) ? 'PRE ' + (at ? at[1] : '')
+        const when = !partOn(cfg, 'sub') ? ''
+          : isShort(cfg) ? (/ PRE-WORKOUT/.test(s.nm) ? 'before training' + (at ? ', ' + at[1] : '')
+            : s.id === 'bottle' ? 'during training' + (at ? ', ' + at[1] : '') : at && (s.id === 'pre' || s.id === 'night') ? at[1] : '')
+          : / PRE-WORKOUT/.test(s.nm) ? 'PRE ' + (at ? at[1] : '')
           : s.id === 'pre' || s.id === 'night' || s.id === 'bottle' ? (at ? at[1] : '') : '';
         return esc(nm) + (when ? '<small>' + esc(when) + '</small>' : '');
       };

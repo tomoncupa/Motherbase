@@ -977,3 +977,7 @@ Tom: "I seem unable to change the locations of widgets". The name in a card's ti
 ## 1.0.171, 2026-12-30: a press on LOG CALENDAR takes a bullet or a summary
 
 Tom: "I should be able to pick if it's a bullet or a summary for that day". The day's sheet (`logDaySheet`) has Bullet and Summary at the top. Bullet is as before and is what it opens on. Summary shows one box holding the day's summary, already filled when there is one; Enter or SAVE saves and closes, CANCEL leaves it, saving it empty removes it. A press on a summary, on the card or in the sheet, goes straight to it. Words typed before switching come along when that day has no summary. A day to come has no summary, so no choice. Saved by LOG WEEK's `save`.
+
+## 1.0.174, 2026-12-30: ELEMENT DOSES says it in words
+
+Tom, of the short card's "K 453 mg" over a column of "2 left": "This is unclear to me". `brief` names the powder in full with the mineral's mg under it, and a closed drink lists what is still to go in it, in grams (a typed amount not yet ticked counts, a zero is left out). The full card keeps its symbols and tiles.
