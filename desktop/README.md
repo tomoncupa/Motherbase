@@ -108,6 +108,12 @@ LOG's Day, Week, Month and Year are drawn there too, by `native/Log.cs`, which a
 read from `rows.db` a month at a time (`Brain.Reach`), always before a write to a
 day in one: a row the rules have not read would be replaced, not merged.
 
+BLOCK's Day is drawn there too, by `native/Block.cs`, which asks `shared/block.js`. Plan,
+Flow, Week and Summary open the page. The board lives in the rules for as long as the program
+runs, as it does in the page, and takes in rows from elsewhere only while nothing is typed,
+dragged or open (`_bday`'s `free`). Today's plan is published 1.5 s after a change. A list of
+one number handed to `Rules.Do` reached the rules empty until 2026-12-30 (`new Array(2)`).
+
 STATUS' four tabs are drawn there too, by `native/Status.cs`, `Food.cs`, `Money.cs` and
 `Report.cs`, which ask `shared/status.js`. A chart is laid out by `shared/chart.js` on
 `_plot`'s paper (`Board.cs`) and drawn by `Plot` (`Cards.cs`). Settings open the page, and so do a

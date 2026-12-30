@@ -382,11 +382,12 @@ class Rules
     public JsValue Call(string fn, params object[] args) { return e.Invoke(fn, args); }
 
     /* Runs one of the rules by name and hands what it wrote to Store.exe */
+    /* never Array.Construct: one number alone would be a length, as in new Array(2) */
     public string Do(string fn, params object[] args)
     {
         var a = new JsValue[args.Length];
         for (int i = 0; i < a.Length; i++) a[i] = JsValue.FromObject(e, args[i]);
-        var o = e.Invoke("_do", e.Evaluate(fn), by, e.Intrinsics.Array.Construct(a)).AsObject();
+        var o = e.Invoke("_do", e.Evaluate(fn), by, new JsArray(e, a)).AsObject();
         if (o.Get("n").AsNumber() > 0) Send(o.Get("file").AsString());
         return o.Get("r").AsString();
     }

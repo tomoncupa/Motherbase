@@ -250,7 +250,7 @@ function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1
             else if (what != "") { Ask(w, q, "ev", "key = ?", what); Ask(w, q, "tick", "(key = ? or key like ?)", what, what + ".%"); }
         }
         if (q.Count > 0) some |= rules.Feed(rows, q);
-        some |= DeepAgain(t, late); some |= StatAgain(t, late);
+        some |= DeepAgain(t, late); some |= StatAgain(t, late); some |= BlockAgain(t);
         if (some) { rules.Run("_tr=null"); LogStale(); }
         return some;
     }
@@ -568,6 +568,7 @@ partial class Board : Grid
         if (qOn) { stale = true; QuestAgain(); return; }
         if (lOn) { stale = true; LogAgain(); return; }
         if (sOn) { stale = true; StatAgain(); return; }
+        if (bOn) { stale = true; BlockAgain(); return; }
         stale = false;
         int o = off, a = ++asking;
         brain.Do(() =>
@@ -765,13 +766,14 @@ partial class Board : Grid
         toast.Visibility = Visibility.Visible;
         toastGone.Stop(); toastGone.Start();
     }
-    void TakeBack() { toast.Visibility = Visibility.Collapsed; if (qOn) QBack(); else if (lOn) LBack(); else if (sOn) SBack(); else Do("_back"); }
+    void TakeBack() { toast.Visibility = Visibility.Collapsed; if (qOn) QBack(); else if (lOn) LBack(); else if (sOn) SBack(); else if (bOn) BlockBack(); else Do("_back"); }
     void Keys(object o, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && dragEnds != null) { e.Handled = true; dragEnds(false); return; }
         if (Keyboard.FocusedElement is TextBox) return;
-        if ((qOn || lOn || sOn) && Host.Children.OfType<Grid>().Any(g => g.Focusable)) return;     /* a box is open over it */
+        if ((qOn || lOn || sOn || bOn) && Host.Children.OfType<Grid>().Any(g => g.Focusable)) return;     /* a box is open over it */
         if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; TakeBack(); return; }
+        if (bOn && bNow != null && BlockKey(e)) { e.Handled = true; return; }
         if (Keyboard.Modifiers != ModifierKeys.None) return;
         if (lOn && lNow != null && LogKey(e)) { e.Handled = true; return; }
         if (sOn && sNow != null && StatKey(e)) { e.Handled = true; return; }
@@ -798,7 +800,7 @@ partial class Board : Grid
             var w = Paint.Label(nm, 12, .06, Look.Brush(on ? "--text-1" : "--text-2")); w.Margin = new Thickness(6, 0, 0, 0);
             s.Children.Add(w);
             keys.Add(id);
-            var b = Press(s, nm, on ? (Action)(() => (qOn ? qScroll : lOn ? lScroll : sOn ? sScroll : scroll).ScrollToTop()) : () => Go("[\"" + id + "\"]"));
+            var b = Press(s, nm, on ? (Action)(() => (qOn ? qScroll : lOn ? lScroll : sOn ? sScroll : bOn ? bWide : scroll).ScrollToTop()) : () => Go("[\"" + id + "\"]"));
             b.ToolTip = nm + ": " + a.S("ds") + (keys.Count < 10 ? " (key " + keys.Count + ")" : "");
             b.Height = 30; b.Padding = new Thickness(9, 0, 9, 0); b.Margin = new Thickness(0, 0, 2, 0);
             if (on) { b.Background = Paint.Tint("--accent", .15); b.BorderBrush = Paint.Tint("--accent", .3); b.BorderThickness = new Thickness(1); b.Padding = new Thickness(8, 0, 8, 0); }
@@ -1597,8 +1599,9 @@ partial class Board : Grid
     <Border Background='SURF3' BorderBrush='STRONG' BorderThickness='1' CornerRadius='6' Padding='8,4'><TextBlock Text='{TemplateBinding Content}' Foreground='TEXT1' FontSize='12' MaxWidth='360' TextWrapping='Wrap'/></Border></ControlTemplate></Setter.Value></Setter></Style>
   <Style TargetType='ContextMenu'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ContextMenu'>
     <Border Background='SURF3' BorderBrush='STRONG' BorderThickness='1' CornerRadius='6' Padding='4'><StackPanel IsItemsHost='True'/></Border></ControlTemplate></Setter.Value></Setter></Style>
-  <Style TargetType='MenuItem'><Setter Property='Foreground' Value='TEXT1'/><Setter Property='FontSize' Value='14'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='MenuItem'>
-    <Border x:Name='b' Background='Transparent' CornerRadius='4' Padding='12,0' Height='44' MinWidth='180'><ContentPresenter ContentSource='Header' VerticalAlignment='Center'/></Border>
+  <Style TargetType='MenuItem'><Setter Property='Foreground' Value='TEXT1'/><Setter Property='Height' Value='44'/><Setter Property='FontSize' Value='14'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='MenuItem'>
+    <Grid><Border x:Name='b' Background='Transparent' CornerRadius='4' Padding='12,0' MinWidth='180'><ContentPresenter ContentSource='Header' VerticalAlignment='Center'/></Border>
+    <Popup x:Name='PART_Popup' Placement='Right' HorizontalOffset='2' VerticalOffset='-5' AllowsTransparency='True' Focusable='False' IsOpen='{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}'><Border Background='SURF3' BorderBrush='STRONG' BorderThickness='1' CornerRadius='6' Padding='4'><StackPanel IsItemsHost='True'/></Border></Popup></Grid>
     <ControlTemplate.Triggers><Trigger Property='IsHighlighted' Value='True'><Setter TargetName='b' Property='Background' Value='SURF2'/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
   <Style x:Key='{x:Static MenuItem.SeparatorStyleKey}' TargetType='Separator'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Separator'><Rectangle Height='1' Fill='STRONG' Margin='8,4'/></ControlTemplate></Setter.Value></Setter></Style>
   <Style TargetType='ScrollBar'><Setter Property='Width' Value='10'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'>
