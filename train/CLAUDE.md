@@ -750,6 +750,11 @@ open, including the line this app had in the root brief until 2026-09-22.
 - With no set there is no comment box, so on TRACK the coach's line ("Coach · ...") stands under SAVE until the first set, then goes back to the comment box.
 - `nr`, FORGE's set range, was dropped by `useForgeProgram` and COACH's `fileOf`, so "3-4 × 8-15" reached a client as "3 × 8-15". Both `PLAN` lists carry it now; a field FORGE adds must go in both.
 
+## A coach's supersets (1.0.118, 2026-12-30)
+
+- A FORGE program carries `ss`, a letter per superset per day, kept on `progex`. The routine shows A1, A2 (`ssLabels`), and logging the day, whole or one lift at a time, makes the `sgroup` row once (`planSupersets`), key `ss-<progday>-<letter>`, `jump: 1` and `resthold: 1`: the rest timer waits for the full round.
+- One the client splits is not made again that day (the tombstone), and a lift already in a superset of theirs is left there.
+
 ## Supersets are seen and split (1.0.110, 2026-12-28)
 
 - Tom: "I should be able to see if a movement is in a super set, I should be able to disassemble that super set". Until then TRACK and the day drawer said nothing, and the only way apart was an unlabelled bin in the sheet.
