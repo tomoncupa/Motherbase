@@ -102,18 +102,18 @@ the card has. A window under 1440 wide, or 2880 and wider that is not 3440-shape
 
 QUESTS' lists are drawn in the same window by `native/Quests.cs`, which asks
 `shared/quests.js` what they say. `Go` there decides which presses stay native and
-which open the page (Calendar, Main quests, Board, the week draft).
+which its own page answers (Calendar, Main quests, Board, the week draft), drawn by the engine below.
 
 LOG's Day, Week, Month and Year are drawn there too, by `native/Log.cs`, which asks
-`shared/log.js`. Calendar, Timeline and settings open the page. Older months are
+`shared/log.js`. Calendar, Timeline and settings are its own page, drawn by the engine below. Older months are
 read from `rows.db` a month at a time (`Brain.Reach`), always before a write to a
 day in one: a row the rules have not read would be replaced, not merged.
 
 All of BLOCK is drawn there too, by `native/Block.cs`, `native/BlockPlan.cs`,
 `native/BlockFlow.cs` and `native/BlockWeek.cs`, which ask `shared/block.js`. Its settings,
-Rules, Compare, Export and Print are only in the page. Flow measures its boxes, then asks where the lines run
+Rules, Compare, Export and Print are only in its own page, drawn by the engine below. Flow measures its boxes, then asks where the lines run
 (`_bflow`'s `tall`). Plan redraws only the panes whose words changed, shows Google's events as the page last
-read them, and its Google Calendar button opens the page, because signing in to Google lives there. The board lives in the rules for as long as the program
+read them, and its Google Calendar button opens the web page, because signing in to Google lives there. The board lives in the rules for as long as the program
 runs, as it does in the page, and takes in rows from elsewhere only while nothing is typed,
 dragged or open (`_bday`'s `free`). Today's plan is published 1.5 s after a change. A list of
 one number handed to `Rules.Do` reached the rules empty until 2026-12-30 (`new Array(2)`).
@@ -122,8 +122,10 @@ COACH is drawn there too, by `native/Coach.cs` (the box, the card board, the dia
 `native/CoachProg.cs` (Programs) and `native/CoachRange.cs`, which plays the strokes
 `shared/range.js` makes on a recording canvas; all ask `shared/coach.js`. It opens on the last
 42 days and reads the rest right after. What a client's history adds up to is kept until one
-of their rows changes (`_ckept`). Logging, importing, photos and settings
-open the page by `{lifeos: 1, show}` (`SPOTS` in `coach/index.html`). Sends and programs go
+of their rows changes (`_ckept`). Logging and importing
+open the client's TRAIN in the same window (`ClientTrain` in `native/Page.cs`), and a set logged
+there is billed a moment later (`Billed`). Sends that carry photos, and a check-in whose photos have
+not come in from the nightly backup, still open the web page by `{lifeos: 1, show}` (`SPOTS` in `coach/index.html`). Sends and programs go
 through Store.exe (`CoPost`, `NATIVE.md`, Clients' sends): the glue's `Cloud` hands each ask out
 as a file, and `_P`, a promise whose turns run inside `_crun`, keeps what `coach.js` writes after
 an answer in the same recorded press. It looks when COACH is opened, and again on coming back
@@ -131,16 +133,16 @@ after five minutes; nothing polls.
 
 STATUS' four tabs are drawn there too, by `native/Status.cs`, `Food.cs`, `Money.cs` and
 `Report.cs`, which ask `shared/status.js`. A chart is laid out by `shared/chart.js` on
-`_plot`'s paper (`Board.cs`) and drawn by `Plot` (`Cards.cs`). Settings open the page, and so do a
-day's SHARE PICTURE and reading a label or a receipt off a photo. It is
+`_plot`'s paper (`Board.cs`) and drawn by `Plot` (`Cards.cs`). Settings and a day's SHARE PICTURE are
+its own page, drawn by the engine below. Reading a label or a receipt off a photo opens the web page. It is
 read in on the first press of STATUS (62 days of readings, half a year of rated lines),
 and an older day a month at a time. Report's first press reads every weigh-in, meal and line
 there is, and one set for each training day.
 
-Fourteen more apps open there with no browser (`PAPER` in `native/Page.cs`): their own
+Every other app but FORM and BULLET opens there with no browser (`PAPER` in `native/Page.cs`): their own
 `index.html` is run and drawn by the engine in `native/`, so nothing about them is written
-twice. `NATIVE.md`, Paper, says what it can and cannot do. FORM, TRAIN, BULLET and FLOW
-are web pages.
+twice. `NATIVE.md`, Paper, says what it can and cannot do. FORM needs video, so
+it is a web page, and so is BULLET, which is never opened on a PC.
 
 What a card says is `shared/cards.js`, in both. The page is still the board when:
 the window is under 1440 or 2880 and wider, a card on the 1920 board has no

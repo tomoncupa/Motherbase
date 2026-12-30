@@ -172,6 +172,11 @@ Store.exe (`Guard`) takes a `patch` with no `drop`; a `set` where nothing is
 held, or that loses no field and no name; a `merge` of a `cset`, and of a `cex`
 unless it is a tombstone with no `ckeep` copy behind it. It refuses the rest.
 Until 2026-12-31 it took only the patch, so a new client could not be saved.
+A client's own TRAIN, which COACH's Log Session opens in the same window, is
+Tom's hand on the rows and not a program's guess: a write `by: "train"` may
+also delete or blank a `cset`, and may delete a `cex` that has its `ckeep`
+copy or change anything on one but its name to nothing. It opens only when
+`rows.db` is whole (`HasAll`), because TRAIN fills a client it finds empty.
 
 ### Clients' sends, and programs back
 
@@ -286,7 +291,7 @@ built by `desktop/build-native.ps1`.
 
 ## An app's own page, with no browser: Paper
 
-Fourteen apps (`PAPER` in `Page.cs`) are not drawn again by hand. Main Menu.exe
+Most apps (`PAPER` in `Page.cs`) are not drawn again by hand. Main Menu.exe
 reads the app's own `index.html`, runs its scripts in Jint and draws it itself,
 so a change to the page is a change to the native app and nothing is written
 twice. It is not a browser and holds only what these apps use.
@@ -308,6 +313,15 @@ twice. It is not a browser and holds only what these apps use.
   a box (`datalist`) are drawn in the page.
 - **The camera and the microphone** are not in it. Asking for one opens that
   app's web page in the same window and lets the native copy go.
+- **The apps drawn by hand use it for the rest of themselves** (`Rest`): their
+  settings, LOG's Calendar and Timeline, QUESTS' Board, Calendar and Main
+  quests. Closing the settings goes back to the hand-drawn app.
+- **A client's TRAIN** (`ClientTrain`) is the page at `train?client=<id>`. In it
+  `parent` is a stand-in that passes COACH's close on and swallows the store's
+  own poke: a poke makes the page read storage again, which holds no rows here,
+  and it emptied every type but `set` (2026-12-31).
+- An app opening for the first time leaves the screen before it up until its
+  first picture is drawn (`Ghost`).
 - **It does not do:** video (so FORM stays a web page), copying words off a page,
   bold and lists while writing (ARC), number boxes answering the arrow keys.
 - When a page looks wrong here, compare it with Chromium at the same size

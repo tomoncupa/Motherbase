@@ -107,7 +107,7 @@ class Dom
         E = e; NodeProto = Plain(); Element = Plain(); Element.Prototype = NodeProto; StyleProto = Plain(); ListProto = Plain(); EventProto = Plain();
         Members(); Doc = new Node(this, "#document", Element) { Kind = 9 };
     }
-    public ObjectInstance Plain() { return (ObjectInstance)E.Evaluate("({})"); }
+    public ObjectInstance Plain() { return E.Intrinsics.Object.Construct(new JsValue[0]); } /* never Evaluate: it sees to every waiting promise there and then */
     public Node Make(string tag, bool svg = false) { return new Node(this, svg ? tag : tag.ToLowerInvariant(), Element) { Svg = svg }; }
     public Node Say(string s) { return new Node(this, null, NodeProto) { Kind = 3, Text = s }; }
     public static string Camel(string s) { if (s.IndexOf('-') < 0) return s; var b = new StringBuilder(); bool up = false; foreach (char c in s) if (c == '-') up = true; else { b.Append(up ? char.ToUpperInvariant(c) : c); up = false; } return b.ToString(); }

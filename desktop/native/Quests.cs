@@ -213,12 +213,15 @@ partial class Board
         object[] a = null;
         try { a = new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<object[]>(to); } catch (ArgumentException) { }
         string app = a != null && a.Length > 0 ? a[0] as string : "", view = a != null && a.Length > 1 ? a[1] as string : "";
+        if (app == "over") { app = view; view = ""; }
         if (app == "home") Home();
         else if (app == "quest" && !PAGED.Contains(view ?? "")) Quest(view ?? "");
         else if (app == "log" && (view ?? "") != "mc" && view != "tl" && view != "settings") Log(view ?? "");
         else if (app == "status" && ((view ?? "") == "" || view == "now" || view == "food" || view == "money" || view == "trends")) Status((view ?? "") == "now" ? "" : view ?? "");
         else if (app == "block" && view != "settings") Block(view ?? "");
         else if (app == "coach" && (view ?? "") == "") Coach();
+        else if (app == "coach" && view.StartsWith("train:") && Papered("train") && HasAll()) ClientTrain(view.Substring(6));
+        else if (app == "coach" && (view == "sends" || view.StartsWith("check:"))) Open(to); /* photos: the web page has the shelf, and any not in yet from the nightly backup */
         else if (Papered(app)) PaperTo(app, view);
         else Open(to);
     }
@@ -549,7 +552,7 @@ partial class Board
         var body = new StackPanel(); var w = Words(x.S("name"), x.S("link"), 16, Look.Brush(on || s.B("past") ? "--text-muted" : "--text-1")); w.FontWeight = FontWeights.Medium; Paint.Wrap(w, 25.6);
         if (on) foreach (Inline n in w.Inlines) n.TextDecorations = TextDecorations.Strikethrough;
         body.Children.Add(w); body.Children.Add(QMeta(s.L("meta"), null)); SetColumn(body, 1); g.Children.Add(body);
-        var go = Press(Look.Icon("forward", 18, Look.Brush("--text-muted")), "Open in BLOCK", () => Open("[\"block\"]")); go.Width = go.Height = 44; go.Margin = new Thickness(0, -12, 4, -12); go.VerticalAlignment = VerticalAlignment.Top; SetColumn(go, 2); g.Children.Add(go);
+        var go = Press(Look.Icon("forward", 18, Look.Brush("--text-muted")), "Open in BLOCK", () => Block("")); go.Width = go.Height = 44; go.Margin = new Thickness(0, -12, 4, -12); go.VerticalAlignment = VerticalAlignment.Top; SetColumn(go, 2); g.Children.Add(go);
         var r = QLine(g); if (s.B("now")) { Brush b = Paint.Tint("--success", .08); r.Background = b; r.MouseLeave += (o, e) => r.Background = b; }
         return r;
     }

@@ -199,7 +199,7 @@ partial class Board
         var mid = new Grid { MinWidth = 224 }; mid.Children.Add(sName); sDays.Add(mid); DockPanel.SetDock(mid, Dock.Left); bar.Children.Add(mid);
         sFore = put(Look.Icon("next", 16, Look.Brush("--text-1")), "Day after", () => StatStep(1), 52, Dock.Left);
         put(Paint.Label("TODAY", 12, .08, Look.Brush("--text-2"), true), "Today", () => StatTo(sToday), 0, Dock.Left);
-        put(Look.Icon("settings", 16, Look.Brush("--text-2")), "Settings", () => Open("[\"status\",\"settings\"]"), 44, Dock.Right);
+        put(Look.Icon("settings", 16, Look.Brush("--text-2")), "Settings", () => Rest("status", "settings"), 44, Dock.Right);
         var strip = new Border { Height = 44, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6) };
         var st = new StackPanel { Orientation = Orientation.Horizontal }; strip.Child = st; DockPanel.SetDock(strip, Dock.Right); bar.Children.Add(strip);
         sTabs = st; StatTabs();
@@ -305,7 +305,7 @@ partial class Board
         var fb = new Button { Style = (Style)Resources["round"], Content = fab, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, -30) }; AutomationProperties.SetName(fb, "Add"); fb.Click += (o, e) => { e.Handled = true; QuickBox(); }; box.Children.Add(fb);
         return box;
     }
-    void StatGo(string go, string id) { if (go == "" || go == "food" || go == "money" || go == "trends") { Status(go); return; } if (go != "field") { Open("[\"status\",\"" + go + "\"]"); return; } FieldBox(id); }
+    void StatGo(string go, string id) { if (go == "" || go == "food" || go == "money" || go == "trends") { Status(go); return; } if (go != "field") { Rest("status", go); return; } FieldBox(id); }
     FrameworkElement TileOf(Bag x)
     {
         bool main = x.B("pillar"), todo = x.B("todo"); string val = x.S("val"), unit = x.S("unit"); int n = val.Length + unit.Length;

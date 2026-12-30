@@ -804,7 +804,7 @@ static class Store
                 if (need != null && (!m.TryGetValue(need, out v) || v[0] != '{')) throw new FormatException(type + ": no " + need);
                 string id = ("local|" + type + "|" + date + "|" + key.Replace('|', '-'));
                 string held = db.One("select row from rows where id = ?", id);
-                if (KEEP.Contains(type)) Guard(act, type, key, m, held);
+                if (KEEP.Contains(type)) Guard(by, act, type, key, m, held);
                 /* a row with a time of its own, a client's set say: the newer wins, as between two devices */
                 string made = act != "merge" ? merge.Make(held, op, by, at, false) : merge.Settle(id, held == "" ? m["row"] : held, m["row"]);
                 if (made == "" || made == held) return;
@@ -828,9 +828,13 @@ static class Store
         /* What a client is, their lifts and their sets may be added and changed,
            never lost: no delete, no field taken away, no name blanked. A lift a
            client deleted themselves goes only once `ckeep` holds a copy. */
-        static void Guard(string act, string type, string key, Dictionary<string, string> m, string held)
+        static void Guard(string by, string act, string type, string key, Dictionary<string, string> m, string held)
         {
             if (act == "patch" && !m.ContainsKey("drop")) return;
+            /* a client's own TRAIN, where he takes a set back or clears a note by hand, as he does in the page. A lift
+               only with its copy kept, and never one left with no name */
+            if (by == "train" && type == "cset") return;
+            if (by == "train" && type == "cex" && (act == "del" ? db.One("select 1 from rows where type = 'ckeep' and key = ?", "cex:" + key) != "" : act == "set" ? Named(m["payload"]) || held == "" || !Named(Json.Members(held).ContainsKey("payload") ? Json.Members(held)["payload"] : "{}") : act == "patch" && !m["drop"].Contains("\"name\"") && (!Json.Members(m["changes"]).ContainsKey("name") || Named(m["changes"])))) return;
             if (act == "merge" && (type == "cset" || type == "cex"))
             {
                 Row r = Row.Read(m["row"]);
@@ -850,6 +854,7 @@ static class Store
             throw new FormatException(type + " is never deleted, trimmed or blanked here");
         }
 
+        static bool Named(string payload) { string v; return payload.StartsWith("{") && Json.Members(payload).TryGetValue("name", out v) && v.Length > 2 && v[0] == '"'; }
         static string Row1(string id) { return dbUrl + "/u/" + uid + "/rows/" + Uri.EscapeDataString(Escape(id)) + ".json?auth=" + idToken; }
 
         static void Send()
