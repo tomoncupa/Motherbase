@@ -18,6 +18,7 @@
 <script src="tasks.js"></script>
 <script src="flow.js"></script>
 <script src="strip.js"></script>
+<script src="today.js"></script>
 <script src="check.js"></script>
 <script src="food.js"></script>
 <script src="muscles.js"></script>
@@ -5062,6 +5063,27 @@ async function run() {
     kept.forEach(k => Rec.patch('note', k[0], k[1], { run: k[2].run }));
     Rec.setting('status', 'desk.autoclock', wasAuto == null ? 0 : wasAuto);
     Journal.publishNotes(D0, 'status');
+  }
+
+  /* ---- HOME's TODAY card (shared/today.js, 2026-12-30) ---- on a day two years back ----
+     One rule for what is on a day and what a tick writes, read by HOME and by ROOM's native wallpaper. */
+  {
+    const T = window.Today, d = Day.shift(Day.today(), -730);
+    ok('today: loaded', !!T && typeof T.items === 'function');
+    Rec.set('plan', d, 'routine', { date: d, blocks: [{ name: 'Smoke gym', s: 600, dur: 60, actId: 'smoke-gym' }, { name: 'Smoke read', s: 1300, dur: 30, actId: 'smoke-read' }] });
+    Rec.set('note', d, 'smoke-t1', { kind: 'todo', text: 'Smoke call', at: '09:00', by: '09:30', t: 1 });
+    Rec.set('note', d, 'smoke-t2', { kind: 'entry', text: 'Smoke woke', at: '07:10', t: 2 });
+    const it = T.items(d), names = it.map(x => x.name).join('|');
+    ok('today: in the order it happens, blocks and bullets together', names === 'Smoke woke|Smoke call|Smoke gym|Smoke read', names);
+    ok('today: a range todo lasts start to end, an entry has nothing to tick', it[1].dur === 30 && it[1].canTick && !it[0].canTick);
+    const tk = it.filter(x => x.canTick);
+    ok('today: running wins, then what was dropped, then next', T.nowNext(tk, 610).state === 'running' && T.nowNext(tk, 700).it.name === 'Smoke call' && T.nowNext(tk.slice(1), 700).state === 'loose' && T.nowNext(tk.slice(2), 700).state === 'next');
+    T.tick(it[2], d);
+    const after = T.items(d);
+    ok('today: a block tick writes its tick row and sinks it under what is left', Rec.has('tick', d, 'smoke-gym') && after[after.length - 1].name === 'Smoke gym' && after[after.length - 1].done);
+    T.tick(after.filter(x => x.key === 'smoke-t1')[0], d);
+    ok('today: a todo tick goes through the journal', !!(Rec.get('note', d, 'smoke-t1') || {}).done);
+    Rec.del('tick', d, 'smoke-gym'); Rec.del('plan', d, 'routine'); Rec.del('note', d, 'smoke-t1'); Rec.del('note', d, 'smoke-t2');
   }
 
   /* ---- a food's servings and the guess (shared/food.js, 2026-12-29) ---- on a day two years back ---- */

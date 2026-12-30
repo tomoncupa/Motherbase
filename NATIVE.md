@@ -162,7 +162,7 @@ Store.exe refuses anything on them but a `patch` with no `drop`.
 
 These load and answer with no page, no document and no storage, unedited:
 `day records e1rm muscles muscle-key chapter measure nutrients dose grade
-journal tasks goals flow strip`. `journal.js` and `flow.js` also hold drawing code;
+journal tasks goals flow strip today`. `journal.js` and `flow.js` also hold drawing code;
 only their rules are usable.
 
 **[TESTED]** in a C# program with Jint, a JavaScript interpreter that is one
@@ -182,9 +182,11 @@ So: draw from SQLite first, then the graded parts; and hand the rules only the
 days they need. All rows in memory is as heavy as the browser it replaces. A
 rule asked about "ever" (records, streaks) needs its own answer kept.
 
-**Not in a shared file yet:** what a HOME card shows. 69 cards live in
+**Not in a shared file yet:** what most HOME cards show. 69 cards live in
 `index.html`, `WIDGETS`, reading and drawing mixed. A card drawn natively needs
 its reading half moved to `shared/` first, with HOME reading the same file.
+Moved so far: TODAY (`shared/today.js`, 2026-12-30: `Today.items`, `nowNext`,
+`tick`), which ROOM native draws (OUTER HEAVEN `room-native/Today.cs`).
 
 ## Building a window
 
