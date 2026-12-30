@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.50, 2026-12-29">
+<meta name="mb-version" content="1.0.51, 2026-12-30">
 <title>BLOCK — routine scheduler</title>
 <link rel="icon" href="icon-192.png">
 <!-- No font link. skins.js fetches the face the chosen theme asks for and
@@ -4303,10 +4303,8 @@ function renderDateBar(bar) {
   back.onclick = () => goDate(shiftDate(key, -1));
   bar.appendChild(back);
 
-  /* The label IS the date picker. `showPicker` is the supported way to open a
-     date input from a click on something else; where it is missing the input
-     is still focusable, so the control degrades to a normal date field rather
-     than to nothing. */
+  /* The label IS the date picker: a press opens the shared mini calendar
+     (`UI.openDay`), which writes the hidden input below. */
   const jump = document.createElement('input');
   jump.type = 'date'; jump.value = key; jump.className = 'datejump';
   jump.tabIndex = -1;
@@ -4324,6 +4322,7 @@ function renderDateBar(bar) {
     (v ? '' : '<span>nothing runs on this day</span>');
   lab.dataset.tip = 'Jump to a date';
   lab.onclick = () => {
+    if (window.UI && UI.openDay) return UI.openDay(jump, lab);
     try { jump.showPicker(); } catch (e) { jump.focus(); jump.click(); }
   };
   bar.appendChild(lab);
