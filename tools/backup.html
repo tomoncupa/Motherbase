@@ -137,12 +137,22 @@
      taken go back in MB_BACKUP.took and Backup.exe moves those files to
      done/. First user: OUTER HEAVEN's knowledge job, `kpiece` rows for
      ARC's knowledge banks. */
-  var INBOX_TYPES = { kpiece: 1, postspeech: 1, draftmade: 1, pnum: 1, wrun: 1, ask: 1, topic: 1 };
+  var INBOX_TYPES = { kpiece: 1, postspeech: 1, draftmade: 1, pnum: 1, wrun: 1, ask: 1, topic: 1, brief: 1 };
   /* Alice's nightly question (2026-11-17) is a SPEAK jumping off point. Only
      a `topic` with how 'alice' and a key starting alice- comes in, so the PC
      can never write over his own prompts. SPEAK's topics are undated, so the
      row is too, and it is merged, so SPEAK's `used` survives tomorrow's file. */
+  /* The morning brief (2026-12-30): one row a day with an empty key, so it is
+     the one type let in without a key. Until then RECEIPTS, opened in Chrome,
+     was its only door and no brief ever landed. A brief already here with the
+     same or a newer `t` wins, as in RECEIPTS, and `gone` never removes one. */
+  function keyOk(r) { return !!r.key || (r.type === 'brief' && r.key === ''); }
   function inboxOk(r, before) {
+    if (r.type === 'brief') {
+      var p = r.payload;
+      return r.key === '' && /^\d{4}-\d\d-\d\d$/.test(r.date || '') && !!p && typeof p.text === 'string' && !!p.text
+        && Array.isArray(p.todo) && p.t > 0 && !(before && before.t >= p.t);
+    }
     if (r.type !== 'topic') return true;
     if (!/^alice-/.test(r.key)) return false;
     if (r.payload) return r.payload.how === 'alice' && r.payload.kind === 'jump' && typeof r.payload.text === 'string';
@@ -233,7 +243,7 @@
       try { bag = JSON.parse(f.text); } catch (e) { bad.push(f.name); return; }
       if (!bag || bag.kind !== 'motherbase-inbox') { bad.push(f.name); return; }
       (bag.rows || []).forEach(function (r) {
-        if (!r || !INBOX_TYPES[r.type] || !r.key || !r.payload) return;
+        if (!r || !INBOX_TYPES[r.type] || !keyOk(r) || !r.payload) return;
         if (r.type === 'topic') r = { type: 'topic', date: null, key: r.key, payload: r.payload };
         var before = Rec.get(r.type, r.date || null, r.key);
         if (!inboxOk(r, before)) return;
