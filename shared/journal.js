@@ -977,7 +977,19 @@ function filterShows(p, f) {
   return true;
 }
 
+/* What he wrote about a week. The look-back's answers used to be copied into
+   the week's `text` as "Why: ... Plan: ...", which put Claude's sentence where
+   his summary goes (Tom, 2026-12-30: "Thats not really a weekly summary").
+   They live in `look`; a row saved before then has the copy taken off here. */
+function weekText(p) {
+  const t = String((p && p.text) || ''), l = p && p.look;
+  if (!l) return t;
+  const copy = 'Why: ' + l.why + '\nPlan: ' + l.fix;
+  return t.slice(-copy.length) === copy ? t.slice(0, -copy.length).replace(/\s+$/, '') : t;
+}
+
 g.Journal = {
+  weekText: weekText,
   todayFilter: todayFilter, filterOn: filterOn, filterShows: filterShows,
   KINDS: KINDS,
   bare: bare, place: place, onDay: onDay, notes: notes,
