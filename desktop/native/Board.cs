@@ -79,11 +79,14 @@ function _from(){var t=Day.today(),f=Day.shift(t,-45);(_cards()||[]).forEach(fun
 /* what a goal counts from every day there is, so it is asked for by name */
 function _goals(){return JSON.stringify(Goals.aims().map(function(a){return a.src||null}).filter(Boolean).map(function(s){return [s.kind||'',s.ex||s.field||s.act||'']}))}
 function _line(r){var p=r.payload,m=Journal.timeText(p);return {kind:p.kind,text:p.text||'',at:m.s,wrote:m.wrote,done:!!p.done&&!p.movedAway,cancelled:!!p.cancelled,link:Cards.linkIn(p)||''}}
+/* grams typed in a dose's box and not ticked yet, by day and dose */
+var _typed={};
+function _type(id,g){_typed[Day.today()+id]=g}
 var DRAW={
   today:function(c){var M=Cards.today(c),f=function(r){return {name:r.name,link:r.link||'',kind:r.kind,at:r.at,act:r.act,say:r.say}};return {top:M.top?f(M.top):null,none:M.none,rows:M.rows.map(f),times:M.times,foot:M.foot}},
   next:function(c){var M=Cards.next(c,true);return {none:M.none,rows:M.rows.map(function(x){return x.k!='bullet'?x:{k:'bullet',grp:x.grp,act:x.act,offer:x.offer||0,line:_line(x.r),btns:x.btns}})}},
   thisweek:function(){return Cards.thisweek()},eat:function(c){return Cards.eat(c,true)},
-  toweigh:function(c){return Cards.doses(c)},workdone:function(c){return Cards.workdone(c)},logweek:function(c){return Cards.logweek(c)},
+  toweigh:function(c){return Cards.doses(c,function(x){return _typed[Day.today()+x.id]})},workdone:function(c){return Cards.workdone(c)},logweek:function(c){return Cards.logweek(c)},
   logcal:function(c,off){if(!_tr&&Cards.partOn(c,'trn'))_tr=Muscles.trained(Rec);var M=Cards.month(off,c,_tr);
     M.weeks.forEach(function(w){w.days.forEach(function(d){d.lines=d.lines.map(Cards.calLine)});w.bars=w.bars.map(function(b){return {name:b.p.name,slot:b.p.slot,from:b.p.from,say:b.p.name+', '+Day.short(b.p.from)+' to '+Day.short(b.p.to),a:b.a,n:b.n,l:b.l,cl:b.more[0],cr:b.more[1]}})});return M}};
 /* one card, or all of them: each as text, so a card that says what it said is not drawn again */
@@ -334,7 +337,7 @@ class Board : Grid
     int off, reach, asking;
     double unit = UNIT, row = ROW;
     int cols = 24;
-    bool stale = true, ready, busy;
+    bool stale = true, ready;
     string dockSaid = "", dayWas = "";
     public string Why = "";
 
@@ -386,6 +389,7 @@ class Board : Grid
         Children.Add(top);
 
         scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = grid, Focusable = false };
+        scroll.SizeChanged += (o, e) => grid.MinHeight = e.NewSize.Height;      /* a card dragged past the last one is not cut off */
         SetRow(scroll, 1); Children.Add(scroll);
 
         /* the page's CLAUDE tab, in the same place (shared/claude.js) */
@@ -554,6 +558,7 @@ class Board : Grid
        another size, and never while he is typing in it */
     void Draw(int i, string said)
     {
+        if (dragEnds != null) { stale = true; return; }
         Card c;
         if (!cards.TryGetValue(i, out c)) { cards[i] = c = new Card { Box = new Border { Background = Paint.Card, BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6) } }; grid.Children.Add(c.Box); }
         Rect r = Spot(i);
@@ -569,7 +574,7 @@ class Board : Grid
 
     FrameworkElement Card1(int i, Bag b, double w, double h)
     {
-        var g = new Grid { ClipToBounds = true };
+        var g = new Grid { ClipToBounds = true, Background = Brushes.Transparent };
         g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) }); g.RowDefinitions.Add(new RowDefinition());
         var head = new Grid { Background = Brushes.Transparent, Cursor = Cursors.SizeAll };
         var name = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(PAD, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
@@ -584,7 +589,7 @@ class Board : Grid
         dots.Click += (o, e) => CardMenu(i, b, dots);
         head.Children.Add(dots);
         Bag to = b;
-        Drag(head, i, name, b.Has("to") ? (Action)(() => Open(to.Json("to"))) : null);
+        Drag(g, i, name, b.Has("to") ? (Action)(() => Open(to.Json("to"))) : null);
         g.Children.Add(head);
         g.MouseRightButtonUp += (o, e) => { CardMenu(i, b, null); e.Handled = true; };
 
@@ -607,7 +612,7 @@ class Board : Grid
         if (z != 1) body.LayoutTransform = new ScaleTransform(z, z);
         SetRow(body, 1); g.Children.Add(body);
         /* the corner that resizes it */
-        var corner = new Border { Width = 18, Height = 18, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Background = Brushes.Transparent, Cursor = Cursors.SizeNWSE, ToolTip = "Drag to resize" };
+        var corner = new Border { Width = 18, Height = 18, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Background = Brushes.Transparent, Cursor = Cursors.SizeNWSE, ToolTip = "Drag to resize", Tag = "hold" };
         SetRow(corner, 1); Resize(corner, i); g.Children.Add(corner);
         return g;
     }
@@ -651,6 +656,7 @@ class Board : Grid
     }
     void Keys(object o, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && dragEnds != null) { e.Handled = true; dragEnds(false); return; }
         if (Keyboard.FocusedElement is TextBox || Keyboard.Modifiers != ModifierKeys.None) return;
         int n = e.Key >= Key.D1 && e.Key <= Key.D9 ? e.Key - Key.D0 : e.Key >= Key.NumPad1 && e.Key <= Key.NumPad9 ? e.Key - Key.NumPad0 : 0;
         if (n < 1 || n > keys.Count) return;
@@ -749,7 +755,7 @@ class Board : Grid
         if (tail != "") { DockPanel.SetDock(ic, Dock.Right); p.Children.Add(ic); var t = Paint.Say(tail, 12, Look.Brush("--text-2")); DockPanel.SetDock(t, Dock.Right); p.Children.Add(t); }
         else p.Children.Add(ic);
         var b = Press(p, s, go); b.ToolTip = null;
-        b.Height = 44; b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        b.Height = 44; b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.Tag = "grip";
         return b;
     }
     static Border Ruled(UIElement e, bool line, double high = 44) { return new Border { Child = e, MinHeight = high, BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(0, line ? 1 : 0, 0, 0) }; }
@@ -966,7 +972,20 @@ class Board : Grid
                 says.Children.Add(Paint.Label(x.S("text"), 12, .06, Look.Brush("--text-2")));
                 if (x.S("when") != "") { var t = Paint.Say(x.S("when"), 12, Look.Brush("--text-2"), Look.Display, FontWeights.Medium); t.Margin = new Thickness(8, 0, 0, 0); says.Children.Add(t); }
                 string a = x.Json("act");
-                rows.Add(Ruled(Fold(x.S("text"), x.B("open"), () => Act(a), says, x.S("tail")), true));
+                var holds = x.W("holds");
+                if (holds.Count > 0)
+                {
+                    /* what is still to go in it; an amount is never split over two lines */
+                    var both = new StackPanel(); both.Children.Add(says);
+                    var t = Paint.Wrap(Paint.Say(string.Join(", ", holds.ConvertAll(v => v.Replace(' ', '\u00a0'))), 12, Look.Brush("--text-2")), 16); t.Margin = new Thickness(0, 4, 0, 0);
+                    both.Children.Add(t);
+                    var f = Fold(x.S("text") + ", " + string.Join(", ", holds), x.B("open"), () => Act(a), both);
+                    f.Height = double.NaN; f.MinHeight = 44; f.Padding = new Thickness(0, 8, 0, 8);
+                    var inside = (DockPanel)f.Content; var arrow = (FrameworkElement)inside.Children[1];
+                    inside.Children.Clear(); DockPanel.SetDock(arrow, Dock.Right); inside.Children.Add(arrow); inside.Children.Add(both); inside.LastChildFill = true;
+                    rows.Add(Ruled(f, true));
+                }
+                else rows.Add(Ruled(Fold(x.S("text"), x.B("open"), () => Act(a), says, x.S("tail")), true));
             }
             else rows.Add(Dose(x));
         }
@@ -981,19 +1000,20 @@ class Board : Grid
         if (!on && typed.TryGetValue(key, out kept)) g = kept;
         double held = g;
         Func<double, string> three = v => v.ToString("F3", CultureInfo.InvariantCulture);
-        var p = new DockPanel { Height = 44, ToolTip = x.S("name") };
+        var p = new DockPanel { MinHeight = 44 };
         var box = new TextBox { Style = (Style)Resources["grams"], Text = three(g), Width = 74, Height = 44, FontSize = 16, TextAlignment = TextAlignment.Right, VerticalContentAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(box, "Grams of " + x.S("name"));
-        var mg = Paint.Say("", 12, Look.Brush("--text-muted")); mg.Margin = new Thickness(8, 2, 0, 0);
+        var mg = Paint.Say("", 12, Look.Brush("--text-muted")); 
         Func<double?> read = () => { double v; return double.TryParse(box.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && v >= 0 ? (double?)v : null; };
-        Action tell = () => { double? v = read(); mg.Text = per > 0 ? Math.Round((v ?? held) * per).ToString("N0", CultureInfo.InvariantCulture) + " mg" : ""; };
+        string nut = y.S("nut"), min = nut == "na" ? " sodium" : nut == "k" ? " potassium" : nut == "zn" ? " zinc" : nut == "mg" ? " magnesium" : "";
+        Action tell = () => { double? v = read(); mg.Text = per > 0 ? Math.Round((v ?? held) * per).ToString("N0", CultureInfo.InvariantCulture) + " mg" + min : ""; };
         Action<double, bool> write = (v, tick) => { typed.Remove(key); Act("[\"dose\"," + Rules.Quote(x.S("slot")) + "," + x.Json("x") + "," + v.ToString("R", CultureInfo.InvariantCulture) + "," + (tick ? "true" : "false") + "]"); };
         var ck = Tick((on ? "Untick " : "Taken: ") + x.S("name"), on, () => { if (!on && y.S("nut") == "") { Open("[\"over\",\"mix\"]"); return; } write(read() ?? held, !on); });
         DockPanel.SetDock(ck, Dock.Left); p.Children.Add(ck);
         var u = Paint.Say("g", 12, Look.Brush("--text-muted")); u.Margin = new Thickness(4, 0, 0, 0); DockPanel.SetDock(u, Dock.Right); p.Children.Add(u);
         DockPanel.SetDock(box, Dock.Right); p.Children.Add(box);
-        var n = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 0, 0, 0) };
-        n.Children.Add(Paint.Say(x.S("text"), 14, Look.Brush(on ? "--text-2" : "--text-1"))); n.Children.Add(mg);
+        var n = new StackPanel { Margin = new Thickness(10, 4, 0, 4), VerticalAlignment = VerticalAlignment.Center };
+        n.Children.Add(Paint.Wrap(Paint.Say(x.S("name"), 14, Look.Brush(on ? "--text-2" : "--text-1")), 18)); n.Children.Add(mg);
         p.Children.Add(n);
         tell();
         box.TextChanged += (o, e) => tell();
@@ -1003,7 +1023,7 @@ class Board : Grid
         {
             double? v = read();
             if (v == null) box.Text = three(held);
-            else if (three(v.Value) != three(held)) { box.Text = three(v.Value); held = v.Value; if (on) write(held, true); else typed[key] = held; }
+            else if (three(v.Value) != three(held)) { box.Text = three(v.Value); held = v.Value; if (on) write(held, true); else { typed[key] = held; double now = held; brain.Do(() => brain.Run("_type", id, now)); } }
             FreedAll();
         };
         return p;
@@ -1129,7 +1149,7 @@ class Board : Grid
         if (off != 0) { var b = Boxed("TODAY", "Back to this month", () => turn(-off)); at(b, w - 48 - 68, 0, 68, 44); }
         double cw = w / 7, y0 = 52;
         var hd = d.W("heads");
-        for (int i = 0; i < hd.Count; i++) { var t = Paint.Say(hd[i].ToUpperInvariant(), 12, Look.Brush("--text-2"), Look.Display, FontWeights.Medium); t.HorizontalAlignment = HorizontalAlignment.Center; at(new Border { Child = t }, i * cw, y0, cw, 24); }
+        for (int i = 0; i < hd.Count; i++) { var t = Paint.Say(hd[i].ToUpperInvariant(), 12, Look.Brush("--text-2"), Look.Display, FontWeights.Medium); at(new Border { Child = t }, i * cw + (i > 0 ? 5 : 4), y0, cw - 5, 24); }
         var weeks = d.L("weeks");
         double wh = (h - y0 - 24) / Math.Max(1, weeks.Count);
         for (int k = 0; k < weeks.Count; k++)
@@ -1168,7 +1188,9 @@ class Board : Grid
         var top = new Grid { Height = 24 };
         var num = Paint.Say(x.S("n"), 12, now ? Look.Brush("--accent-fg") : Look.Brush(x.B("out") ? "--text-2" : "--text-1"), null, now ? FontWeights.SemiBold : FontWeights.Normal); num.HorizontalAlignment = HorizontalAlignment.Center;
         var nb = Press(num, "Open in LOG", () => { if (x.B("ahead")) Page("logDaySheet(\"" + d + "\")"); else Open("[\"log\",\"" + d + "\"]"); });
-        nb.Style = (Style)Resources["round"]; nb.Width = nb.Height = 22; if (now) nb.Background = Look.Brush("--accent");
+        nb.Style = (Style)Resources["round"]; nb.Height = 22; nb.MinWidth = 22; nb.HorizontalAlignment = HorizontalAlignment.Left; nb.Margin = new Thickness(4, 0, 0, 0);
+        if (now) nb.Background = Look.Brush("--accent");
+        else { num.HorizontalAlignment = HorizontalAlignment.Left; Brush ink = num.Foreground; nb.MouseEnter += (o, e) => num.Foreground = Look.Brush("--accent"); nb.MouseLeave += (o, e) => num.Foreground = ink; }
         top.Children.Add(nb); s.Children.Add(top);
         var things = new List<FrameworkElement>();
         if (x.S("note") != "")
@@ -1232,39 +1254,71 @@ class Board : Grid
        cells it will take; whatever is there moves down (Cards.settle). It
        always ends once: a drop, or a drag taken back by Escape or by another
        window coming to the front. */
-    void Drag(FrameworkElement head, int i, FrameworkElement name, Action press)
+    Action<bool> dragEnds;      /* the drag under way, if any */
+    /* what a press belongs to before the card: a control, a box to type in, a
+       link, the corner. A line that opens is most of some cards, so a drag may
+       start on one, and a press still opens it (index.html, NOT_GRIP). */
+    static bool Grip(object from, DependencyObject card)
+    {
+        for (var d = from as DependencyObject; d != null && d != card; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+        {
+            if (d is TextBox || d is Hyperlink || d is ScrollBar) return false;
+            var e = d as FrameworkElement;
+            if (e != null && ((d is ButtonBase && e.Tag as string != "grip") || e.Tag as string == "hold")) return false;
+        }
+        return true;
+    }
+    void Drag(FrameworkElement face, int i, FrameworkElement name, Action press)
     {
         Point from = new Point(); bool down = false, going = false, onName = false;
         Rect was = new Rect(); Rectangle hint = null; int x = 0, y = 0;
         Action<bool> end = drop =>
         {
             if (!down) return;
-            down = false; bool moved = going; going = false; busy = false;
-            head.ReleaseMouseCapture();
+            down = false; bool moved = going; going = false; dragEnds = null;
+            if (moved) face.ReleaseMouseCapture();
+            if (stale) Dispatcher.BeginInvoke(new Action(Refresh));
             if (hint != null) { grid.Children.Remove(hint); hint = null; }
             Card c; if (!cards.TryGetValue(i, out c)) return;
             Panel.SetZIndex(c.Box, 0); c.Box.Opacity = 1;
             if (moved && drop && x > 0) { Bag s = spots[i]; if (x != (int)s.N("x") || y != (int)s.N("y")) { Do("_put", i, x, y, (int)s.N("w"), (int)s.N("h"), cols); return; } }
             if (moved) { Rect r = Spot(i); Canvas.SetLeft(c.Box, r.X); Canvas.SetTop(c.Box, r.Y); }
-            else if (drop && onName && press != null) press();
+            else if (drop && onName && name.IsMouseOver && press != null) press();
         };
         name.Cursor = press == null ? Cursors.SizeAll : Cursors.Hand; name.ToolTip = press == null ? null : "Open it, or drag to move the card";
         name.SetValue(Panel.BackgroundProperty, Brushes.Transparent);
-        head.MouseLeftButtonDown += (o, e) => { from = e.GetPosition(grid); was = Spot(i); down = true; onName = name.IsMouseOver; x = 0; Focus(); head.CaptureMouse(); e.Handled = true; };
-        head.MouseMove += (o, e) =>
+        /* the bubbling one: a press on a line that opens is already the line's by now */
+        face.AddHandler(Mouse.MouseDownEvent, new MouseButtonEventHandler((o, e) =>
+        {
+            if (e.ChangedButton != MouseButton.Left) return;
+            if (!Grip(e.OriginalSource, face)) return;
+            from = e.GetPosition(grid); was = Spot(i); down = true; going = false; onName = name.IsMouseOver; x = 0;
+            if (!e.Handled) Focus();
+        }), true);
+        face.PreviewMouseMove += (o, e) =>
         {
             if (!down) return;
+            if (e.LeftButton != MouseButtonState.Pressed) { end(false); return; }
             Point p = e.GetPosition(grid);
-            if (!going) { if (Math.Abs(p.X - from.X) + Math.Abs(p.Y - from.Y) < 5) return; going = busy = true; hint = Hint(); Panel.SetZIndex(cards[i].Box, 9); cards[i].Box.Opacity = .85; }
+            if (!going)
+            {
+                if (Math.Abs(p.X - from.X) + Math.Abs(p.Y - from.Y) < 5) return;
+                hint = Hint(); Panel.SetZIndex(cards[i].Box, 9); cards[i].Box.Opacity = .85;
+                going = true; dragEnds = end;
+                /* the card takes the mouse, so the release is nobody else's
+                   press. Last, because Windows sends a move from inside it */
+                face.CaptureMouse();
+                if (!going) return;
+            }
+            e.Handled = true;
             double l = was.X + p.X - from.X, t = was.Y + p.Y - from.Y;
             Canvas.SetLeft(cards[i].Box, l); Canvas.SetTop(cards[i].Box, t);
             Bag s = spots[i];
             x = Math.Max(1, Math.Min(cols - (int)s.N("w") + 1, (int)Math.Round((l - EDGE) / (unit + GAP)) + 1)); y = Math.Max(1, (int)Math.Round((t - EDGE) / row) + 1);
             Outline(hint, x, y, (int)s.N("w"), (int)s.N("h"));
         };
-        head.MouseLeftButtonUp += (o, e) => { end(true); e.Handled = true; };
-        head.LostMouseCapture += (o, e) => end(false);
-        PreviewKeyDown += (o, e) => { if (down && e.Key == Key.Escape) { e.Handled = true; end(false); } };
+        face.PreviewMouseLeftButtonUp += (o, e) => { bool mine = going; end(true); if (mine) e.Handled = true; };
+        face.LostMouseCapture += (o, e) => { if (going && e.OriginalSource == face) end(false); };
     }
     void Resize(FrameworkElement corner, int i)
     {
@@ -1272,12 +1326,12 @@ class Board : Grid
         Action<bool> end = drop =>
         {
             if (!down) return;
-            down = false; busy = false; corner.ReleaseMouseCapture();
+            down = false; corner.ReleaseMouseCapture();
             if (hint != null) { grid.Children.Remove(hint); hint = null; }
             Bag s = spots[i];
             if (drop && (w != (int)s.N("w") || h != (int)s.N("h"))) Do("_put", i, (int)s.N("x"), (int)s.N("y"), w, h, cols);
         };
-        corner.MouseLeftButtonDown += (o, e) => { from = e.GetPosition(grid); down = busy = true; Bag s = spots[i]; w = (int)s.N("w"); h = (int)s.N("h"); hint = Hint(); Outline(hint, (int)s.N("x"), (int)s.N("y"), w, h); corner.CaptureMouse(); e.Handled = true; };
+        corner.MouseLeftButtonDown += (o, e) => { from = e.GetPosition(grid); down = true; Bag s = spots[i]; w = (int)s.N("w"); h = (int)s.N("h"); hint = Hint(); Outline(hint, (int)s.N("x"), (int)s.N("y"), w, h); corner.CaptureMouse(); e.Handled = true; };
         corner.MouseMove += (o, e) =>
         {
             if (!down) return;
@@ -1308,8 +1362,7 @@ class Board : Grid
   </Style>
   <Style x:Key='round' TargetType='Button' BasedOn='{StaticResource bare}'>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
-      <Border x:Name='b' Background='{TemplateBinding Background}' CornerRadius='11'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>
-      <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='ACCENT'/><Setter TargetName='b' Property='BorderThickness' Value='1'/></Trigger></ControlTemplate.Triggers>
+      <Border x:Name='b' Background='{TemplateBinding Background}' CornerRadius='11'><ContentPresenter VerticalAlignment='Center'/></Border>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key='tick' TargetType='Button' BasedOn='{StaticResource bare}'>

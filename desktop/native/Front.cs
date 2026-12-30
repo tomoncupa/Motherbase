@@ -23,6 +23,8 @@ class Front
         this.log = log;
         /* the processor draws it: no graphics memory held, nothing while a game runs */
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+        /* one card that fails is a line in the log, not a window that dies */
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.UnhandledException += (s, e) => { log("board: " + e.Exception); e.Handled = true; };
         board = new Board
         {
             Open = s => Open(s), Page = s => Page(s), Size = s => Size(s), Near = () => Near(),
