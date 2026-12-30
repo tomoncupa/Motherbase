@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.170, 2026-12-30">
+<meta name="mb-version" content="1.0.171, 2026-12-30">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -798,6 +798,7 @@ body.dragging #cardframes{z-index:0}
 .lcday .lcb{min-height:var(--tap,44px);font-size:var(--f-3);padding:0 var(--s-2)}
 .lcday .lcb .tx{white-space:normal;overflow-wrap:anywhere}
 .lcday .lcs{font-size:var(--f-3)}
+.lcday .lcs.ed{cursor:pointer}
 .lcgap{margin-top:var(--s-3)}
 .lcon{display:flex;align-items:center;gap:var(--s-2);margin-top:var(--s-3);color:var(--dim);font-size:var(--f-3);cursor:pointer}
 .srv{font-style:normal;font-size:var(--f-1);color:var(--dim2);margin-left:var(--s-1)}
@@ -5995,7 +5996,7 @@ const WIDGETS = {
             c.onclick = () => logDaySheet(d);
             if (deep[i]) { const pd = el('div', 'lcpad'); pd.style.setProperty('--l', deep[i]); c.appendChild(pd); }
             const note = Day.line && partOn(cfg, 'sum') ? ((Rec.get('day', d, '') || {}).note || '').trim() : '';
-            if (note) { const t = el('div', 'lcs', esc(note)); t.title = note; c.appendChild(t); }
+            if (note) { const t = el('div', 'lcs', esc(note)); t.title = note; t.onclick = ev => { ev.stopPropagation(); logDaySheet(d, 'sum'); }; c.appendChild(t); }
             (by[d] || []).forEach(x => c.appendChild(W.line(x, y => W.slim(g) ? logDaySheet(d) : logLineSheet(y))));
             /* last, so on a full day it gives way before a bullet does */
             const tr = trn[d];
@@ -7402,7 +7403,11 @@ function lcInks() {
    A day (its lines, and a box to add one) and one line to edit. The writes
    are LOG's noteDialog, tick and removeLine: a line added here is on the
    calendar (`cal: 1`), a priority can be typed as p1 to p3, and an edit
-   merges into the row. Change them with log/index.html. */
+   merges into the row. Change them with log/index.html.
+   Tom, 2026-12-30: "I should be able to pick if it's a bullet or a summary
+   for that day". The day's sheet opens on Bullet; Summary turns its box into
+   the day's one summary (`day.note`), what is written already in it, saved
+   by LOG WEEK's `save`. A press on a summary opens the sheet on it. */
 const readPriH = raw => {
   let pri = null;
   const text = raw.replace(/(^|\s)p([1-4])(?=\s|$)/gi, (m, sp, n) => { pri = +n === 4 ? 0 : +n; return sp; }).replace(/\s{2,}/g, ' ').trim();
@@ -7417,9 +7422,14 @@ const enterAdds = (box, fn) => {
     e.preventDefault(); fn();
   };
 };
-function logDaySheet(d) {
-  const today = LifeOS.day();
-  let kind = d > today ? 'event' : 'entry', pri = 0, box = null, paint = null;
+function logDaySheet(d, as) {
+  const today = LifeOS.day(), can = Day.line && d <= today;
+  let kind = d > today ? 'event' : 'entry', pri = 0, box = null, paint = null, mode = can && as === 'sum' ? 'sum' : 'bul', sum = null, show = null;
+  const saveSum = h => {
+    WIDGETS.logweek.save('day', d, sum.value);
+    Mobile.feedback('success');
+    h.close();
+  };
   const add = () => {
     const q = readPriH(box.value.trim());
     if (!q.text) { box.focus(); return; }
@@ -7442,14 +7452,17 @@ function logDaySheet(d) {
         list.innerHTML = '';
         const note = WIDGETS.logweek.note(d), L = WIDGETS.logcal.byDay(d, d)[d] || [];
         const sp = WIDGETS.logcal.spans().filter(p => p.from <= d && p.to >= d);
-        if (note) list.appendChild(el('div', 'lcs', esc(note)));
+        if (note && mode !== 'sum') { const t = el('div', 'lcs' + (can ? ' ed' : ''), esc(note)); if (can) t.onclick = () => pick.querySelectorAll('button')[1].click(); list.appendChild(t); }
         if (sp.length) list.appendChild(el('div', 'lcs', 'During ' + esc(sp.map(p => p.name).join(', '))));
         L.forEach(x => list.appendChild(WIDGETS.logcal.line(x, y => { h.close(); logLineSheet(y); }, paint)));
-        if (!note && !L.length && !sp.length) list.appendChild(el('div', 'empty', 'Nothing on the calendar this day.'));
+        if (!note && !L.length && !sp.length && mode !== 'sum') list.appendChild(el('div', 'empty', 'Nothing on the calendar this day.'));
       };
-      paint();
       b.appendChild(list);
-      b.appendChild(UI.segmented(KIND_SEG(d), kind, v => { kind = v; }));
+      const pick = UI.segmented([{ id: 'bul', name: 'Bullet' }, { id: 'sum', name: 'Summary' }], mode, v => { mode = v; show(true); });
+      if (can) b.appendChild(pick);
+      const ks = UI.segmented(KIND_SEG(d), kind, v => { kind = v; });
+      if (can) ks.classList.add('lcgap');
+      b.appendChild(ks);
       const ps = UI.segmented(PRI_SEG, pri, v => { pri = +v; });
       ps.classList.add('lcgap');
       b.appendChild(ps);
@@ -7458,12 +7471,36 @@ function logDaySheet(d) {
       box.classList.add('lcgap');
       enterAdds(box, add);
       b.appendChild(box);
+      const was = WIDGETS.logweek.note(d);
+      sum = UI.field('note', { rows: 3, value: was, placeholder: 'Summary' });
+      sum.setAttribute('aria-label', 'The day\u2019s summary');
+      sum.classList.add('lcgap');
+      enterAdds(sum, () => saveSum(h));
+      b.appendChild(sum);
+      show = turned => {
+        const S = mode === 'sum';
+        /* words typed before he picked come along, unless a summary is there */
+        if (turned && S && !sum.value.trim() && box.value.trim()) { sum.value = box.value; box.value = ''; }
+        else if (turned && !S && !was && sum.value.trim() && !box.value.trim()) { box.value = sum.value; sum.value = ''; }
+        [ks, ps, box].forEach(e => { e.style.display = S ? 'none' : ''; });
+        sum.style.display = S ? '' : 'none';
+        const sheet = b.closest('.mb-sheet');
+        if (sheet) sheet.querySelectorAll('.mb-btn').forEach(x => {
+          const t = x.textContent;
+          if (t === 'ADD' || t === 'SAVE') x.textContent = S ? 'SAVE' : 'ADD';
+          else if (t === 'DONE' || t === 'CANCEL') x.textContent = S ? 'CANCEL' : 'DONE';
+        });
+        paint();
+        if (turned || !NARROW()) UI.focusSoon(S ? sum : box);
+      };
       /* on a phone the day is opened to be read as often as to be typed in */
-      if (!NARROW()) UI.focusSoon(box);
+      sum.style.display = 'none';
+      /* once the rows have measured themselves: hidden, their marks have no width */
+      if (mode === 'sum') setTimeout(show, 0); else show();
     },
     actions: (d > today ? [] : [{ label: 'OPEN IN LOG', fn: () => { goTo(['log', d]); } }]).concat([
       { label: 'DONE' },
-      { label: 'ADD', kind: 'go', fn: () => { add(); return false; } },
+      { label: 'ADD', kind: 'go', fn: h => { if (mode === 'sum') saveSum(h); else add(); return false; } },
     ]),
   });
 }
