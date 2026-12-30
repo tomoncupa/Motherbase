@@ -108,9 +108,10 @@ LOG's Day, Week, Month and Year are drawn there too, by `native/Log.cs`, which a
 read from `rows.db` a month at a time (`Brain.Reach`), always before a write to a
 day in one: a row the rules have not read would be replaced, not merged.
 
-BLOCK's Day, Plan, Week and Summary are drawn there too, by `native/Block.cs`,
-`native/BlockPlan.cs` and `native/BlockWeek.cs`, which ask `shared/block.js`. Flow opens the
-page. Plan redraws only the panes whose words changed, shows Google's events as the page last
+All of BLOCK is drawn there too, by `native/Block.cs`, `native/BlockPlan.cs`,
+`native/BlockFlow.cs` and `native/BlockWeek.cs`, which ask `shared/block.js`. Its settings,
+Rules, Compare, Export and Print are only in the page. Flow measures its boxes, then asks where the lines run
+(`_bflow`'s `tall`). Plan redraws only the panes whose words changed, shows Google's events as the page last
 read them, and its Google Calendar button opens the page, because signing in to Google lives there. The board lives in the rules for as long as the program
 runs, as it does in the page, and takes in rows from elsewhere only while nothing is typed,
 dragged or open (`_bday`'s `free`). Today's plan is published 1.5 s after a change. A list of

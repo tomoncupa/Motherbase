@@ -78,7 +78,7 @@ $inside = Get-ChildItem $store -Filter *.dll | ForEach-Object { "-resource:$($_.
   -reference:"$lib\Microsoft.Web.WebView2.Core.dll" `
   -reference:"$lib\Microsoft.Web.WebView2.WinForms.dll" `
   @inside (Join-Path $dir 'MenuApp.cs') (Join-Path $dir 'ClaudeBridge.cs') (Join-Path $dir 'Downloads.cs') (Join-Path $dir 'Hosted.cs') (Join-Path $dir 'SetupPage.cs') (Join-Path $dir 'Updater.cs') (Join-Path $dir 'AutoSign.cs') `
-  (Join-Path $dir 'native\Native.cs') (Join-Path $dir 'native\Board.cs') (Join-Path $dir 'native\Quests.cs') (Join-Path $dir 'native\Log.cs') (Join-Path $dir 'native\Cards.cs') (Join-Path $dir 'native\Status.cs') (Join-Path $dir 'native\Food.cs') (Join-Path $dir 'native\Money.cs') (Join-Path $dir 'native\Report.cs') (Join-Path $dir 'native\Block.cs') (Join-Path $dir 'native\BlockWeek.cs') (Join-Path $dir 'native\BlockPlan.cs') (Join-Path $dir 'native\Front.cs')
+  (Join-Path $dir 'native\Native.cs') (Join-Path $dir 'native\Board.cs') (Join-Path $dir 'native\Quests.cs') (Join-Path $dir 'native\Log.cs') (Join-Path $dir 'native\Cards.cs') (Join-Path $dir 'native\Status.cs') (Join-Path $dir 'native\Food.cs') (Join-Path $dir 'native\Money.cs') (Join-Path $dir 'native\Report.cs') (Join-Path $dir 'native\Block.cs') (Join-Path $dir 'native\BlockWeek.cs') (Join-Path $dir 'native\BlockPlan.cs') (Join-Path $dir 'native\BlockFlow.cs') (Join-Path $dir 'native\Front.cs')
 
 if ($LASTEXITCODE -ne 0) { Write-Output "Main Menu build failed."; exit $LASTEXITCODE }
 

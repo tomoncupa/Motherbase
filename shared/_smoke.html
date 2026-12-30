@@ -1909,6 +1909,17 @@ async function run() {
     const F0 = Flow.face(f); Flow.reach(f, a, null); const F1 = Flow.face(f); Flow.reach(f, b, w); const F2 = Flow.face(f);
     ok('flow: the card says where he is and every way out', !F0.top && F0.ways.length === 1 && F0.ways[0].name === 'One' && F1.top.name === 'One' && F1.ways[0].b === b && F1.ways[0].id === w && !F2.top && F2.ways[0].name === 'One',
       JSON.stringify([F0, F1, F2]).slice(0, 300));
+    /* the chart itself, which BLOCK's page and Main Menu.exe both draw */
+    const FV = BlockBook.FV, had = Object.assign({}, FV);
+    try {
+      Flow.patchBox(f, a, { x: 48, y: 48 }); Flow.patchBox(f, b, { x: 48, y: 240 });
+      Object.assign(FV, { fid: f, mode: 'plan', loaded: true, sel: null, connect: null });
+      const m = BlockBook.flSay(), L = BlockBook.flLines(m, 72), T = BlockBook.flLines(m, 90), p = L.lines[0].pts;
+      FV.sel = { type: 'arrow', id: w }; const s = BlockBook.flSay();
+      ok('flow: the chart draws every box and its arrow from the foot of one to the head of the next',
+        m.boxes.length === 2 && m.boxes[0].sub[0].s === 'Start' && L.lines.length === 1 && p[0][1] === 120 && p[p.length - 1][1] === 240 && T.lines[0].pts[0][1] === 138 && s.side.v === 'arrow' && s.side.id === w,
+        JSON.stringify([m.boxes, L.lines, s.side]).slice(0, 400));
+    } finally { Object.keys(FV).forEach(k => { delete FV[k]; }); Object.assign(FV, had); }
     const d = Day.today(); Flow.walk(f, d).forEach(s => s.j && Rec.del('note', s.jd, s.j)); Rec.del('fwalk', d, f); Rec.del('tick', d, 'two'); Flow.delFlow(f);
   } catch (e) { ok('flow: the card says where he is and every way out', false, String(e)); }
   ok('flow: loaded', !!window.Flow && typeof Flow.reach === 'function' && Flow.TYPES.join() === 'flow,fbox,farrow,fwalk');

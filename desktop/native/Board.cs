@@ -400,6 +400,9 @@ partial class Board : Grid
 
     class Card { public string Said = ""; public string Size = ""; public Border Box; public bool Held; public Bag Data; }
 
+    /** the square between two scrollbars, which Windows draws white */
+    static ScrollViewer Cornered(ScrollViewer v) { v.Loaded += (o, e) => { v.ApplyTemplate(); var c = v.Template == null ? null : v.Template.FindName("Corner", v) as Shape; if (c != null) c.Fill = Brushes.Transparent; }; return v; }
+
     public Board()
     {
         string[] apps = Apps();
@@ -800,7 +803,7 @@ partial class Board : Grid
             var w = Paint.Label(nm, 12, .06, Look.Brush(on ? "--text-1" : "--text-2")); w.Margin = new Thickness(6, 0, 0, 0);
             s.Children.Add(w);
             keys.Add(id);
-            var b = Press(s, nm, on ? (Action)(() => (qOn ? qScroll : lOn ? lScroll : sOn ? sScroll : bOn ? (bView == "week" ? bWeek : bView == "sum" ? bSum : bView == "plan" ? bCalAt : bWide) : scroll).ScrollToTop()) : () => Go("[\"" + id + "\"]"));
+            var b = Press(s, nm, on ? (Action)(() => (qOn ? qScroll : lOn ? lScroll : sOn ? sScroll : bOn ? (bView == "week" ? bWeek : bView == "sum" ? bSum : bView == "plan" ? bCalAt : bView == "flow" ? bFAt : bWide) : scroll).ScrollToTop()) : () => Go("[\"" + id + "\"]"));
             b.ToolTip = nm + ": " + a.S("ds") + (keys.Count < 10 ? " (key " + keys.Count + ")" : "");
             b.Height = 30; b.Padding = new Thickness(9, 0, 9, 0); b.Margin = new Thickness(0, 0, 2, 0);
             if (on) { b.Background = Paint.Tint("--accent", .15); b.BorderBrush = Paint.Tint("--accent", .3); b.BorderThickness = new Thickness(1); b.Padding = new Thickness(8, 0, 8, 0); }
