@@ -24,12 +24,13 @@ partial class Board
         bool two = l.Count == 2 || l.Count == 4;
         int rows = l.Count <= 2 ? 1 : 2;
         var g = new Canvas { Width = w, Height = h, Background = Look.Brush("--border") };
-        double tw = (w - 1) / 2, th = (h - rows + 1) / rows;
+        double tw = Math.Round((w - 1) / 2), th = rows == 1 ? h : Math.Round((h - 1) / 2);      /* whole pixels, or the hairline between is lost */
         for (int i = 0; i < l.Count; i++)
         {
             bool full = l.Count == 1 || !two && i == 2;
-            var t = Tile(l[i], full ? w : tw, th);
-            Canvas.SetLeft(t, i % 2 * (tw + 1)); Canvas.SetTop(t, i / 2 * (th + 1));
+            int c = full ? 0 : i % 2, q = i / 2;
+            var t = Tile(l[i], full ? w : c == 0 ? tw : w - tw - 1, q == 0 ? th : h - th - 1);
+            Canvas.SetLeft(t, c * (tw + 1)); Canvas.SetTop(t, q * (th + 1));
             g.Children.Add(t);
         }
         g.Clip = new RectangleGeometry(new Rect(0, 0, w, h), 4, 4);
@@ -37,7 +38,8 @@ partial class Board
     }
     static FrameworkElement Tile(Bag x, double w, double h)
     {
-        double px = Math.Max(20, Math.Min(48, Math.Min((w - 24) * .16, (h - 24) * .34)));
+        Func<double, double> size = edge => Math.Max(20, Math.Min(48, Math.Min((w - 24) * .16, (h - 2 * edge) * .34)));
+        double px = size(12);
         var label = Paint.Label(x.S("label"), 12, .14, Look.Brush("--text-2"));
         label.HorizontalAlignment = HorizontalAlignment.Left;
         var val = new TextBlock { TextWrapping = TextWrapping.Wrap };
@@ -69,7 +71,7 @@ partial class Board
         var parts = new List<FrameworkElement> { label, val };
         if (ch != null) parts.Add(ch);
         Func<double> tall = () => { double a = 2 * pad + gap * (parts.Count - 1); foreach (var e in parts) a += Paint.High(e, room); return a; };
-        if (tall() > h + 1) { pad = 4; gap = 0; }
+        if (tall() > h + 1) { pad = 4; gap = 0; px = size(4); foreach (Inline n in val.Inlines) if (n.FontFamily == Look.Display) n.FontSize = px; }
         if (tall() > h + 1 && ch != null) parts.Remove(ch);
         if (tall() > h + 1) parts.Remove(label);
         var s = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, pad, 12, pad) };
@@ -151,7 +153,7 @@ partial class Board
         if (d.S("none") != "")
         {
             var c = new StackPanel(); c.Children.Add(Figure(d.O("body"), w, h - 32));
-            var q = Quiet(d.S("none")); q.HorizontalAlignment = HorizontalAlignment.Center; q.Margin = new Thickness(0, 12, 0, 0); c.Children.Add(q);
+            var q = Quiet(d.S("none")); q.HorizontalAlignment = HorizontalAlignment.Left; q.Margin = new Thickness(0, 12, 0, 0); c.Children.Add(q);
             return c;
         }
         var list = new StackPanel();
@@ -177,7 +179,7 @@ partial class Board
             DockPanel.SetDock(hold, Dock.Right); p.Children.Add(hold);
             var n = Paint.Say(r.S("n"), 14, Look.Brush("--text-2"), Look.Display); n.Margin = new Thickness(10, 0, 0, 0); DockPanel.SetDock(n, Dock.Right); p.Children.Add(n);
             p.Children.Add(Paint.Trim(Paint.Say(r.S("name").ToUpperInvariant(), 14, Look.Brush("--text-1"))));
-            var face = Plate("--data-3", p, 43, "--radius-md"); face.Margin = new Thickness(0, first ? 0 : 6, 0, 0); first = false;
+            var face = Plate("--data-3", p, 43, "--radius-md"); face.Margin = new Thickness(0, first ? 0 : 6, 0, -2); first = false;      /* its under-edge takes no room, as everywhere */
             list.Children.Add(face);
         }
         if (d.S("off") != "") { var t = Paint.Wrap(Paint.Say(d.S("off"), 12, Look.Brush("--text-muted")), 16); t.Margin = new Thickness(4, 8, 0, 0); list.Children.Add(t); }
