@@ -314,6 +314,14 @@ async function reviewApp(a) {
     const verTag = w.document.querySelector('meta[name="mb-version"]');
     ok(a.id + ': says which version it is', !!verTag && /^\s*\d+\.\d+/.test(verTag.content || ''),
       verTag ? verTag.content : 'no mb-version tag');
+    /* A second `APP.name = function` with the same name replaces the first in
+       silence. TRAIN.fromCoach did that on 2026-12-28, and no program a coach
+       sent arrived for two days. */
+    const defs = {};
+    [...w.document.scripts].filter(s => !s.src).forEach(s =>
+      (s.textContent.match(/^[A-Z][A-Za-z]*\.\w+ = function/gm) || []).forEach(d => { defs[d] = (defs[d] || 0) + 1; }));
+    const twice = Object.keys(defs).filter(d => defs[d] > 1);
+    ok(a.id + ': no function is written twice', !twice.length, twice.join(', '));
 
     /* A theme paints tokens onto the root element. If none are there, the app
        is drawing itself with something other than the theme, which is the one
