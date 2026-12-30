@@ -17,6 +17,7 @@
 <script src="goals.js"></script>
 <script src="tasks.js"></script>
 <script src="quests.js"></script>
+<script src="log.js"></script>
 <script src="flow.js"></script>
 <script src="strip.js"></script>
 <script src="fit.js"></script>
@@ -1507,6 +1508,23 @@ async function run() {
   ok('quests: every view answers with a title and its groups', ['today', 'inbox', 'upcoming', 'someday', 'speak', 'board', 'goals', 'cal'].every(v => {
     const i = Quests.view(v); return i.title && Array.isArray(i.groups);
   }) && Quests.side('today').some(n => n.id === 'today'));
+  /* LOG's rules out of its page (2026-12-30): the page and Main Menu.exe both
+     draw from these, so a week, a name or a column is worked out once. */
+  ok('log: a year cut into months, week groups and days, the odd days after the 28th a group of their own', (() => {
+    const T = LogBook.timeline('2026-01-01', '2026-12-31'), w = T.weeks.filter(x => x.from.slice(0, 7) === '2026-02');
+    return T.days.length === 365 && T.months.length === 12 && T.quarters.length === 4 && w.length === 4 && w[3].label === 'Week 4: 22–28' &&
+      T.weeks.filter(x => x.from.slice(0, 7) === '2026-12').length === 5 && T.weeks.reduce((a, x) => a + x.n, 0) === 365;
+  })());
+  ok('log: a stretch of days is named once, and lines at one time stand side by side', (() => {
+    const x = (at, dur) => ({ p: { at, dur, kind: 'event' } });
+    const b = LogBook.blocksOf([x('09:00', 60), x('09:30', 30), x('11:00', 30)]);
+    return LogBook.span('2026-12-28', '2027-01-02') === '28 Dec 2026 – 2 Jan 2027' && LogBook.span('2026-12-22', '2026-12-28') === '22–28 Dec 2026' &&
+      LogBook.span('2026-12-30', '2026-12-30') === 'Wed 30 Dec 2026' && b[0].cs === 2 && b[1].co === 1 && b[2].cs === 1;
+  })());
+  ok('log: a priority is read out of the words, and a line past midnight keeps its length', (() => {
+    const r = LogBook.readPri('call Ana p2 now'), t = LogBook.timesFor('event', null, 1200, 60);
+    return r.pri === 2 && r.text === 'call Ana now' && t.at === '20:00' && t.dur === 300 && LogBook.timesFor('todo', null, 840, 930).by === '15:30';
+  })());
   ok('tasks: loaded', !!window.Tasks && typeof Tasks.run === 'function');
   ok('tasks: a daily todo missed for weeks is due today, not late, and monthly rent stays late', taskRun((t, rows, todo) => {
     const a = Day.shift(t, -25), b = Day.shift(t, -10);
