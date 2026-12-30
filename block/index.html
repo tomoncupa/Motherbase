@@ -1654,6 +1654,11 @@ Object.assign(BlockBook.ui, {
   sure: (q, yes, no) => { if (confirm(q)) yes(); else if (no) no(); },
   link: (cur, fn) => UI.pickLink(cur, { what: 'the title' }).then(fn),
   undo: (say, fn) => { if (window.UI && UI.undo) UI.undo(say, fn); else toast(esc(say)); },
+  flow: () => { if (S.view === 'flow') renderFlow(); },
+  flowNaming: () => {
+    const n = $('#flowv .frail input[name=fname]'); if (n) { n.select(); if (UI.focusSoon) UI.focusSoon(n); }
+    const box = $('#flowv .fbx.sel'); if (box) box.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  },
   plan: () => renderPlan(), noteItems: x => Journal.menuItems ? Journal.menuItems(x, renderPlan, 'block') : [],
   backfill: r => rhBackfill(r), often: r => rhEdit(r),
   show: v => { S.view = v; render(); $('#' + v).parentNode.scrollIntoView({ block: 'start' }); },
@@ -3676,21 +3681,18 @@ function alsoToday(col) {
    His 2020 chart as a tab: boxes are steps, arrows say what comes next and
    when, and the day picks a branch instead of building another whole day.
    Every rule is in shared/flow.js, which the home screen and STATUS's widget
-   follow too; this is only the drawing and the editing.
+   follow too; what this tab says and what a press does is shared/block.js
+   (`fl...`). This is only the drawing.
 
    Plan: drag boxes, click one to change it, "Arrow to" then click the box it
    leads to, click an arrow's chip to change it. Right-click either for the
    same menu. Today: where he is, every way out of it, one click to pick.
    ══════════════════════════════════════════════════════════════════════════ */
-const FV = { fid: null, mode: null, sel: null, connect: null, loaded: false };
-/* his 2020 chart's proportions: a box twice as wide as tall, a row gap half a
-   box tall, a column gap a third of a box wide */
-const FB = { w: 144, grid: 12, col: 192, row: 108, pad: 48 };
+const FV = BlockBook.FV, FB = BlockBook.FB;
 let fInks = {};
 /* the darker or the lighter text, whichever reads on this kind's fill in the
    theme he is wearing. Measured, so a light theme gets dark words. */
-function fInk(kind) {
-  const tok = fKind(kind).token;
+function fInk(tok) {
   if (fInks[tok]) return fInks[tok];
   const cs = getComputedStyle(document.documentElement), c = document.createElement('canvas').getContext('2d');
   const lum = v => { c.clearRect(0, 0, 1, 1); c.fillStyle = '#000'; c.fillStyle = v || '#000'; c.fillRect(0, 0, 1, 1);
@@ -3700,86 +3702,36 @@ function fInk(kind) {
   const fill = lum(cs.getPropertyValue(tok).trim()), dark = lum(cs.getPropertyValue('--bg').trim()), light = lum(cs.getPropertyValue('--text-1').trim());
   return (fInks[tok] = ratio(fill, dark) >= ratio(fill, light) ? 'var(--bg)' : 'var(--text-1)');
 }
-/* ── an arrow's route: straight lines, right-angle turns ──
-   Below in the same column: straight down. The next row along: down,
-   across, down. Anywhere else beside it: out the side, along the gap between
-   the columns, in the side, each arrow into the same box on its own lane.
-   Far above, or stacked in the same column: round the right of everything,
-   as his "Some down time" loop does. */
-function fRoute(s, t, o) {
-  const G = FB.grid, sc = s.x + s.w / 2, tc = t.x + t.w / 2, sm = s.y + s.h / 2, tm = t.y + t.h / 2;
-  const below = t.y >= s.y + s.h + G, above = t.y + t.h <= s.y - G;
-  const rightOf = t.x >= s.x + s.w, leftOf = t.x + t.w <= s.x;
-  const x1 = rightOf ? s.x + s.w : s.x, x2 = rightOf ? t.x : t.x + t.w;
-  /* each line down one gap between columns gets a lane of its own */
-  const gapKey = Math.round(x2) + (rightOf ? 'l' : 'r');
-  const lane = () => o.fan ? 0 : (o.into[gapKey] || 0) * G;   /* a fan shares one line, as his down time does */
-  const C = [];
-  if (!below && !above && (rightOf || leftOf)) {
-    if (Math.abs(sm - tm) < 2) C.push({ pts: [[x1, sm], [x2, tm]], lab: [(x1 + x2) / 2, sm], side: false });
-    else { const mx = (x1 + x2) / 2; C.push({ pts: [[x1, sm], [mx, sm], [mx, tm], [x2, tm]], lab: [mx, (sm + tm) / 2], side: true }); }
-  }
-  if (below && Math.abs(sc - tc) < 2) C.push({ pts: [[sc, s.y + s.h], [tc, t.y]], lab: [sc, (s.y + s.h + t.y) / 2], side: true });
-  if (below && !o.fan) { const gy = Math.max(s.y + s.h + G / 2, t.y - Math.max(G, (FB.row - t.h) / 2));
-    C.push({ pts: [[sc, s.y + s.h], [sc, gy], [tc, gy], [tc, t.y]], lab: [(sc + tc) / 2, gy], side: false }); }
-  if ((below || above) && (rightOf || leftOf)) {
-    const bx = rightOf ? x2 - G * 2 - lane() : x2 + G * 2 + lane();
-    const long = !o.share && Math.abs(bx - x1) >= FB.col;
-    C.push({ pts: [[x1, sm], [bx, sm], [bx, tm], [x2, tm]], lab: long ? [(x1 + bx) / 2, sm] : [bx, (sm + tm) / 2], side: !long });
-    if (above) { const gy = t.y - G * 2;
-      C.push({ pts: [[sc, s.y], [sc, gy], [bx, gy], [bx, tm], [x2, tm]], lab: [(sc + bx) / 2, gy], side: false }); }
-  }
-  const rx = o.right + G * 3 + o.loops * G;
-  const by = s.y + s.h + G * 2;
-  const round = { pts: [[sc, s.y + s.h], [sc, by], [rx, by], [rx, tm], [t.x + t.w, tm]], lab: [rx, (by + tm) / 2], side: true, loop: true };
-  if (above && !rightOf && s.y - t.y > FB.row * 3) C.unshift(round); else C.push(round);
-  /* the first route that crosses no other box */
-  const hits = pts => pts.slice(1).some((p, i) => { const q = pts[i];
-    const ax = Math.min(p[0], q[0]), bx2 = Math.max(p[0], q[0]), ay = Math.min(p[1], q[1]), by = Math.max(p[1], q[1]);
-    return o.boxes.some(r => !(r.x === s.x && r.y === s.y) && !(r.x === t.x && r.y === t.y) && ax < r.x + r.w - 1 && bx2 > r.x + 1 && ay < r.y + r.h - 1 && by > r.y + 1); });
-  const R = C.find(c => !hits(c.pts)) || C[0];
-  if (R.pts.length > 2 && !R.loop && !o.fan) o.into[gapKey] = (o.into[gapKey] || 0) + 1;
-  return R;
-}
-const fKind = k => (window.Flow && Flow.KINDS[k]) || { label: '', token: '--line2' };
-const fKindVar = k => 'var(' + fKind(k).token + ')';
-const fGap = m => m == null ? '' : m === 0 ? 'Immediately' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' hr' + (m % 60 ? ' ' + m % 60 + ' min' : '');
-const fAt = at => { if (!at) return ''; const p = at.split(':'), h = +p[0]; return (h % 12 || 12) + ':' + p[1] + (h < 12 ? 'am' : 'pm'); };
-function fRemember() { Rec.setting('block', 'flowOpen', { fid: FV.fid, mode: FV.mode }); }
-function fSel(type, id) { FV.sel = type ? { type: type, id: id } : null; FV.connect = null; renderFlow(); }
+const fDot = tok => '<span class="fdot" style="--k:var(' + tok + ')"></span>';
+const fRow = (t, ...kids) => { const r = el(t, 'frow'); kids.forEach(k => r.appendChild(k)); return r; };
+const fLine = s => el('div', 'fline', s);
+const fUIMenu = (x, y, items) => UI.menu(x, y, items.map(i => i.sep ? '-' : i));
 
 function renderFlow() {
   const p = $('#flowv');
   const old = p.querySelector('.fcanw'), rail = p.querySelector('.frail');
   const keep = old ? [old.scrollLeft, old.scrollTop, rail ? rail.scrollTop : 0] : null;
   p.innerHTML = '';
-  if (!window.Flow) { p.appendChild(el('div', 'fempty', '<p>The flow file did not load.</p>')); return; }
-  if (!FV.loaded) { const o = Rec.setting('block', 'flowOpen') || {}; FV.fid = o.fid || null; FV.mode = o.mode || null; FV.loaded = true; }
-  const flows = Flow.list();
-  if (!flows.some(f => f.id === FV.fid)) { FV.fid = flows[0] ? flows[0].id : null; FV.sel = null; }
-  if (!FV.fid) return fEmpty(p);
-  const f = Flow.get(FV.fid), bs = Flow.boxes(f.id), as = Flow.arrows(f.id);
-  if (!FV.mode) FV.mode = bs.length > 1 ? 'today' : 'plan';
-  if (FV.sel && !(FV.sel.type === 'box' ? bs.some(b => b.id === FV.sel.id) : as.some(a => a.id === FV.sel.id))) FV.sel = null;
-  const plan = FV.mode === 'plan';
+  const m = BlockBook.flSay();
+  if (m.missing) { p.appendChild(el('div', 'fempty', '<p>The flow file did not load.</p>')); return; }
+  if (m.none) return fEmpty(p);
+  const plan = m.plan;
 
   const bar = el('div', 'fbar');
-  const pick = el('button', 'btn fpick', esc(f.name) + ' ▾');
+  const pick = el('button', 'btn fpick', esc(m.name) + ' ▾');
   pick.dataset.tip = 'Switch flow, make a new one, rename or delete this one';
-  pick.onclick = () => { const r = pick.getBoundingClientRect(); fFlowMenu(r.left, r.bottom); };
+  pick.onclick = () => { const r = pick.getBoundingClientRect(); fUIMenu(r.left, r.bottom, BlockBook.flMenu()); };
   bar.appendChild(pick);
-  const st = f.start && bs.find(b => b.id === f.start);
-  bar.appendChild(el('span', 'fnote', st ? 'Starts from ' + esc(st.name) + '.' : 'No start box yet.'));
+  bar.appendChild(el('span', 'fnote', esc(m.start)));
   bar.appendChild(el('span', 'grow'));
   const key = el('div', 'fkey');
-  ['g', 'r', 't', 'd'].forEach(k => key.appendChild(el('span', '', '<i style="--k:' + fKindVar(k) + '"></i>' + fKind(k).label)));
+  m.kinds.forEach(k => key.appendChild(el('span', '', '<i style="--k:var(' + k.token + ')"></i>' + k.label)));
   bar.appendChild(key);
-  const seg = UI.segmented([{ id: 'plan', name: 'Plan' }, { id: 'today', name: 'Today' }], FV.mode, v => { FV.mode = v; FV.sel = null; FV.connect = null; fRemember(); renderFlow(); });
-  bar.appendChild(seg);
+  bar.appendChild(UI.segmented([{ id: 'plan', name: 'Plan' }, { id: 'today', name: 'Today' }], FV.mode, v => BlockBook.flMode(v)));
   if (plan) {
     const add = el('button', 'btn', '+ Box');
     add.dataset.tip = 'A new step, under the lowest box';
-    add.onclick = () => fAddBox(f.id, bs);
+    add.onclick = () => BlockBook.flAddBox();
     bar.appendChild(add);
   }
   p.appendChild(bar);
@@ -3793,124 +3745,72 @@ function renderFlow() {
   body.appendChild(side);
   p.appendChild(body);
 
-  /* what today looks like on the canvas */
-  const h = Flow.here(f.id) || {};
-  const steps = h.walk ? h.walk.steps : [];
-  const walked = {}, took = {};
-  steps.forEach(s => { walked[s.box] = s.t; if (s.arrow) took[s.arrow] = 1; });
-  const ways = {}; (h.ways || []).forEach(w => { ways[w.b] = w; });
-  const ahead = plan ? {} : Flow.times(f.id);
-  const counts = plan ? {} : Flow.counts(f.id, 14);
-  const nowb = {}; Flow.noWayBack(f.id).forEach(id => { nowb[id] = 1; });
-
-  if (FV.connect) wrap.insertBefore(el('div', 'fhelp', 'Click the box it leads to. Esc stops.'), can);
-  let W = 0, H = 0;
-  const nodes = {};
+  if (m.connect) wrap.insertBefore(el('div', 'fhelp', m.connect), can);
   fInks = {};
-  bs.forEach(b => {
+  const nodes = m.boxes.map(b => {
     const d = el('div', 'fbx');
-    d.style.setProperty('--k', fKindVar(b.kind)); d.style.setProperty('--ink', fInk(b.kind));
-    d.style.left = (b.x || 0) + 'px'; d.style.top = (b.y || 0) + 'px'; d.style.width = FB.w + 'px';
-    const sub = [];
-    if (!plan && walked[b.id] != null) sub.push('<span class="on">' + Flow.clock(walked[b.id]) + '</span>');
-    else if (!plan && ahead[b.id] != null) sub.push('<span>' + Flow.clock(ahead[b.id]) + ', planned</span>');
-    else if (b.at) sub.push('<span>' + fAt(b.at) + '</span>');
-    if (f.start === b.id) sub.push('<span class="flag">Start</span>');
-    if (b.floor) sub.push('<span class="flag">Floor</span>');
-    if (nowb[b.id]) sub.push('<span class="warn">No way back</span>');
-    d.innerHTML = '<span class="fnm">' + esc(b.name) + '</span>' + (sub.length ? '<span class="fsub">' + sub.join('') + '</span>' : '');
-    if (walked[b.id] != null) d.classList.add('walked');
-    if (!plan && h.box && h.box.id === b.id) d.classList.add('now');
-    if (!plan && ways[b.id]) d.classList.add('way');
-    if (FV.sel && FV.sel.type === 'box' && FV.sel.id === b.id) d.classList.add('sel');
-    d.dataset.tip = '<b>' + esc(b.name) + '</b>: ' + fKind(b.kind).label.toLowerCase() + (plan ? '. Drag to move, click to change.' : ways[b.id] ? '. Click to go here.' : '.');
-    d.onpointerdown = e => fBoxDown(e, f, b, d);
-    d.oncontextmenu = e => { e.preventDefault(); fBoxMenu(f, b, e.clientX, e.clientY); };
+    d.style.setProperty('--k', 'var(' + b.token + ')'); d.style.setProperty('--ink', fInk(b.token));
+    d.style.left = b.x + 'px'; d.style.top = b.y + 'px'; d.style.width = FB.w + 'px';
+    d.innerHTML = '<span class="fnm">' + esc(b.name) + '</span>' + (b.sub.length ? '<span class="fsub">' + b.sub.map(s => '<span' + (s.c ? ' class="' + s.c + '"' : '') + '>' + s.s + '</span>').join('') + '</span>' : '');
+    ['walked', 'now', 'way', 'sel'].forEach(k => { if (b[k]) d.classList.add(k); });
+    d.dataset.tip = '<b>' + esc(b.name) + '</b>' + b.tip;
+    d.onpointerdown = e => fBoxDown(e, b, d);
+    d.oncontextmenu = e => { e.preventDefault(); fUIMenu(e.clientX, e.clientY, BlockBook.flBoxMenu(b.id)); };
     can.appendChild(d);
-    nodes[b.id] = d;
+    return d;
   });
   /* every box one size, the tallest's, as his 2020 chart has them (Tom,
      2026-11-18: "uniform in design") */
   /* the words fit the box on whole words, 15px down to 12; a box that still
      cannot hold them grows, and every box then takes its height */
-  Object.values(nodes).forEach(d => { const f = Flow.fit(d, 15, 12); if (d.scrollHeight > d.clientHeight + 1 || d.scrollWidth > d.clientWidth + 1) d.style.height = 'auto'; });
-  const hmax = Math.max(0, ...Object.values(nodes).map(d => d.offsetHeight));
-  if (hmax) Object.values(nodes).forEach(d => { d.style.height = hmax + 'px'; });
+  nodes.forEach(d => { const f = Flow.fit(d, 15, 12); if (d.scrollHeight > d.clientHeight + 1 || d.scrollWidth > d.clientWidth + 1) d.style.height = 'auto'; });
+  const hmax = Math.max(0, ...nodes.map(d => d.offsetHeight));
+  if (hmax) nodes.forEach(d => { d.style.height = hmax + 'px'; });
   /* arrows are drawn once the boxes have their real heights */
+  const L = BlockBook.flLines(m, nodes.map(d => d.offsetHeight));
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   can.insertBefore(svg, can.firstChild);
-  const rect = id => { const b = bs.find(x => x.id === id), d = nodes[id]; return { x: b.x || 0, y: b.y || 0, w: FB.w, h: d.offsetHeight }; };
-  bs.forEach(b => { const r = rect(b.id); W = Math.max(W, r.x + r.w); H = Math.max(H, r.y + r.h); });
-  const right = W, into = {}, rects = bs.map(b => rect(b.id));
-  let loops = 0;
-  let defs = '<defs>' + [['fah', 'var(--line2)'], ['fahg', 'var(--acc)']].map(m =>
+  let H = L.h;
+  const defs = '<defs>' + [['fah', 'var(--line2)'], ['fahg', 'var(--acc)']].map(m =>
     '<marker id="' + m[0] + '" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:' + m[1] + '"/></marker>').join('') + '</defs>';
-  let paths = '';
-  as.forEach(a => {
-    if (!nodes[a.a] || !nodes[a.b]) return;
-    const s = rect(a.a), t = rect(a.b);
-    /* two lines leaving one box the same way would put their words in one spot */
-    const share = as.filter(x => x.a === a.a && x.id !== a.id && nodes[x.b] && Math.sign(rect(x.b).x - s.x) === Math.sign(t.x - s.x) && rect(x.b).y !== s.y).length > 0;
-    const R = fRoute(s, t, { fan: as.filter(x => x.a === a.a).length >= 3, right: right, loops: loops, into: into, key: a.b, boxes: rects, share: share });
-    if (R.loop) { loops++; W = Math.max(W, R.pts[1][0]); }
-    const gold = (!plan && took[a.id]) || (plan && FV.sel && FV.sel.type === 'arrow' && FV.sel.id === a.id);
-    const d = 'M' + R.pts.map(p => p[0] + ',' + p[1]).join(' L');
-    if (plan) paths += '<path data-aid="' + a.id + '" d="' + d + '" style="fill:none;stroke:transparent;stroke-width:' + FB.grid + ';pointer-events:stroke;cursor:pointer"/>';
-    paths += '<path d="' + d + '" style="fill:none;stroke:' + (gold ? 'var(--acc)' : 'var(--line2)') +
-      ';stroke-width:' + (gold ? 2.5 : 1.5) + (a.dash ? ';stroke-dasharray:6 4' : '') + '" marker-end="url(#' + (gold ? 'fahg' : 'fah') + ')"/>';
-    const mx = R.lab[0], my = R.lab[1];
-    const words = a.label ? esc(a.label) : '';
-    const gap = a.gap != null ? fGap(a.gap) : '';
-    const c = counts[a.id];
-    const bits = (words ? words : '') + (gap ? (words ? ' <span class="gp">' + gap + '</span>' : gap) : '') +
-      (a.sleep ? ' <span class="gp">' + (a.sleep === 'short' ? 'short sleep' : 'enough sleep') + '</span>' : '') +
-      (c && c.of ? ' <span class="n">' + c.n + ' of ' + c.of + '</span>' : '');
-    if (!bits) return;
-    const ch = el('button', 'fch' + (R.side ? ' side' : '') + (gold ? ' gold' : '') + (FV.sel && FV.sel.type === 'arrow' && FV.sel.id === a.id ? ' sel' : ''), bits);
+  const paths = L.lines.map(a => {
+    const d = 'M' + a.pts.map(p => p[0] + ',' + p[1]).join(' L');
+    return (plan ? '<path data-aid="' + a.id + '" d="' + d + '" style="fill:none;stroke:transparent;stroke-width:' + FB.grid + ';pointer-events:stroke;cursor:pointer"/>' : '') +
+      '<path d="' + d + '" style="fill:none;stroke:' + (a.gold ? 'var(--acc)' : 'var(--line2)') +
+      ';stroke-width:' + (a.gold ? 2.5 : 1.5) + (a.dash ? ';stroke-dasharray:6 4' : '') + '" marker-end="url(#' + (a.gold ? 'fahg' : 'fah') + ')"/>';
+  }).join('');
+  L.chips.forEach(c => {
+    const words = esc(c.words);
+    const ch = el('button', 'fch' + (c.side ? ' side' : '') + (c.gold ? ' gold' : '') + (c.sel ? ' sel' : ''),
+      words + (c.gap ? (words ? ' <span class="gp">' + c.gap + '</span>' : c.gap) : '') + (c.sleep ? ' <span class="gp">' + c.sleep + '</span>' : '') + (c.n ? ' <span class="n">' + c.n + '</span>' : ''));
     ch.type = 'button';
-    ch.style.left = mx + 'px'; ch.style.top = my + 'px';
-    const fromB = bs.find(x => x.id === a.a), toB = bs.find(x => x.id === a.b);
-    ch.dataset.tip = esc(fromB.name) + ' to ' + esc(toB.name) + (c && c.of ? '. Taken ' + c.n + ' of the ' + c.of + ' times you left ' + esc(fromB.name) + ', last 14 days.' : '');
-    ch.setAttribute('aria-label', fromB.name + ' to ' + toB.name);
-    ch.onclick = e => { e.stopPropagation(); if (plan) fSel('arrow', a.id); else if (h.box && h.box.id === a.a) fTake(f, a); };
-    ch.oncontextmenu = e => { e.preventDefault(); if (plan) fArrowMenu(f, a, e.clientX, e.clientY); };
+    ch.style.left = c.x + 'px'; ch.style.top = c.y + 'px';
+    ch.dataset.tip = esc(c.tip);
+    ch.setAttribute('aria-label', c.says);
+    ch.onclick = e => { e.stopPropagation(); if (plan) BlockBook.flSel('arrow', c.id); else if (c.go) BlockBook.flReach(m.as.find(a => a.id === c.id).b, c.id); };
+    ch.oncontextmenu = e => { e.preventDefault(); if (plan) fUIMenu(e.clientX, e.clientY, BlockBook.flArrowMenu(c.id)); };
     can.appendChild(ch);
   });
-  /* words he typed off the flow three times or more in 30 days, offered as
-     dashed boxes to the right of the chart (Tom, 2026-11-19, B1 and D):
-     Add makes the box after the block he most often left for it */
-  const used = [], ox = W + FB.pad;
-  Flow.offers(f.id, 30, 3).slice(0, 6).forEach(o => {
-    const fb = o.from && bs.find(b => b.id === o.from);
-    let y = fb ? (fb.y || 0) : FB.pad;
-    while (used.some(u => Math.abs(u - y) < FB.w)) y += FB.w;
-    used.push(y);
-    const x = ox;
-    const d = el('div', 'fofr', '<span class="fnm">' + esc(o.text) + '</span><span class="fwhy">Typed ' + o.n + ' times off the flow' +
-      (fb ? ', after ' + esc(fb.name) : '') + '</span>');
-    d.style.left = x + 'px'; d.style.top = y + 'px'; d.style.width = (FB.w * 1.5) + 'px';
-    const row = el('div', 'frow');
-    const add = el('button', 'btn acc', 'Add');
-    add.dataset.tip = fb ? 'Adds it as a box after ' + esc(fb.name) + ', with an arrow from it.' : 'Adds it as a box.';
-    add.onclick = () => { const id = Flow.takeOffer(f.id, o); FV.mode = 'plan'; FV.sel = { type: 'box', id: id }; fRemember(); renderFlow();
-      UI.undo('Added ' + esc(o.text), () => { Flow.delBox(f.id, id); FV.sel = null; renderFlow(); }); };
-    const no = el('button', 'btn', 'Not this');
-    no.dataset.tip = 'Stops offering it for this flow.';
-    no.onclick = () => { const was = Rec.setting('block', 'flowNo') || {}; Flow.dropOffer(f.id, o.key); renderFlow();
-      UI.undo('No longer offering ' + esc(o.text), () => { Rec.setting('block', 'flowNo', was); renderFlow(); }); };
-    row.appendChild(add); row.appendChild(no); d.appendChild(row);
+  /* what he keeps typing off the flow, as dashed boxes to the right */
+  L.offers.forEach(o => {
+    const d = el('div', 'fofr', '<span class="fnm">' + esc(o.text) + '</span><span class="fwhy">' + esc(o.why) + '</span>');
+    d.style.left = o.x + 'px'; d.style.top = o.y + 'px'; d.style.width = o.w + 'px';
+    const add = el('button', 'btn acc', 'Add'), no = el('button', 'btn', 'Not this');
+    add.dataset.tip = esc(o.addTip); add.onclick = () => BlockBook.flTake(o.o);
+    no.dataset.tip = o.noTip; no.onclick = () => BlockBook.flDismiss(o.o);
+    d.appendChild(fRow('div', add, no));
     can.appendChild(d);
-    W = Math.max(W, x + FB.w * 1.5); H = Math.max(H, y + d.offsetHeight);
+    H = Math.max(H, o.y + d.offsetHeight);
   });
-  W += FB.pad * 2; H += FB.pad * 2;
+  const W = L.w + L.pad; H += L.pad;
   svg.setAttribute('width', W); svg.setAttribute('height', H);
   svg.innerHTML = defs + paths;
-  svg.onclick = e => { const aid = e.target.dataset && e.target.dataset.aid; if (aid) { e.stopPropagation(); fSel('arrow', aid); } };
-  svg.oncontextmenu = e => { const aid = e.target.dataset && e.target.dataset.aid; if (!aid) return; e.preventDefault(); const ar = as.find(x => x.id === aid); if (ar) fArrowMenu(f, ar, e.clientX, e.clientY); };
+  svg.onclick = e => { const aid = e.target.dataset && e.target.dataset.aid; if (aid) { e.stopPropagation(); BlockBook.flSel('arrow', aid); } };
+  svg.oncontextmenu = e => { const aid = e.target.dataset && e.target.dataset.aid; if (!aid) return; e.preventDefault(); fUIMenu(e.clientX, e.clientY, BlockBook.flArrowMenu(aid)); };
   can.style.width = W + 'px'; can.style.height = H + 'px';
-  can.onclick = e => { if (plan && e.target === can && (FV.sel || FV.connect)) fSel(null); };
+  can.onclick = e => { if (plan && e.target === can && (FV.sel || FV.connect)) BlockBook.flSel(null); };
 
-  if (plan) fRailPlan(side, f, bs, as); else fRailToday(side, f, h, bs, as, counts);
+  ({ plan: fRailPlan, box: fRailBox, arrow: fRailArrow, today: fRailToday })[m.side.v](side, m.side, m);
   if (keep) { wrap.scrollLeft = keep[0]; wrap.scrollTop = keep[1]; side.scrollTop = keep[2]; }
 }
 
@@ -3919,358 +3819,116 @@ function fEmpty(p) {
   e.appendChild(el('p', '', 'No flows.'));
   const a = el('button', 'btn acc', 'Start with the sample day');
   a.dataset.tip = 'Starts by asking how you woke up, then good and bad mornings, down time, the night routine and bed. Built from your 2020 chart. Change any of it.';
-  a.onclick = () => { FV.fid = Flow.sample('day'); FV.mode = 'plan'; fRemember(); renderFlow(); };
+  a.onclick = () => BlockBook.flMake('day');
   const c = el('button', 'btn', 'Your 2020 chart as drawn');
-  c.onclick = () => { FV.fid = fSeed2020(); FV.mode = 'plan'; fRemember(); renderFlow(); };
+  c.onclick = () => BlockBook.flMake('2020');
   const b = el('button', 'btn', 'New empty flow');
-  b.onclick = () => fNewFlow();
-  const row = el('div', 'frow'); row.appendChild(a); row.appendChild(c); row.appendChild(b);
-  e.appendChild(row);
+  b.onclick = () => BlockBook.flNew();
+  e.appendChild(fRow('div', a, c, b));
   p.appendChild(e);
 }
-function fNewFlow() {
-  const name = prompt('Name the flow', 'Low day');
-  if (name === null) return;
-  FV.fid = Flow.make(name); FV.mode = 'plan'; FV.sel = null;
-  const b = Flow.addBox(FV.fid, { name: 'Wake up', kind: 't', x: FB.pad, y: FB.pad });
-  fRemember(); FV.sel = { type: 'box', id: b }; renderFlow();
-}
-function fFlowMenu(x, y) {
-  const f = Flow.get(FV.fid);
-  const items = Flow.list().map(o => ({ label: o.name, check: o.id === FV.fid, fn: () => { FV.fid = o.id; FV.sel = null; FV.connect = null; fRemember(); renderFlow(); } }));
-  items.push('-',
-    { label: 'New flow', fn: fNewFlow },
-    { label: 'Add the sample day', fn: () => { FV.fid = Flow.sample('day'); FV.mode = 'plan'; FV.sel = null; fRemember(); renderFlow(); } },
-    { label: 'Add your 2020 chart', fn: () => { FV.fid = fSeed2020(); FV.mode = 'plan'; FV.sel = null; fRemember(); renderFlow(); } },
-    { label: 'Rename this flow', fn: () => { const n = prompt('Rename the flow', f.name); if (n && n.trim()) Flow.patchFlow(f.id, { name: n.trim() }); renderFlow(); } },
-    { label: 'Delete this flow', fn: () => fDelFlow(f) });
-  UI.menu(x, y, items);
-}
-function fDelFlow(f) {
-  const rows = [['flow', f.id, Rec.get('flow', null, f.id)]]
-    .concat(Flow.boxes(f.id).map(b => ['fbox', f.id + '|' + b.id, Rec.get('fbox', null, f.id + '|' + b.id)]))
-    .concat(Flow.arrows(f.id).map(a => ['farrow', f.id + '|' + a.id, Rec.get('farrow', null, f.id + '|' + a.id)]));
-  Flow.delFlow(f.id); FV.sel = null; renderFlow();
-  UI.undo('Deleted ' + esc(f.name), () => { rows.forEach(r => Rec.set(r[0], null, r[1], r[2])); FV.fid = f.id; renderFlow(); });
-}
 
-/* ── plan: moving, picking, joining ── */
-function fBoxDown(e, f, b, d) {
+function fBoxDown(e, b, d) {
   if (e.button !== 0) return;
-  if (FV.mode !== 'plan') { e.preventDefault(); fTodayClick(f, b, e.clientX, e.clientY); return; }
-  const x0 = b.x || 0, y0 = b.y || 0;
-  if (!window.Mobile || !Mobile.drag) return fBoxTap(f, b);
+  if (FV.mode !== 'plan') { e.preventDefault(); const l = BlockBook.flAtMenu(b.id); if (l) fUIMenu(e.clientX, e.clientY, l); return; }
+  if (!window.Mobile || !Mobile.drag) return BlockBook.flTap(b.id);
   Mobile.drag(e, {
     start: () => d.classList.add('lift'),
-    move: (ev, g) => { d.style.left = Math.max(0, x0 + (ev.clientX - e.clientX)) + 'px'; d.style.top = Math.max(0, y0 + (ev.clientY - e.clientY)) + 'px'; },
-    drop: ev => {
-      const snap = v => Math.max(0, Math.round(v / FB.grid) * FB.grid);
-      const nx = snap(x0 + ev.clientX - e.clientX), ny = snap(y0 + ev.clientY - e.clientY);
-      d.classList.remove('lift');
-      Flow.patchBox(f.id, b.id, { x: nx, y: ny });
-      renderFlow();
-    },
-    tap: () => fBoxTap(f, b),
-    cancel: () => { d.classList.remove('lift'); d.style.left = x0 + 'px'; d.style.top = y0 + 'px'; },
+    move: ev => { d.style.left = Math.max(0, b.x + (ev.clientX - e.clientX)) + 'px'; d.style.top = Math.max(0, b.y + (ev.clientY - e.clientY)) + 'px'; },
+    drop: ev => { d.classList.remove('lift'); BlockBook.flDrop(b.id, b.x + ev.clientX - e.clientX, b.y + ev.clientY - e.clientY); },
+    tap: () => BlockBook.flTap(b.id),
+    cancel: () => { d.classList.remove('lift'); d.style.left = b.x + 'px'; d.style.top = b.y + 'px'; },
   });
-}
-function fBoxTap(f, b) {
-  if (FV.connect && FV.connect !== b.id) {
-    const id = Flow.addArrow(f.id, FV.connect, b.id);
-    FV.connect = null; FV.sel = id ? { type: 'arrow', id: id } : null; renderFlow();
-    return;
-  }
-  fSel('box', b.id);
-}
-function fAddBox(fid, bs) {
-  const y = bs.length ? Math.max(...bs.map(b => (b.y || 0))) + FB.row : FB.pad;
-  const x = bs.length ? (bs.slice().sort((a, b) => (b.y || 0) - (a.y || 0))[0].x || 0) : FB.pad;
-  const id = Flow.addBox(fid, { name: 'New box', kind: 'g', x: x, y: y });
-  FV.sel = { type: 'box', id: id }; FV.connect = null; renderFlow();
-  const n = $('#flowv .frail input[name=fname]'); if (n) { n.select(); if (UI.focusSoon) UI.focusSoon(n); }
-  const box = $('#flowv .fbx.sel'); if (box) box.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-}
-function fDelBox(f, b) {
-  const was = Rec.get('fbox', null, f.id + '|' + b.id);
-  const arr = Flow.arrows(f.id).filter(a => a.a === b.id || a.b === b.id).map(a => [f.id + '|' + a.id, Rec.get('farrow', null, f.id + '|' + a.id)]);
-  const start = Flow.get(f.id).start;
-  Flow.delBox(f.id, b.id); FV.sel = null; renderFlow();
-  UI.undo('Deleted ' + esc(b.name), () => {
-    Rec.set('fbox', null, f.id + '|' + b.id, was); arr.forEach(r => Rec.set('farrow', null, r[0], r[1]));
-    if (start === b.id) Flow.patchFlow(f.id, { start: b.id });
-    renderFlow();
-  });
-}
-function fBoxMenu(f, b, x, y) {
-  const plan = FV.mode === 'plan';
-  const items = plan ? [
-    { label: 'Change it', fn: () => fSel('box', b.id) },
-    { label: 'Arrow to another box', fn: () => { FV.sel = { type: 'box', id: b.id }; FV.connect = b.id; renderFlow(); } },
-    { label: 'Start here', check: Flow.get(f.id).start === b.id, fn: () => { Flow.patchFlow(f.id, { start: b.id }); renderFlow(); } },
-    { label: 'Part of the floor', check: !!b.floor, fn: () => { Flow.patchBox(f.id, b.id, { floor: b.floor ? 0 : 1 }); renderFlow(); } },
-    '-',
-    { label: 'Delete', fn: () => fDelBox(f, b) },
-  ] : [
-    { label: 'I am here now', fn: () => fReach(f, b, null) },
-  ];
-  UI.menu(x, y, items);
-}
-function fArrowMenu(f, a, x, y) {
-  UI.menu(x, y, [
-    { label: 'Change it', fn: () => fSel('arrow', a.id) },
-    { label: 'Delete', fn: () => fDelArrow(f, a) },
-  ]);
-}
-function fDelArrow(f, a) {
-  const was = Rec.get('farrow', null, f.id + '|' + a.id);
-  Flow.delArrow(f.id, a.id); FV.sel = null; renderFlow();
-  UI.undo('Deleted the arrow', () => { Rec.set('farrow', null, f.id + '|' + a.id, was); renderFlow(); });
 }
 
-/* ── plan: the side panel edits what is picked ── */
-function fRailPlan(side, f, bs, as) {
-  const sel = FV.sel;
-  if (sel && sel.type === 'box') return fRailBox(side, f, bs.find(b => b.id === sel.id), bs);
-  if (sel && sel.type === 'arrow') return fRailArrow(side, f, as.find(a => a.id === sel.id), bs);
-  const s = el('div', 'fsec');
-  s.appendChild(el('h4', '', 'Plan'));
-  s.appendChild(el('div', 'fline', 'Drag a box to move it. Click a box or an arrow to change it. Right-click either for its menu.'));
-  side.appendChild(s);
-  const nw = Flow.noWayBack(f.id);
-  if (nw.length) {
-    const w = el('div', 'fsec');
-    w.appendChild(el('h4', '', 'No way back'));
-    w.appendChild(el('div', 'fline', nw.map(id => esc((bs.find(b => b.id === id) || {}).name)).join(', ') + ' never leads back to a green box.'));
-    side.appendChild(w);
-  }
-  const o = el('div', 'fsec');
-  o.appendChild(el('h4', '', 'This flow'));
-  const sr = el('label', 'frow');
-  sr.appendChild(el('span', 'fline', 'Short sleep is under'));
-  const si = document.createElement('input'); si.inputMode = 'decimal'; si.value = f.short || 6; si.style.width = 'var(--s-9)'; si.name = 'fshort';
-  si.onchange = () => { const v = parseFloat(si.value); if (v > 0 && v < 24) Flow.patchFlow(f.id, { short: v }); renderFlow(); };
-  sr.appendChild(si); sr.appendChild(el('span', 'fline', 'hours'));
-  o.appendChild(sr);
-  o.appendChild(el('div', 'fline', 'Last night\'s sleep in STATUS picks the arrow marked short sleep or enough sleep for you.'));
-  const er = el('div', 'frow');
-  er.appendChild(UI.toggle(Flow.entries(), v => { Rec.setting('block', 'flowEntries', v ? 1 : 0); }));
-  er.appendChild(el('span', 'fline', 'Write each pick to STATUS as an entry'));
-  o.appendChild(er);
-  side.appendChild(o);
+/* ── the side panel ── */
+function fSec(side, head, ...kids) { const s = el('div', 'fsec'); if (head) s.appendChild(el('h4', '', head)); kids.forEach(k => s.appendChild(k)); side.appendChild(s); return s; }
+function fIn(name, value, fn, more) { const i = document.createElement('input'); Object.assign(i, more || {}); i.name = name; i.value = value; i.onchange = () => fn(i.value); return i; }
+const fEnter = i => { i.onkeydown = e => { if (e.key === 'Enter') i.blur(); }; return i; };
+function fRailPlan(side, m) {
+  fSec(side, 'Plan', fLine(m.say));
+  if (m.noBack) fSec(side, 'No way back', fLine(esc(m.noBack)));
+  const si = fIn('fshort', m.short, v => BlockBook.flShort(v), { inputMode: 'decimal' }); si.style.width = 'var(--s-9)';
+  fSec(side, 'This flow', fRow('label', el('span', 'fline', 'Short sleep is under'), si, el('span', 'fline', 'hours')), fLine(m.shortSay),
+    fRow('div', UI.toggle(!!m.entries, v => { Rec.setting('block', 'flowEntries', v ? 1 : 0); }), el('span', 'fline', 'Write each pick to STATUS as an entry')));
 }
-function fRailBox(side, f, b, bs) {
-  if (!b) return;
-  const s = el('div', 'fsec');
-  s.appendChild(el('h4', '', 'Box'));
-  const nm = document.createElement('input'); nm.name = 'fname'; nm.value = b.name; nm.setAttribute('list', 'fblocks'); nm.autocomplete = 'off';
-  nm.onchange = () => { const v = nm.value.trim(); if (v && v !== b.name) Flow.patchBox(f.id, b.id, { name: v }); renderFlow(); };
-  nm.onkeydown = e => { if (e.key === 'Enter') nm.blur(); };
-  s.appendChild(nm);
+function fRailBox(side, m) {
+  const id = m.id, nm = fEnter(fIn('fname', m.name, v => BlockBook.flName(id, v), { autocomplete: 'off' })); nm.setAttribute('list', 'fblocks');
   const dl = document.createElement('datalist'); dl.id = 'fblocks';
-  const names = new Set(); (S.lib || []).forEach(x => names.add(x.name)); S.variants.forEach(v => Object.keys(v.items).forEach(l => v.items[l].forEach(it => names.add(it.name))));
-  [...names].sort().forEach(n => { const o = document.createElement('option'); o.value = n; dl.appendChild(o); });
-  s.appendChild(dl);
-  s.appendChild(el('div', 'fline', 'A green box with a block\'s name ticks that block when you reach it.'));
-  side.appendChild(s);
+  m.names.forEach(n => { const o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+  fSec(side, 'Box', nm, dl, fLine(m.nameSay));
 
-  const k = el('div', 'fsec');
-  k.appendChild(el('h4', '', 'Kind'));
   const kg = el('div', 'fkind');
-  ['g', 'r', 't', 'd'].forEach(id => {
-    const bt = el('button', b.kind === id ? 'on' : '', '<span class="fdot" style="--k:' + fKindVar(id) + '"></span>' + fKind(id).label);
+  ['g', 'r', 't', 'd'].map(k => [k, Flow.KINDS[k]]).forEach(([k, K]) => {
+    const bt = el('button', m.kind === k ? 'on' : '', fDot(K.token) + K.label);
     bt.type = 'button';
-    bt.onclick = () => { Flow.patchBox(f.id, b.id, { kind: id }); renderFlow(); };
+    bt.onclick = () => BlockBook.flSetBox(id, { kind: k });
     kg.appendChild(bt);
   });
-  k.appendChild(kg);
-  side.appendChild(k);
+  fSec(side, 'Kind', kg);
+  fSec(side, 'Fixed time', fRow('div', fIn('fat', m.at, v => BlockBook.flSetBox(id, { at: v || null }), { type: 'time' })), fLine(m.atSay));
 
-  const t = el('div', 'fsec');
-  t.appendChild(el('h4', '', 'Fixed time'));
-  const tr = el('div', 'frow');
-  const ti = document.createElement('input'); ti.type = 'time'; ti.value = b.at || ''; ti.name = 'fat';
-  ti.onchange = () => { Flow.patchBox(f.id, b.id, { at: ti.value || null }); renderFlow(); };
-  tr.appendChild(ti);
-  t.appendChild(tr);
-  t.appendChild(el('div', 'fline', 'Used when no arrow\'s gap times this box.'));
-  side.appendChild(t);
-
-  const o = el('div', 'fsec');
-  const fr = el('div', 'frow');
-  fr.appendChild(UI.toggle(!!b.floor, v => { Flow.patchBox(f.id, b.id, { floor: v ? 1 : 0 }); renderFlow(); }));
-  fr.appendChild(el('span', 'fline', 'Part of the floor'));
-  o.appendChild(fr);
-  o.appendChild(el('div', 'fline', 'The floor is the smallest day that still counts. Reach every floor box and BLOCK\'s streak keeps going.'));
-  const row = el('div', 'frow');
   const ar = el('button', 'btn acc', 'Arrow to…');
   ar.dataset.tip = 'Then click the box this one leads to';
-  ar.onclick = () => { FV.connect = b.id; renderFlow(); };
-  row.appendChild(ar);
-  if (f.start !== b.id) { const sb = el('button', 'btn', 'Start here'); sb.onclick = () => { Flow.patchFlow(f.id, { start: b.id }); renderFlow(); }; row.appendChild(sb); }
-  const del = el('button', 'btn', 'Delete'); del.onclick = () => fDelBox(f, b); row.appendChild(del);
-  o.appendChild(row);
-  side.appendChild(o);
+  ar.onclick = () => BlockBook.flConnect(id);
+  const row = fRow('div', ar);
+  if (!m.start) { const sb = el('button', 'btn', 'Start here'); sb.onclick = () => BlockBook.flStart(id); row.appendChild(sb); }
+  const del = el('button', 'btn', 'Delete'); del.onclick = () => BlockBook.flDelBox(id); row.appendChild(del);
+  fSec(side, '', fRow('div', UI.toggle(!!m.floor, v => BlockBook.flSetBox(id, { floor: v ? 1 : 0 })), el('span', 'fline', 'Part of the floor')), fLine(m.floorSay), row);
 }
-function fRailArrow(side, f, a, bs) {
-  if (!a) return;
-  const A = bs.find(b => b.id === a.a), B = bs.find(b => b.id === a.b);
-  const s = el('div', 'fsec');
-  s.appendChild(el('h4', '', 'Arrow'));
-  s.appendChild(el('div', 'fline', esc(A ? A.name : '') + ' to ' + esc(B ? B.name : '')));
-  const lb = document.createElement('input'); lb.name = 'flabel'; lb.value = a.label || ''; lb.placeholder = 'When'; lb.setAttribute('aria-label', 'When this way is taken');
-  lb.onchange = () => { Flow.patchArrow(f.id, a.id, { label: lb.value.trim() }); renderFlow(); };
-  lb.onkeydown = e => { if (e.key === 'Enter') lb.blur(); };
-  s.appendChild(lb);
-  side.appendChild(s);
-
-  const g = el('div', 'fsec');
-  g.appendChild(el('h4', '', 'Gap'));
-  const gr = el('div', 'frow');
-  const gi = document.createElement('input'); gi.name = 'fgap'; gi.inputMode = 'numeric'; gi.placeholder = 'minutes'; gi.value = a.gap == null ? '' : a.gap; gi.style.width = 'var(--s-9)';
-  gi.onchange = () => { const v = gi.value.trim(); Flow.patchArrow(f.id, a.id, { gap: v === '' ? null : Math.max(0, Math.round(+v) || 0) }); renderFlow(); };
-  gr.appendChild(gi); gr.appendChild(el('span', 'fline', 'minutes after'));
-  g.appendChild(gr);
-  const q = el('div', 'frow');
-  [['Immediately', 0], ['15 min', 15], ['1 hr', 60], ['None', null]].forEach(([w, v]) => {
-    const bt = el('button', 'btn' + (a.gap === v ? ' acc' : ''), w);
-    bt.onclick = () => { Flow.patchArrow(f.id, a.id, { gap: v }); renderFlow(); };
-    q.appendChild(bt);
-  });
-  g.appendChild(q);
-  g.appendChild(el('div', 'fline', 'A gap times the next box from the moment you reach this one.'));
-  side.appendChild(g);
-
-  const sl = el('div', 'fsec');
-  sl.appendChild(el('h4', '', 'Picked by sleep'));
-  sl.appendChild(UI.segmented([{ id: '', name: 'No' }, { id: 'short', name: 'Short sleep' }, { id: 'enough', name: 'Enough sleep' }], a.sleep || '',
-    v => { Flow.patchArrow(f.id, a.id, { sleep: v || null }); renderFlow(); }));
-  side.appendChild(sl);
-
-  const dr = el('div', 'frow');
-  dr.appendChild(UI.toggle(!!a.dash, v => { Flow.patchArrow(f.id, a.id, { dash: v ? 1 : 0 }); renderFlow(); }));
-  dr.appendChild(el('span', 'fline', 'Dashed: a path you might take'));
-  side.appendChild(dr);
-
-  const row = el('div', 'frow');
-  const del = el('button', 'btn', 'Delete the arrow'); del.onclick = () => fDelArrow(f, a); row.appendChild(del);
-  side.appendChild(row);
+function fRailArrow(side, m) {
+  const id = m.id, lb = fEnter(fIn('flabel', m.label, v => BlockBook.flSetArrow(id, { label: v.trim() }), { placeholder: 'When' })); lb.setAttribute('aria-label', 'When this way is taken');
+  fSec(side, 'Arrow', fLine(esc(m.says)), lb);
+  const gi = fIn('fgap', m.gap == null ? '' : m.gap, v => BlockBook.flGapSet(id, v), { inputMode: 'numeric', placeholder: 'minutes' }); gi.style.width = 'var(--s-9)';
+  fSec(side, 'Gap', fRow('div', gi, el('span', 'fline', 'minutes after')), fRow('div', ...m.gaps.map(x => {
+    const bt = el('button', 'btn' + (x.on ? ' acc' : ''), x.s);
+    bt.onclick = () => BlockBook.flSetArrow(id, { gap: x.v });
+    return bt;
+  })), fLine(m.gapSay));
+  fSec(side, 'Picked by sleep', UI.segmented(m.sleeps.map(x => ({ id: x.v, name: x.s })), m.sleep, v => BlockBook.flSetArrow(id, { sleep: v || null })));
+  side.appendChild(fRow('div', UI.toggle(!!m.dash, v => BlockBook.flSetArrow(id, { dash: v ? 1 : 0 })), el('span', 'fline', 'Dashed: a path you might take')));
+  const del = el('button', 'btn', 'Delete the arrow'); del.onclick = () => BlockBook.flDelArrow(id);
+  side.appendChild(fRow('div', del));
 }
-
-/* ── today: following it ── */
-function fReach(f, b, a) {
-  const un = Flow.reach(f.id, b.id, a ? a.id : null);
-  renderFlow();
-  if (un) UI.undo((b.kind === 'g' ? 'Ticked ' : 'At ') + esc(b.name), () => { un(); renderFlow(); });
-}
-const fTake = (f, a) => { const b = Flow.box(f.id, a.b); if (b) fReach(f, b, a); };
-function fTodayClick(f, b, x, y) {
-  const h = Flow.here(f.id);
-  const w = h && h.ways.find(x => x.b === b.id);
-  if (w) return fReach(f, b, w);
-  if (h && h.box && h.box.id === b.id) return;
-  UI.menu(x, y, [{ label: h && h.box ? 'I am here now' : 'Start here', fn: () => fReach(f, b, null) }]);
-}
-function fRailToday(side, f, h, bs, as, counts) {
-  const steps = h.walk ? h.walk.steps : [];
-  if (steps.length) {
-    const s = el('div', 'fsec');
-    s.appendChild(el('h4', '', h.walk.date === todayKey() ? 'Today so far' : 'Since ' + rhDate(h.walk.date)));
-    const ul = el('ul', 'fsteps');
-    steps.forEach(st => {
-      const b = bs.find(x => x.id === st.box), a = st.arrow && as.find(x => x.id === st.arrow);
-      if (!b && st.free != null) { ul.appendChild(el('li', '', '<span class="t">' + Flow.clock(st.t) + '</span><span class="off">' + esc(st.free) + ', off the flow</span>')); return; }
-      if (!b) return;
-      ul.appendChild(el('li', '', '<span class="t">' + Flow.clock(st.t) + '</span><span class="fdot" style="--k:' + fKindVar(b.kind) + '"></span>' +
-        esc(b.name) + (a && a.label ? ' <span class="via">' + esc(a.label) + '</span>' : '')));
-    });
-    s.appendChild(ul);
-    const last = steps[steps.length - 1];
+function fRailToday(side, m) {
+  const steps = l => { const ul = el('ul', 'fsteps'); l.forEach(x => ul.appendChild(el('li', '', '<span class="t">' + x.t + '</span>' +
+    (x.off ? '<span class="off">' + esc(x.s) + '</span>' : fDot(x.token) + esc(x.s) + (x.via ? ' <span class="via">' + esc(x.via) + '</span>' : ''))))); return ul; };
+  if (m.head) {
     const un = el('button', 'btn', 'Undo the last pick');
-    un.onclick = () => { Flow.undo(f.id, h.walk.date, last.t); renderFlow(); };
-    s.appendChild(un);
-    side.appendChild(s);
+    un.onclick = () => BlockBook.flBack();
+    fSec(side, m.head, steps(m.steps), un);
   }
-
   const here = el('div', 'fhere');
-  if (!h.box) {
-    const st = h.start;
-    here.appendChild(el('h4', '', h.walk && h.walk.over ? 'Reached the end' : 'Not started'));
-    if (st) {
-      const go = el('button', 'fway', '<span class="fdot" style="--k:' + fKindVar(st.kind) + '"></span>Start at ' + esc(st.name));
-      go.onclick = () => fReach(f, st, null);
-      here.appendChild(go);
-    }
-    here.appendChild(el('div', 'fline', 'Or click the box you are at.'));
-  } else {
-    here.appendChild(el('h4', '', 'You are at'));
-    here.appendChild(el('span', 'fbig', esc(h.box.name)));
-    const sug = Flow.suggest(f.id);
-    h.ways.forEach(w => {
-      const c = counts[w.id];
-      const isSug = sug && sug.arrow.id === w.id;
-      const bt = el('button', 'fway' + (isSug ? ' sug' : ''),
-        '<span class="fdot" style="--k:' + fKindVar(w.to.kind) + '"></span>' + esc(w.to.name) +
-        (w.label ? ' <span class="lab">' + esc(w.label) + '</span>' : (w.gap != null ? ' <span class="lab">' + fGap(w.gap) + '</span>' : '')) +
-        (isSug ? ' <span class="sugw">Slept ' + Flow.hours(sug.hours) + '</span>' : '') +
-        (c && c.of ? '<span class="n">' + c.n + ' of ' + c.of + '</span>' : ''));
-      if (isSug) bt.dataset.tip = 'Last night\'s sleep in STATUS points here. Pick it or another.';
-      bt.onclick = () => fReach(f, w.to, w);
-      here.appendChild(bt);
-    });
-    if (!h.ways.length) here.appendChild(el('div', 'fline', 'No way out of this box yet. Add one in Plan.'));
+  here.appendChild(el('h4', '', m.at));
+  if (m.go) {
+    const go = el('button', 'fway', fDot(m.go.token) + esc(m.go.s));
+    go.onclick = () => BlockBook.flReach(m.go.box, null);
+    here.appendChild(go);
   }
+  if (m.name) here.appendChild(el('span', 'fbig', esc(m.name)));
+  m.ways.forEach(w => {
+    const bt = el('button', 'fway' + (w.sug ? ' sug' : ''), fDot(w.token) + esc(w.s) + (w.lab ? ' <span class="lab">' + esc(w.lab) + '</span>' : '') +
+      (w.sug ? ' <span class="sugw">' + w.sug + '</span>' : '') + (w.n ? '<span class="n">' + w.n + '</span>' : ''));
+    if (w.tip) bt.dataset.tip = w.tip;
+    bt.onclick = () => BlockBook.flReach(w.box, w.id);
+    here.appendChild(bt);
+  });
+  if (m.say) here.appendChild(fLine(m.say));
   side.appendChild(here);
-
-  const ahead = Flow.times(f.id);
-  const next = Object.keys(ahead).map(id => [bs.find(b => b.id === id), ahead[id]]).filter(x => x[0]).sort((a, b) => a[1] - b[1]).slice(0, 6);
-  if (next.length) {
-    const s = el('div', 'fsec');
-    s.appendChild(el('h4', '', 'Times ahead'));
-    const ul = el('ul', 'fsteps');
-    next.forEach(([b, t]) => ul.appendChild(el('li', '', '<span class="t">' + Flow.clock(t) + '</span><span class="fdot" style="--k:' + fKindVar(b.kind) + '"></span>' + esc(b.name))));
-    s.appendChild(ul);
-    side.appendChild(s);
-  }
-
-  const fl = Flow.floor(f.id);
-  if (fl.length) {
-    const t = todayKey(), got = {};
-    [t, shiftDate(t, -1)].forEach(d => Flow.walk(f.id, d).forEach(st => { if (Day.of(st.t) === t) got[st.box] = 1; }));
-    const s = el('div', 'fsec');
-    s.appendChild(el('h4', '', 'Floor'));
-    const n = fl.filter(id => got[id]).length;
-    s.appendChild(el('div', 'fline', n === fl.length ? 'Reached today. The streak keeps going.' :
-      n + ' of ' + fl.length + ' reached today: ' + fl.map(id => esc((bs.find(b => b.id === id) || {}).name)).join(', ') + '.'));
-    side.appendChild(s);
-  }
-
-  const lb = Flow.lookBack(f.id, 30);
-  if (lb.some(x => x.ways.some(w => w.days.length))) {
-    const s = el('div', 'fsec');
-    s.appendChild(el('h4', '', 'Paths taken, last 30 days'));
-    const letter = d => { try { const g = window.Grade && Grade.day(d); return g && g.letter ? ' ' + g.letter : ''; } catch (e) { return ''; } };
-    lb.filter(x => x.ways.some(w => w.days.length)).forEach(x => {
-      const blk = el('div', 'fback');
-      blk.appendChild(el('span', 'fline', 'From <b>' + esc(x.box.name) + '</b>'));
-      x.ways.filter(w => w.days.length).forEach(w => {
-        blk.appendChild(el('span', '', esc(w.to ? w.to.name : '') + (w.arrow.label ? ' <span class="fline">' + esc(w.arrow.label) + '</span>' : '') +
-          ' <span class="fline">' + w.days.length + (w.days.length === 1 ? ' day' : ' days') + '</span>'));
-        const dd = el('div', 'days');
-        w.days.slice(-8).forEach(d => dd.appendChild(el('span', '', rhDate(d) + letter(d))));
-        blk.appendChild(dd);
-      });
-      s.appendChild(blk);
+  if (m.next.length) fSec(side, 'Times ahead', steps(m.next));
+  if (m.floor) fSec(side, 'Floor', fLine(esc(m.floor)));
+  if (m.back.length) fSec(side, 'Paths taken, last 30 days', ...m.back.map(x => {
+    const blk = el('div', 'fback');
+    blk.appendChild(el('span', 'fline', 'From <b>' + esc(x.from) + '</b>'));
+    x.ways.forEach(w => {
+      blk.appendChild(el('span', '', esc(w.s) + (w.lab ? ' <span class="fline">' + esc(w.lab) + '</span>' : '') + ' <span class="fline">' + w.n + '</span>'));
+      const dd = el('div', 'days');
+      w.days.forEach(d => dd.appendChild(el('span', '', d)));
+      blk.appendChild(dd);
     });
-    s.appendChild(el('div', 'fline', 'The letter is that day\'s grade in STATUS.'));
-    side.appendChild(s);
-  }
+    return blk;
+  }), fLine('The letter is that day\'s grade in STATUS.'));
 }
-
-/* ── his 2020 chart, as a starting point ──
-   Read off the picture he shared on 2026-11-17. Every box and arrow is his
-   to change; the floor is a guess at the essentials and says so. */
-/* his 2020 chart as drawn; the samples live in shared/flow.js (Flow.sample) */
-function fSeed2020() { return Flow.sample('2020'); }
 
 /* a row landing redraws the flow, unless he is mid-drag or typing in it */
 let fRedrawT = null;
@@ -4288,12 +3946,8 @@ Rec.on(list => { if (S.view === 'flow' && (list || []).some(r => r && /^(flow|fb
 document.addEventListener('keydown', e => {
   if (S.view !== 'flow' || FV.mode !== 'plan') return;
   const a = document.activeElement, typing = a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName);
-  if (e.key === 'Escape' && (FV.connect || FV.sel)) { FV.connect = null; FV.sel = null; renderFlow(); }
-  else if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && FV.sel) {
-    const f = Flow.get(FV.fid);
-    if (FV.sel.type === 'box') { const b = Flow.box(f.id, FV.sel.id); if (b) fDelBox(f, b); }
-    else { const ar = Flow.arrow(f.id, FV.sel.id); if (ar) fDelArrow(f, ar); }
-  }
+  if (e.key === 'Escape') BlockBook.flEsc();
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && !typing) BlockBook.flDelSel();
 });
 
 function renderSum() {

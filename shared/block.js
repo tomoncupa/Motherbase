@@ -19,6 +19,8 @@ const ui = {
   ask(q, cur, fn) {}, time(q, cur, fn) {}, sure(q, yes, no) {}, link(cur, fn) {},
   /** PLAN again, and the lines QUESTS's own menu ends with: tomorrow, a day, link, cancel */
   plan() {}, noteItems(x) { return []; },
+  /** FLOW again, and its new box's name ready to type over */
+  flow() {}, flowNaming() {},
   undo(say, fn) {}, backfill(r) {}, often(r) {}, show(view) {}, naming(id) {}, whole() {},
   /** Google's events for a date as [{s, e, t}], or null when not read yet */
   google(key) { return null; },
@@ -3115,7 +3117,317 @@ function planPop(r, d, D) {
   }) };
 }
 
+/* ══════════════════════════════════════════════════════════════════════════
+   FLOW: what the tab says and does. The rules of a flow are shared/flow.js;
+   this is the drawing of one worked out, and every press on it. Whoever draws
+   measures the boxes and hands their height to `flLines`.
+   ══════════════════════════════════════════════════════════════════════════ */
+const FV = { fid: null, mode: null, sel: null, connect: null, loaded: false };
+/* his 2020 chart's proportions: a box twice as wide as tall, a row gap half a
+   box tall, a column gap a third of a box wide */
+const FB = { w: 144, grid: 12, col: 192, row: 108, pad: 48 };
+const flKind = k => (g.Flow && g.Flow.KINDS[k]) || { label: '', token: '--line2' };
+const flGap = m => m == null ? '' : m === 0 ? 'Immediately' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' hr' + (m % 60 ? ' ' + m % 60 + ' min' : '');
+const flAt = at => { if (!at) return ''; const p = at.split(':'), h = +p[0]; return (h % 12 || 12) + ':' + p[1] + (h < 12 ? 'am' : 'pm'); };
+function flRemember() { Rec.setting('block', 'flowOpen', { fid: FV.fid, mode: FV.mode }); }
+const flDraw = () => ui.flow();
+function flSel(type, id) { FV.sel = type ? { type: type, id: id } : null; FV.connect = null; flDraw(); }
+function flOpen(fid, mode) { FV.fid = fid; if (mode) FV.mode = mode; FV.sel = null; FV.connect = null; flRemember(); flDraw(); }
+function flMode(v) { FV.mode = v; FV.sel = null; FV.connect = null; flRemember(); flDraw(); }
+
+/* ── an arrow's route: straight lines, right-angle turns ──
+   Below in the same column: straight down. The next row along: down,
+   across, down. Anywhere else beside it: out the side, along the gap between
+   the columns, in the side, each arrow into the same box on its own lane.
+   Far above, or stacked in the same column: round the right of everything,
+   as his "Some down time" loop does. */
+function flRoute(s, t, o) {
+  const G = FB.grid, sc = s.x + s.w / 2, tc = t.x + t.w / 2, sm = s.y + s.h / 2, tm = t.y + t.h / 2;
+  const below = t.y >= s.y + s.h + G, above = t.y + t.h <= s.y - G;
+  const rightOf = t.x >= s.x + s.w, leftOf = t.x + t.w <= s.x;
+  const x1 = rightOf ? s.x + s.w : s.x, x2 = rightOf ? t.x : t.x + t.w;
+  /* each line down one gap between columns gets a lane of its own */
+  const gapKey = Math.round(x2) + (rightOf ? 'l' : 'r');
+  const lane = () => o.fan ? 0 : (o.into[gapKey] || 0) * G;   /* a fan shares one line, as his down time does */
+  const C = [];
+  if (!below && !above && (rightOf || leftOf)) {
+    if (Math.abs(sm - tm) < 2) C.push({ pts: [[x1, sm], [x2, tm]], lab: [(x1 + x2) / 2, sm], side: false });
+    else { const mx = (x1 + x2) / 2; C.push({ pts: [[x1, sm], [mx, sm], [mx, tm], [x2, tm]], lab: [mx, (sm + tm) / 2], side: true }); }
+  }
+  if (below && Math.abs(sc - tc) < 2) C.push({ pts: [[sc, s.y + s.h], [tc, t.y]], lab: [sc, (s.y + s.h + t.y) / 2], side: true });
+  if (below && !o.fan) { const gy = Math.max(s.y + s.h + G / 2, t.y - Math.max(G, (FB.row - t.h) / 2));
+    C.push({ pts: [[sc, s.y + s.h], [sc, gy], [tc, gy], [tc, t.y]], lab: [(sc + tc) / 2, gy], side: false }); }
+  if ((below || above) && (rightOf || leftOf)) {
+    const bx = rightOf ? x2 - G * 2 - lane() : x2 + G * 2 + lane();
+    const long = !o.share && Math.abs(bx - x1) >= FB.col;
+    C.push({ pts: [[x1, sm], [bx, sm], [bx, tm], [x2, tm]], lab: long ? [(x1 + bx) / 2, sm] : [bx, (sm + tm) / 2], side: !long });
+    if (above) { const gy = t.y - G * 2;
+      C.push({ pts: [[sc, s.y], [sc, gy], [bx, gy], [bx, tm], [x2, tm]], lab: [(sc + bx) / 2, gy], side: false }); }
+  }
+  const rx = o.right + G * 3 + o.loops * G;
+  const by = s.y + s.h + G * 2;
+  const round = { pts: [[sc, s.y + s.h], [sc, by], [rx, by], [rx, tm], [t.x + t.w, tm]], lab: [rx, (by + tm) / 2], side: true, loop: true };
+  if (above && !rightOf && s.y - t.y > FB.row * 3) C.unshift(round); else C.push(round);
+  /* the first route that crosses no other box */
+  const hits = pts => pts.slice(1).some((p, i) => { const q = pts[i];
+    const ax = Math.min(p[0], q[0]), bx2 = Math.max(p[0], q[0]), ay = Math.min(p[1], q[1]), by = Math.max(p[1], q[1]);
+    return o.boxes.some(r => !(r.x === s.x && r.y === s.y) && !(r.x === t.x && r.y === t.y) && ax < r.x + r.w - 1 && bx2 > r.x + 1 && ay < r.y + r.h - 1 && by > r.y + 1); });
+  const R = C.find(c => !hits(c.pts)) || C[0];
+  if (R.pts.length > 2 && !R.loop && !o.fan) o.into[gapKey] = (o.into[gapKey] || 0) + 1;
+  return R;
+}
+
+/** the flow that is open, its boxes and what each says, and the side panel.
+    `{missing}` when shared/flow.js is not there, `{none}` with no flow made. */
+function flSay() {
+  const Flow = g.Flow;
+  if (!Flow) return { missing: 1 };
+  if (!FV.loaded) { const o = Rec.setting('block', 'flowOpen') || {}; FV.fid = o.fid || null; FV.mode = o.mode || null; FV.loaded = true; }
+  const flows = Flow.list();
+  if (!flows.some(f => f.id === FV.fid)) { FV.fid = flows[0] ? flows[0].id : null; FV.sel = null; }
+  if (!FV.fid) return { none: 1 };
+  const f = Flow.get(FV.fid), bs = Flow.boxes(f.id), as = Flow.arrows(f.id);
+  if (!FV.mode) FV.mode = bs.length > 1 ? 'today' : 'plan';
+  if (FV.sel && !(FV.sel.type === 'box' ? bs.some(b => b.id === FV.sel.id) : as.some(a => a.id === FV.sel.id))) FV.sel = null;
+  const plan = FV.mode === 'plan', st = f.start && bs.find(b => b.id === f.start);
+  /* what today looks like on the canvas */
+  const h = Flow.here(f.id) || {}, steps = h.walk ? h.walk.steps : [];
+  const walked = {}, took = {};
+  steps.forEach(s => { walked[s.box] = s.t; if (s.arrow) took[s.arrow] = 1; });
+  const ways = {}; (h.ways || []).forEach(w => { ways[w.b] = w; });
+  const ahead = plan ? {} : Flow.times(f.id), counts = plan ? {} : Flow.counts(f.id, 14);
+  const nowb = {}; Flow.noWayBack(f.id).forEach(id => { nowb[id] = 1; });
+  const m = { f, bs, as, plan, h, took, counts, name: f.name, start: st ? 'Starts from ' + st.name + '.' : 'No start box yet.',
+    connect: FV.connect ? 'Click the box it leads to. Esc stops.' : '',
+    kinds: ['g', 'r', 't', 'd'].map(k => ({ id: k, label: flKind(k).label, token: flKind(k).token })) };
+  m.boxes = bs.map(b => {
+    const sub = [];
+    if (!plan && walked[b.id] != null) sub.push({ s: Flow.clock(walked[b.id]), c: 'on' });
+    else if (!plan && ahead[b.id] != null) sub.push({ s: Flow.clock(ahead[b.id]) + ', planned', c: '' });
+    else if (b.at) sub.push({ s: flAt(b.at), c: '' });
+    if (f.start === b.id) sub.push({ s: 'Start', c: 'flag' });
+    if (b.floor) sub.push({ s: 'Floor', c: 'flag' });
+    if (nowb[b.id]) sub.push({ s: 'No way back', c: 'warn' });
+    return { id: b.id, name: b.name, kind: b.kind, token: flKind(b.kind).token, x: b.x || 0, y: b.y || 0, sub, walked: walked[b.id] != null ? 1 : 0,
+      now: !plan && h.box && h.box.id === b.id ? 1 : 0, way: !plan && ways[b.id] ? 1 : 0, sel: FV.sel && FV.sel.type === 'box' && FV.sel.id === b.id ? 1 : 0,
+      tip: ': ' + flKind(b.kind).label.toLowerCase() + (plan ? '. Drag to move, click to change.' : ways[b.id] ? '. Click to go here.' : '.') };
+  });
+  m.side = plan ? flPlanSay(f, bs, as) : flTodaySay(f, h, bs, as, counts);
+  return m;
+}
+/** The arrows of a drawing, once its boxes have their real height: `tall`, or
+    a list of them in the order of `m.boxes`. Each line's corners, the words on
+    it and where, and what he keeps typing off the flow, offered beside it. */
+function flLines(m, tall) {
+  const Flow = g.Flow, { f, bs, as, plan, h, took, counts } = m, at = {};
+  bs.forEach((b, i) => { at[b.id] = { x: b.x || 0, y: b.y || 0, w: FB.w, h: Array.isArray(tall) ? tall[i] : tall }; });
+  const rects = bs.map(b => at[b.id]), out = { lines: [], chips: [], offers: [] };
+  let W = 0, H = 0, loops = 0;
+  rects.forEach(r => { W = Math.max(W, r.x + r.w); H = Math.max(H, r.y + r.h); });
+  const right = W, into = {};
+  as.forEach(a => {
+    const s = at[a.a], t = at[a.b];
+    if (!s || !t) return;
+    /* two lines leaving one box the same way would put their words in one spot */
+    const share = as.filter(x => x.a === a.a && x.id !== a.id && at[x.b] && Math.sign(at[x.b].x - s.x) === Math.sign(t.x - s.x) && at[x.b].y !== s.y).length > 0;
+    const R = flRoute(s, t, { fan: as.filter(x => x.a === a.a).length >= 3, right: right, loops: loops, into: into, boxes: rects, share: share });
+    if (R.loop) { loops++; W = Math.max(W, R.pts[1][0]); }
+    const sel = FV.sel && FV.sel.type === 'arrow' && FV.sel.id === a.id ? 1 : 0, gold = (!plan && took[a.id]) || (plan && sel) ? 1 : 0;
+    out.lines.push({ id: a.id, pts: R.pts, gold, dash: a.dash ? 1 : 0 });
+    const words = a.label || '', gap = a.gap != null ? flGap(a.gap) : '', c = counts[a.id], n = c && c.of ? c.n + ' of ' + c.of : '';
+    if (!words && !gap && !a.sleep && !n) return;
+    const A = bs.find(x => x.id === a.a).name, B = bs.find(x => x.id === a.b).name;
+    out.chips.push({ id: a.id, x: R.lab[0], y: R.lab[1], side: R.side ? 1 : 0, gold, sel, words, gap, sleep: a.sleep ? (a.sleep === 'short' ? 'short sleep' : 'enough sleep') : '', n,
+      says: A + ' to ' + B, tip: A + ' to ' + B + (n ? '. Taken ' + c.n + ' of the ' + c.of + ' times you left ' + A + ', last 14 days.' : ''),
+      go: plan || (h.box && h.box.id === a.a) ? 1 : 0 });
+  });
+  /* words he typed off the flow three times or more in 30 days, offered as
+     dashed boxes to the right of the chart (Tom, 2026-11-19, B1 and D):
+     Add makes the box after the block he most often left for it */
+  const used = [], ox = W + FB.pad;
+  Flow.offers(f.id, 30, 3).slice(0, 6).forEach(o => {
+    const fb = o.from && bs.find(b => b.id === o.from);
+    let y = fb ? (fb.y || 0) : FB.pad;
+    while (used.some(u => Math.abs(u - y) < FB.w)) y += FB.w;
+    used.push(y);
+    out.offers.push({ o, x: ox, y, w: FB.w * 1.5, text: o.text, why: 'Typed ' + o.n + ' times off the flow' + (fb ? ', after ' + fb.name : ''),
+      addTip: fb ? 'Adds it as a box after ' + fb.name + ', with an arrow from it.' : 'Adds it as a box.', noTip: 'Stops offering it for this flow.' });
+    W = Math.max(W, ox + FB.w * 1.5);
+  });
+  out.w = W; out.h = H; out.pad = FB.pad * 2;
+  return out;
+}
+
+/* ── the side panel ── */
+function flPlanSay(f, bs, as) {
+  const Flow = g.Flow, sel = FV.sel;
+  if (sel && sel.type === 'box') {
+    const b = bs.find(x => x.id === sel.id), names = new Set();
+    (S.lib || []).forEach(x => names.add(x.name)); S.variants.forEach(v => Object.keys(v.items).forEach(l => v.items[l].forEach(it => names.add(it.name))));
+    return { v: 'box', id: b.id, name: b.name, kind: b.kind, at: b.at || '', floor: b.floor ? 1 : 0, start: f.start === b.id ? 1 : 0, names: [...names].sort(),
+      nameSay: 'A green box with a block\'s name ticks that block when you reach it.', atSay: 'Used when no arrow\'s gap times this box.',
+      floorSay: 'The floor is the smallest day that still counts. Reach every floor box and BLOCK\'s streak keeps going.' };
+  }
+  if (sel && sel.type === 'arrow') {
+    const a = as.find(x => x.id === sel.id), A = bs.find(b => b.id === a.a), B = bs.find(b => b.id === a.b);
+    return { v: 'arrow', id: a.id, says: (A ? A.name : '') + ' to ' + (B ? B.name : ''), label: a.label || '', gap: a.gap == null ? null : a.gap, sleep: a.sleep || '', dash: a.dash ? 1 : 0,
+      gaps: [['Immediately', 0], ['15 min', 15], ['1 hr', 60], ['None', null]].map(([s, v]) => ({ s, v, on: a.gap === v ? 1 : 0 })),
+      sleeps: [['No', ''], ['Short sleep', 'short'], ['Enough sleep', 'enough']].map(([s, v]) => ({ s, v, on: (a.sleep || '') === v ? 1 : 0 })),
+      gapSay: 'A gap times the next box from the moment you reach this one.' };
+  }
+  const nw = Flow.noWayBack(f.id);
+  return { v: 'plan', say: 'Drag a box to move it. Click a box or an arrow to change it. Right-click either for its menu.',
+    noBack: nw.length ? nw.map(id => (bs.find(b => b.id === id) || {}).name).join(', ') + ' never leads back to a green box.' : '',
+    short: f.short || 6, shortSay: 'Last night\'s sleep in STATUS picks the arrow marked short sleep or enough sleep for you.', entries: Flow.entries() ? 1 : 0 };
+}
+function flTodaySay(f, h, bs, as, counts) {
+  const Flow = g.Flow, box = id => bs.find(b => b.id === id), tok = b => flKind(b.kind).token, steps = h.walk ? h.walk.steps : [], o = { v: 'today', steps: [], ways: [] };
+  if (steps.length) {
+    o.head = h.walk.date === todayKey() ? 'Today so far' : 'Since ' + rhDate(h.walk.date);
+    steps.forEach(st => {
+      const b = box(st.box), a = st.arrow && as.find(x => x.id === st.arrow);
+      if (!b && st.free != null) o.steps.push({ t: Flow.clock(st.t), s: st.free + ', off the flow', off: 1 });
+      else if (b) o.steps.push({ t: Flow.clock(st.t), s: b.name, token: tok(b), via: a && a.label || '' });
+    });
+  }
+  if (!h.box) {
+    o.at = h.walk && h.walk.over ? 'Reached the end' : 'Not started';
+    if (h.start) o.go = { box: h.start.id, s: 'Start at ' + h.start.name, token: tok(h.start) };
+    o.say = 'Or click the box you are at.';
+  } else {
+    o.at = 'You are at'; o.name = h.box.name;
+    const sug = Flow.suggest(f.id);
+    o.ways = h.ways.map(w => {
+      const c = counts[w.id], on = sug && sug.arrow.id === w.id;
+      return { id: w.id, box: w.b, s: w.to.name, token: tok(w.to), lab: w.label || (w.gap != null ? flGap(w.gap) : ''), sug: on ? 'Slept ' + Flow.hours(sug.hours) : '',
+        n: c && c.of ? c.n + ' of ' + c.of : '', tip: on ? 'Last night\'s sleep in STATUS points here. Pick it or another.' : '' };
+    });
+    if (!h.ways.length) o.say = 'No way out of this box yet. Add one in Plan.';
+  }
+  const ahead = Flow.times(f.id);
+  o.next = Object.keys(ahead).map(id => [box(id), ahead[id]]).filter(x => x[0]).sort((a, b) => a[1] - b[1]).slice(0, 6).map(([b, t]) => ({ t: Flow.clock(t), s: b.name, token: tok(b) }));
+  const fl = Flow.floor(f.id);
+  if (fl.length) {
+    const t = todayKey(), got = {};
+    [t, shiftDate(t, -1)].forEach(d => Flow.walk(f.id, d).forEach(st => { if (Day.of(st.t) === t) got[st.box] = 1; }));
+    const n = fl.filter(id => got[id]).length;
+    o.floor = n === fl.length ? 'Reached today. The streak keeps going.' : n + ' of ' + fl.length + ' reached today: ' + fl.map(id => (box(id) || {}).name).join(', ') + '.';
+  }
+  const letter = d => { try { const x = g.Grade && g.Grade.day(d); return x && x.letter ? ' ' + x.letter : ''; } catch (e) { return ''; } };
+  o.back = Flow.lookBack(f.id, 30).filter(x => x.ways.some(w => w.days.length)).map(x => ({ from: x.box.name, ways: x.ways.filter(w => w.days.length).map(w => ({
+    s: w.to ? w.to.name : '', lab: w.arrow.label || '', n: w.days.length + (w.days.length === 1 ? ' day' : ' days'), days: w.days.slice(-8).map(d => rhDate(d) + letter(d)) })) }));
+  return o;
+}
+
+/* ── making and choosing one ── */
+function flMake(what) { flOpen(g.Flow.sample(what), 'plan'); }
+function flNew() {
+  ui.ask('Name the flow', 'Low day', name => {
+    if (name == null) return;
+    FV.fid = g.Flow.make(name); FV.mode = 'plan'; FV.sel = null; FV.connect = null;
+    const b = g.Flow.addBox(FV.fid, { name: 'Wake up', kind: 't', x: FB.pad, y: FB.pad });
+    flRemember(); FV.sel = { type: 'box', id: b }; flDraw();
+  });
+}
+function flMenu() {
+  const f = g.Flow.get(FV.fid);
+  return g.Flow.list().map(o => ({ label: o.name, check: o.id === FV.fid, fn: () => flOpen(o.id) })).concat({ sep: 1 },
+    { label: 'New flow', fn: flNew },
+    { label: 'Add the sample day', fn: () => flMake('day') },
+    { label: 'Add your 2020 chart', fn: () => flMake('2020') },
+    { label: 'Rename this flow', fn: () => ui.ask('Rename the flow', f.name, n => { if (n && n.trim()) g.Flow.patchFlow(f.id, { name: n.trim() }); flDraw(); }) },
+    { label: 'Delete this flow', fn: () => flDelFlow(f) });
+}
+function flDelFlow(f) {
+  const Flow = g.Flow, rows = [['flow', f.id, Rec.get('flow', null, f.id)]]
+    .concat(Flow.boxes(f.id).map(b => ['fbox', f.id + '|' + b.id, Rec.get('fbox', null, f.id + '|' + b.id)]))
+    .concat(Flow.arrows(f.id).map(a => ['farrow', f.id + '|' + a.id, Rec.get('farrow', null, f.id + '|' + a.id)]));
+  Flow.delFlow(f.id); FV.sel = null; flDraw();
+  ui.undo('Deleted ' + esc(f.name), () => { rows.forEach(r => Rec.set(r[0], null, r[1], r[2])); FV.fid = f.id; flDraw(); });
+}
+
+/* ── plan: moving, picking, joining, changing ── */
+function flDrop(id, x, y) { const snap = v => Math.max(0, Math.round(v / FB.grid) * FB.grid); g.Flow.patchBox(FV.fid, id, { x: snap(x), y: snap(y) }); flDraw(); }
+function flTap(id) {
+  if (FV.connect && FV.connect !== id) {
+    const a = g.Flow.addArrow(FV.fid, FV.connect, id);
+    FV.connect = null; FV.sel = a ? { type: 'arrow', id: a } : null; flDraw();
+    return;
+  }
+  flSel('box', id);
+}
+function flConnect(id) { FV.sel = { type: 'box', id }; FV.connect = id; flDraw(); }
+function flSetBox(id, ch) { g.Flow.patchBox(FV.fid, id, ch); flDraw(); }
+function flSetArrow(id, ch) { g.Flow.patchArrow(FV.fid, id, ch); flDraw(); }
+function flName(id, v) { const b = g.Flow.box(FV.fid, id); v = String(v).trim(); if (b && v && v !== b.name) g.Flow.patchBox(FV.fid, id, { name: v }); flDraw(); }
+function flGapSet(id, v) { v = String(v).trim(); flSetArrow(id, { gap: v === '' ? null : Math.max(0, Math.round(+v) || 0) }); }
+function flShort(v) { v = parseFloat(v); if (v > 0 && v < 24) g.Flow.patchFlow(FV.fid, { short: v }); flDraw(); }
+function flStart(id) { g.Flow.patchFlow(FV.fid, { start: id }); flDraw(); }
+function flAddBox() {
+  const bs = g.Flow.boxes(FV.fid), y = bs.length ? Math.max(...bs.map(b => (b.y || 0))) + FB.row : FB.pad;
+  const x = bs.length ? (bs.slice().sort((a, b) => (b.y || 0) - (a.y || 0))[0].x || 0) : FB.pad;
+  FV.sel = { type: 'box', id: g.Flow.addBox(FV.fid, { name: 'New box', kind: 'g', x: x, y: y }) }; FV.connect = null; flDraw(); ui.flowNaming();
+}
+function flDelBox(id) {
+  const Flow = g.Flow, fid = FV.fid, b = Flow.box(fid, id); if (!b) return;
+  const was = Rec.get('fbox', null, fid + '|' + id), start = Flow.get(fid).start;
+  const arr = Flow.arrows(fid).filter(a => a.a === id || a.b === id).map(a => [fid + '|' + a.id, Rec.get('farrow', null, fid + '|' + a.id)]);
+  Flow.delBox(fid, id); FV.sel = null; flDraw();
+  ui.undo('Deleted ' + esc(b.name), () => {
+    Rec.set('fbox', null, fid + '|' + id, was); arr.forEach(r => Rec.set('farrow', null, r[0], r[1]));
+    if (start === id) Flow.patchFlow(fid, { start: id });
+    flDraw();
+  });
+}
+function flDelArrow(id) {
+  const fid = FV.fid, was = Rec.get('farrow', null, fid + '|' + id); if (!was) return;
+  g.Flow.delArrow(fid, id); FV.sel = null; flDraw();
+  ui.undo('Deleted the arrow', () => { Rec.set('farrow', null, fid + '|' + id, was); flDraw(); });
+}
+/** Delete pressed on what is picked, and Escape */
+function flDelSel() { if (FV.sel) (FV.sel.type === 'box' ? flDelBox : flDelArrow)(FV.sel.id); }
+function flEsc() { if (!FV.connect && !FV.sel) return false; FV.connect = null; FV.sel = null; flDraw(); return true; }
+function flBoxMenu(id) {
+  const b = g.Flow.box(FV.fid, id);
+  return FV.mode === 'plan' ? [
+    { label: 'Change it', fn: () => flSel('box', id) },
+    { label: 'Arrow to another box', fn: () => flConnect(id) },
+    { label: 'Start here', check: g.Flow.get(FV.fid).start === id, fn: () => flStart(id) },
+    { label: 'Part of the floor', check: !!b.floor, fn: () => flSetBox(id, { floor: b.floor ? 0 : 1 }) },
+    { sep: 1 },
+    { label: 'Delete', fn: () => flDelBox(id) },
+  ] : [{ label: 'I am here now', fn: () => flReach(id, null) }];
+}
+const flArrowMenu = id => [{ label: 'Change it', fn: () => flSel('arrow', id) }, { label: 'Delete', fn: () => flDelArrow(id) }];
+function flTake(o) {
+  const fid = FV.fid, id = g.Flow.takeOffer(fid, o);
+  FV.mode = 'plan'; FV.sel = { type: 'box', id: id }; flRemember(); flDraw();
+  ui.undo('Added ' + esc(o.text), () => { g.Flow.delBox(fid, id); FV.sel = null; flDraw(); });
+}
+function flDismiss(o) {
+  const was = Rec.setting('block', 'flowNo') || {}; g.Flow.dropOffer(FV.fid, o.key); flDraw();
+  ui.undo('No longer offering ' + esc(o.text), () => { Rec.setting('block', 'flowNo', was); flDraw(); });
+}
+
+/* ── today: following it ── */
+function flReach(id, arrow) {
+  const b = g.Flow.box(FV.fid, id); if (!b) return;
+  const un = g.Flow.reach(FV.fid, id, arrow || null);
+  flDraw();
+  if (un) ui.undo((b.kind === 'g' ? 'Ticked ' : 'At ') + esc(b.name), () => { un(); flDraw(); });
+}
+/** a box pressed: a way out of where he is takes it; anywhere else hands back
+    the menu to open, and where he is hands back nothing */
+function flAtMenu(id) {
+  const h = g.Flow.here(FV.fid), w = h && h.ways.find(x => x.b === id);
+  if (w) { flReach(id, w.id); return null; }
+  if (h && h.box && h.box.id === id) return null;
+  return [{ label: h && h.box ? 'I am here now' : 'Start here', fn: () => flReach(id, null) }];
+}
+function flBack() { const h = g.Flow.here(FV.fid), s = h && h.walk ? h.walk.steps : []; if (s.length) { g.Flow.undo(FV.fid, h.walk.date, s[s.length - 1].t); flDraw(); } }
+
 g.BlockBook = {
+  FB, FV, flAddBox, flArrowMenu, flAt, flAtMenu, flBack, flBoxMenu, flConnect, flDelArrow, flDelBox, flDelFlow, flDelSel, flDismiss, flDraw, flDrop, flEsc, flGap, flGapSet, flKind, flLines, flMake, flMenu, flMode, flName, flNew, flOpen, flPlanSay, flReach, flRemember, flRoute, flSay, flSel, flSetArrow, flSetBox, flShort, flStart, flTake, flTap, flTodaySay,
   PL, PL_SNAP, plSlug, plDraw, plDefault, plDate, plDay, plCol, plHM, plLen, plGo, plAims, plServing, plAimOfBlock, plEvents, plSpan, plMoveEvent, plDropEvent, plSaveEvent, plQuests, plQEnd, plDayData, plShift, plShiftMany, plMoveRoutine, plNudgeRoutine, plMoveBlock, plSizeBlock, plBlockPay, plTopBlock, plSizeRoutine, plPatchQuest, plTimeQuest, plSizeQuest, plTopQuest, plThree, plUnpick, plPick, plSwap, plTickQuest, plAddQuest, plQuestMenu, plBlockMenu, plTickBlock, plNewBlock, PL_SPLIT0, plSplit, plQCol, plLaneCol, plPack, plPri, PL_SRC, plSrc, planSay, plLogSay, planCal, plTopWay, planPop,
   ui, LifeOS,
   /** the live board and the few flags that go with it, as plain names on `to` */
