@@ -299,7 +299,8 @@ brief card and its todos already exist here (`briefTodos`, `drawBrief`), but
 its writer is outside this repo: OUTER HEAVEN writes
 `Receipts/out/brief-<date>.json` after 5am and RECEIPTS lets it in as the
 row (tom-context `projects/motherbase.md`, 2026-09-23). Check it still runs
-before rebuilding. Once
+before rebuilding. Since 2026-12-30 it also comes in through Backup.exe's
+inbox (`tools/backup.html`), with RECEIPTS as the second door. Once
 Todoist rows are in the store, the brief picks from them, overdue first.
 A suggested todo waits for a tap to accept (Tom, 2026-10-29, "A").
 
