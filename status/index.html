@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.148, 2026-12-30">
+<meta name="mb-version" content="1.0.149, 2026-12-30">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -3069,6 +3069,7 @@ function fillSheet(h, title, build, opts) {
 function openSheet(title, build, opts) {
   if (sheetH) {
     Mobile.feedback('select');
+    sheetH.place = Mobile.placing();
     fillSheet(sheetH, title, build, opts);
     return sheetH;
   }
@@ -4086,9 +4087,10 @@ function afterLog() {
 /* ══════════════ SPENDING ══════════════
    Amount, account, details. The time fills itself in unless you change it. */
 
-function spendSheet(existing) {
+function spendSheet(existing, kept) {
   openSheet(existing ? 'Edit spend' : 'Spend', body => {
-    let shotId = existing ? existing.shot : null;
+    /* `kept`: a receipt already photographed, on a sheet put back (PLACE) */
+    let shotId = kept && kept.shot ? kept.shot : existing ? existing.shot : null;
     let acct = existing ? existing.acct : S.get('lastAcct', (accts()[0] || {}).name || 'Cash');
     const when = new Date(existing ? existing.t : Date.now());
 
@@ -4131,7 +4133,7 @@ function spendSheet(existing) {
       const g = parseReceipt(txt);
       if (g.amt != null) amt.input.value = String(g.amt);
       if (g.note && !note.value) note.value = g.note;
-    }, id => { shotId = id; });
+    }, id => { shotId = id; if (sheetH && sheetH.place) sheetH.place.a = [existing || null, { shot: id }]; });
 
     body.appendChild(saveBar(existing ? 'Update' : 'Save', () => {
       const v = num(amt.input.value);
@@ -4520,15 +4522,18 @@ function amountSheet(fd) {
 }
 
 /* the food itself: the label as printed, then your own servings on top */
-function foodEditor(fd, prefillName) {
+function foodEditor(fd, prefillName, kept) {
   const isNew = !fd;
   /* Whatever was typed into the search comes with you. Nobody should have to
      type a food's name twice in the same ten seconds. */
   const f = fd ? JSON.parse(JSON.stringify(fd))
     : { id: uid(), name: prefillName || '', brand: '', base: { amt: 100, unit: 'g' }, serves: [], uses: 0 };
+  if (kept && kept.serves) f.serves = kept.serves;
   openSheet(isNew ? 'New food' : 'Edit food', body => {
     const inputs = {};
-    let shotId = f.shot || null;
+    let shotId = (kept && kept.shot) || f.shot || null;
+    /* what is not in a box: the servings added and the label's photo (PLACE) */
+    const keepIt = () => { if (sheetH && sheetH.place) sheetH.place.a = [fd || null, prefillName || '', { serves: f.serves, shot: shotId }]; };
 
     photoBlock(body, 'label', txt => {
       const g = parseLabel(txt);
@@ -4536,7 +4541,7 @@ function foodEditor(fd, prefillName) {
       Object.keys(g).forEach(k => { if (g[k] != null && inputs[k]) inputs[k].value = String(g[k]); });
       kHint(); paintServes();
       UI.toast('Check every number');
-    }, id => { shotId = id; });
+    }, id => { shotId = id; keepIt(); });
 
     const TEXTY = { name: 1, brand: 1, unit: 1, cat: 1 };
     const REST_UNIT = {};
@@ -4679,6 +4684,7 @@ function foodEditor(fd, prefillName) {
     const sw = el('div');
     function paintServes() {
       sw.innerHTML = '';
+      keepIt();
       (f.serves || []).forEach((s, i) => {
         const baseAmt = num(inputs.amt.value, num(f.base.amt, 1)) || 1;
         const r = el('div', 'row');
@@ -9750,6 +9756,60 @@ if (window.Icons) Icons.paint();
    waits: it must see every row, or it would add fields a slow store was
    about to hand over. */
 let booted = false;
+
+/* ── where he was, after the phone dropped the page (1.0.152) ──
+   Mobile.keepPlace, shared/mobile.js: the tab, the day, the scroll, the open
+   sheet and what was typed in it. A bullet half written is the one that
+   mattered: minimizing for a few minutes threw it away. */
+{
+  const live = f => (f && fields()[f.id] && fields()[f.id].on !== 0 ? fields()[f.id] : null);
+  const line = a => {
+    const x = a[0];
+    if (!x || !x.key) return a;
+    const p = Rec.get('note', x.date || a[1], x.key);
+    return p ? [Object.assign({}, p, { key: x.key, date: x.date || a[1] }), a[1]] : null;
+  };
+  const isNew = a => !a || !a.key;
+  noteSheet = Mobile.placed('note', noteSheet);
+  summarySheet = Mobile.placed('summary', summarySheet);
+  fastInput = Mobile.placed('log', fastInput);
+  numberSheet = Mobile.placed('number', numberSheet);
+  scaleSheet = Mobile.placed('scale', scaleSheet);
+  spendSheet = Mobile.placed('spend', spendSheet);
+  foodPicker = Mobile.placed('food', foodPicker);
+  onceSheet = Mobile.placed('once', onceSheet);
+  oneOffSheet = Mobile.placed('oneoff', oneOffSheet);
+  amountSheet = Mobile.placed('amount', amountSheet);
+  foodEditor = Mobile.placed('foodedit', foodEditor);
+  daySheet = Mobile.placed('day', daySheet);
+  var PLACE = Mobile.keepPlace({
+    id: APP.id,
+    off: /[?&](desktop|native)=1/.test(location.search),
+    skip: /[?&]check=1/.test(location.search),
+    get: () => ({ tab: TAB, view: VIEW, rep: REPTAB, fold: FOLD_OPEN,
+      ck: checkOn && !lookOn && (checkDoing || Object.keys(checkVals).length) ? { only: checkOnly, v: checkVals, d: checkDoing } : null }),
+    put: s => {
+      if (NAV.some(t => t[0] === s.tab) && (s.tab !== 'food' || countCal()) && (s.tab !== 'money' || S.get('moneyTab', 1))) TAB = s.tab;
+      if (s.view && Day.editable(s.view) && !Day.isToday(s.view) && TAB !== 'trends') VIEW = s.view;
+      if (s.rep) REPTAB = s.rep;
+      FOLD_OPEN = !!s.fold;
+    },
+    sheets: {
+      note: { fn: noteSheet, fresh: line, chips: 1, all: isNew },
+      summary: { fn: summarySheet },
+      log: { fn: fastInput },
+      number: { fn: numberSheet, fresh: a => (live(a[0]) ? [live(a[0]), a[1]] : null) },
+      scale: { fn: scaleSheet, fresh: a => (live(a[0]) ? [live(a[0]), a[1]] : null) },
+      spend: { fn: spendSheet, chips: 1, all: isNew },
+      food: { fn: foodPicker, all: 1 },
+      once: { fn: onceSheet, all: 1 },
+      oneoff: { fn: oneOffSheet, all: 1 },
+      amount: { fn: amountSheet, fresh: a => (a[0] && foods()[a[0].id] ? [foods()[a[0].id]] : null), chips: 1, all: 1 },
+      foodedit: { fn: foodEditor, chips: 1, all: isNew },
+      day: { fn: daySheet },
+    },
+  });
+}
 setTimeout(() => { if (!booted && Rec.count('field')) draw(); }, 300);
 Rec.ready(() => {
   booted = true;
@@ -9764,6 +9824,11 @@ Rec.ready(() => {
      Never blocks, never speaks unless it actually brought something back. */
   Mirror.onOpen(APP.id);
   draw();
+  PLACE.settle();
+  { /* a status check half answered comes back with its answers */
+    const ck = PLACE.back && PLACE.back.ck;
+    if (ck && !checkOn && !PUSH_TAP) { checkOpen(ck.only); if (checkOn) { checkVals = ck.v || {}; checkDoing = ck.d || ''; checkDraw(); } }
+  }
   setTimeout(() => (PUSH_TAP ? pushOpen : phoneCheck)(), 600);
   freshWhenSettled();
   jfStart();

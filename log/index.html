@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.54, 2026-12-30">
+<meta name="mb-version" content="1.0.55, 2026-12-30">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -959,7 +959,7 @@ body.ph .mb-toast{bottom:calc(var(--tap) * 2 + var(--s-7) + var(--safe-b) + var(
   <div class="phb" id="phBody" data-screen></div>
   <div class="phw1" id="phWrite">
     <div class="phk" id="phKinds"></div>
-    <div class="phr"><label class="phbox"><i data-icon="add" aria-hidden="true"></i><textarea id="phText" rows="1" maxlength="2000" enterkeyhint="send" autocapitalize="sentences"></textarea></label>
+    <div class="phr"><label class="phbox"><i data-icon="add" aria-hidden="true"></i><textarea id="phText" data-draft="line" rows="1" maxlength="2000" enterkeyhint="send" autocapitalize="sentences"></textarea></label>
       <button type="button" class="mb-btn go mb-press" id="phAddBtn">ADD</button></div>
   </div>
   <nav class="phtabs" id="phTabs" aria-label="Views"></nav>
@@ -3307,6 +3307,8 @@ function saveCell(d, col, raw) {
 }
 
 function summaryDialog(box) {
+  /* put back (PLACE), it is handed what it reads off a box, not the box */
+  if (box.at) { const b = document.createElement('div'); Object.assign(b.dataset, box.at); if (box.day) b.className = 'day'; if (box.lab) b.appendChild(UI.el('span', 'lab', esc(box.lab))); box = b; }
   const from = box.dataset.from, to = box.dataset.to || from;
   const kind = box.classList.contains('day') ? 'day' : box.dataset.kind;
   const month = MONTHS[+from.slice(5, 7) - 1] + ' ' + from.slice(0, 4);
@@ -3328,8 +3330,10 @@ function summaryDialog(box) {
     Mobile.feedback('success');
     h.close();
   };
+  const lab = box.querySelector('.lab');
   UI.dialog({
     title: title, width: 520,
+    place: { n: 'sum', a: [{ at: { kind: box.dataset.kind || kind, from: from, to: to, p0: box.dataset.p0 || from }, day: kind === 'day', lab: lab ? lab.textContent : '' }] },
     body: (b, h) => {
       ta = UI.field('note', { rows: kind === 'day' ? 2 : 5, value: current });
       ta.onkeydown = e => {
@@ -4893,7 +4897,29 @@ function phSwitch() {
   else { if (focus > TODAY) focus = TODAY; rebuild(); }
 }
 PHONE_MQ.addEventListener('change', phSwitch);
-if (isPhone()) phSwitch();
+/* ── where he was, after the phone dropped the page (Mobile.keepPlace) ──
+   Half an hour, like the page left open above: after that an old day opens on
+   today. A line half typed is kept two hours whatever the day. */
+noteDialog = Mobile.placed('line', noteDialog);
+const PLACE = Mobile.keepPlace({
+  id: APP.id,
+  off: PANE || !isPhone(),
+  scroll: '#phBody',
+  get: () => ({ tab: phTab, day: focus, m: phMonth, w: phWeeks, ms: phMonths, kind: phKind }),
+  put: (s, age, p) => {
+    if (age > 1800000 && !p.h && !p.d.line) return false;
+    if (PH_TABS.some(t => t.id === s.tab)) phTab = s.tab;
+    if (s.day) focus = s.day;
+    phMonth = s.m || ''; phWeeks = s.w || phWeeks; phMonths = s.ms || phMonths; phKind = s.kind || phKind;
+  },
+  sheets: {
+    line: { fn: noteDialog, chips: 1, all: (x, d) => !x || !x.key, fresh: a => (!a[0] || !a[0].key || Rec.get('note', a[0].date, a[0].key) ? a : null) },
+    sum: { fn: summaryDialog },
+  },
+});
+const phWas = focus;
+if (isPhone()) { phSwitch(); if (phWas > TODAY) phGo(phWas); }   /* a day ahead, which phSwitch takes for a desktop's */
+Rec.ready(() => { PLACE.settle(); if (isPhone() && phText.value.trim()) phOpen(true); });
 </script>
 </body>
 </html>

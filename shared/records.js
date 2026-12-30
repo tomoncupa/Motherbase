@@ -823,6 +823,36 @@ function trimFast(idbList, max, to) {
   return n;
 }
 
+/* ── a little room, now (2026-12-30) ──
+   A full fast half refuses every other key too, and mobile.js needs one as
+   the page goes to the back: where he was, and what he had typed. An iPhone
+   counts its 5 MB differently from the count above, so it can be full with no
+   trim ever due. So the oldest-dated rows IndexedDB is known to hold are
+   noted after boot, and `Rec.spare(n)` lets go of enough of them, there and
+   then. The same rule as the trim: never a copy newer than IndexedDB's. */
+let spares = [];
+function noteSpares(list) {
+  if (fastSize < 2000000) return;
+  const held = Object.create(null), c = [];
+  (list || []).forEach(r => { if (r && r.id && r.date && r.type !== 'setting') held[r.id] = r; });
+  Store.keys().forEach(k => { const r = held[k.slice(PREFIX.length)]; if (r) c.push([r.date, k, r.updated_at || '']); });
+  c.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  spares = c.slice(0, 200);
+}
+function spare(n) {
+  let freed = 0;
+  while (freed < n && spares.length) {
+    const c = spares.shift();
+    try {
+      const j = Store.get(c[1]);
+      if (j == null || ((JSON.parse(j) || {}).updated_at || '') > c[2]) continue;
+      Store.del(c[1]);
+      freed += c[1].length + j.length; fastSize -= c[1].length + j.length;
+    } catch (e) {}
+  }
+  return freed;
+}
+
 /* The big half, straight after. Merged rather than assigned, so anything the
    app has already written in the meantime keeps its place by updated_at.
 
@@ -892,6 +922,7 @@ function hydrate() {
     if (changed) repairDates(fresh);
     if (changed || late) announce([], false);
     try { makeRoom(list).then(putBack); } catch (e) { console.warn('[records] trim', e); }
+    setTimeout(() => { try { noteSpares(list); } catch (e) {} list = null; }, 2000);
     baseIn();
     bigSettled(1);
   }).catch(e => {
@@ -1655,6 +1686,8 @@ const Rec = {
     return IDB.all().then(list => makeRoom(list, max, to));
   },
   get _fastSize() { return fastSize; },
+  /* let go of `n` characters of old fast copies IndexedDB also holds */
+  spare(n) { return spare(n); },
 };
 
 /* other tabs and frames on this origin are the same store — one channel, and
