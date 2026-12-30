@@ -15,6 +15,12 @@
    program's settings (the page posts mbset:key=value; every window is told
    the new values).
 
+   Since 2026-12-29 the four buttons are drawn by Windows
+   (native/SpeakMini.cs) and the browser is only there for a take or the full
+   app: it is started when the buttons open, so a take begins at once, and
+   let go ten minutes after its window was last on screen, once nothing in it
+   is still working (App.Tidy). Sitting in the tray costs no browser.
+
    Tom only. SPEAK is not in the client build, so this is not in Setup.exe.
    It shares STATUS.exe's and the Main Menu's store (desktop/data), so a take
    made here is in SPEAK everywhere at once.
@@ -41,7 +47,8 @@ static class App
     static readonly string cfgPath = Path.Combine(Dir, "speak-app.txt");
     static readonly JavaScriptSerializer json = new JavaScriptSerializer();
     public static NotifyIcon Tray;
-    public static Speak Full, Mini;
+    public static Speak Full, Take;    /* the whole app, and the window a take is in */
+    static SpeakMini buttons;          /* the four buttons, native */
     public static bool Quitting;
     static Mutex only;
     static EventWaitHandle wake;
@@ -67,6 +74,7 @@ static class App
         only = new Mutex(true, "Motherbase.Speak.App", out fresh);
         wake = new EventWaitHandle(false, EventResetMode.AutoReset, "Motherbase.Speak.Show");
         if (!fresh) { wake.Set(); return; }   /* the one already running opens its full app */
+        Native.Start(new string[0]);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         try { File.Delete(Path.Combine(Dir, "speak-app.log")); } catch { }
@@ -81,10 +89,12 @@ static class App
         else if (GetBoot()) SetBoot(true);   /* rewrites the Startup shortcut, and moves an old Run value over */
         if (Array.IndexOf(args, "--mini") >= 0) ShowMini(true);
         else if (!(boot && On("hidden"))) ShowFull();
-        /* the full app loads hidden at start, so opening it from the mini
-           widget or the tray only shows a page that is already there (Tom,
-           2026-11-17: "I want it to load a lot faster") */
-        marshal.BeginInvoke((Action)PreloadFull);
+        /* Claude's work on his takes (the next day's plan, the marks) is done by
+           the page, a few seconds after it opens. So the page is opened unseen
+           after a day that had takes: two minutes after a start with Windows,
+           and just after midnight. */
+        if (boot) Later(120000, Overnight);
+        Midnight();
         new Thread(() => { while (true) { wake.WaitOne(); try { marshal.BeginInvoke((Action)ShowFull); } catch { } } }) { IsBackground = true }.Start();
         Application.Run(new ApplicationContext());
     }
@@ -113,24 +123,90 @@ static class App
         };
     }
 
-    static void PreloadFull()
+    static void Later(int ms, Action go)
     {
-        if (Full != null && !Full.IsDisposed) return;
-        Full = new Speak(false);
-        Full.Warm();
+        var t = new System.Windows.Forms.Timer { Interval = ms };
+        t.Tick += (s, e) => { t.Stop(); t.Dispose(); go(); };
+        t.Start();
+    }
+    static void Midnight()
+    {
+        Later((int)Math.Max(60000, (DateTime.Today.AddDays(1).AddMinutes(1) - DateTime.Now).TotalMilliseconds), () => { Overnight(); Midnight(); });
+    }
+    static void Overnight()
+    {
+        using (var r = new Rows())
+            if (SpeakMini.Takes(r, DateTime.Today) == 0 && SpeakMini.Takes(r, DateTime.Today.AddDays(-1)) == 0) return;
+        if (Full == null || Full.IsDisposed) { Full = new Speak(false); Full.Warm(); }
+    }
+
+    /* ── letting the browser go ── looked at once a minute, and only while
+       there is a window of its to look at */
+    static System.Windows.Forms.Timer tidy;
+    public static void Watch()
+    {
+        if (tidy == null) { tidy = new System.Windows.Forms.Timer { Interval = 60000 }; tidy.Tick += (s, e) => Tidy(); }
+        tidy.Start();
+    }
+    static void Tidy()
+    {
+        if (Full != null && Full.IsDisposed) Full = null;
+        if (Take != null && Take.IsDisposed) Take = null;
+        if (Full != null) Full.LetGo();
+        if (Take != null) Take.LetGo();
+        if (Full == null && Take == null) tidy.Stop();
     }
     public static void ShowFull()
     {
         if (Full == null || Full.IsDisposed) Full = new Speak(false);
         Full.Bring();
     }
-    /* a tray click toggles the widget; the menu always shows it */
+    /* a tray click toggles the buttons, or the take that is open; the menu
+       always shows them */
     public static void ShowMini(bool always)
     {
-        if (Mini == null || Mini.IsDisposed) Mini = new Speak(true);
-        if (!always && Mini.Visible && Form.ActiveForm == Mini) { Mini.Hide(); return; }
-        Mini.PlaceMini();
-        Mini.Bring();
+        if (Take != null && !Take.IsDisposed && Take.Busy)
+        {
+            if (!always && Take.Visible && Form.ActiveForm == Take) Take.Hide(); else Take.Bring();
+            return;
+        }
+        if (buttons == null)
+        {
+            buttons = new SpeakMini(Press, () => { buttons.Hide(); ShowFull(); });
+            buttons.LocationChanged += (s, e) => { if (buttons.IsVisible) Cfg["at"] = (int)buttons.Left + "," + (int)buttons.Top; };
+            buttons.Deactivated += (s, e) => { Save(); if (On("miniAway")) buttons.Hide(); };
+            System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(buttons);
+        }
+        if (!always && buttons.IsVisible && buttons.IsActive) { buttons.Hide(); return; }
+        buttons.Topmost = On("miniTop");
+        if (!buttons.IsVisible) { Place(); buttons.Show(); Place(); }
+        buttons.Activate();
+        /* he is about to press one: the page is opened behind them now */
+        if (Take == null || Take.IsDisposed) { Take = new Speak(true); Take.Warm(); }
+    }
+    /* by the tray, bottom right, or where he left them */
+    static void Place()
+    {
+        var wa = Screen.PrimaryScreen.WorkingArea;
+        double w = buttons.ActualWidth > 0 ? buttons.ActualWidth : SpeakMini.WIDE + 6, h = buttons.ActualHeight > 0 ? buttons.ActualHeight : SpeakMini.HIGH + 32;
+        double x = wa.Right - w - 12, y = wa.Bottom - h - 12;
+        string[] p = Cfg["at"].Split(',');
+        int ax, ay;
+        if (Cfg["miniPlace"] == "left" && p.Length == 2 && int.TryParse(p[0], out ax) && int.TryParse(p[1], out ay))
+            foreach (var sc in Screen.AllScreens) if (sc.WorkingArea.Contains(new Rectangle(ax, ay, 80, 40))) { x = ax; y = ay; }
+        buttons.Left = x; buttons.Top = y;
+    }
+    /* one of the four pressed: its window comes up at once, and the page
+       presses its own button as soon as it is there */
+    static void Press(string button)
+    {
+        buttons.Hide();
+        if (Take == null || Take.IsDisposed) Take = new Speak(true);
+        Take.Open(button);
+    }
+    public static Screen ButtonScreen()
+    {
+        return buttons == null ? Screen.PrimaryScreen : Screen.FromPoint(new Point((int)buttons.Left + 100, (int)buttons.Top + 20));
     }
 
     public static void Quit()
@@ -139,7 +215,7 @@ static class App
         Save();
         if (Tray != null) { Tray.Visible = false; Tray.Dispose(); }
         if (Full != null && !Full.IsDisposed) Full.Close();
-        if (Mini != null && !Mini.IsDisposed) Mini.Close();
+        if (Take != null && !Take.IsDisposed) Take.Close();
         Application.Exit();
     }
 
@@ -151,7 +227,8 @@ static class App
         else return;
         Save();
         if (Full != null && !Full.IsDisposed) Full.Apply();
-        if (Mini != null && !Mini.IsDisposed) Mini.Apply();
+        if (Take != null && !Take.IsDisposed) Take.Apply();
+        if (buttons != null) buttons.Topmost = On("miniTop");
         Tell();
     }
     /* what the page shows on its PROGRAM tab */
@@ -166,7 +243,7 @@ static class App
     public static void Tell()
     {
         if (Full != null && !Full.IsDisposed) Full.Post("{\"mb\":\"exe\",\"cfg\":" + State(false) + "}");
-        if (Mini != null && !Mini.IsDisposed) Mini.Post("{\"mb\":\"exe\",\"cfg\":" + State(true) + "}");
+        if (Take != null && !Take.IsDisposed) Take.Post("{\"mb\":\"exe\",\"cfg\":" + State(true) + "}");
     }
 
     static void Load()
@@ -245,10 +322,12 @@ class Speak : Form
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
     const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_BORDER_COLOR = 34, DWMWA_CAPTION_COLOR = 35, DWMWA_TEXT_COLOR = 36;
 
-    /* the widget's sizes, inside the frame */
-    static readonly Size SMALL = new Size(300, 282), BIG = new Size(440, 760), WIDE = new Size(1000, 820);
+    /* the take's sizes, inside the frame */
+    static readonly Size BIG = new Size(440, 760), WIDE = new Size(1000, 820);
     Size bigAs = Size.Empty;
-    bool big;
+    bool big;                        /* a take, its numbers or a sheet is open in it */
+    string press;                    /* the page's button to press once it is there */
+    DateTime pressed, hidden = DateTime.Now;
     readonly bool mini;
     WebView2 web;
     int tries;
@@ -264,7 +343,7 @@ class Speak : Form
         StartPosition = FormStartPosition.Manual;
         BackColor = Color.FromArgb(0x08, 0x0B, 0x10);
         Icon = Hosted.OwnIcon();
-        if (mini) { FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false; ClientSize = SMALL; }
+        if (mini) { FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false; ClientSize = BIG; }
         else { FormBorderStyle = FormBorderStyle.Sizable; MaximizeBox = true; Bounds = FullRect(); }
         Apply();
 
@@ -272,7 +351,8 @@ class Speak : Form
         string q = mini ? "?widget=1&boot=0" : "?boot=0";
         pageUrl = UseFolder() ? new Uri(page).AbsoluteUri + q : Hosted.Url + "speak/index.html" + q;   /* no fresh=1: the kept copy opens at once (2026-11-16, see StatusApp.cs) */
         Build();
-        if (mini) Deactivate += (s, e) => { if (App.On("miniAway") && !big && Visible) Hide(); };
+        VisibleChanged += (s, e) => { if (!Visible) hidden = DateTime.Now; };
+        App.Watch();
     }
 
     /* the web engine. STATUS, the Main Menu and the nightly backup share its
@@ -353,22 +433,50 @@ class Speak : Form
         return r;
     }
 
-    /* the widget pops up by the tray, bottom right, or where he left it */
-    public void PlaceMini()
+    public bool Busy { get { return big; } }
+    /* one of the native buttons: the window at once, then the page's own
+       button. It is pressed as a real press, or the browser would not let the
+       page make a sound. Asked again until the page has drawn it and read his
+       rows: FREE SPEAK pressed before that finds none of his paths. */
+    public void Open(string button)
     {
-        if (big) return;
-        var wa = Screen.PrimaryScreen.WorkingArea;
-        Size s = SizeFromClientSize(SMALL);
-        int x = wa.Right - s.Width - 12, y = wa.Bottom - s.Height - 12;
-        if (App.Cfg["miniPlace"] == "left")
+        press = button;
+        Grow(BIG);
+        Bring();
+        Press();
+    }
+    async void Press()
+    {
+        string want = press;
+        string js = "(function(){var b=document.querySelector(" + new JavaScriptSerializer().Serialize(want) + ");if(!b||!b.onclick)return 0;if(!window.__in){window.__in=1;Rec.ready(function(){window.__in=2;});}if(window.__in<2)return 0;b.click();return 1;})()";
+        string ask = "{\"userGesture\":true,\"returnByValue\":true,\"expression\":" + new JavaScriptSerializer().Serialize(js) + "}";
+        for (int i = 0; i < 600 && press == want && !IsDisposed; i++)
         {
-            string[] p = App.Cfg["at"].Split(',');
-            int ax, ay;
-            if (p.Length == 2 && int.TryParse(p[0], out ax) && int.TryParse(p[1], out ay))
-                foreach (var sc in Screen.AllScreens) if (sc.WorkingArea.Contains(new Rectangle(ax, ay, 80, 40))) { x = ax; y = ay; }
+            try
+            {
+                if (web.CoreWebView2 != null)
+                {
+                    string got = await web.CoreWebView2.CallDevToolsProtocolMethodAsync("Runtime.evaluate", ask);
+                    if (got.Contains("\"value\":1")) { if (press == want) { press = null; pressed = DateTime.Now; } return; }
+                }
+            }
+            catch (Exception x) { if (i % 50 == 0) App.Log("could not press " + want + " yet: " + x.Message); }
+            await System.Threading.Tasks.Task.Delay(100);
         }
-        ClientSize = SMALL;
-        Location = new Point(x, y);
+        if (press == want) { press = null; App.Log("the page never drew " + want); }
+    }
+
+    /* ten minutes out of sight with nothing of it still working, and the page
+       is closed, which lets the browser go */
+    public async void LetGo()
+    {
+        if (Visible || press != null || (DateTime.Now - hidden).TotalMinutes < 10 || Refine.Busy) return;
+        try
+        {
+            if (web.CoreWebView2 != null && await web.CoreWebView2.ExecuteScriptAsync("typeof T!=='undefined'&&!!T.live") == "true") return;
+        }
+        catch { }
+        if (!Visible && press == null && !IsDisposed) { App.Log((mini ? "mini" : "full") + ": let go"); Dispose(); }
     }
 
     void Started(object sender, CoreWebView2InitializationCompletedEventArgs e)
@@ -406,15 +514,18 @@ class Speak : Form
         c.Navigate(pageUrl);
     }
 
+    /* an answer worked out on another thread. The window may be gone by then */
+    void Send(string s) { try { BeginInvoke((Action)(() => Post(s))); } catch (InvalidOperationException) { } }
+
     void Message(object sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         string m;
         try { m = e.TryGetWebMessageAsString(); } catch { return; }
         if (m == null) return;
-        if (m.StartsWith("mbsize:")) { if (!mini) return; if (m == "mbsize:big") Grow(BIG); else if (m == "mbsize:small") Grow(SMALL); else if (m == "mbsize:wide") Grow(WIDE); }
-        else if (m.StartsWith("mbrefine:")) Refine.Ask(m.Substring(9), App.Log, s => BeginInvoke((Action)(() => Post(s))));
-        else if (m.StartsWith("mblive:")) Refine.Live(m.Substring(7), App.Log, s => BeginInvoke((Action)(() => Post(s))));
-        else if (m.StartsWith("mbhear:")) Refine.Hear(m.Substring(7), App.Log, s => BeginInvoke((Action)(() => Post(s))));
+        if (m.StartsWith("mbsize:")) { if (!mini) return; if (m == "mbsize:big") Grow(BIG); else if (m == "mbsize:small") Small(); else if (m == "mbsize:wide") Grow(WIDE); }
+        else if (m.StartsWith("mbrefine:")) Refine.Ask(m.Substring(9), App.Log, Send);
+        else if (m.StartsWith("mblive:")) Refine.Live(m.Substring(7), App.Log, Send);
+        else if (m.StartsWith("mbhear:")) Refine.Hear(m.Substring(7), App.Log, Send);
         else if (m.StartsWith("mbset:"))
         {
             string kv = m.Substring(6); int eq = kv.IndexOf('=');
@@ -430,49 +541,39 @@ class Speak : Form
         }
     }
 
-    /* ── the widget's sizes ── Big sits in the middle of the screen it is
-       on. Back to small, it goes back where it was. */
-    Point home;
+    /* ── the take's window ── in the middle of the screen the buttons were
+       on (Tom, 2026-11-18: "the starting buttons can be in the lower right
+       side, but once I press it, show up in the middle"). When the page has
+       nothing open any more the four buttons come back. */
     void Grow(Size to)
     {
-        bool on = to != SMALL;
-        if (on == big && (!on || to == bigAs)) return;
-        if (on)
-        {
-            if (!big) home = Location;
-            bigAs = to;
-            var wa = Screen.FromControl(this).WorkingArea;
-            Size want = SizeFromClientSize(new Size(Math.Min(to.Width, wa.Width - 40), Math.Min(to.Height, wa.Height - 60)));
-            /* a take opens in the middle of the screen (Tom, 2026-11-18: "the
-               starting buttons can be in the lower right side, but once I
-               press it, show up in the middle") */
-            int x = wa.Left + (wa.Width - want.Width) / 2;
-            int y = wa.Top + (wa.Height - want.Height) / 2;
-            big = true;
-            Bounds = new Rectangle(x, y, want.Width, want.Height);
-            if (!Visible) Show();
-            Activate();
-        }
-        else
-        {
-            big = false;
-            ClientSize = SMALL;
-            Location = home;
-        }
+        if (big && to == bigAs) return;
+        var wa = (big ? Screen.FromControl(this) : App.ButtonScreen()).WorkingArea;
+        Size want = SizeFromClientSize(new Size(Math.Min(to.Width, wa.Width - 40), Math.Min(to.Height, wa.Height - 60)));
+        big = true; bigAs = to;
+        Bounds = new Rectangle(wa.Left + (wa.Width - want.Width) / 2, wa.Top + (wa.Height - want.Height) / 2, want.Width, want.Height);
+    }
+    void Small()
+    {
+        /* the page says small as it opens, and that can arrive just after its
+           button was pressed. A real one takes it over a second of nothing open */
+        if (!big || press != null || (DateTime.Now - pressed).TotalMilliseconds < 700) return;
+        big = false;
+        if (!Visible) return;
+        Hide();
+        App.ShowMini(true);
     }
 
     protected override void OnMove(EventArgs e)
     {
         base.OnMove(e);
         if (!IsHandleCreated || WindowState != FormWindowState.Normal) return;
-        if (mini && !big && Visible) App.Cfg["at"] = Left + "," + Top;
         if (!mini) App.Cfg["full"] = Left + "," + Top + "," + Width + "," + Height;
     }
     protected override void OnResizeEnd(EventArgs e)
     {
         base.OnResizeEnd(e);
         if (!mini && WindowState == FormWindowState.Normal) { App.Cfg["full"] = Left + "," + Top + "," + Width + "," + Height; App.Save(); }
-        if (mini) App.Save();
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)

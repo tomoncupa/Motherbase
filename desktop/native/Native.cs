@@ -21,6 +21,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using Jint;
@@ -427,7 +428,8 @@ static class Look
     {
         string js = Path.Combine(Native.Shared, "skins.js"), ico = Path.Combine(Native.Shared, "icons.js");
         string stamp = skin + " " + string.Join(",", roles) + " " + File.GetLastWriteTimeUtc(js).Ticks + " " + File.GetLastWriteTimeUtc(ico).Ticks;
-        string kept = Path.Combine(Native.Dir, "look-" + skin + ".txt");
+        /* one file a window, or two windows would keep working out each other's */
+        string kept = Path.Combine(Native.Dir, "look-" + skin + "-" + Path.GetFileNameWithoutExtension(Assembly.GetExecutingAssembly().Location) + ".txt");
         string[] lines = null;
         try { if (File.Exists(kept)) { lines = File.ReadAllLines(kept, Encoding.UTF8); if (lines.Length < 20 || lines[0] != stamp) lines = null; } } catch (IOException) { }
         if (lines == null)
@@ -507,6 +509,14 @@ static class Look
         p.Data = g;
         p.Width = p.Height = size;
         return p;
+    }
+    /* one word with its letters set apart, which Windows' own text cannot do */
+    public static FrameworkElement Spaced(string s, double px, double em, Brush b)
+    {
+        var w = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (char c in s)
+            w.Children.Add(new TextBlock { Text = c == ' ' ? "\u00a0" : c.ToString(), FontFamily = display, FontWeight = FontWeights.Bold, FontSize = px, Foreground = b, Margin = new Thickness(0, 0, px * em, 0) });
+        return w;
     }
     static Geometry Drawing(string role)
     {
