@@ -1,4 +1,4 @@
-/* shared/range.js — 0.5.1 — a training history as a woodblock print.
+/* shared/range.js — 0.5.2 — a training history as a woodblock print.
 
    Tom, 2026-09-20 and 2026-09-22: training blocks drawn as mountains and
    sessions as trees, in the manner of ukiyo-e, "meant to be a nice

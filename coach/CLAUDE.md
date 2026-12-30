@@ -546,3 +546,8 @@ writes there, and how it looks here.** Left in the page: the dialogs, the card
 board, `syncPending`, `openTrain`, the settings. The old quick logger
 (`drawLog`), which no button reached, is gone. Checked against 1.0.48 with
 178 presses on the demo: every screen, row and message the same.
+
+Main Menu.exe draws all of it since 1.0.50 (`desktop/README.md`). Still only
+the page's: logging and importing (TRAIN in a frame), Sends, photos, settings,
+and handing a program to a signed-in client. A spot it opens here goes in
+`SPOTS`, and waits for the row it names (`onceHere`).

@@ -117,6 +117,15 @@ runs, as it does in the page, and takes in rows from elsewhere only while nothin
 dragged or open (`_bday`'s `free`). Today's plan is published 1.5 s after a change. A list of
 one number handed to `Rules.Do` reached the rules empty until 2026-12-30 (`new Array(2)`).
 
+COACH is drawn there too, by `native/Coach.cs` (the box, the card board, the dialogs),
+`native/CoachProg.cs` (Programs) and `native/CoachRange.cs`, which plays the strokes
+`shared/range.js` makes on a recording canvas; all ask `shared/coach.js`. It opens on the last
+42 days and reads the rest right after. What a client's history adds up to is kept until one
+of their rows changes (`_ckept`). Logging, importing, Sends, photos, settings and sending to a
+signed-in client open the page by `{lifeos: 1, show}` (`SPOTS` in `coach/index.html`), and the
+page waits for the row it was named, so an older copy of a program is never sent. Only the
+page writes that a program went.
+
 STATUS' four tabs are drawn there too, by `native/Status.cs`, `Food.cs`, `Money.cs` and
 `Report.cs`, which ask `shared/status.js`. A chart is laid out by `shared/chart.js` on
 `_plot`'s paper (`Board.cs`) and drawn by `Plot` (`Cards.cs`). Settings open the page, and so do a

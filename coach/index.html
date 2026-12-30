@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.49, 2026-12-31">
+<meta name="mb-version" content="1.0.50, 2026-12-31">
 <title>COACH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -1775,6 +1775,32 @@ function placeBack() {
   if (p.train && people()[p.train]) openTrain(p.train, { place: 1 });
 }
 Rec.ready(() => { draw(); placeBack(); setTimeout(forgeOut, 2500); });
+/* Main Menu's own COACH window opens what only this page can do:
+   {lifeos: 1, show}. What it just saved reaches this page by live sync, so a
+   client or a program is waited for, 20 seconds at most, and an older copy of
+   a program is never the one sent. */
+function onceHere(ok, then, n) {
+  if (ok()) { then(); return; }
+  if ((n || 0) > 39) { UI.toast('Not here yet. Try again in a minute.', { bad: true }); return; }
+  setTimeout(() => onceHere(ok, then, (n || 0) + 1), 500);
+}
+const SPOTS = {
+  sends: () => lookShelf(true),
+  settings: () => settings(),
+  train: a => { const o = JSON.parse(a); onceHere(() => people()[o.pid], () => { sel = o.pid; view = 'client'; draw(); openTrain(o.pid, o); }); },
+  take: a => CoachBook.takeBags(JSON.parse(a).map(t => { try { return JSON.parse(t); } catch (e) { return null; } })),
+  check: a => { const [pid, d] = a.split('|'); onceHere(() => people()[pid], () => { sel = pid; view = 'client'; CoachBook.showCheckin(d); }); },
+  send: a => {
+    const [k, ed] = a.split('|'), pid = k.replace(/^c-/, '');
+    onceHere(() => { const p = Rec.get('cprog', null, k); return p && (p.ed || 0) >= +ed && people()[pid] && window.Cloud && Cloud.ready; },
+      () => CoachBook.sendProg(k, people()[pid].name || 'Client', pid));
+  }
+};
+addEventListener('message', e => {
+  const m = e.data; if (e.origin !== location.origin || !m || m.lifeos !== 1 || typeof m.show !== 'string') return;
+  const i = m.show.indexOf(':'), f = SPOTS[i < 0 ? m.show : m.show.slice(0, i)];
+  if (f) { touchedYet = true; Rec.ready(() => f(i < 0 ? '' : m.show.slice(i + 1))); }
+});
 draw();
 /* After the first paint, never before it: the shelf needs the network and a
    paint must not. */

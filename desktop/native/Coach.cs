@@ -67,9 +67,15 @@ function _creset(){var b=CB.opt('board'),l=CB.opt('layout');_csave('');if(l)Rec.
 function _cart(k){k=Creatures.pick(k);if(!_cgiven[k]){_cgiven[k]=1;(_cart.l||(_cart.l={}))[k]=Creatures.art(k)}return k}
 function _carts(){return JSON.stringify({l:Creatures.keys().map(function(k){return {k:k,name:Creatures.name(k),art:Creatures.art(k)}})})}
 function _cvol(kg){var v=+CB.show(kg)||0;return (v>=1e6?Math.round(v/1e5)/10+'M':v>=1e5?Math.round(v/1e3)+'k':CB.commas(Math.round(v)))+' '+CB.unit()}
-function _crange(w,h){
-  var d=Range.fromRows(CB.rangeSets(CB.sel),CB.own('cphase',CB.sel).map(function(r){return r.payload}),Day.today()),k=JSON.stringify([w,h,d]),L;
-  if(!_cRg||_cRg.k!==k)_cRg={k:k,n:(_cRg?_cRg.n:0)+1,L:_pdesk(function(){return Range.layout(d,null,w,h,2)}),o:{volume:_cvol}};L=_cRg.L;var s=Range.headline(L,_cRg.o),p=CB.opt('rangePrint');if(!Range.PRINTS.some(function(x){return x.id==p}))p='fuji';
+/* What a client's whole history adds up to, kept until a row that could change
+   it does: a week stepped or a client gone back to adds up nothing again. */
+var _cK={},_cKn=[],_cver=0,_cstep=0,_cwas='',_cRn=0;
+['set','patch','del'].forEach(function(n){var f=Rec[n];if(f)Rec[n]=function(t){if(/^c/.test(t))_cver++;return f.apply(Rec,arguments)}});
+(function(){var f=Rec.setting;Rec.setting=function(a,k){if(arguments.length>2&&!/^(sel|box|view|tab|board|layout|rangePrint)$/.test(k))_cver++;return f.apply(Rec,arguments)}})();
+function _ckept(what,at,f){var p=CB.sel,k=what+'|'+at+'|'+_cver+'|'+(_cfull?1:0)+'|'+Day.today(),K=_cK[p];if(!K){K=_cK[p]={};_cKn.push(p);if(_cKn.length>8)delete _cK[_cKn.shift()]}if(!K[what]||K[what][0]!==k)K[what]=[k,f()];return K[what][1]}
+function _crange(w,h){var L;
+  _cRg=_ckept('range',w+'.'+h,function(){var d=Range.fromRows(CB.rangeSets(CB.sel),CB.own('cphase',CB.sel).map(function(r){return r.payload}),Day.today()),k=JSON.stringify([w,h,d]),was=_cK[CB.sel].print;
+    if(was&&was.k===k)return was;return _cK[CB.sel].print={k:k,n:++_cRn,L:_pdesk(function(){return Range.layout(d,null,w,h,2)}),o:{volume:_cvol}}});L=_cRg.L;var s=Range.headline(L,_cRg.o),p=CB.opt('rangePrint');if(!Range.PRINTS.some(function(x){return x.id==p}))p='fuji';
   return {n:_cRg.n,stats:s.stats,info:s.info,w:L.W,h:L.H,end:L.trees.length?Math.min(L.W,Math.max.apply(null,L.trees.map(function(t){return t.x}))+110):L.W,print:p,prints:Range.PRINTS}}
 function _ctile(n,p,x,w){return _cRg&&_cRg.n===n?_pdesk(function(cv){Range.paint(cv,_cRg.L,p,x,w);return cv.getContext('2d').out.join('\n')}):''}
 function _crsay(x,y){
@@ -86,10 +92,11 @@ function _cview(avail,bd,tall){return _crunview(function(){
   o.box.slots.forEach(function(s){if(s.name)s.kind=_cart(s.animal)});if(p)o.who=p.name||'Client';
   if(o.v=='prog'){o.prog=_cprog();return o}
   if(!p){o.none=CB.sel&&CB.coming()?'':1;return o}
-  var B=o.board=_cspots(avail),W=function(id){return Math.round(B.at[id].w*B.cw+(B.at[id].w-1)*CGAP-2-32)},ss=CB.sessionsOf(CB.sel);
+  var B=o.board=_cspots(avail),W=function(id){return Math.round(B.at[id].w*B.cw+(B.at[id].w-1)*CGAP-2-32)},ss=_ckept('sessions','',function(){return CB.sessionsOf(CB.sel)});
   o.name=CB.nameSay(CB.sel,ss);o.name.kind=_cart(p.animal);o.week=CB.weekSay(CB.sel,ss);o.check=CB.checkinSay(CB.sel);if(o.check&&o.check.shots)o.check.shots.forEach(function(f){f.img=CB.ciPhoto(o.check.day,f.id,CB.sel).img});
   if(ss.length)o.recent=CB.recentSay(CB.sel,ss);else if(!o.coming)o.noneYet=_cbold(CB.noneSay(p).replace(/ \u2014 /g,', '));
-  if(!o.coming&&ss.length){o.strength=_cstrength(W('strength'));o.all=CB.allTimeSay(CB.sel);delete o.all.copy;o.range=_crange(W('range'),tall)}
+  if(!o.coming&&ss.length){if(_cwas!==CB.sel){_cwas=CB.sel;_cstep++}var S=_ckept('strength',W('strength')+'.'+_cstep,function(){var s=_cstrength(W('strength')),c={};Object.keys(_charts).forEach(function(k){if(/^cs\d|^cpct/.test(k))c[k]=_charts[k]});return {o:s,S:_cS,c:c}});
+    _cS=S.S;Object.assign(_charts,S.c);o.strength=S.o;o.all=_ckept('all','',function(){var a=CB.allTimeSay(CB.sel);delete a.copy;return a});o.range=_crange(W('range'),tall)}
   return o})}
 function _crunview(f){_cin=1;try{var o=f();o.arts=_cart.l||{};return JSON.stringify(o)}finally{_cin=0}}
 /* ── menus ── */
@@ -106,11 +113,11 @@ function _cmenu(kind,a,b,ord){
       if(p&&CB.people()[p])l.push('-',{label:CB.people()[p].name||'Client',sub:CB.clientItems(p)});if(CB.ui.cardItems('name').some(function(x){return x.label=='Reset Layout'}))l.push('-',{label:'Reset Layout',fn:_creset});l.push('-',{label:'Settings',fn:function(){_cR.go=['coach','settings']}})}
   }finally{_cin=0}
   return JSON.stringify({l:_clist(l)})}
-function _cpress(n){return _crun(function(){var f=_cM[n];window.Cloud=_cCloud;try{if(f)f()}finally{window.Cloud=undefined}})}
+function _cpress(n){return _crun(function(){var f=_cM[n];if(f)_cwith(f)})}
 function _cact(j){var a=JSON.parse(j),k=a[0],x=a[1],y=a[2],z=a[3],p=CB.sel;return _crun(function(){
   if(k=='pick')CB.pickClient(x);else if(k=='box')CB.goBox(x);else if(k=='step')CB.stepBox(x);else if(k=='drop')CB.dropSlot(x,y,z,a[4]||undefined);
   else if(k=='new')CB.ui.edit(null,x);else if(k=='edit')CB.ui.edit(p);else if(k=='client'){if(CB.saveClient(x||null,y,z,a[4]<0?null:a[4]))_cR.ok=1}else if(k=='setstep')CB.setStep(x,y);
-  else if(k=='train')CB.ui.train(p,x||{});else if(k=='week')CB.stepWeek(x);else if(k=='block')CB.stepBlock(x);else if(k=='more')CB.moreRecent();else if(k=='check')CB.showCheckin(x);
+  else if(k=='train')CB.ui.train(p,x||{});else if(k=='week')CB.stepWeek(x);else if(k=='block'){_cstep++;CB.stepBlock(x)}else if(k=='more')CB.moreRecent();else if(k=='check')CB.showCheckin(x);
   else if(k=='print')Rec.setting('coach','rangePrint',x);else if(k=='spots'){_cbd=x;_csave(y)}
   else if(k=='view'){CB.view=x;CB.tab='first';CB.editing=''}else _cpact(k,x,y,z,a[4])})}
 ";
@@ -125,12 +132,12 @@ function _cact(j){var a=JSON.parse(j),k=a[0],x=a[1],y=a[2],z=a[3],p=CB.sel;retur
             coached = 1; foreach (string x in COACH_WHO) Ask(null, q, x, ""); foreach (string x in COACH_DAYS) Ask(null, q, x, "date >= ?", Ago(42)); rules.Feed(rows, q);
             foreach (string f in new[] { "creatures.js", "range.js", "coach.js" }) rules.Run(File.ReadAllText(System.IO.Path.Combine(Native.Shared, f), Encoding.UTF8)); rules.Run(COACHES); rules.Run(PROGS); rules.Run(Print.PAPER);
         }
-        if (every && coached == 1) { coached = 2; q.Clear(); foreach (string x in COACH_DAYS) Ask(null, q, x, "date < ?", Ago(42)); Ask(null, q, "ckeep", ""); rules.Feed(rows, q); rules.Run("_cfull=1"); }
+        if (every && coached == 1) { coached = 2; q.Clear(); foreach (string x in COACH_DAYS) Ask(null, q, x, "date < ?", Ago(42)); Ask(null, q, "ckeep", ""); rules.Feed(rows, q); rules.Run("_cfull=1;_cver++"); }
     }
     bool CoachAgain(HashSet<string> t)
     {
         if (coached == 0) return false; var q = new List<string[]>(); foreach (string x in COACH_WHO) Ask(t, q, x, ""); foreach (string x in COACH_DAYS) { if (coached == 2) Ask(t, q, x, ""); else Ask(t, q, x, "date >= ?", Ago(42)); } if (coached == 2) Ask(t, q, "ckeep", "");
-        return q.Count > 0 && rules.Feed(rows, q);
+        if (q.Count == 0 || !rules.Feed(rows, q)) return false; rules.Run("_cver++"); return true;
     }
     /* nothing is paired or put back on the word of a copy that is not whole and up to date */
     void CoachLive() { rules.Run("_clive=" + (rows.One("select v from meta where k='state'") == "live" && rows.One("select v from meta where k='full'") == "1" ? "1" : "0")); }
@@ -394,7 +401,7 @@ partial class Board
         var shots = c.L("shots"); if (shots.Count > 0) { var g = new UniformGrid { Columns = Math.Max(3, shots.Count), Margin = new Thickness(-4, 0, -4, 8) }; foreach (Bag f in shots) { var k = new StackPanel { Margin = new Thickness(4, 0, 4, 0) }; BitmapSource m = CoShot(f.S("img")); string nm = f.S("label"); var b = Press(new Border { Height = 180, CornerRadius = new CornerRadius(6), Background = m == null ? null : new ImageBrush(m) { Stretch = System.Windows.Media.Stretch.UniformToFill } }, "See " + nm + " bigger", () => CoBig(nm, m)); b.HorizontalContentAlignment = HorizontalAlignment.Stretch; k.Children.Add(b); k.Children.Add(CoSay(nm, "--text-2", 12)); g.Children.Add(k); } s.Children.Add(g); }
         foreach (object o in (System.Collections.IEnumerable)c.Raw("lines")) { var x = ((object[])o).Select(Convert.ToString).ToArray(); var r = new DockPanel { Margin = new Thickness(0, 4, 0, 4) }; if (x[2] != "") { var ch = Paint.Say(x[2], 12, Look.Brush("--text-muted")); ch.Width = 64; ch.TextAlignment = TextAlignment.Right; DockPanel.SetDock(ch, Dock.Right); r.Children.Add(ch); } var v = BSay(x[1], 14, "--text-1"); v.Margin = new Thickness(12, 0, 0, 0); DockPanel.SetDock(v, Dock.Right); r.Children.Add(v); r.Children.Add(Paint.Trim(Paint.Say(x[0], 14, Look.Brush("--text-2")))); s.Children.Add(r); s.Children.Add(CoLine(0, 0)); }
         foreach (object o in (System.Collections.IEnumerable)c.Raw("words")) { var x = ((object[])o).Select(Convert.ToString).ToArray(); var h = CoCap(x[0].ToUpperInvariant()); h.Margin = new Thickness(0, 12, 0, 2); s.Children.Add(h); s.Children.Add(CoSay(x[1], "--text-1")); }
-        if (c.S("empty") != "") s.Children.Add(CoSay(c.S("empty"))); if (shots.Count == 0) { var b = CoPress("Photos", false, () => Go("[\"coach\",\"check:" + c.S("day") + "\"]")); b.ToolTip = "Photos are kept with the page"; b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 12, 0, 0); s.Children.Add(b); } return s;
+        if (c.S("empty") != "") s.Children.Add(CoSay(c.S("empty"))); if (shots.Count == 0) { var b = CoPress("Photos", false, () => Go(Bag.Write(new[] { "coach", "check:" + cNow.S("sel") + "|" + c.S("day") }))); b.ToolTip = "Photos are kept with the page"; b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 12, 0, 0); s.Children.Add(b); } return s;
     }
     static BitmapSource CoShot(string url) { try { int i = url.IndexOf(','); var b = new BitmapImage(); b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.StreamSource = new MemoryStream(Convert.FromBase64String(url.Substring(i + 1))); b.EndInit(); b.Freeze(); return b; } catch (Exception x) { Native.Log("a check-in photo: " + x.Message); return null; } }
     void CoBig(string nm, BitmapSource m) { if (m == null) return; Action close; var card = Sheet(nm.ToUpperInvariant(), out close, CoOver); card.Width = double.NaN; card.Children.Add(new Image { Source = m, MaxHeight = ActualHeight - 220, MaxWidth = ActualWidth - 160 }); }

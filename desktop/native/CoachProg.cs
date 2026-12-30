@@ -18,7 +18,9 @@ partial class Brain
 {
     const string PROGS = @"
 /* a program for a client whose account is known goes by the page, which is signed in */
-var _cCloud={give:function(uid,name){_cR.go=['coach','send:'+String(name).replace(/^prog@/,'')];return {then:function(){}}}};
+var _cCloud={give:function(uid,name){var k=String(name).replace(/^prog@/,''),p=Rec.get('cprog',null,k)||{};_cR.go=['coach','send:'+k+'|'+(p.ed||0)];return {then:function(){}}}};
+/* only the page knows it went, so only the page writes that it did */
+function _cwith(f){var p=Rec.patch;window.Cloud=_cCloud;Rec.patch=function(t,d,k,v){return t=='cprog'&&v&&v.dl&&Object.keys(v).length==1?null:p.apply(Rec,arguments)};try{f()}finally{window.Cloud=undefined;Rec.patch=p}}
 function _cprog(){
   var p=CB.people()[CB.sel],o={tab:CB.tab,key:'',to:p?p.name||'Client':''};
   if(CB.tab=='first'){var F=CB.firstSay();if(F)Object.assign(o,{first:F,key:F.key,ed:CB.editorSay(F.key)});return o}
@@ -28,7 +30,7 @@ function _cpact(k,x,y,z,w){
   if(k=='tab'){CB.tab=x;CB.editing=''}else if(k=='open')CB.openProg(x);else if(k=='pname')CB.renameProg(x,y);else if(k=='dname')CB.renameProgDay(x,y,z);
   else if(k=='ex')CB.setEx(x,y[0],y[1],z,w);else if(k=='addex')CB.addEx(x,y);else if(k=='addday')CB.addProgDay(x);
   else if(k=='dropday'||k=='dropex'){var was=CB.daysOf(x);if(k=='dropday')CB.dropProgDay(x,y);else CB.dropEx(x,y,z);if(!_undo)CB.ui.undo(k=='dropday'?'Day removed':'Exercise removed',function(){CB.saveProg(x,was,null)})}
-  else if(k=='send'){window.Cloud=_cCloud;try{CB.sendProg(x,y,z||undefined)}finally{window.Cloud=undefined}}
+  else if(k=='send')_cwith(function(){CB.sendProg(x,y,z||undefined)})
   else if(k=='use')CB.useFor(x);else if(k=='forge')CB.ui.forge(x)}
 ";
 }
