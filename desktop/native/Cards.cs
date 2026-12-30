@@ -314,7 +314,7 @@ partial class Board
             case "predict": t = "--data-2"; w = 1.5; dash = new double[] { 1, 3 }; o = .75; break;
             case "actual": t = "--data-4"; w = 1.75; o = .95; break;
             case "decay": t = "--data-6"; w = 1.75; o = .85; break;
-            default: if (c.IndexOf("w-avg", StringComparison.Ordinal) >= 0) { t = "--text-1"; w = 2.5; } break;
+            default: if (c.StartsWith("mb-line k", StringComparison.Ordinal)) t = "--data-" + c.Substring(9); if (c.IndexOf("w-avg", StringComparison.Ordinal) >= 0) { t = "--text-1"; w = 2.5; } break;
         }
         p.Stroke = Look.Brush(t); p.StrokeThickness = w; p.Opacity = o; p.StrokeLineJoin = PenLineJoin.Round;
         if (dash == null) { if (c != "mb-gl") p.StrokeStartLineCap = p.StrokeEndLineCap = PenLineCap.Round; }

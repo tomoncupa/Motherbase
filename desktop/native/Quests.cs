@@ -218,9 +218,10 @@ partial class Board
         else if (app == "log" && (view ?? "") != "mc" && view != "tl" && view != "settings") Log(view ?? "");
         else if (app == "status" && ((view ?? "") == "" || view == "now" || view == "food" || view == "money" || view == "trends")) Status((view ?? "") == "now" ? "" : view ?? "");
         else if (app == "block" && view != "settings") Block(view ?? "");
+        else if (app == "coach" && (view ?? "") == "") Coach();
         else Open(to);
     }
-    string Here { get { return qOn ? "quest" : lOn ? "log" : sOn ? "status" : bOn ? "block" : "home"; } }
+    string Here { get { return qOn ? "quest" : lOn ? "log" : sOn ? "status" : bOn ? "block" : cOn ? "coach" : "home"; } }
     public void Home()
     {
         if (Here == "home") return;

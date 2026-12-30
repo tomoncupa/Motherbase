@@ -62,7 +62,7 @@
 (function (g) {
 'use strict';
 
-var VERSION = '0.5.1';
+var VERSION = '0.5.2';
 var DAY = 86400000, TILE = 1024, PER_DAY = 5;
 var PRINTS = [{ id: 'fuji', name: 'FUJI' }, { id: 'ink', name: 'INK' }, { id: 'dusk', name: 'DUSK' }];
 
@@ -1226,5 +1226,7 @@ function mount(box, data, height, opts) {
 }
 
 g.Range = { VERSION: VERSION, PRINTS: PRINTS, draw: draw, mount: mount, widthFor: widthFor,
-            fromRows: fromRows, layout: layout, blocksOf: resolveBlocks };
+            fromRows: fromRows, layout: layout, blocksOf: resolveBlocks,
+            /* for the native Main Menu, which paints the same strokes itself */
+            paint: paintTile, headline: headline, describe: describe };
 })(window);

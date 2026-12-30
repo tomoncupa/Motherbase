@@ -101,7 +101,7 @@ function _weight(c){var n=Cards.zoomDays(c,c.days||90),M=Cards.weight(c,n),o={su
     return [String(Number(p[1].toFixed(Math.min(2,d+1))))+' \u00b7 '+Number(m[2])+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m[1]-1]+(C.x1>300?' '+m[0].slice(2):''),Cards.weightSub(M,p)]}))}
 /* a chart w by h: `draw` puts its marks on shared/chart.js and hands back the
    points to stop at, `say(point, n, chart)` what each says, the tag's words first */
-function _plot(key,w,h,draw,say){var line,C=_paper(function(){var k=Chart.make({w:w,h:h});line=draw(k);return k});_charts[key]={C:C,line:line,say:say};
+function _plot(key,w,h,draw,say,opt){var line,C=_paper(function(){var k=Chart.make(Object.assign({w:w,h:h},opt||{}));line=draw(k);return k});_charts[key]={C:C,line:line,say:say};
   return {w:w,h:h,k:key,top:C.P.t,end:C.H-C.P.b,left:C.P.l,right:C.W-C.P.r,marks:C.el.k.map(function(x){return {n:x.n,c:x.a['class']||'',a:x.a,s:x.textContent||'',tip:x.k[0]&&x.k[0].textContent||''}}),
     pts:line.map(function(p){return [Math.round(C.X(p[0])*10)/10,Math.round(C.Y(p[1])*10)/10]})}}
 /* what a point says: in the tag beside it, and in the card's top line */
@@ -250,7 +250,7 @@ function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1
             else if (what != "") { Ask(w, q, "ev", "key = ?", what); Ask(w, q, "tick", "(key = ? or key like ?)", what, what + ".%"); }
         }
         if (q.Count > 0) some |= rules.Feed(rows, q);
-        some |= DeepAgain(t, late); some |= StatAgain(t, late); some |= BlockAgain(t);
+        some |= DeepAgain(t, late); some |= StatAgain(t, late); some |= BlockAgain(t); some |= CoachAgain(t);
         if (some) { rules.Run("_tr=null"); LogStale(); }
         return some;
     }
@@ -406,7 +406,7 @@ partial class Board : Grid
     public Board()
     {
         string[] apps = Apps();
-        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat", "filter", "settings", "rest", "energy", "add", "minus", "edit", "photo" };
+        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat", "filter", "settings", "rest", "energy", "add", "minus", "edit", "photo", "delete", "drag" };
         foreach (string a in apps) roles.Add("svg:app." + a);
         Look.Load("block", roles.ToArray());
         Resources = Styles();
@@ -572,6 +572,7 @@ partial class Board : Grid
         if (lOn) { stale = true; LogAgain(); return; }
         if (sOn) { stale = true; StatAgain(); return; }
         if (bOn) { stale = true; BlockAgain(); return; }
+        if (cOn) { stale = true; CoAgain(); return; }
         stale = false;
         int o = off, a = ++asking;
         brain.Do(() =>
@@ -769,12 +770,12 @@ partial class Board : Grid
         toast.Visibility = Visibility.Visible;
         toastGone.Stop(); toastGone.Start();
     }
-    void TakeBack() { toast.Visibility = Visibility.Collapsed; if (qOn) QBack(); else if (lOn) LBack(); else if (sOn) SBack(); else if (bOn) BlockBack(); else Do("_back"); }
+    void TakeBack() { toast.Visibility = Visibility.Collapsed; if (qOn) QBack(); else if (lOn) LBack(); else if (sOn) SBack(); else if (bOn) BlockBack(); else if (cOn) CoBack(); else Do("_back"); }
     void Keys(object o, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && dragEnds != null) { e.Handled = true; dragEnds(false); return; }
         if (Keyboard.FocusedElement is TextBox) return;
-        if ((qOn || lOn || sOn || bOn) && Host.Children.OfType<Grid>().Any(g => g.Focusable)) return;     /* a box is open over it */
+        if ((qOn || lOn || sOn || bOn || cOn) && Host.Children.OfType<Grid>().Any(g => g.Focusable)) return;     /* a box is open over it */
         if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; TakeBack(); return; }
         if (bOn && bNow != null && BlockKey(e)) { e.Handled = true; return; }
         if (Keyboard.Modifiers != ModifierKeys.None) return;
@@ -803,7 +804,7 @@ partial class Board : Grid
             var w = Paint.Label(nm, 12, .06, Look.Brush(on ? "--text-1" : "--text-2")); w.Margin = new Thickness(6, 0, 0, 0);
             s.Children.Add(w);
             keys.Add(id);
-            var b = Press(s, nm, on ? (Action)(() => (qOn ? qScroll : lOn ? lScroll : sOn ? sScroll : bOn ? (bView == "week" ? bWeek : bView == "sum" ? bSum : bView == "plan" ? bCalAt : bView == "flow" ? bFAt : bWide) : scroll).ScrollToTop()) : () => Go("[\"" + id + "\"]"));
+            var b = Press(s, nm, on ? (Action)(() => (qOn ? qScroll : lOn ? lScroll : sOn ? sScroll : cOn ? cScroll : bOn ? (bView == "week" ? bWeek : bView == "sum" ? bSum : bView == "plan" ? bCalAt : bView == "flow" ? bFAt : bWide) : scroll).ScrollToTop()) : () => Go("[\"" + id + "\"]"));
             b.ToolTip = nm + ": " + a.S("ds") + (keys.Count < 10 ? " (key " + keys.Count + ")" : "");
             b.Height = 30; b.Padding = new Thickness(9, 0, 9, 0); b.Margin = new Thickness(0, 0, 2, 0);
             if (on) { b.Background = Paint.Tint("--accent", .15); b.BorderBrush = Paint.Tint("--accent", .3); b.BorderThickness = new Thickness(1); b.Padding = new Thickness(8, 0, 8, 0); }

@@ -152,10 +152,10 @@ partial class Board
     /* the screen that is up steps aside */
     void Leave()
     {
-        qOn = lOn = sOn = bOn = false;
-        foreach (Grid g in new[] { quest, log, stat, block }) if (g != null) g.Visibility = Visibility.Collapsed;
+        qOn = lOn = sOn = bOn = cOn = false;
+        foreach (Grid g in new[] { quest, log, stat, block, coach }) if (g != null) g.Visibility = Visibility.Collapsed;
     }
-    Grid Host { get { return qOn ? quest : sOn ? stat : bOn ? block : log; } }
+    Grid Host { get { return qOn ? quest : sOn ? stat : bOn ? block : cOn ? coach : log; } }
     void StatTo(string day) { if (sToday != "" && string.CompareOrdinal(day, sToday) > 0) return; sDay = day; sFold = false; sScroll.ScrollToTop(); StatAgain(); }
     void StatAgain()
     {

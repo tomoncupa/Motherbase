@@ -763,15 +763,15 @@ partial class Board
         var all = new object[] { kind, a.Length > 0 ? a[0] : null, a.Length > 1 ? a[1] : null, a.Length > 2 ? a[2] : null }; Point p = at == null ? Mouse.GetPosition(block) : at.TranslatePoint(new Point(0, at.RenderSize.Height), block);
         brain.Do(() => { string s = brain.BlockMenu(all); Dispatcher.BeginInvoke(new Action(() => { var l = Rows2(Bag.Read(s).L("l")); if (l.Count > 0) BDrop(p, l.ToArray()); })); });
     }
-    List<object> Rows2(List<Bag> l)
+    List<object> Rows2(List<Bag> l, Action<int> to = null)
     {
-        var o = new List<object>(); bool ticks = l.Any(x => x.Has("on"));
+        if (to == null) to = n => BDo("_bpress", n); var o = new List<object>(); bool ticks = l.Any(x => x.Has("on"));
         foreach (Bag x in l)
         {
             string t = x.S("t");
             if (t == "-") { if (o.Count > 0 && !(o[o.Count - 1] is Separator)) o.Add(new Separator()); }
             else if (t == "h") { var h = BSay(x.S("s"), 12); h.HorizontalAlignment = HorizontalAlignment.Left; h.Margin = new Thickness(0, 6, 0, 0); h.IsHitTestVisible = false; o.Add(new MenuItem { Header = h, IsEnabled = false, Height = 28 }); }
-            else if (t == "p") { var w = new WrapPanel { Width = 264 }; foreach (Bag c in x.L("pal")) { int n = (int)c.N("n"); w.Children.Add(Swatch(c.S("c"), c.B("on"), c.S("s"), () => { if (bDrop != null) bDrop.IsOpen = false; BDo("_bpress", n); })); } o.Add(new MenuItem { Header = w, StaysOpenOnClick = true, Height = double.NaN }); }
+            else if (t == "p") { var w = new WrapPanel { Width = 264 }; foreach (Bag c in x.L("pal")) { int n = (int)c.N("n"); w.Children.Add(Swatch(c.S("c"), c.B("on"), c.S("s"), () => { if (bDrop != null) bDrop.IsOpen = false; to(n); })); } o.Add(new MenuItem { Header = w, StaysOpenOnClick = true, Height = double.NaN }); }
             else
             {
                 var g = new DockPanel { MinWidth = 200 }; Border tick = null; bool on = x.B("on"), has = x.Has("on"); Bag me = x; Func<bool, UIElement> mark = y => y ? Look.Icon("done", 14, Look.Brush("--accent")) : null;
@@ -779,8 +779,8 @@ partial class Board
                 if (x.Has("sub")) { var ar = Look.Icon("next", 12, Look.Brush("--text-2")); ar.Margin = new Thickness(12, 0, 0, 0); DockPanel.SetDock(ar, Dock.Right); g.Children.Add(ar); }
                 if (x.S("k") != "") { var k = BSay(x.S("k"), 12); k.Margin = new Thickness(16, 0, 0, 0); DockPanel.SetDock(k, Dock.Right); g.Children.Add(k); }
                 g.Children.Add(Paint.Say(x.S("s").Replace(" \u2014 ", ", "), 14, Look.Brush(x.B("red") ? "--danger" : "--text-1"))); var m = new MenuItem { Header = g, Height = 32 }; AutomationProperties.SetName(m, x.S("s"));
-                if (x.Has("sub")) foreach (object s in Rows2(x.L("sub"))) m.Items.Add(s);
-                else { bool stay = x.B("keep") && has; m.StaysOpenOnClick = stay; m.Click += (o1, e) => { if (e.OriginalSource != m) return; if (stay) { on = !on; tick.Child = mark(on); bKeep = true; } BDo("_bpress", (int)me.N("n")); }; }
+                if (x.Has("sub")) foreach (object s in Rows2(x.L("sub"), to)) m.Items.Add(s);
+                else { bool stay = x.B("keep") && has; m.StaysOpenOnClick = stay; m.Click += (o1, e) => { if (e.OriginalSource != m) return; if (stay) { on = !on; tick.Child = mark(on); bKeep = true; } to((int)me.N("n")); }; }
                 o.Add(m);
             }
         }
@@ -789,9 +789,9 @@ partial class Board
     ContextMenu bDrop;
     void BDrop(Point? p, params object[] items)
     {
-        var m = new ContextMenu { Resources = Resources }; foreach (object x in items) m.Items.Add(x); Point at = p ?? Mouse.GetPosition(block);
-        m.PlacementTarget = block; m.Placement = PlacementMode.RelativePoint; m.HorizontalOffset = at.X; m.VerticalOffset = at.Y; bMenu = true; bDrop = m;
-        m.Closed += (o, e) => { bMenu = false; bShutAt = DateTime.UtcNow; Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => { if (!IsKeyboardFocusWithin && !(Keyboard.FocusedElement is MenuItem || Keyboard.FocusedElement is TextBox)) Focus(); BOver(); })); }; m.IsOpen = true;
+        var m = new ContextMenu { Resources = Resources }; foreach (object x in items) m.Items.Add(x); Grid host = Host; Point at = p ?? Mouse.GetPosition(host);
+        m.PlacementTarget = host; m.Placement = PlacementMode.RelativePoint; m.HorizontalOffset = at.X; m.VerticalOffset = at.Y; bMenu = true; bDrop = m;
+        m.Closed += (o, e) => { bMenu = false; bShutAt = DateTime.UtcNow; Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => { if (!IsKeyboardFocusWithin && !(Keyboard.FocusedElement is MenuItem || Keyboard.FocusedElement is TextBox)) Focus(); BOver(); CoOver(); })); }; m.IsOpen = true;
     }
     void BAsk(Bag a)
     {
