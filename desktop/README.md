@@ -98,6 +98,11 @@ QUESTS' lists are drawn in the same window by `native/Quests.cs`, which asks
 `shared/quests.js` what they say. `Go` there decides which presses stay native and
 which open the page (Calendar, Main quests, Board, the week draft).
 
+LOG's Day, Week, Month and Year are drawn there too, by `native/Log.cs`, which asks
+`shared/log.js`. Calendar, Timeline and settings open the page. Older months are
+read from `rows.db` a month at a time (`Brain.Reach`), always before a write to a
+day in one: a row the rules have not read would be replaced, not merged.
+
 What a card says is `shared/cards.js`, in both. The page is still the board when:
 the window is under 1440 or 2880 and wider, a card on the 1920 board has no
 native drawing (anything but those eight kept short, and FLOW), the day line is off, or
