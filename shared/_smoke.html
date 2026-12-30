@@ -5114,6 +5114,9 @@ async function run() {
     ok('fit: a short plan just interrupts it', rows('gym', f4) === '420,510,630', rows('gym', f4));
     const skip = JSON.parse(JSON.stringify(day)); skip[2].items.forEach(x => { x.skip = 1; });
     ok('fit: a routine not needed gives its time back', !Fit.day(skip, { wake: null, busy: [] }, 0).gym);
+    const hold = JSON.parse(JSON.stringify(day)); hold[2].items[1].at = '09:00'; hold[0].items[0].at = '04:30';
+    const f6 = Fit.day(hold, { wake: 500, busy: [] }, 0), at6 = id => { const l = hold.find(x => x.id === id); return Fit.lane(l.items, f6[id].start, 0, f6[id].busy, f6[id].base).map(x => x.s).join(); };
+    ok('fit: a fixed block holds its time and the rest cascade around it', at6('am') === '270,660' && at6('walk') === '720' && at6('gym') === '770,540,830', [at6('am'), at6('walk'), at6('gym')].join(' / '));
     ok('fit: usual times when he asks for them', Object.keys(Fit.day(day, { off: 1 }, 0)).length === 0);
     Rec.set('plan', d, 'routine', { date: d, blocks: [{ id: 'am0', lid: 'am', name: 'Smoke brush', s: 270, dur: 24, actId: 'smoke-brush' }], fit: { gap: 0, l: [day[0]] } });
     Rec.set('note', d, 'smoke-up', { kind: 'entry', text: 'Up', t: at(6, 30) });

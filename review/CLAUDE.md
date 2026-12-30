@@ -341,6 +341,20 @@ What that run changed in 1.0.9:
 - Two slips of the real Claude are read as meant: "who | the finding" as one
   STUDY field, and caveats written as sentences (`cavs`).
 
+## The point, and who says so (2026-12-30, 1.0.14)
+
+Tom: "see the related studies when it comes to direction of evidence", and "a
+paragraph about what the point actually is and caveats. Keep the language
+simple and direct."
+
+- **`belief.plain`** `{point, cav, by, at}`: section 1 opens with it, one
+  paragraph. Gym words, no study names, no jargon, and never surer than the
+  conclusion. A changed claim drops it; Claude's reply refills it with a
+  `SIMPLE ::` line. A row saved before the bank had it borrows the bank's.
+- **A column a side under the bar** (`sidesHTML`): every judged study, heaviest
+  first, with why it counts there; a press opens it in place and never moves
+  the page. "15 studies, 9 counted": the rest sit inside a meta-analysis.
+
 ## Needs from the foundation
 
 - `shared/io.js`, `signedOutBar`: it appends to `document.body` before the
