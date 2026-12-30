@@ -39,7 +39,7 @@ function _bask(kind,q,cur,f,note){_bA=f;_bR.ask={kind:kind,q:q,cur:cur==null?'':
 /* a time typed the way he types one; nothing typed clears it */
 function _btime(f){return function(v){v=String(v==null?'':v).trim();if(!v)return f('');var p=BB.parseTime(v);if(p)f(p);else _bR.bad='Could not read '+v+' as a time'}}
 function _bclock(v){return v?BB.fmt(BB.hm2min(v)):''}
-Object.assign(BB.ui,{render:function(){BB.saveQuiet()},toast:function(h){_bR.say=_bsay(h)},beep:function(){},
+Object.assign(BB.ui,{render:function(){BB.saveQuiet()},toast:function(h){_bR.say=_bsay(h)},beep:function(k){_bR.cue=k},
   ask:function(q,c,f){_bask('words',q.replace(/ \((?:like|a time)[^)]*\)$/,''),c,f)},time:function(q,c,f){_bask('time',q.replace(/ \(HH:MM\)/,''),_bclock(c),_btime(f))},
   sure:function(q,y,n){_bask('sure',q,'',function(v){if(v==='1')y();else if(n)n()})},
   link:function(c,f){_bask('words','Where it goes',c,function(v){f(String(v||'').trim())},'A web address. Leave it empty to take the link off.')},
@@ -344,7 +344,7 @@ partial class Board
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 stale = true; Bag b = Bag.Read(r == "" ? "{}" : r);
-                if (b.Has("say")) Undo(b.W("say"), b.B("undo")); if (b.Has("bad")) Undo(new List<string> { b.S("bad") }, false);
+                if (b.Has("cue")) Tones.Cue(b.S("cue")); if (b.Has("say")) Undo(b.W("say"), b.B("undo")); if (b.Has("bad")) Undo(new List<string> { b.S("bad") }, false);
                 if (b.Has("name")) bName = b.S("name"); if (b.Has("fname")) bFNew = true; if (b.Has("see")) { string v = b.S("see"); bSeek = v == "day" || v == "week" ? "" : v; bView = v == "day" || v == "sum" ? v : "week"; } if (b.Has("shut") && bEvShut != null) bEvShut(true);
                 if (b.Has("added")) { var t = b.S("added") == "every" ? bRoundName : bAnyName; t.Text = ""; t.Focus(); }
                 if (b.Has("ask")) BAsk(b.O("ask"));
