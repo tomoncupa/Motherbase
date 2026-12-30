@@ -207,6 +207,7 @@ Tom: "let me create events from plan view". Before this a blank hour did nothing
 - **On the day** (`plDrawEvent`): click changes it, dragging moves it, either edge resizes it, right-click has Edit and Delete, all with Undo. An event with no time is a chip in the header beside Google's all-day ones.
 - **Lane:** the quests' half, packed with them; with Google events read, the lane of Google's words. A timed event's length counts in the planned hours.
 - Tested in headless Chromium on the demo at 1920 with a real mouse, faked Google events included. The real Google fetch was not run.
+
 ## 1.0.52, 2026-12-30: the day fits itself to him
 
 Tom: "We should bring back the "not needed" today / can it also detect the time I say i'm up and adjust my day corresponsingly from there? / Can it also detect plans make sure things don't overlap?" The sums are `shared/fit.js`. Rules that stand:
