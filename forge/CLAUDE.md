@@ -287,7 +287,10 @@ of 238 at 1280. **Not watched:** TRAIN opening a file with both versions.
 
 ## Defaults and the compact card (1.0.9, 2026-12-19)
 
-- **A new exercise starts at 3-4 sets and 8-15 reps** (Tom: "make the
+- **A new exercise starts at 3 sets since 1.0.13** (Tom, 2026-12-30: "Set Zef's
+  sets to 3 instead, do that for everyone then we add volume as we go"). Every
+  exercise in every program was set to 3 the same day.
+- **Until then a new exercise started at 3-4 sets and 8-15 reps** (Tom: "make the
   default sets 3-4 and reps 8-15"), `N_DEFAULT` and `R_DEFAULT`, written on
   the row when it is added. Exercises already in a program keep what they had.
 - **SETS takes a range.** `n` is a number or text like `"3-4"` (`readSets`);
@@ -324,7 +327,7 @@ of 238 at 1280. **Not watched:** TRAIN opening a file with both versions.
 - **PRINT leaves out a column nothing in the day fills**; a day of names is a
   list with no headings.
 - The boxes on the board stay: they are where he types. New exercises still
-  start at 3-4 × 8-15 (his pick, 2026-12-19); clearing both is the blank.
+  start at 3 × 8-15 (his pick, 2026-12-30); clearing both is the blank.
 - A program sent before this keeps its "RIR 0-3" until it is sent again.
 
 ## Open

@@ -5,6 +5,10 @@ under a bracket: [SKILLS], [STATS], [CONDITIONS], [TRAITS]. CODEX teaches the
 two things worth knowing about each one: what it means, and which bracket it
 belongs in.
 
+**It belongs to Tom's SKOOL project** (Tom, 2026-12-30: "put codex under the
+SKOOL project"), so work on it starts there, not in Main Menu. The code stays in
+this folder because its address and his progress live here.
+
 Governs `codex/` only.
 
 ## It is not a Motherbase app
@@ -13,7 +17,7 @@ Tom, 2026-10-13: *"We should make our glossary bank like an interactive game"*,
 and when asked who plays it: *"Me only."* The glossary bank is the BRACKET
 DATABASE in his Skool community.
 
-It lives here on RECKON's terms (read `reckon/CLAUDE.md`, "It is not a
+It lives here on MATH GAMES's terms (read `mathgames/CLAUDE.md`, "It is not a
 Motherbase app"), and they apply unchanged:
 
 - **It loads nothing from `../shared`.** Every line is in `codex/index.html`.
@@ -119,7 +123,7 @@ definition anyway" under it. Names are always visible: SORT shows them anyway.
 
 ## The streak
 
-As RECKON's: continues if he answered anything, a freeze every seventh day,
+As MATH GAMES's: continues if he answered anything, a freeze every seventh day,
 capped at three, spent silently on a missed day, never offered at the moment of
 failure. The header shows what it is worth today. **A day with nothing to do is
 not a missed day**: when the home screen says ALL CLEAR (nothing due, nothing
@@ -144,7 +148,7 @@ cleared every quest.
 `<id>` is the slug of the name as first written, so progress follows a name
 across an import and a rename keeps its history.
 
-RECKON's two rules hold here too: **change a row by merging into it**
+MATH GAMES's two rules hold here too: **change a row by merging into it**
 (`DB.patch`), and **lay defaults under what is stored** (`card()`, `settings()`,
 `rec()`, `streak()` all `Object.assign` a default first).
 
@@ -230,7 +234,7 @@ question are shown as written, never blanked.
 
 ## Interface
 
-Built to the phone rules and good at a desk, like RECKON. The look is NOTICE's
+Built to the phone rules and good at a desk, like MATH GAMES. The look is NOTICE's
 HUNTER System window: navy, one cyan for the live thing, cut corners and a faint
 glow; each bracket has its own colour, and gold is kept for MASTERED and records.
 Every colour is declared once, in `:root`. Back closes what is open. Desk keys:
