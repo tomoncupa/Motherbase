@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.115, 2026-12-29">
+<meta name="mb-version" content="1.0.116, 2026-12-30">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -7681,7 +7681,7 @@ function drawOneProgram(m, progId) {
         return;
       }
       var sub = it.x.plan ? TRAIN.planText(it.x.plan, (it.x.sets || [])[0])
-        : fill === 2 ? ((it.x.sets || []).length + ' sets') : fill === 1 && !TRAIN.fromCoach(it.key) ? 'previous sets' : '';
+        : fill === 2 ? ((it.x.sets || []).length + ' sets') : fill === 1 && !TRAIN.coachRow(it.key) ? 'previous sets' : '';
       /* Tom's own range on a routine built here, before how it fills */
       if (!it.x.plan && TRAIN.repRange(it.x)) sub = TRAIN.repRange(it.x) + ' reps' + (sub ? ' · ' + sub : '');
       var row = UI.el('div', 'prow');
@@ -10956,7 +10956,7 @@ TRAIN.progexMenu = function (dayKey, key, e) {
   menuAt(e, [
     { label: 'Predefined Sets', fn: function () { TRAIN.progexDialog(key); } },
     /* a routine built here takes a rep range; a coach's carries its own */
-    px.plan || TRAIN.fromCoach(key) ? null : { label: 'Rep Range', fn: function () { TRAIN.rangeDialog(key); } },
+    px.plan || TRAIN.coachRow(key) ? null : { label: 'Rep Range', fn: function () { TRAIN.rangeDialog(key); } },
     { label: 'Move Up', fn: function () { TRAIN.moveOrd('progex', null, keys, key, -1); draw(); } },
     { label: 'Move Down', fn: function () { TRAIN.moveOrd('progex', null, keys, key, 1); draw(); } },
     { label: 'Remove Exercise', kind: 'bad', fn: function () {
@@ -11356,8 +11356,10 @@ TRAIN.pending = function (s) { return !!s.plan && !s.done; };
 TRAIN.blankSet = function (s) {
   return TRAIN.pending(s) && !s.kg && !s.r && !s.dist && !s.dur && !s.warm && !String(s.note || '').trim();
 };
-/* a routine entry that came in a coach's program (takeProgram's key) */
-TRAIN.fromCoach = function (key) { return String(key || '').indexOf('pex-') === 0; };
+/* a routine entry that came in a coach's program (takeProgram's key).
+   Called fromCoach until 1.0.116, which replaced the tray look above it of
+   the same name, so from 1.0.109 no program a coach sent ever arrived */
+TRAIN.coachRow = function (key) { return String(key || '').indexOf('pex-') === 0; };
 
 /* One exercise's working sets on a day, in the order they were done. */
 function workOn(date, exId, ver) {

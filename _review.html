@@ -314,6 +314,14 @@ async function reviewApp(a) {
     const verTag = w.document.querySelector('meta[name="mb-version"]');
     ok(a.id + ': says which version it is', !!verTag && /^\s*\d+\.\d+/.test(verTag.content || ''),
       verTag ? verTag.content : 'no mb-version tag');
+    /* A second `APP.name = function` with the same name replaces the first in
+       silence. TRAIN.fromCoach did that on 2026-12-28, and no program a coach
+       sent arrived for two days. */
+    const defs = {};
+    [...w.document.scripts].filter(s => !s.src).forEach(s =>
+      (s.textContent.match(/^[A-Z][A-Za-z]*\.\w+ = function/gm) || []).forEach(d => { defs[d] = (defs[d] || 0) + 1; }));
+    const twice = Object.keys(defs).filter(d => defs[d] > 1);
+    ok(a.id + ': no function is written twice', !twice.length, twice.join(', '));
 
     /* A theme paints tokens onto the root element. If none are there, the app
        is drawing itself with something other than the theme, which is the one
@@ -431,6 +439,28 @@ async function reviewBoard(w) {
     w.eval('closeModal()');
   } catch (e) { said = e.message; }
   ok('home: + WIDGET opens and lists every widget', !said, said);
+  /* Tom, 2026-12-30, three times in a day: a card would not move. One level
+     under: a mouse pressed on a card's own words lifts it, whatever the
+     browser answers about there being a mouse. Escape puts it back, so
+     nothing is saved. */
+  if (w.eval('layout.length')) {
+    const fr = w.frameElement, sz = fr.style.cssText;
+    fr.style.width = '1280px'; fr.style.height = '900px'; await wait(500);
+    let lift = '', was;
+    try {
+      was = w.eval('FINE'); w.eval('FINE = false; drawHome()');
+      const card = w.document.querySelector('#grid > .w'), r = card.getBoundingClientRect();
+      const send = (t, on, x) => on.dispatchEvent(new w.PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientX: x, clientY: r.top + 4 }));
+      send('pointerdown', card.querySelector('.w-body'), r.left + 4);
+      send('pointermove', w, r.left + 40);
+      if (!w.document.body.classList.contains('dragging')) lift = 'the card stayed put';
+      w.Mobile.drag.cancel('review');
+      if (w.document.body.classList.contains('dragging')) lift = 'letting go left it lifted';
+    } catch (e) { lift = e.message; }
+    try { w.eval('FINE = ' + !!was); } catch (e) {}
+    fr.style.cssText = sz; await wait(400);
+    ok('home: a mouse lifts a card from anywhere on it', !lift, lift);
+  }
 }
 
 /* ── the foundation, folded in ──

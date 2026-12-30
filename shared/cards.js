@@ -280,11 +280,13 @@ function doseWrite(slot, x, grams, on) {
   else R().del('dose', d, x.id);
   g.ElementPlan.toStatus();
 }
-/* a drink's short name and its time */
-function drinkName(s, cfg) {
+/* a drink's short name and its time; `say` spells out what the time is */
+function drinkName(s, cfg, say) {
   const m = /^pitcher(\d+)$/.exec(s.id);
   const nm = m ? 'PITCHER ' + m[1] : ({ pre: 'PRE-WORKOUT', bottle: 'BOTTLE', meal: 'WITH FOOD', night: 'NIGHT' })[s.id] || s.nm;
   const at = /(\d{1,2}:\d{2} [AP]M)/.exec(s.sub || '');
+  const pre = / PRE-WORKOUT/.test(s.nm);
+  if (say && partOn(cfg, 'sub') && (pre || s.id === 'bottle')) return { nm: nm, when: (pre ? 'before' : 'during') + ' training' + (at ? ', ' + at[1] : '') };
   return { nm: nm, when: !partOn(cfg, 'sub') ? '' : / PRE-WORKOUT/.test(s.nm) ? 'PRE ' + (at ? at[1] : '')
     : s.id === 'pre' || s.id === 'night' || s.id === 'bottle' ? (at ? at[1] : '') : '' };
 }
@@ -295,9 +297,12 @@ function dose(s, x, took) {
     g: t ? (+t.g || 0) : x.g, per: EL ? mgPer(x) : 0, on: !!t };
 }
 /* The short DOSES: the first drink with something left, its doses one under
-   the other; every other drink is a line that opens it, and the ones already
-   taken step out of the way. */
-function doses(cfg) {
+   the other; every other drink is a line saying what is still to go in it
+   (`holds`), which opens it, and the ones already taken step out of the way.
+   Tom, 2026-12-30, of "K 453 mg" over a column of "2 left": "This is unclear
+   to me". `typed(x)` is the grams in a box he has not ticked yet, if any. */
+const POWDER = { na: 'Salt', k: 'Potassium', zn: 'Zinc', mg: 'Magnesium' };
+function doses(cfg, typed) {
   const p = drinks(), took = dosesTaken(), left = s => s.doses.filter(x => !took[x.id]).length;
   if (!p) return { none: 'No plan for today yet.', rows: [] };
   const todo = p.filter(left);
@@ -306,8 +311,10 @@ function doses(cfg) {
   const gone = p.filter(s => !left(s) && s !== now), rows = [];
   p.forEach(s => {
     if (gone.indexOf(s) > -1 && !open.doseGone) return;
-    const n = left(s), nm = drinkName(s, cfg);
-    if (s !== now) { rows.push({ k: 'fold', text: nm.nm, when: nm.when, tail: n ? n + ' left' : 'taken', grp: s.nm, open: false, act: ['show', 'dose', s.id] }); return; }
+    const n = left(s), nm = drinkName(s, cfg, true);
+    const holds = s.doses.filter(x => !took[x.id]).map(x => { const v = typed && typed(x); return [POWDER[x.nut] || x.name, v != null ? v : x.g]; })
+      .filter(a => a[1] > 0).map(a => a[0] + ' ' + a[1].toFixed(3) + ' g');
+    if (s !== now) { rows.push({ k: 'fold', text: nm.nm, when: nm.when, holds: holds, tail: n ? n + ' left' : 'taken', grp: s.nm, open: false, act: ['show', 'dose', s.id] }); return; }
     rows.push({ k: 'drink', text: nm.nm, when: nm.when });
     s.doses.forEach(x => rows.push(dose(s, x, took)));
   });

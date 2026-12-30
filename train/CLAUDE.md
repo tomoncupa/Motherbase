@@ -745,7 +745,7 @@ open, including the line this app had in the root brief until 2026-09-22.
 
 ## A coach's exercise with no sets or reps (1.0.109, 2026-12-28)
 
-- Tom: "when it's blank, don't show an empty field, just skip over it." A routine row from a coach's program with no target is the name alone: no "previous sets" (`TRAIN.fromCoach(key)`, takeProgram's `pex-` keys), no "?" in `planText`. A long target wraps under the name; it used to squeeze the name to "L.".
+- Tom: "when it's blank, don't show an empty field, just skip over it." A routine row from a coach's program with no target is the name alone: no "previous sets" (`TRAIN.coachRow(key)`, takeProgram's `pex-` keys), no "?" in `planText`. A long target wraps under the name; it used to squeeze the name to "L.".
 - **LOG ALL still writes its placeholder set** (0 kg x 0, `plan: 1`) for an exercise with no history, because a day is built from its sets, **but nothing draws it** (`TRAIN.blankSet`): not the day, not TRACK, not the drawer's count. SAVE on that exercise fills it, picked or not, so no empty set is left behind and the button never says UPDATE for it. Any new list of a day's sets must skip `blankSet` too.
 - With no set there is no comment box, so on TRACK the coach's line ("Coach · ...") stands under SAVE until the first set, then goes back to the comment box.
 - `nr`, FORGE's set range, was dropped by `useForgeProgram` and COACH's `fileOf`, so "3-4 × 8-15" reached a client as "3 × 8-15". Both `PLAN` lists carry it now; a field FORGE adds must go in both.
