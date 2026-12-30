@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -204,14 +205,21 @@ partial class Board
         if (d.S("none") != "") return Quiet(d.S("none"));
         var all = new StackPanel();
         if (!d.Has("w")) return all;
+        string was = sub == null ? "" : sub.Text;
+        all.Children.Add(Plot(d, w, Math.Max(1, h - (d.S("note") != "" ? 26 : 0)), "Weight", a => { if (sub != null) sub.Text = a == null ? was : (string)a[1]; }));
+        if (d.S("note") != "") { var t = Paint.Trim(Paint.Say(d.S("note"), 12, Look.Brush("--text-2"))); t.Height = 18; t.Margin = new Thickness(0, 8, 0, 0); all.Children.Add(t); }
+        return all;
+    }
+    /* A chart as Board.cs' _plot laid it out, in a room of w by high. `saw` is
+       told what a point says while it is pointed at, and null when left. */
+    FrameworkElement Plot(Bag d, double w, double high, string nm, Action<object[]> saw)
+    {
         double cw = d.N("w"), ch = d.N("h");
         var box = new Canvas { Width = cw, Height = ch, Background = Brushes.Transparent, UseLayoutRounding = false };
         foreach (Bag m in d.L("marks")) box.Children.Add(Mark(m));
         /* drawn for another size until the rules have heard of this one */
-        double high = Math.Max(1, h - (d.S("note") != "" ? 26 : 0));
-        if (Math.Abs(w - cw) > 2 || Math.Abs(high - ch) > 2) all.Children.Add(new Viewbox { Child = box, Width = w, Height = high, Stretch = System.Windows.Media.Stretch.Fill });
-        else all.Children.Add(box);
-        if (d.S("note") != "") { var t = Paint.Trim(Paint.Say(d.S("note"), 12, Look.Brush("--text-2"))); t.Height = 18; t.Margin = new Thickness(0, 8, 0, 0); all.Children.Add(t); }
+        FrameworkElement all = box;
+        if (Math.Abs(w - cw) > 2 || Math.Abs(high - ch) > 2) all = new Viewbox { Child = box, Width = w, Height = high, Stretch = System.Windows.Media.Stretch.Fill };
 
         /* pointing at it: a line down, a dot, and the reading beside it; the card's top line follows */
         var pts = new List<Point>();
@@ -222,11 +230,11 @@ partial class Board
         var says = Paint.Say("", 12, Look.Brush("--text-1"), Paint.Mono, FontWeights.Bold); says.HorizontalAlignment = HorizontalAlignment.Center;
         var tag = new Border { Height = 20, CornerRadius = new CornerRadius(4), Background = Look.Brush("--surface-3"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), Child = says, IsHitTestVisible = false, Visibility = Visibility.Hidden };
         box.Children.Add(cross); box.Children.Add(dot); box.Children.Add(tag);
-        int cur = -1; string was = sub == null ? "" : sub.Text, key = d.S("k");
+        int cur = -1; string key = d.S("k");
         Action hide = () =>
         {
             if (cur < 0) return;
-            cur = -1; cross.Visibility = dot.Visibility = tag.Visibility = Visibility.Hidden; if (sub != null) sub.Text = was;
+            cur = -1; cross.Visibility = dot.Visibility = tag.Visibility = Visibility.Hidden; if (saw != null) saw(null);
         };
         Action<int> show = n =>
         {
@@ -240,7 +248,7 @@ partial class Board
                     if (cur != n || s == "") return;
                     var a = (object[])new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(s);
                     double x = pts[n].X, y = pts[n].Y;
-                    says.Text = (string)a[0]; if (sub != null) sub.Text = (string)a[1];
+                    says.Text = (string)a[0]; if (saw != null) saw(a);
                     double tw = Paint.Wide(says) + 14, tx = Math.Max(d.N("left"), Math.Min(d.N("right") - tw, x - tw / 2));
                     cross.X1 = cross.X2 = x; Canvas.SetLeft(dot, x - 6.25); Canvas.SetTop(dot, y - 6.25);
                     tag.Width = tw; Canvas.SetLeft(tag, tx); Canvas.SetTop(tag, y - 30 >= 0 ? y - 30 : Math.Min(y + 10, ch - 20));
@@ -256,7 +264,7 @@ partial class Board
         };
         box.MouseLeave += (o, e) => hide();
         box.Cursor = Cursors.Cross;
-        AutomationProperties.SetName(box, "Weight, " + pts.Count + " weigh-ins");
+        AutomationProperties.SetName(box, nm + ", " + pts.Count + " points");
         return all;
     }
     static UIElement Mark(Bag m)
@@ -276,18 +284,40 @@ partial class Board
             double r = a.N("r");
             bool end = c == "mb-end";
             if (end) r += 1.25;
-            var e = new Ellipse { Width = 2 * r, Height = 2 * r, Fill = Look.Brush("--accent"), Opacity = end ? 1 : .5 };
+            var e = new Ellipse { Width = 2 * r, Height = 2 * r, Fill = Look.Brush(c == "raw" ? "--text-muted" : "--accent"), Opacity = end ? 1 : c == "raw" ? .45 : .5 };
             if (end) { e.Stroke = Look.Brush("--surface-1"); e.StrokeThickness = 2.5; }
+            if (m.S("tip") != "") e.ToolTip = m.S("tip");
             Canvas.SetLeft(e, a.N("cx") - r); Canvas.SetTop(e, a.N("cy") - r);
             return e;
         }
-        if (m.S("n") == "line") return new Line { X1 = a.N("x1"), X2 = a.N("x2"), Y1 = Math.Round(a.N("y1")) + .5, Y2 = Math.Round(a.N("y2")) + .5, Stroke = Look.Brush("--border"), StrokeThickness = 1 };
+        if (m.S("n") == "line")
+        {
+            bool up = a.N("x1") == a.N("x2"); var l = new Line { X1 = up ? Math.Round(a.N("x1")) + .5 : a.N("x1"), X2 = up ? Math.Round(a.N("x2")) + .5 : a.N("x2"), Y1 = up ? a.N("y1") : Math.Round(a.N("y1")) + .5, Y2 = up ? a.N("y2") : Math.Round(a.N("y2")) + .5 };
+            Ink(l, c); return l;
+        }
         var p = new System.Windows.Shapes.Path { Data = Geometry.Parse(a.S("d")) };
-        if (c == "mb-area") { p.Fill = Look.Brush("--accent"); p.Opacity = .12; return p; }
-        bool rule = c == "mb-rule", avg = c.IndexOf("w-avg", StringComparison.Ordinal) >= 0;
-        p.Stroke = Look.Brush(rule ? "--text-muted" : avg ? "--text-1" : "--accent"); p.StrokeThickness = rule ? 1 : avg ? 2.5 : 2;
-        p.StrokeLineJoin = PenLineJoin.Round; if (!rule) p.StrokeStartLineCap = p.StrokeEndLineCap = PenLineCap.Round;
-        if (rule) p.StrokeDashArray = new DoubleCollection { 3, 4 };
-        return p;
+        if (c == "mb-area" || c == "decaya") { p.Fill = Look.Brush(c == "decaya" ? "--data-6" : "--accent"); p.Opacity = .12; return p; }
+        if (c == "cone") { p.Fill = Look.Brush("--data-4"); p.Opacity = .14; return p; }
+        Ink(p, c); return p;
+    }
+    /* a line's colour, weight and dashes by its class, as chart.js and STATUS' own style have them */
+    static void Ink(Shape p, string c)
+    {
+        string t = "--accent"; double w = 2, o = 1; double[] dash = null;
+        switch (c)
+        {
+            case "mb-gl": t = "--border"; w = 1; break;
+            case "mb-rule": t = "--text-muted"; w = 1; dash = new double[] { 3, 4 }; break;
+            case "goal": t = "--data-3"; w = 1; dash = new double[] { 3, 5 }; break;
+            case "now": t = "--border-strong"; w = 1; dash = new double[] { 2, 3 }; break;
+            case "reality": t = "--data-5"; w = 1.5; dash = new double[] { 5, 4 }; o = .9; break;
+            case "predict": t = "--data-2"; w = 1.5; dash = new double[] { 1, 3 }; o = .75; break;
+            case "actual": t = "--data-4"; w = 1.75; o = .95; break;
+            case "decay": t = "--data-6"; w = 1.75; o = .85; break;
+            default: if (c.IndexOf("w-avg", StringComparison.Ordinal) >= 0) { t = "--text-1"; w = 2.5; } break;
+        }
+        p.Stroke = Look.Brush(t); p.StrokeThickness = w; p.Opacity = o; p.StrokeLineJoin = PenLineJoin.Round;
+        if (dash == null) { if (c != "mb-gl") p.StrokeStartLineCap = p.StrokeEndLineCap = PenLineCap.Round; }
+        else p.StrokeDashArray = new DoubleCollection(dash.Select(x => x / w));
     }
 }

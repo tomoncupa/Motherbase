@@ -1,8 +1,8 @@
 /* ══════════════ STATUS, native ══════════════
    STATUS inside the Main Menu's window, drawn by Windows: Today, with the
-   sheets that log a measure, write a line and show the day's grade. Food is
-   Food.cs. Money, Report and the settings are still the web page, opened from the
-   same bar.
+   sheets that log a measure, write a line and show the day's grade. Food,
+   Money and Report are files of their own. The settings are still the web
+   page, opened from the same bar.
 
    What it says and writes is shared/status.js, which status/index.html asks
    too. This file only draws, and hands over what was pressed. It is the rest
@@ -159,8 +159,8 @@ partial class Board
     void StatTo(string day) { if (sToday != "" && string.CompareOrdinal(day, sToday) > 0) return; sDay = day; sFold = false; sScroll.ScrollToTop(); StatAgain(); }
     void StatAgain()
     {
-        string d = sDay == sToday ? "" : sDay, tab = sTab; int n = ++sAsk;
-        brain.Do(() => { if (n != sAsk) return; string s = brain.TabView(tab, d); Dispatcher.BeginInvoke(new Action(() => { if (n == sAsk && sOn) StatShow(s); })); });
+        string d = sDay == sToday ? "" : sDay, tab = sTab, rep = rTab; int n = ++sAsk, good = rGood, room = tab == "trends" ? RRoom() : 0; rAsked = room;
+        brain.Do(() => { if (n != sAsk) return; string s = tab == "trends" ? brain.ReportView(d, rep, good, room) : brain.TabView(tab, d); Dispatcher.BeginInvoke(new Action(() => { if (n == sAsk && sOn) StatShow(s); })); });
     }
     void SAct(Action<Bag> then, params object[] a) { SDo(then, "_sact", Bag.Write(a)); }
     void SAct(params object[] a) { SAct(null, a); }
@@ -192,11 +192,11 @@ partial class Board
         {
             var b = Press(what, says, go); b.Height = 44; if (w > 0) b.Width = w; else b.Padding = new Thickness(16, 0, 16, 0); b.ToolTip = w > 0 ? says : null;
             b.Background = Look.Brush("--surface-1"); b.BorderBrush = Look.Brush("--border"); b.BorderThickness = new Thickness(1); b.Margin = side == Dock.Left ? new Thickness(0, 0, 8, 0) : new Thickness(8, 0, 0, 0);
-            DockPanel.SetDock(b, side); bar.Children.Add(b); return b;
+            DockPanel.SetDock(b, side); bar.Children.Add(b); if (side == Dock.Left) sDays.Add(b); return b;
         };
         put(Look.Icon("back", 16, Look.Brush("--text-1")), "Day before", () => StatStep(-1), 52, Dock.Left).Margin = new Thickness(0);
         sName = Paint.Say("", 18, Look.Brush("--text-1"), Look.Display, FontWeights.Bold); sName.Margin = new Thickness(8, 0, 8, 0); sName.HorizontalAlignment = HorizontalAlignment.Center;
-        var mid = new Grid { MinWidth = 224 }; mid.Children.Add(sName); DockPanel.SetDock(mid, Dock.Left); bar.Children.Add(mid);
+        var mid = new Grid { MinWidth = 224 }; mid.Children.Add(sName); sDays.Add(mid); DockPanel.SetDock(mid, Dock.Left); bar.Children.Add(mid);
         sFore = put(Look.Icon("next", 16, Look.Brush("--text-1")), "Day after", () => StatStep(1), 52, Dock.Left);
         put(Paint.Label("TODAY", 12, .08, Look.Brush("--text-2"), true), "Today", () => StatTo(sToday), 0, Dock.Left);
         put(Look.Icon("settings", 16, Look.Brush("--text-2")), "Settings", () => Open("[\"status\",\"settings\"]"), 44, Dock.Right);
@@ -210,7 +210,7 @@ partial class Board
         SizeChanged += (o, e) => { if (sOn && sNow != null) StatDraw(); };
         SetRow(stat, 1); Children.Insert(Children.IndexOf(scroll), stat);
     }
-    StackPanel sTabs;
+    StackPanel sTabs; readonly List<FrameworkElement> sDays = new List<FrameworkElement>();
     void StatTabs()
     {
         if (sTabs == null) return; sTabs.Children.Clear();
@@ -221,7 +221,9 @@ partial class Board
             b.ToolTip = null; b.Height = 42; b.Padding = new Thickness(16, 0, 16, 0); if (on) b.Background = Look.Brush("--surface-3"); sTabs.Children.Add(b);
         }
     }
-    void StatStep(int n) { if (sNow != null) StatTo(D(D(sDay).AddDays(n))); }
+    /* Report's stretch is always up to today, so there is no day to step or pick there */
+    bool Whole { get { return sTab == "trends" && rTab != "day"; } }
+    void StatStep(int n) { if (sNow != null && !Whole) StatTo(D(D(sDay).AddDays(n))); }
     bool StatKey(KeyEventArgs e)
     {
         if (stat.Children.Count > 2 || Keyboard.FocusedElement is TextBox) return false;
@@ -234,7 +236,8 @@ partial class Board
     {
         if (s == sSaid) return;
         if (sTab == "food") { Bag f = Bag.Read(s); if (!f.B("food")) return; sSaid = s; sNow = fNow = f; sToday = f.S("today"); sDay = f.S("day"); if (fDay != sDay) { fNew.Clear(); fDay = sDay; } StatDraw(); return; }
-        if (s.StartsWith("{\"food\"") || s.StartsWith("{\"money\"") != (sTab == "money")) return;
+        if (s.StartsWith("{\"food\"") || s.StartsWith("{\"money\"") != (sTab == "money") || s.StartsWith("{\"trends\"") != (sTab == "trends")) return;
+        if (sTab == "trends" && !s.Contains("\"tab\":\"" + rTab + "\"")) return;
         if (tileUp) { sHeld = true; return; }           /* not while a tile is being carried */
         sSaid = s; sNow = Bag.Read(s); sToday = sNow.S("today"); sDay = sNow.S("day"); StatDraw();
     }
@@ -247,9 +250,11 @@ partial class Board
         DateTime d = D(sDay); int ago = Apart(sDay, sToday);
         sName.Text = ago == 0 ? "Today" : ago == 1 ? "Yesterday" : d.ToString(d.Year == D(sToday).Year ? "ddd d MMMM" : "ddd d MMM yyyy", CultureInfo.InvariantCulture);
         sFore.IsEnabled = ago > 0; sFore.Opacity = ago > 0 ? 1 : .35;
+        foreach (FrameworkElement e in sDays) e.Visibility = Whole ? Visibility.Hidden : Visibility.Visible;
         if (sTab == "food") { FoodDraw(() => Sides(FoodSum(), FoodLog(), narrow, false, w, left)); if (sWas > 0) sScroll.ScrollToVerticalOffset(sWas); return; }
         if (sBody.IsKeyboardFocusWithin) Focus();
         if (sTab == "money") { Sides(MoneySum(), MoneyLog(), narrow, false, w, left); sBody.UpdateLayout(); if (sWas > 0) sScroll.ScrollToVerticalOffset(sWas); return; }
+        if (sTab == "trends") { ReportDraw(); sBody.UpdateLayout(); if (sWas > 0) sScroll.ScrollToVerticalOffset(sWas); return; }
         bool j = sNow.S("first") == "journal"; Sides(Isle(narrow ? w : left), Notes(), narrow, j, w, left);
         sBody.UpdateLayout(); if (sWas > 0) sScroll.ScrollToVerticalOffset(sWas);
     }
@@ -300,7 +305,7 @@ partial class Board
         var fb = new Button { Style = (Style)Resources["round"], Content = fab, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, -30) }; AutomationProperties.SetName(fb, "Add"); fb.Click += (o, e) => { e.Handled = true; QuickBox(); }; box.Children.Add(fb);
         return box;
     }
-    void StatGo(string go, string id) { if (go == "" || go == "food" || go == "money") { Status(go); return; } if (go != "field") { Open("[\"status\",\"" + go + "\"]"); return; } FieldBox(id); }
+    void StatGo(string go, string id) { if (go == "" || go == "food" || go == "money" || go == "trends") { Status(go); return; } if (go != "field") { Open("[\"status\",\"" + go + "\"]"); return; } FieldBox(id); }
     FrameworkElement TileOf(Bag x)
     {
         bool main = x.B("pillar"), todo = x.B("todo"); string val = x.S("val"), unit = x.S("unit"); int n = val.Length + unit.Length;
@@ -496,13 +501,14 @@ partial class Board
         }, "_squick", d);
     }
     /* the working behind the day's letter */
-    void WorkBox()
+    void WorkBox() { WorkBox(sDay, sName.Text); }
+    void WorkBox(string d, string name)
     {
-        string d = sDay;
+        string was = sDay;
         SAsk(q =>
         {
-            if (!sOn || d != sDay) return;
-            Action close; var card = Sheet(sName.Text.ToUpperInvariant(), out close, null); string k = q.S("k");
+            if (!sOn || was != sDay) return;
+            Action close; var card = Sheet(name.ToUpperInvariant(), out close, null); string k = q.S("k");
             var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 16) };
             head.Children.Add(new Border { Width = 64, Height = 64, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(6), BorderBrush = k == "" ? Look.Brush("--text-muted") : Rank(k), Child = Centred(Paint.Say(k == "" ? "\u2013" : k, 32, Look.Brush("--text-1"), Look.Display, FontWeights.Bold)) });
             var side = new StackPanel { Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; side.Children.Add(Paint.Say(q.Has("pct") ? q.S("pct") + "%" : "nothing graded", 18, Look.Brush("--text-1"), Paint.Mono, FontWeights.SemiBold)); side.Children.Add(Paint.Say(q.S("say"), 14, Look.Brush("--text-2"))); head.Children.Add(side); card.Children.Add(head);

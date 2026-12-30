@@ -1562,6 +1562,22 @@ async function run() {
     undo(); const again = Rec.get('spend', d, k); Rec.del('spend', d, k); if (last) S.S.set('lastAcct', last);
     return !!no.error && got.amt === 120 && got.viaMeal === 'm1' && new Date(got.t).getHours() === 9 && back.amt === 100 && !gone && again.amt === 100;
   })());
+  /* and Report's: figures, sentences and the points of its charts */
+  ok('status: a day chart climbs and never runs backwards, a meal logged after midnight at its end', (() => {
+    const d = '2001-03-05', m = (k, day, h, x) => Rec.set('meal', d, 'smoke-' + k, Object.assign({ name: k, kcal: 100, t: new Date(day + 'T' + h + ':00').getTime() }, x));
+    m('a', d, '20:30'); m('b', '2001-03-06', '00:40'); m('c', d, '23:00', { at: '08:15' });
+    const p = StatusBook.dayShape(d); ['a', 'b', 'c'].forEach(k => Rec.del('meal', d, 'smoke-' + k));
+    return p.steps.map(s => s[0]).join() === '495,1230,1439' && p.steps[2][1] === 300 && /67%/.test(p.note.join('')) && !StatusBook.dayShape(d).steps.length;
+  })());
+  ok('status: the weight chart needs two weigh-ins, and its line, scale and end hold every point', (() => {
+    const none = StatusBook.weightPlan({ rows: [{ d: '2001-01-01', w: 80 }] }), ser = []; for (let i = 0; i < 90; i++) ser.push({ d: Day.shift('2001-01-01', i), w: i % 3 ? null : 80 + i / 10 });
+    const p = StatusBook.weightPlan({ rows: ser, roll: [] });
+    return none === null && p.line.length === 30 && p.fit[0] <= 80 && p.fit[1] >= 88.7 && p.start === '2001-01-01' && p.said(p.line[0]).sub === 'the start of the chart' && /^up 8.7 /.test(p.said(p.line[29]).sub);
+  })());
+  ok('status: the last 28 days count only from where counting starts, and every sentence is pieces of words', (() => {
+    const m = StatusBook.monthReport(), r = StatusBook.rankReport();
+    return m.rows.every(x => x.cells.length === 28 && +x.said.split('/')[1] === 28 - m.pre) && r.notes.concat([r.today]).every(n => n.every(x => typeof x === 'string'));
+  })());
   ok('tasks: loaded', !!window.Tasks && typeof Tasks.run === 'function');
   ok('tasks: a daily todo missed for weeks is due today, not late, and monthly rent stays late', taskRun((t, rows, todo) => {
     const a = Day.shift(t, -25), b = Day.shift(t, -10);

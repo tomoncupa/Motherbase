@@ -96,14 +96,16 @@ function _paper(f){var node=function(n){return {n:n,a:{},k:[],setAttribute:funct
     getContext:function(){return {measureText:function(s){return {width:s.length*6.6}}}}}};
   document={head:{insertBefore:function(){}},getElementById:function(){return null},documentElement:{style:{getPropertyValue:function(){return ''}}},createElement:node,createElementNS:function(_,n){return node(n)}};try{return f()}finally{document=undefined}}
 function _weight(c){var n=Cards.zoomDays(c,c.days||90),M=Cards.weight(c,n),o={sub:M.sub,none:M.none,note:M.note};if(M.none)return o;
-  var r=_room(c),h=r[1]-(M.note?26:0),line;if(r[0]<60||h<40)return o;
-  var C=_paper(function(){var k=Chart.make({w:r[0],h:h});line=Cards.weightDraw(k,M);return k});_charts[c.y+'.'+c.x]={C:C,M:M,line:line};
-  o.w=r[0];o.h=h;o.k=c.y+'.'+c.x;o.top=C.P.t;o.end=C.H-C.P.b;o.left=C.P.l;o.right=C.W-C.P.r;
-  o.marks=C.el.k.map(function(x){return {n:x.n,c:x.a['class']||'',a:x.a,s:x.textContent||''}});
-  o.pts=line.map(function(p){return [Math.round(C.X(p[0])*10)/10,Math.round(C.Y(p[1])*10)/10]});return o}
+  var r=_room(c),h=r[1]-(M.note?26:0);if(r[0]<60||h<40)return o;
+  return Object.assign(o,_plot(c.y+'.'+c.x,r[0],h,function(k){return Cards.weightDraw(k,M)},function(p,n,C){var d=(String(C.step).split('.')[1]||'').length,m=p[0].split('-');
+    return [String(Number(p[1].toFixed(Math.min(2,d+1))))+' \u00b7 '+Number(m[2])+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m[1]-1]+(C.x1>300?' '+m[0].slice(2):''),Cards.weightSub(M,p)]}))}
+/* a chart w by h: `draw` puts its marks on shared/chart.js and hands back the
+   points to stop at, `say(point, n, chart)` what each says, the tag's words first */
+function _plot(key,w,h,draw,say){var line,C=_paper(function(){var k=Chart.make({w:w,h:h});line=draw(k);return k});_charts[key]={C:C,line:line,say:say};
+  return {w:w,h:h,k:key,top:C.P.t,end:C.H-C.P.b,left:C.P.l,right:C.W-C.P.r,marks:C.el.k.map(function(x){return {n:x.n,c:x.a['class']||'',a:x.a,s:x.textContent||'',tip:x.k[0]&&x.k[0].textContent||''}}),
+    pts:line.map(function(p){return [Math.round(C.X(p[0])*10)/10,Math.round(C.Y(p[1])*10)/10]})}}
 /* what a point says: in the tag beside it, and in the card's top line */
-function _point(k,n){var x=_charts[k],p=x&&x.line[n];if(!p)return '';var d=(String(x.C.step).split('.')[1]||'').length,m=p[0].split('-');
-  return JSON.stringify([String(Number(p[1].toFixed(Math.min(2,d+1))))+' \u00b7 '+Number(m[2])+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m[1]-1]+(x.C.x1>300?' '+m[0].slice(2):''),Cards.weightSub(x.M,p)])}
+function _point(k,n){var x=_charts[k],p=x&&x.line[n];return p?JSON.stringify(x.say(p,n,x.C)):''}
 /* what a goal counts from every day there is, so it is asked for by name */
 function _goals(){return JSON.stringify(Goals.aims().map(function(a){return a.src||null}).filter(Boolean).map(function(s){return [s.kind||'',s.ex||s.field||s.act||'']}))}
 function _line(r){var p=r.payload,m=Journal.timeText(p);return {kind:p.kind,text:p.text||'',at:m.s,wrote:m.wrote,done:!!p.done&&!p.movedAway,cancelled:!!p.cancelled,link:Cards.linkIn(p)||''}}

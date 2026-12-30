@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.153, 2026-12-30">
+<meta name="mb-version" content="1.0.154, 2026-12-30">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -4859,14 +4859,9 @@ function syncSentField(flipped) {
    day, step in at two), once per lapse, and in Settings, GRADES, any time.
    One date, not a list, so a person who lapses often never collects chapters. */
 
-/* "Counting from Mon, 16 Nov in Cut. Every day before it is still saved." */
-function countSay(from) {
-  const w = countWhy() || {};
-  const where = w.kind === 'chapter'
-    ? (w.name ? ' in <b>' + esc(w.name) + '</b>' : ' in this chapter')
-    : ', your fresh start';
-  return 'Counting from <b>' + esc(Day.label(from)) + '</b>' + where + '. Every day before it is still saved.';
-}
+/* a sentence from shared/status.js: every second piece is the loud one */
+const loud = l => l.map((x, i) => i % 2 ? '<b>' + esc(x) + '</b>' : esc(x)).join('');
+const countSay = from => loud(StatusBook.countSaid(from));
 
 function startFresh() {
   S.set('fresh.from', Day.today());
@@ -5014,22 +5009,16 @@ function daySheet(date) {
    never logged are a dash and not an F - the difference between not doing it
    and not being there is the difference between a plan failing and a person
    being on holiday. */
-function letterRun(days) {
+function letterRun(run) {
   const wrap = el('div', 'lrun');
-  const today = Day.today();
-  const from = countFrom();
-  for (let i = days - 1; i >= 0; i--) {
-    const d = Day.shift(today, -i);
-    if (from && d < from) continue;
-    const sc = d === today ? todayScore() : scoreFor(d);
-    const k = sc && sc.rank ? sc.rank.k : (sc && sc.letter) || null;
-    const b = el('button', 'ld' + (d === today ? ' now' : ''), k || '\u00b7');
-    if (k) { b.style.setProperty('--rc', rankColour(k)); b.classList.add('rkd'); }
-    b.dataset.tip = Day.label(d) + (k ? ' \u2014 ' + k + (sc.pct != null ? ' \u00b7 ' + sc.pct + '%' : '') : ' \u2014 nothing logged');
-    b.setAttribute('aria-label', b.dataset.tip);
-    b.onclick = () => daySheet(d);
+  run.forEach(x => {
+    const b = el('button', 'ld' + (x.now ? ' now' : ''), x.k || '\u00b7');
+    if (x.k) { b.style.setProperty('--rc', rankColour(x.k)); b.classList.add('rkd'); }
+    b.dataset.tip = x.tip;
+    b.setAttribute('aria-label', x.tip);
+    b.onclick = () => daySheet(x.d);
     wrap.appendChild(b);
-  }
+  });
   return wrap;
 }
 
@@ -5042,42 +5031,27 @@ function letterRun(days) {
    from, today left out as it is there. The last column is each pillar's own
    letter for the week, off its days that were logged; training's is its
    ladder against the plan. Any cell opens that day's working. */
-function weekGrid(a) {
-  const rows = a.rows;               /* adherence's days, oldest first, no today */
+function weekGrid(w) {
   const g = el('div', 'wgrid');
   /* fewer than seven columns after a fresh start */
-  if (rows.length !== 7) g.style.gridTemplateColumns = 'minmax(64px,1.4fr) repeat(' + (rows.length + 1) + ',minmax(30px,1fr))';
+  if (w.days.length !== 7) g.style.gridTemplateColumns = 'minmax(64px,1.4fr) repeat(' + (w.days.length + 1) + ',minmax(30px,1fr))';
   const cell = (cls, html) => { const n = el('div', cls, html); g.appendChild(n); return n; };
   cell('wh', '');
-  rows.forEach(r => {
-    const dt = new Date(r.date + 'T12:00:00');
-    cell('wh', '<b>' + 'SMTWTFS'.charAt(dt.getDay()) + '</b>' + dt.getDate());
-  });
+  w.days.forEach(d => cell('wh', '<b>' + d.wd + '</b>' + d.n));
   cell('wh', '<b>WK</b>');
-  const put = (label, top, pick, weekK) => {
-    cell('wl' + (top ? ' top' : ''), esc(label)).title = label;
-    rows.forEach(r => {
-      const v = r.used ? pick(r) : null;
-      const b = el('button', 'wc' + (top ? ' top' : ''), v || '\u00b7');
-      if (v) { b.style.setProperty('--rc', v !== '\u2713' ? rankColour(v) : tok('--good')); b.classList.add('rkd'); }
-      b.title = Day.label(r.date) + (v ? ' \u2014 ' + label + ' ' + v : ' \u2014 nothing logged');
-      b.setAttribute('aria-label', b.title);
-      b.onclick = () => daySheet(r.date);
+  w.rows.forEach(r => {
+    cell('wl' + (r.top ? ' top' : ''), esc(r.label)).title = r.label;
+    r.cells.forEach(c => {
+      const b = el('button', 'wc' + (r.top ? ' top' : ''), c.k || '\u00b7');
+      if (c.k) { b.style.setProperty('--rc', c.k !== '\u2713' ? rankColour(c.k) : tok('--good')); b.classList.add('rkd'); }
+      b.title = c.tip;
+      b.setAttribute('aria-label', c.tip);
+      b.onclick = () => daySheet(c.d);
       g.appendChild(b);
     });
-    const w = cell('wk', weekK || '\u2013');
-    if (weekK) { w.style.borderColor = rankColour(weekK); w.classList.add('rkd'); }
-  };
-  put('Day', true, r => { const sc = scoreFor(r.date); return sc && sc.rank ? sc.rank.k : null; },
-    a.rank ? a.rank.k : null);
-  /* the pillars in the order the day lists them */
-  const order = [], label = {};
-  rows.forEach(r => r.parts.forEach(p => { if (!label[p.id]) { label[p.id] = p.label; order.push(p.id); } }));
-  order.forEach(id => {
-    const of = r => { const p = r.parts.find(x => x.id === id); return p ? p.letter : null; };
-    put(label[id], false, of, averageLetter(rows.filter(r => r.used).map(of)));
+    const k = cell('wk', r.week || '\u2013');
+    if (r.week) { k.style.borderColor = rankColour(r.week); k.classList.add('rkd'); }
   });
-  put('Trained', false, r => r.trained ? '\u2713' : null, a.trainRank);
   return g;
 }
 
@@ -5124,35 +5098,26 @@ function rankBadge(date) {
    best days of weeks 2 to 13 take turns. */
 let goodPick = 0;
 function goodDayCard() {
-  const list = goodDays();
-  if (!list.length) return null;
-  const g = list[goodPick % list.length];
-  const ago = Day.diff(Day.today(), g.d);
-  const c = card('A GOOD DAY', Day.label(g.d) + ', ' + Math.round(ago / 7) + ' weeks ago');
-  const col = rankColour(g.s.rank.k);
+  const g = StatusBook.goodReport(goodPick);
+  if (!g) return null;
+  const c = card('A GOOD DAY', g.sub);
   const head = el('div', 'rankrow');
   head.innerHTML =
-    '<div class="rankmark" style="border-color:' + col + '">' + g.s.rank.k + '</div>' +
-    '<div class="rankside"><div class="hero">' + g.s.pct + '<span class="u">%</span></div></div>';
+    '<div class="rankmark" style="border-color:' + rankColour(g.k) + '">' + g.k + '</div>' +
+    '<div class="rankside"><div class="hero">' + g.pct + '<span class="u">%</span></div></div>';
   c.appendChild(head);
-  /* what was written: entries, events, ideas and what got done, not what was
-     only meant to happen */
-  const lines = notes(g.d).filter(x => !x.cancelled && !x.movedAway && (x.kind !== 'todo' || x.done));
-  if (lines.length) {
-    lines.slice(0, 8).forEach(x => {
-      const r = el('div', 'mb-bullet' + (x.done ? ' done' : ''));
-      r.innerHTML = '<span class="tx">' + Journal.textHTML(x, g.d) + '</span>';
-      c.appendChild(r);
-    });
-    if (lines.length > 8) c.appendChild(el('div', 'note', 'and ' + (lines.length - 8) + ' more'));
-  } else {
-    c.appendChild(el('div', 'note', 'Nothing written that day.'));
-  }
+  g.lines.forEach(x => {
+    const r = el('div', 'mb-bullet' + (x.done ? ' done' : ''));
+    r.innerHTML = '<span class="tx">' + Journal.textHTML(x, g.d) + '</span>';
+    c.appendChild(r);
+  });
+  if (g.more) c.appendChild(el('div', 'note', 'and ' + g.more + ' more'));
+  if (!g.lines.length) c.appendChild(el('div', 'note', 'Nothing written that day.'));
   const bar = el('div', 'btns');
   const open = el('button', 'btn mb-press mb-tap', 'OPEN THE DAY');
   open.onclick = () => { Mobile.feedback('open'); daySheet(g.d); };
   bar.appendChild(open);
-  if (list.length > 1) {
+  if (g.others) {
     const next = el('button', 'btn mb-press mb-tap', 'ANOTHER');
     next.onclick = () => { goodPick++; Mobile.feedback('select'); draw(); };
     bar.appendChild(next);
@@ -5163,84 +5128,33 @@ function goodDayCard() {
 
 /* ── the full working, on Trends ── */
 function rankCard() {
-  const days = num(S.get('rankDays', 7), 7) || 7;
-  /* Set below; the letter runs read it so the row matches the window. */
-  const a = adherence(days);
-  const c = card('RANK', a.loggedDays + ' of ' + a.span + ' days logged');
-
-  const seg = el('div', 'seg');
-  [[7, '7 days'], [30, '30 days'], [90, '90 days']].forEach(([n, lbl]) => {
-    const b = el('button', n === days ? 'on' : '', lbl);
-    b.onclick = () => { S.set('rankDays', n); draw(); };
-    seg.appendChild(b);
-  });
-  c.appendChild(seg);
+  const a = StatusBook.rankReport();
+  const c = card('RANK', a.sub);
+  c.appendChild(spanSeg(a.spans, a.days, n => S.set('rankDays', n)));
 
   const head = el('div', 'rankrow');
-  const mk = a.rank ? a.rank.k : '–';
-  const mcol = a.rank ? rankColour(a.rank.k) : tok('--text-muted');
   head.innerHTML =
-    '<div class="rankmark" style="border-color:' + mcol + '">' + mk + '</div>' +
+    '<div class="rankmark" style="border-color:' + (a.k ? rankColour(a.k) : tok('--text-muted')) + '">' + (a.k || '–') + '</div>' +
     '<div class="rankside"><div class="hero">' + (a.pct == null ? '–' : a.pct + '<span class="u">%</span>') + '</div>' +
-    '<div class="lb">' + esc(a.rank ? a.rank.say : 'Nothing to grade yet') + '</div></div>';
+    '<div class="lb">' + esc(a.say) + '</div></div>';
   c.appendChild(head);
 
   /* ── the days themselves ──
      The big letter is an average and an average hides the shape: four Ss and
      three Fs average to the same place as seven Cs, and they are not the same
      week. Tap any day for its working. */
-  if (!a.span) {
-    /* a fresh start or a chapter made today: nothing behind it yet */
-  } else if (days === 7) {
+  if (a.grid) {
     c.appendChild(el('label', 'fl', 'Each pillar, each day'));
-    c.appendChild(weekGrid(a));
-  } else {
+    c.appendChild(weekGrid(a.grid));
+  } else if (a.run) {
     c.appendChild(el('label', 'fl', 'Each day'));
-    c.appendChild(letterRun(days));
+    c.appendChild(letterRun(a.run));
   }
-
-  /* training, said plainly, because it is the only thing that moves a letter;
-     not on a cut made today, where there is no stretch to train in yet */
-  if (a.span) c.appendChild(el('div', 'note',
-    a.hitTraining
-      ? '<b>' + a.sessions + ' sessions</b> against ' + a.want + '. Raised a letter.'
-      : '<b>' + a.sessions + ' sessions</b> against ' + a.want + '. A letter is waiting.'));
-
-  if (a.worst.length) {
-    c.appendChild(el('div', 'note', 'Costing the most: ' +
-      a.worst.map(w => esc(w[0])).join(', ') + '.'));
-  }
-  if (a.from) {
-    c.appendChild(el('div', 'note', countSay(a.from)));
-  }
-  if (!a.loggedDays) {
-    c.appendChild(el('div', 'note', a.span
-      ? 'Nothing logged in this stretch, so there is nothing to grade. Log a day and the letter arrives tomorrow.'
-      : 'Log today and the letter arrives tomorrow.'));
-  } else if (a.loggedDays < a.span) {
-    /* Said out loud, because an average over two days and an average over
-       thirty are not the same claim and the letter looks identical. */
-    c.appendChild(el('div', 'note',
-      'Built from the <b>' + a.loggedDays + '</b> day' + (a.loggedDays === 1 ? '' : 's') +
-      ' you logged. Days the app was not opened are left out rather than counted as noughts.'));
-  }
-
-  const all = daysLoggedAll();
-  if (all) c.appendChild(el('div', 'note', '<b>' + all + '</b> day' + (all === 1 ? '' : 's') + ' logged in all.'));
+  a.notes.forEach(n => c.appendChild(el('div', 'note', loud(n))));
 
   /* today, kept out of the number above */
-  const t = todayScore();
   c.appendChild(el('label', 'fl', 'Today'));
-  if (t.pct == null) {
-    c.appendChild(el('div', 'note',
-      t.used ? 'Nothing due yet today.' : 'Nothing logged yet today.'));
-  } else {
-    c.appendChild(el('div', 'note',
-      '<b>' + t.pct + '%</b>' + (t.rank ? ' &middot; ' + t.rank.k : '') +
-      (t.partial ? ' &middot; still going. No reading yet on '
-        + t.pending.map(esc).join(', ') : '') +
-      (t.rest ? ' &middot; rest day, tops out at A' : '')));
-  }
+  c.appendChild(el('div', 'note', loud(a.today)));
 
   /* Style, size and Leave spending out moved into the share panel itself
      (IO.share, shared/io.js), 2026-09-14, so one press shows them all. */
@@ -5341,112 +5255,51 @@ let REPTAB = 'stretch';
    The bars are cumulative, so the line is the day filling up rather than a
    row of unrelated meals. A flat morning and a wall after eight is a shape
    you recognise instantly and cannot see anywhere else in this app. */
-function dayShapeChart(d) {
+function dayShapeChart(p) {
   /* On shared/chart.js since 2026-09-14. Calories as the day filling up, the
      target as a line, a dot for every meal, and a drag along it to read the
      running total at any meal. Anything that wears off, caffeine, is its own
      small chart underneath on the same hours: milligrams and calories share
      nothing but a clock, and one plot with two scales invents a relationship. */
-  const wrap = el('div');
-  const clock = mn => clockLabel(String(Math.floor(mn / 60) % 24).padStart(2, '0') + ':' + String(mn % 60).padStart(2, '0'));
-  const ms = meals(d).slice().sort((a, b) => (a.t || 0) - (b.t || 0));
-  const target = calTarget().v || 0;
-  let run = 0;
-  const steps = ms.map(x => {
-    const dt = new Date(x.t || 0);
-    run += num(x.kcal, 0) || 0;
-    return { mn: dt.getHours() * 60 + dt.getMinutes(), v: run, name: x.name, kcal: num(x.kcal, 0) || 0 };
-  });
-
-  const box = el('div');
+  const wrap = el('div'), box = el('div');
   wrap.appendChild(box);
-  Chart.mount(box, { h: 170, cls: 'chart', label: 'Calories through the day' }, c => {
-    c.xLinear(0, 1440);
-    c.yFit(steps.map(s => s.v).concat([target, 0]), { min: 0 });
-    c.grid();
-    c.hourAxis(6);
-    if (steps.length) {
-      const line = [[0, 0]].concat(steps.map(s => [s.mn, s.v]), [[1440, run]]);
-      c.area(line);
-      c.step_(line);
-    }
-    if (target) c.rule(target, 'target ' + Math.round(target).toLocaleString());
-    c.dots(steps.map(s => [s.mn, s.v, clock(s.mn) + ' · ' + s.name + ' · ' + Math.round(s.kcal) + ' kcal']), 'mb-dot', 3);
-    if (steps.length) {
-      const lastS = steps[steps.length - 1];
-      c.end([lastS.mn, lastS.v], Math.round(lastS.v).toLocaleString());
-      c.scrub(steps.map(s => [s.mn, s.v]), { fmt: p => clock(p[0]) + ' · ' + Math.round(p[1]).toLocaleString() + ' kcal' });
-    }
-  });
-
-  const decay = liveFields().filter(f => f.half && dueToday(f, d) && entries(d, f.id).length)[0];
-  if (decay) {
-    const es = entries(d, decay.id);
-    const pts = [];
-    for (let mn = 0; mn <= 1440; mn += 15) {
-      let left = 0;
-      es.forEach(e => {
-        const t = new Date(e.t || 0);
-        const at = t.getHours() * 60 + t.getMinutes();
-        if (mn < at) return;
-        left += (num(e.v, 0) || 0) * Math.pow(0.5, (mn - at) / 60 / decay.half);
-      });
-      pts.push([mn, left]);
-    }
-    const peak = pts.reduce((a, p) => Math.max(a, p[1]), 0);
-    wrap.appendChild(el('div', 'note', esc(decay.label) + ' still in body, at most <b>' + Math.round(peak) + esc(decay.unit || '') + '</b>'));
-    const box2 = el('div');
+  Chart.mount(box, { h: 170, cls: 'chart', label: 'Calories through the day' }, c => c.scrub(StatusBook.dayDraw(c, p), { fmt: p.said }));
+  if (p.wears) {
+    const w = p.wears, box2 = el('div');
+    wrap.appendChild(el('div', 'note', loud(w.note)));
     wrap.appendChild(box2);
-    Chart.mount(box2, { h: 96, cls: 'chart', label: decay.label + ' through the day' }, c => {
-      c.xLinear(0, 1440);
-      c.yFit(pts.map(p => p[1]), { min: 0, lines: 2 });
-      c.grid();
-      c.hourAxis(6);
-      c.area(pts, 'decaya');
-      c.line(pts, 'decay');
-      c.scrub(pts, { fmt: p => clock(p[0]) + ' · ' + Math.round(p[1]) + (decay.unit || '') });
-    });
+    Chart.mount(box2, { h: 96, cls: 'chart', label: w.label + ' through the day' }, c => c.scrub(StatusBook.wearsDraw(c, w), { fmt: w.said }));
   }
   return wrap;
 }
 
 function drawDayShape(m) {
-  const d = vd();
-  const c = card(Day.label(d), 'how the day ran');
-  const ms = meals(d);
-  if (!ms.length) {
+  const p = StatusBook.dayShape(vd());
+  const c = card(p.label, 'how the day ran');
+  m.appendChild(c);
+  if (!p.steps.length) {
     c.appendChild(el('div', 'empty', 'Log something with a time on it and the day gets a shape.'));
-    m.appendChild(c);
     return;
   }
-  c.appendChild(dayShapeChart(d));
-
-  /* The two facts the chart is drawn to expose, said in words underneath,
-     because a shape you have to interpret is a shape you stop looking at. */
-  const total = ms.reduce((a, x) => a + (num(x.kcal, 0) || 0), 0);
-  const late = ms.filter(x => new Date(x.t || 0).getHours() >= 20)
-    .reduce((a, x) => a + (num(x.kcal, 0) || 0), 0);
-  const first = ms.slice().sort((a, b) => a.t - b.t)[0];
-  const bits = [];
-  if (first) bits.push('First food at <b>' + clockLabel(hhmm(first.t)) + '</b>');
-  if (total && late) bits.push('<b>' + Math.round(late / total * 100) + '%</b> of it after 8pm');
-  if (bits.length) c.appendChild(el('div', 'note', bits.join(' \u00b7 ')));
-  m.appendChild(c);
-
-  /* Where the day was spent, if BLOCK published one. Same clock, so the two
-     read together. */
-  const plan = window.Fit ? Fit.plan(d) : Rec.get('plan', d, 'routine');
-  if (plan && (plan.blocks || []).length) {
-    const c2 = card('Planned', plan.name || '');
-    const list = el('div', 'list');
-    plan.blocks.slice(0, 12).forEach(b => {
-      list.appendChild(el('div', 'note',
-        '<b>' + (b.s == null ? '' : clockLabel(String(Math.floor(b.s / 60)).padStart(2, '0') + ':' +
-          String(b.s % 60).padStart(2, '0'))) + '</b> ' + esc(b.name)));
-    });
+  c.appendChild(dayShapeChart(p));
+  if (p.note.length) c.appendChild(el('div', 'note', loud(p.note)));
+  if (p.plan) {
+    const c2 = card('Planned', p.plan.name), list = el('div', 'list');
+    p.plan.rows.forEach(b => list.appendChild(el('div', 'note', '<b>' + b[0] + '</b> ' + esc(b[1]))));
     c2.appendChild(list);
     m.appendChild(c2);
   }
+}
+
+/* a row of ranges to pick from, one lit */
+function spanSeg(list, now, set) {
+  const seg = el('div', 'seg');
+  list.forEach(([n, lbl]) => {
+    const b = el('button', n === now ? 'on' : '', lbl);
+    b.onclick = () => { set(n); Mobile.feedback('select'); draw(); };
+    seg.appendChild(b);
+  });
+  return seg;
 }
 
 function drawTrends(m) {
@@ -5465,68 +5318,22 @@ function drawTrends(m) {
   const good = goodDayCard();
   if (good) m.appendChild(good);
   const e = TD.estimate();
-  const c = card('TDEE', e.basis === 'measured' ? 'measured' : 'starting estimate');
-  if (e.tdee == null) {
-    c.appendChild(el('div', 'empty', 'Log a weight and this starts working'));
-  } else if (e.basis !== 'measured') {
-    c.appendChild(el('div', 'hero', e.tdee.toLocaleString() + '<span class="u">kcal/day</span>'));
-    c.appendChild(el('div', 'note', 'Your weight × ' + TD.perLb() + '. Measured once there is ' + esc(e.why || 'more data')));
-  } else {
-    /* two numbers, kept apart on purpose */
-    const sp = el('div', 'split');
-    sp.innerHTML =
-      '<div><div class="k">' + (e.predicted || e.tdee).toLocaleString() + '</div><div class="kl">now' +
-        (e.err ? ', ±' + e.err.toLocaleString() : '') + '</div></div>' +
-      '<div><div class="k muted">' + e.observed.toLocaleString() + '</div><div class="kl">measured, ' + e.calDays + ' days</div></div>';
-    c.appendChild(sp);
-    c.appendChild(el('div', 'note',
-      'You ate ' + e.intake.toLocaleString() + ' kcal a day while your weight went ' +
-      (e.rate > 0 ? 'up ' : 'down ') + r1(Math.abs(e.rate)) + ' ' + esc(TD.unit()) + ' a week.'));
-
-    /* rounded, because "reading lower by 0 kcal" is a sentence about nothing */
-    if (Math.round(e.adj)) {
-      c.appendChild(el('div', 'note', 'Reading ' + (e.adj > 0 ? 'higher' : 'lower') +
-        ' by ' + Math.abs(Math.round(e.adj)) + ' kcal today: steps are ' +
-        (e.stepDelta < 0 ? 'down ' : 'up ') + Math.abs(Math.round(e.stepDelta)) + ' on your normal. ' +
-        (e.stepSrc && e.stepSrc.indexOf('population') === 0
-          ? 'Using a population figure until it has learned yours.'
-          : 'Using your own rate, ' + esc(e.stepSrc || '') + '.')));
-    }
-    if (e.sleepNote) c.appendChild(el('div', 'note', esc(e.sleepNote)));
-    /* Only when guessed food is actually part of it, because otherwise the
-       band is the scale and saying so adds nothing. */
-    if (e.errGuess >= 25) c.appendChild(el('div', 'note',
-      '±' + e.errGuess.toLocaleString() + ' of that is food you marked unsure. Weigh more of it and the band closes.'));
-
+  const t = StatusBook.tdeeReport(e);
+  const c = card('TDEE', t.sub);
+  const note = (to, l, cls) => to.appendChild(el('div', cls || 'note', loud(l)));
+  if (t.empty) c.appendChild(el('div', 'empty', esc(t.empty)));
+  else if (t.hero) c.appendChild(el('div', 'hero', t.hero + '<span class="u">kcal/day</span>'));
+  else c.appendChild(el('div', 'split',
+    '<div><div class="k">' + t.now + '</div><div class="kl">' + t.nowSaid + '</div></div>' +
+    '<div><div class="k muted">' + t.measured + '</div><div class="kl">' + t.measuredSaid + '</div></div>'));
+  t.notes.forEach(l => note(c, l));
+  if (t.conf != null) {
     const cf = el('div');
-    cf.innerHTML = '<div class="note">Confidence ' + e.conf + '%</div><div class="conf"><i style="width:' + e.conf + '%"></i></div>';
+    cf.innerHTML = '<div class="note">Confidence ' + t.conf + '%</div><div class="conf"><i style="width:' + t.conf + '%"></i></div>';
     c.appendChild(cf);
   }
-  /* WATER AND GUESSES: what the scale line has had taken out, and how far
-     Claude's guesses are being moved */
-  if (e.tdee != null) {
-    const wm = WM.model(), u = esc(TD.unit());
-    if (wm.use) {
-      const last = Day.last(14, Day.today()).filter(d => WM.ev(d)).pop();
-      const wv = last ? WM.water(last) : 0;
-      c.appendChild(el('div', 'note', 'Water: ' + (Math.abs(wv) < .05 ? 'none' : (wv > 0 ? '+' : '') + r1(wv) + ' ' + u) +
-        ' on the last weigh-in from food in you, the hour, carbs and sodium, taken out of the trend.'));
-    } else if (wm.n) {
-      c.appendChild(el('div', 'note', 'Water: learning from food in you, the hour, carbs and sodium, ' + Math.min(wm.n, WM.MIN_DAYS) + ' of ' + WM.MIN_DAYS + ' days.'));
-    }
-    const gf = S.get('guessFactor', null);
-    if (gf && Rec.all('meal').some(r => r.payload && r.payload.gs === 'claude')) {
-      c.appendChild(el('div', 'note', gf.v !== 1
-        ? 'Guessed food: Claude\'s figures times ' + gf.v.toFixed(2) + ', learned from ' + gf.weeks + ' weeks.'
-        : 'Guessed food: no correction yet, ' + Math.min(gf.withG || 0, 3) + ' of 3 weeks with guesses.'));
-    }
-  }
+  t.after.forEach(l => note(c, l));
   m.appendChild(c);
-
-  /* what is actually plotted, not the trend window — they were different
-     numbers and the label was quoting the wrong one */
-  const plotted = (e.series || e.rows).length;
-  const c2 = card('Weight', plotted + ' days');
 
   /* ── the range, on the chart ──
      Tom, 2026-09-05: "different tabs if we're in STATUS." It was a setting
@@ -5537,89 +5344,21 @@ function drawTrends(m) {
      everything is read, the estimate included, so a chart-only version would
      draw ninety days beside a TDEE worked out from three years and the two
      would quietly disagree. One control, where it is used. */
-  const lbNow = num(S.get('lookback', 0), 0) || 0;
-  const lbSeg2 = el('div', 'seg');
-  [[30, '30d'], [90, '90d'], [365, '1y'], [0, 'All']].forEach(([n, lbl]) => {
-    const b = el('button', lbNow === n ? 'on' : '', lbl);
-    b.onclick = () => { S.set('lookback', n); TD._dirty = true; Mobile.feedback('select'); draw(); };
-    lbSeg2.appendChild(b);
-  });
-  c2.appendChild(lbSeg2);
-
+  const w = StatusBook.weightReport(e);
+  const c2 = card('Weight', w.sub);
+  c2.appendChild(spanSeg(w.spans, w.back, n => { S.set('lookback', n); TD._dirty = true; }));
   c2.appendChild(weightChart(e));
-  const w = TD.lastWeight(e.rows), goal = num(S.get('goalWeight', null));
-
-  /* Three lines is two more than the eye can identify unaided, so name them —
-     and only name the ones actually drawn. */
-  const goalOn2 = S.get('goalDate', '') || '';
-  const ahead = goal != null && goalOn2 && goalOn2 > Day.today();
-  const keys = [['avg', '7-day average']];
-  if (ahead) keys.push(['reality', 'to hit ' + r1(goal) + ' by ' + Day.short(goalOn2)]);
-  const showPredict = ahead && !!(e.predicted || e.tdee);
-  /* Three futures, named for the question each answers. "Where you are
-     heading" was doing for one line what now needs three, and the difference
-     between eating your target and eating what you actually eat is the whole
-     point of drawing both. */
-  if (showPredict) keys.push(['predict', 'if you eat your target']);
-  if (ahead && e.intake != null) keys.push(['actual', 'if you keep eating as you have']);
-  if (ahead && e.intake != null && e.err) keys.push(['cone', 'the give-or-take on that']);
-  if (keys.length > 1) {
+  if (w.keys.length) {
     const lg = el('div', 'legend');
-    keys.forEach(k => {
+    w.keys.forEach(k => {
       const it = el('span', 'lgi');
       it.innerHTML = '<i class="' + k[0] + '"></i>' + esc(k[1]);
       lg.appendChild(it);
     });
     c2.appendChild(lg);
   }
-
-  /* ── the verdict ──
-     The whole reason for two future lines: one says where you must be, the
-     other where you will be. The useful sentence is the gap between them. */
-  if (showPredict) {
-    const nowW2 = (e.roll && e.roll.length) ? e.roll[e.roll.length - 1].y : w;
-    const days = Day.diff(goalOn2, Day.today());
-    const pr = predictWeight(nowW2, days);
-    if (pr && pr.pts.length) {
-      const end = pr.pts[pr.pts.length - 1].w;
-      const miss = end - goal;
-      const rate = (nowW2 - end) / Math.max(1, days) * 7;
-      let line;
-      if (Math.abs(miss) < 1) {
-        line = 'At ' + pr.intake.toLocaleString() + ' kcal you land on <b>' + r1(end) +
-          '</b> by ' + Day.short(goalOn2) + '. That is your goal.';
-      } else if (miss > 0) {
-        /* short of it: say by how much, and what it would actually take —
-           solved with the same model the line uses, not a linear shortcut */
-        const need = intakeToReach(nowW2, goal, days);
-        line = 'At ' + pr.intake.toLocaleString() + ' kcal you reach <b>' + r1(end) + '</b> by ' +
-          Day.short(goalOn2) + ', which is ' + r1(miss) + ' lb short.' +
-          (need ? ' <b>' + need.toLocaleString() + '</b> a day would get you there.' : '');
-      } else {
-        line = 'At ' + pr.intake.toLocaleString() + ' kcal you pass your goal, reaching <b>' +
-          r1(end) + '</b> by ' + Day.short(goalOn2) + '.';
-      }
-      /* Say which TDEE this rests on. A number from your own logging and one
-         from bodyweight × 13 deserve different amounts of trust, and the only
-         way you can weigh that is if the sentence tells you which it is. */
-      const src = e.basis === 'measured'
-        ? 'a measured TDEE of ' + Math.round(pr.tdee).toLocaleString() + ', ' + e.conf + '% confident'
-        : 'a starting estimate of ' + Math.round(pr.tdee).toLocaleString() +
-          ' (bodyweight × ' + r1(TD.perUnit()) + '), which sharpens as you log';
-      c2.appendChild(el('div', 'note derived', line +
-        ' <span style="opacity:.8">That is ' + r1(Math.abs(rate)) + ' ' + esc(TD.unit()) + ' a week, from ' + src + '.</span>'));
-      if (pr.settles && pr.settles > 0 && Math.abs(pr.settles - goal) > 2) {
-        c2.appendChild(el('div', 'note derived',
-          'Held forever, that intake settles you around <b>' + r1(pr.settles) + ' lb</b>.'));
-      }
-    }
-  }
-  c2.appendChild(el('div', 'note', (w ? r1(w) + ' lb' : 'nothing logged') +
-    (goal != null && w ? ' · ' + r1(Math.abs(w - goal)) + ' lb to go' : '') +
-    (e.rate != null ? ' · ' + (e.rate > 0 ? '+' : '') + r1(e.rate) + ' ' + esc(TD.unit()) + ' a week' : '')));
-
-  if (e.estDays) c2.appendChild(el('div', 'note', (e.estDays === 1 ? '1 skipped day is' : e.estDays + ' skipped days are') +
-    ' averaged from the weigh-ins either side. Dots are real weigh-ins.'));
+  w.derived.forEach(l => note(c2, l, 'note derived'));
+  w.notes.forEach(l => note(c2, l));
 
   /* The weight chart as a picture, from its own card. Tom, 2026-09-14, on
      what STATUS shares: "It depends on where the share button was pressed."
@@ -5631,7 +5370,7 @@ function drawTrends(m) {
     name: 'status-weight-' + Day.today(),
     width: 390,
     build: o => {
-      const pc = card('Weight', plotted + ' days');
+      const pc = card('Weight', w.sub);
       if (o.glass) pc.classList.add('seethru');
       pc.appendChild(weightChart(e));
       const lg = c2.querySelector('.legend');
@@ -5643,44 +5382,34 @@ function drawTrends(m) {
   c2.appendChild(wbar);
   m.appendChild(c2);
 
-  if (e.basis === 'measured' && e.learn && e.learn.steps) {
-    const ls = e.learn.steps;
+  const st = StatusBook.stepsReport(e);
+  if (st) {
     const c4 = card('What steps do to you');
-    if (ls.k != null) {
-      c4.appendChild(el('div', 'hero', Math.round(ls.k * 1000) + '<span class="u">kcal per 1,000 steps</span>'));
-      c4.appendChild(el('div', 'note', 'Learned from ' + ls.n + ' two-week blocks of your own data.'));
-    } else {
-      c4.appendChild(el('div', 'empty', 'Not learned yet: ' + esc(ls.why || '') + '. Needs a few two-week blocks with food and weight logged.'));
-    }
+    if (st.hero) {
+      c4.appendChild(el('div', 'hero', st.hero + '<span class="u">' + st.unit + '</span>'));
+      c4.appendChild(el('div', 'note', st.note));
+    } else c4.appendChild(el('div', 'empty', esc(st.empty)));
     m.appendChild(c4);
   }
 
   /* Only what you asked to see. A field turned out of the visualiser is still
      logged and still on Today — it has simply stopped being one more row on a
-     card that only works while you can take it in at a glance. */
-  /* Counted from the cut; the days before it stay drawn, faded. */
-  const d28 = Day.last(28), cut28 = countFrom();
-  const counted28 = d28.filter(d => !cut28 || d >= cut28);
-  const c3 = card('Last 28 days', cut28 && cut28 > d28[0] ? 'since ' + Day.short(cut28) : '');
-  const shown = liveFields().filter(f => f.viz !== 0);
-  if (!shown.length) c3.appendChild(el('div', 'empty', 'Nothing is set to show here'));
-  shown.forEach(f => {
-    const days = Day.last(28);
+     card that only works while you can take it in at a glance.
+     Counted from the cut; the days before it stay drawn, faded. */
+  const l = StatusBook.monthReport();
+  const c3 = card('Last 28 days', l.sub);
+  if (!l.rows.length) c3.appendChild(el('div', 'empty', 'Nothing is set to show here'));
+  l.rows.forEach(f => {
     const r = el('div');
     r.style.marginBottom = 'var(--s-3)';
-    const hit = counted28.filter(d => { const v = value(d, f.id); if (v == null) return false; return f.target ? (f.dir === 'lte' ? v <= f.target : v >= f.target) : true; }).length;
     r.innerHTML = '<div style="display:flex;font-size:var(--f-1)"><b style="font-weight:600;color:var(--text-2)">' +
-      esc(f.label) + '</b><span class="mono muted" style="margin-left:auto">' + hit + '/' + counted28.length + '</span></div>';
+      esc(f.label) + '</b><span class="mono muted" style="margin-left:auto">' + f.said + '</span></div>';
     const g = el('div', 'grid28');
     /* Its own colour, so twelve stacked grids are twelve things rather than
        one accent-coloured smear. Set on the row and inherited by the cells,
        which keeps it one property instead of twenty-eight. */
-    g.style.setProperty('--cell', fieldColor(f));
-    days.forEach(d => {
-      const v = value(d, f.id);
-      const on = v != null && (!f.target || (f.dir === 'lte' ? v <= f.target : v >= f.target));
-      g.appendChild(el('i', (on ? 'on' : (v != null ? 'part' : '')) + (cut28 && d < cut28 ? ' pre' : '')));
-    });
+    g.style.setProperty('--cell', f.color);
+    f.cells.forEach((v, i) => g.appendChild(el('i', ['', 'part', 'on'][v] + (i < l.pre ? ' pre' : ''))));
     r.appendChild(g);
     c3.appendChild(r);
   });
@@ -5704,109 +5433,19 @@ function drawTrends(m) {
    the goal is close enough not to crush everything else. */
 function weightChart(e) {
   const wrap = el('div');
-  const ser = e.series || e.rows, roll = e.roll || [];
-  const pts = ser.filter(x => x.w != null);
-  if (pts.length < 2) {
+  const p = StatusBook.weightPlan(e);
+  if (!p) {
     wrap.appendChild(el('div', 'empty', 'Two weigh-ins and this draws itself.'));
     return wrap;
   }
-
-  const goal = num(S.get('goalWeight', null));
-  const goalOn = S.get('goalDate', '') || '';
-  const today = Day.today();
-  const startDate = ser[0].d || Day.shift(today, -(ser.length - 1));
-  const dateAt = i => Day.shift(startDate, i);
-  const histEnd = dateAt(ser.length - 1);
-  const aheadDays = (goal != null && goalOn && goalOn > today) ? Day.diff(goalOn, today) : 0;
-  const fixLo = num(S.get('wScaleLo', null)), fixHi = num(S.get('wScaleHi', null));
-  const fixed = fixLo != null && fixHi != null && fixHi > fixLo;
-  const unit = TD.unit();
-  const nowW = roll.length ? roll[roll.length - 1].y : pts[pts.length - 1].w;
-
-  /* ── the answer on top ──
-     Tom, 2026-09-14: "Graphs must be useful and feel cool, they must convey
-     data quick." The seven-day average now, and how far it has moved across
-     the chart, in words. Drag along the line and both follow the day under the
-     finger; let go and they come back to today. On shared/chart.js. */
-  const avg = roll.map(p => [dateAt(p.i), p.y]);
-  const line = avg.length > 1 ? avg : pts.map(p => [dateAt(ser.indexOf(p)), p.w]);
-  const from = line[0];
-  const moved = (v, d) => {
-    const n = Day.diff(d, from[0]), m = v - from[1];
-    if (!n) return 'the start of the chart';
-    return (Math.abs(m) < 0.05 ? 'no change' : (m < 0 ? 'down ' : 'up ') + r1(Math.abs(m)) + ' ' + unit) + ' in ' + n + ' days';
-  };
-  const said = d => (avg.length > 1 ? '7-day average, ' : '') + (d === today ? 'today' : Day.label(d));
-  const lastPt = line[line.length - 1];
-  const head = Chart.header({ value: r1(lastPt[1]), unit: unit, sub: moved(lastPt[1], lastPt[0]), when: said(lastPt[0]) });
+  const now = p.said(p.line[p.line.length - 1]);
+  const head = Chart.header({ value: now.v, unit: p.unit, sub: now.sub, when: now.when });
   wrap.appendChild(head.el);
 
   const box = el('div');
   wrap.appendChild(box);
-  Chart.mount(box, { h: 190, cls: 'chart', label: 'Weight' }, c => {
-    const shown = { reality: false, target: false, actual: false, cone: false };
-    c.xTime(startDate, aheadDays > 0 ? goalOn : histEnd);
-
-    /* The scale. A range he set by hand is his. On auto it fits the weigh-ins
-       and takes in the goal only while that does not crush them: past about
-       double the data's own range it stops being a chart of your weight and
-       becomes a chart of the gap. */
-    if (fixed) c.ySet(fixLo, fixHi);
-    else {
-      const ws = pts.map(p => p.w), lo = Math.min.apply(null, ws), hi = Math.max.apply(null, ws);
-      const span = Math.max(1, hi - lo);
-      c.yFit(goal != null && goal >= lo - span && goal <= hi + span ? ws.concat([goal]) : ws);
-    }
-    c.grid(v => c.step < 1 ? v.toFixed(1) : String(Math.round(v)));
-    c.timeAxis();
-
-    if (goal != null && goal >= c.lo && goal <= c.hi) c.rule(goal, 'goal ' + r1(goal), 'goal');
-    else if (goal != null) c.note('goal ' + r1(goal) + (goal < c.lo ? ', below' : ', above'));
-    if (aheadDays > 0) c.add('line', { x1: c.X(today), y1: c.P.t, x2: c.X(today), y2: c.H - c.P.b }, 'now');
-
-    /* ══════════════ THE THREE LINES AHEAD ══════════════
-       Tom, 2026-09-05. REALITY is where you have to travel to arrive on time,
-       a straight line to the goal on the goal date: the deadline, not a
-       prediction. TARGET is where you land eating the calorie target you set.
-       ACTUAL is where you land eating what you have actually been eating, with
-       a cone for its give-or-take: the same projection run at both ends of the
-       TDEE error band, so it opens with time as the uncertainty does. Drawn as
-       soon as there is a weight to start from. */
-    const ahead = pr => pr && pr.pts.length > 1 ? pr.pts.map(q => [Day.shift(today, q.i), q.w]) : null;
-    if (aheadDays > 0 && nowW != null) {
-      const est = TD.estimate();
-      const baseT = est.predicted != null ? est.predicted : est.tdee;
-      const eaten = est.intake, err = est.err;
-      if (eaten != null && baseT && err) {
-        const hiP = predictWeight(nowW, aheadDays, eaten, baseT - err);   /* burning less, heavier */
-        const loP = predictWeight(nowW, aheadDays, eaten, baseT + err);
-        if (hiP && loP && hiP.pts.length > 1 && loP.pts.length === hiP.pts.length) {
-          c.band(ahead(hiP), ahead(loP), 'cone');
-          shown.cone = true;
-        }
-      }
-      if (eaten != null) {
-        const a = ahead(predictWeight(nowW, aheadDays, eaten));
-        if (a) { c.line(a, 'actual'); shown.actual = true; }
-      }
-      const t = ahead(predictWeight(nowW, aheadDays));
-      if (t) { c.line(t, 'predict'); shown.target = true; }
-      if (goal != null) { c.line([[today, nowW], [goalOn, goal]], 'reality'); shown.reality = true; }
-    }
-
-    /* Every weigh-in, quiet, and thinned once they would overlap; the average
-       through them in the accent with a wash beneath, its latest value marked. */
-    const step = Math.max(1, Math.ceil(pts.length / 60));
-    c.dots(pts.filter((p, i) => !(i % step) || i === pts.length - 1).map(p => {
-      const d = dateAt(ser.indexOf(p));
-      return [d, p.w, Day.label(d) + ' · ' + r1(p.w) + ' ' + unit];
-    }), 'raw', 2);
-    c.area(line);
-    c.line(line);
-    c.end(lastPt, r1(lastPt[1]));
-    c.scrub(line, { onMove: p => head.set(r1(p[1]), moved(p[1], p[0]), said(p[0])), onLeave: head.reset });
-    wrap.dataset.shown = JSON.stringify(shown);
-  });
+  Chart.mount(box, { h: 190, cls: 'chart', label: 'Weight' }, c => c.scrub(StatusBook.weightDraw(c, p),
+    { onMove: (q, i) => { const s = p.said(p.line[i]); head.set(s.v, s.sub, s.when); }, onLeave: head.reset }));
   return wrap;
 }
 

@@ -19,6 +19,9 @@
    foodSum(d), saveTyped, logAmount, saveMeal, saveFood
                          the Food tab: the day's totals, a typed row, how much,
                          a meal and a food changed
+   rankReport, goodReport, tdeeReport, weightReport, weightPlan, stepsReport,
+   monthReport, dayShape
+                         the Report tab, a card each
    hooks.exe             a page inside STATUS.exe says so here: only there
                          does WM write
    ══════════════════════════════════════════════════════════════════════ */
@@ -2435,6 +2438,330 @@ function recost(row, before) {
   } };
 }
 
+/* ── REPORT ──
+   The Report tab: the letter over a stretch, a good day, the TDEE, the weight
+   and where it is heading, steps, the last 28 days, and one day's shape. Each
+   part comes back as figures and words, and as the points of its chart; the
+   page and Main Menu.exe only draw. A sentence is a list whose second,
+   fourth, sixth... pieces are the loud ones. */
+/* a number with its commas; the engine in the Windows programs has none */
+const big = v => typeof Intl !== 'undefined' && !g.PLAIN ? v.toLocaleString()
+  : String(v).split('.').map((p, i) => i ? p : p.replace(/\B(?=(\d{3})+(?!\d))/g, ',')).join('.');
+/** "Counting from Mon, 16 Nov in Cut. Every day before it is still saved." */
+function countSaid(from) {
+  const w = countWhy() || {}, end = '. Every day before it is still saved.', at = ['Counting from ', Day.label(from)];
+  return w.kind !== 'chapter' ? at.concat([', your fresh start' + end])
+    : w.name ? at.concat([' in ', w.name, end]) : at.concat([' in this chapter' + end]);
+}
+/** the letter over the last 7, 30 or 90 days, with the days behind it */
+function rankReport() {
+  const days = num(S.get('rankDays', 7), 7) || 7, a = adherence(days), notes = [];
+  /* training, said plainly, because it is the only thing that moves a letter;
+     not on a cut made today, where there is no stretch to train in yet */
+  if (a.span) notes.push(['', a.sessions + ' sessions', ' against ' + a.want + (a.hitTraining ? '. Raised a letter.' : '. A letter is waiting.')]);
+  if (a.worst.length) notes.push(['Costing the most: ' + a.worst.map(w => w[0]).join(', ') + '.']);
+  if (a.from) notes.push(countSaid(a.from));
+  if (!a.loggedDays) notes.push([a.span ? 'Nothing logged in this stretch, so there is nothing to grade. Log a day and the letter arrives tomorrow.' : 'Log today and the letter arrives tomorrow.']);
+  /* Said out loud, because an average over two days and an average over
+     thirty are not the same claim and the letter looks identical. */
+  else if (a.loggedDays < a.span) notes.push(['Built from the ', String(a.loggedDays), ' day' + (a.loggedDays === 1 ? '' : 's') +
+    ' you logged. Days the app was not opened are left out rather than counted as noughts.']);
+  const all = daysLoggedAll();
+  if (all) notes.push(['', String(all), ' day' + (all === 1 ? '' : 's') + ' logged in all.']);
+  /* today, kept out of the number above */
+  const t = todayScore(), now = t.pct == null ? [t.used ? 'Nothing due yet today.' : 'Nothing logged yet today.']
+    : ['', t.pct + '%', (t.rank ? ' \u00b7 ' + t.rank.k : '') + (t.partial ? ' \u00b7 still going. No reading yet on ' + t.pending.join(', ') : '') + (t.rest ? ' \u00b7 rest day, tops out at A' : '')];
+  return { days: days, spans: [[7, '7 days'], [30, '30 days'], [90, '90 days']], sub: a.loggedDays + ' of ' + a.span + ' days logged',
+    k: a.rank ? a.rank.k : '', pct: a.pct, say: a.rank ? a.rank.say : 'Nothing to grade yet', notes: notes, today: now,
+    grid: a.span && days === 7 ? weekGrid(a) : null, run: a.span && days !== 7 ? letterRun(days) : null };
+}
+/* Seven days by pillar: {days: [{d, wd, n}], rows: [{label, top, cells, week}]}.
+   `yes` is a tick and no letter. */
+function weekGrid(a) {
+  const rows = a.rows;               /* adherence's days, oldest first, no today */
+  const out = { days: rows.map(r => ({ d: r.date, wd: 'SMTWTFS'.charAt(new Date(r.date + 'T12:00:00').getDay()), n: +r.date.slice(8) })), rows: [] };
+  const put = (label, top, pick, week) => out.rows.push({ label: label, top: top, week: week || '', cells: rows.map(r => {
+    const v = (r.used ? pick(r) : null) || '';
+    return { d: r.date, k: v, tip: Day.label(r.date) + (v ? ' \u2014 ' + label + ' ' + v : ' \u2014 nothing logged') };
+  }) });
+  put('Day', true, r => { const sc = scoreFor(r.date); return sc && sc.rank ? sc.rank.k : null; }, a.rank ? a.rank.k : null);
+  /* the pillars in the order the day lists them */
+  const order = [], label = {};
+  rows.forEach(r => r.parts.forEach(p => { if (!label[p.id]) { label[p.id] = p.label; order.push(p.id); } }));
+  order.forEach(id => {
+    const of = r => { const p = r.parts.find(x => x.id === id); return p ? p.letter : null; };
+    put(label[id], false, of, averageLetter(rows.filter(r => r.used).map(of)));
+  });
+  put('Trained', false, r => r.trained ? '\u2713' : null, a.trainRank);
+  return out;
+}
+/* A letter for each of the last days, today last */
+function letterRun(days) {
+  const today = Day.today(), from = countFrom(), out = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = Day.shift(today, -i);
+    if (from && d < from) continue;
+    const sc = d === today ? todayScore() : scoreFor(d);
+    const k = sc && sc.rank ? sc.rank.k : (sc && sc.letter) || '';
+    out.push({ d: d, k: k, now: d === today, tip: Day.label(d) + (k ? ' \u2014 ' + k + (sc.pct != null ? ' \u00b7 ' + sc.pct + '%' : '') : ' \u2014 nothing logged') });
+  }
+  return out;
+}
+/** One of the good days, the n-th in turn, or null when there is none yet:
+    what was written that day, not what was only meant to happen. */
+function goodReport(n) {
+  const list = goodDays();
+  if (!list.length) return null;
+  const x = list[n % list.length];
+  const lines = notes(x.d).filter(y => !y.cancelled && !y.movedAway && (y.kind !== 'todo' || y.done));
+  return { d: x.d, sub: Day.label(x.d) + ', ' + Math.round(Day.diff(Day.today(), x.d) / 7) + ' weeks ago', k: x.s.rank.k, pct: x.s.pct,
+    lines: lines.slice(0, 8), more: Math.max(0, lines.length - 8), others: list.length > 1 };
+}
+/** What he burns: {sub, empty} or {sub, hero, unit} or {sub, now, nowSaid,
+    measured, measuredSaid, conf}, each with its notes. */
+function tdeeReport(e) {
+  const out = { sub: e.basis === 'measured' ? 'measured' : 'starting estimate', notes: [], after: [] }, u = TD.unit();
+  if (e.tdee == null) { out.empty = 'Log a weight and this starts working'; return out; }
+  const say = s => out.notes.push([s]);
+  if (e.basis !== 'measured') {
+    out.hero = big(e.tdee);
+    say('Your weight \u00d7 ' + TD.perLb() + '. Measured once there is ' + (e.why || 'more data'));
+  } else {
+    /* two numbers, kept apart on purpose */
+    out.now = big(e.predicted || e.tdee); out.nowSaid = 'now' + (e.err ? ', \u00b1' + big(e.err) : '');
+    out.measured = big(e.observed); out.measuredSaid = 'measured, ' + e.calDays + ' days';
+    say('You ate ' + big(e.intake) + ' kcal a day while your weight went ' + (e.rate > 0 ? 'up ' : 'down ') + r1(Math.abs(e.rate)) + ' ' + u + ' a week.');
+    /* rounded, because "reading lower by 0 kcal" is a sentence about nothing */
+    if (Math.round(e.adj)) say('Reading ' + (e.adj > 0 ? 'higher' : 'lower') + ' by ' + Math.abs(Math.round(e.adj)) + ' kcal today: steps are ' +
+      (e.stepDelta < 0 ? 'down ' : 'up ') + Math.abs(Math.round(e.stepDelta)) + ' on your normal. ' +
+      (e.stepSrc && e.stepSrc.indexOf('population') === 0 ? 'Using a population figure until it has learned yours.' : 'Using your own rate, ' + (e.stepSrc || '') + '.'));
+    if (e.sleepNote) say(e.sleepNote);
+    /* Only when guessed food is actually part of it, because otherwise the
+       band is the scale and saying so adds nothing. */
+    if (e.errGuess >= 25) say('\u00b1' + big(e.errGuess) + ' of that is food you marked unsure. Weigh more of it and the band closes.');
+    out.conf = e.conf;
+  }
+  /* WATER AND GUESSES: what the scale line has had taken out, and how far
+     Claude's guesses are being moved */
+  const wm = WM.model(), also = s => out.after.push([s]);
+  if (wm.use) {
+    const last = Day.last(14, Day.today()).filter(d => WM.ev(d)).pop(), wv = last ? WM.water(last) : 0;
+    also('Water: ' + (Math.abs(wv) < .05 ? 'none' : (wv > 0 ? '+' : '') + r1(wv) + ' ' + u) +
+      ' on the last weigh-in from food in you, the hour, carbs and sodium, taken out of the trend.');
+  } else if (wm.n) {
+    also('Water: learning from food in you, the hour, carbs and sodium, ' + Math.min(wm.n, WM.MIN_DAYS) + ' of ' + WM.MIN_DAYS + ' days.');
+  }
+  const gf = S.get('guessFactor', null);
+  if (gf && Rec.all('meal').some(r => r.payload && r.payload.gs === 'claude')) {
+    also(gf.v !== 1 ? 'Guessed food: Claude\'s figures times ' + gf.v.toFixed(2) + ', learned from ' + gf.weeks + ' weeks.'
+      : 'Guessed food: no correction yet, ' + Math.min(gf.withG || 0, 3) + ' of 3 weeks with guesses.');
+  }
+  return out;
+}
+/** The weight chart's points, or null under two weigh-ins. Every x is days
+    from `start`. Three things are drawn: the raw weigh-ins, the 7-day average,
+    and, with a goal and its date, the three lines ahead. */
+function weightPlan(e) {
+  const ser = e.series || e.rows, roll = e.roll || [], pts = [];
+  ser.forEach((x, i) => { if (x.w != null) pts.push([i, x.w]); });
+  if (pts.length < 2) return null;
+  const goal = num(S.get('goalWeight', null)), goalOn = S.get('goalDate', '') || '', today = Day.today(), unit = TD.unit();
+  const start = ser[0].d || Day.shift(today, -(ser.length - 1)), at = i => Day.shift(start, i);
+  const aheadDays = goal != null && goalOn && goalOn > today ? Day.diff(goalOn, today) : 0;
+  const nowW = roll.length ? roll[roll.length - 1].y : pts[pts.length - 1][1];
+  const avg = roll.map(p => [p.i, p.y]), line = avg.length > 1 ? avg : pts, from = line[0], t0 = Day.diff(today, start);
+  /* the answer on top (Tom, 2026-09-14: "Graphs must be useful and feel cool,
+     they must convey data quick"): the average on a day, and how far it has
+     moved since the chart began */
+  const said = p => {
+    const n = p[0] - from[0], m = p[1] - from[1], d = at(p[0]);
+    return { v: String(r1(p[1])), sub: !n ? 'the start of the chart' : (Math.abs(m) < 0.05 ? 'no change' : (m < 0 ? 'down ' : 'up ') + r1(Math.abs(m)) + ' ' + unit) + ' in ' + n + ' days',
+      when: (avg.length > 1 ? '7-day average, ' : '') + (d === today ? 'today' : Day.label(d)) };
+  };
+  /* The scale. A range he set by hand is his. On auto it fits the weigh-ins
+     and takes in the goal only while that does not crush them: past about
+     double the data's own range it stops being a chart of your weight and
+     becomes a chart of the gap. */
+  const lo = num(S.get('wScaleLo', null)), hi = num(S.get('wScaleHi', null)), fixed = lo != null && hi != null && hi > lo;
+  const ws = pts.map(p => p[1]), low = Math.min.apply(null, ws), high = Math.max.apply(null, ws), span = Math.max(1, high - low);
+  const fit = goal != null && goal >= low - span && goal <= high + span ? [Math.min(low, goal), Math.max(high, goal)] : [low, high];
+  /* Every weigh-in, thinned once they would overlap */
+  const step = Math.max(1, Math.ceil(pts.length / 60));
+  const out = { start: start, at: at, unit: unit, end: aheadDays > 0 ? t0 + aheadDays : ser.length - 1, today: t0, ahead: aheadDays,
+    set: fixed ? [lo, hi] : null, fit: fit, goal: goal, goalSaid: goal != null ? 'goal ' + r1(goal) : '',
+    dots: pts.filter((p, i) => !(i % step) || i === pts.length - 1).map(p => [p[0], p[1], Day.label(at(p[0])) + ' \u00b7 ' + r1(p[1]) + ' ' + unit]),
+    line: line, said: said, cone: null, actual: null, target: null, reality: null };
+  /* ══════════════ THE THREE LINES AHEAD ══════════════
+     Tom, 2026-09-05. REALITY is where you have to travel to arrive on time,
+     a straight line to the goal on the goal date: the deadline, not a
+     prediction. TARGET is where you land eating the calorie target you set.
+     ACTUAL is where you land eating what you have actually been eating, with
+     a cone for its give-or-take: the same projection run at both ends of the
+     TDEE error band, so it opens with time as the uncertainty does. Drawn as
+     soon as there is a weight to start from. */
+  if (aheadDays > 0 && nowW != null) {
+    const go = pr => pr && pr.pts.length > 1 ? pr.pts.map(q => [t0 + q.i, q.w]) : null;
+    const est = TD.estimate(), base = est.predicted != null ? est.predicted : est.tdee, eaten = est.intake;
+    if (eaten != null && base && est.err) {
+      const up = go(predictWeight(nowW, aheadDays, eaten, base - est.err));   /* burning less, heavier */
+      const down = go(predictWeight(nowW, aheadDays, eaten, base + est.err));
+      if (up && down && up.length === down.length) out.cone = [up, down];
+    }
+    if (eaten != null) out.actual = go(predictWeight(nowW, aheadDays, eaten));
+    out.target = go(predictWeight(nowW, aheadDays));
+    out.reality = [[t0, nowW], [t0 + aheadDays, goal]];
+  }
+  return out;
+}
+/* The three drawings, handed to Chart.make or Chart.mount (shared/chart.js).
+   Each returns the points a drag along it stops at. */
+function weightDraw(c, p) {
+  const on = l => l.map(q => [p.at(q[0]), q[1], q[2]]), line = on(p.line), last = line[line.length - 1];
+  c.xTime(p.start, p.at(p.end));
+  if (p.set) c.ySet(p.set[0], p.set[1]); else c.yFit(p.fit);
+  c.grid(v => c.step < 1 ? v.toFixed(1) : String(Math.round(v)));
+  c.timeAxis();
+  if (p.goal != null && p.goal >= c.lo && p.goal <= c.hi) c.rule(p.goal, p.goalSaid, 'goal');
+  else if (p.goal != null) c.note(p.goalSaid + (p.goal < c.lo ? ', below' : ', above'));
+  const today = c.X(p.at(p.today));
+  if (p.ahead) c.add('line', { x1: today, y1: c.P.t, x2: today, y2: c.H - c.P.b }, 'now');
+  if (p.cone) c.band(on(p.cone[0]), on(p.cone[1]), 'cone');
+  if (p.actual) c.line(on(p.actual), 'actual');
+  if (p.target) c.line(on(p.target), 'predict');
+  if (p.reality) c.line(on(p.reality), 'reality');
+  /* Every weigh-in, quiet; the average through them in the accent with a
+     wash beneath, its latest value marked. */
+  c.dots(on(p.dots), 'raw', 2);
+  c.area(line);
+  c.line(line);
+  c.end(last, String(r1(last[1])));
+  return line;
+}
+/* calories as the day filling up, the target as a line, a dot for every meal */
+function dayDraw(c, p) {
+  const last = p.steps[p.steps.length - 1], line = [[0, 0]].concat(p.steps, [[1440, last[1]]]);
+  c.xLinear(0, 1440);
+  c.yFit(p.steps.map(s => s[1]).concat([p.target, 0]), { min: 0 });
+  c.grid(v => big(v));
+  c.hourAxis(6);
+  /* the wash under it climbs in the same steps, never on a slope */
+  c.area(line.reduce((a, q, i) => a.concat(i ? [[q[0], line[i - 1][1]], q] : [q]), []));
+  c.step_(line);
+  if (p.target) c.rule(p.target, p.targetSaid);
+  c.dots(p.steps, 'mb-dot', 3);
+  c.end(last, p.endSaid);
+  return p.steps;
+}
+function wearsDraw(c, w) {
+  c.xLinear(0, 1440);
+  c.yFit(w.pts.map(q => q[1]), { min: 0, lines: 2 });
+  c.grid();
+  c.hourAxis(6);
+  c.area(w.pts, 'decaya');
+  c.line(w.pts, 'decay');
+  return w.pts;
+}
+/** The weight card's words: the range it reads, the key, the verdict. */
+function weightReport(e) {
+  const w = TD.lastWeight(e.rows), goal = num(S.get('goalWeight', null)), on = S.get('goalDate', '') || '', u = TD.unit();
+  const ahead = goal != null && on && on > Day.today(), predict = ahead && !!(e.predicted || e.tdee);
+  const out = { sub: (e.series || e.rows).length + ' days', back: num(S.get('lookback', 0), 0) || 0, spans: [[30, '30d'], [90, '90d'], [365, '1y'], [0, 'All']], keys: [], derived: [], notes: [] };
+  /* Three lines is two more than the eye can identify unaided, so name them,
+     each for the question it answers, and only the ones actually drawn. */
+  if (ahead) out.keys.push(['avg', '7-day average'], ['reality', 'to hit ' + r1(goal) + ' by ' + Day.short(on)]);
+  if (predict) out.keys.push(['predict', 'if you eat your target']);
+  if (ahead && e.intake != null) out.keys.push(['actual', 'if you keep eating as you have']);
+  if (ahead && e.intake != null && e.err) out.keys.push(['cone', 'the give-or-take on that']);
+  /* ── the verdict ──
+     The whole reason for two future lines: one says where you must be, the
+     other where you will be. The useful sentence is the gap between them. */
+  if (predict) {
+    const now = e.roll && e.roll.length ? e.roll[e.roll.length - 1].y : w, days = Day.diff(on, Day.today()), pr = predictWeight(now, days);
+    if (pr && pr.pts.length) {
+      const end = pr.pts[pr.pts.length - 1].w, miss = end - goal, rate = (now - end) / Math.max(1, days) * 7, by = ' by ' + Day.short(on), at = 'At ' + big(pr.intake) + ' kcal you ';
+      let line;
+      if (Math.abs(miss) < 1) line = [at + 'land on ', String(r1(end)), by + '. That is your goal.'];
+      else if (miss > 0) {
+        /* short of it: say by how much, and what it would actually take,
+           solved with the same model the line uses, not a linear shortcut */
+        const need = intakeToReach(now, goal, days);
+        line = [at + 'reach ', String(r1(end)), by + ', which is ' + r1(miss) + ' ' + u + ' short.' + (need ? ' ' : '')];
+        if (need) line.push(big(need), ' a day would get you there.');
+      } else line = [at + 'pass your goal, reaching ', String(r1(end)), by + '.'];
+      /* Say which TDEE this rests on. A number from your own logging and one
+         from bodyweight × 13 deserve different amounts of trust, and the only
+         way you can weigh that is if the sentence tells you which it is. */
+      const src = e.basis === 'measured' ? 'a measured TDEE of ' + big(Math.round(pr.tdee)) + ', ' + e.conf + '% confident'
+        : 'a starting estimate of ' + big(Math.round(pr.tdee)) + ' (bodyweight \u00d7 ' + r1(TD.perUnit()) + '), which sharpens as you log';
+      line[line.length - 1] += ' That is ' + r1(Math.abs(rate)) + ' ' + u + ' a week, from ' + src + '.';
+      out.derived.push(line);
+      if (pr.settles && pr.settles > 0 && Math.abs(pr.settles - goal) > 2) out.derived.push(['Held forever, that intake settles you around ', r1(pr.settles) + ' ' + u, '.']);
+    }
+  }
+  out.notes.push([(w ? r1(w) + ' ' + u : 'nothing logged') + (goal != null && w ? ' \u00b7 ' + r1(Math.abs(w - goal)) + ' ' + u + ' to go' : '') +
+    (e.rate != null ? ' \u00b7 ' + (e.rate > 0 ? '+' : '') + r1(e.rate) + ' ' + u + ' a week' : '')]);
+  if (e.estDays) out.notes.push([(e.estDays === 1 ? '1 skipped day is' : e.estDays + ' skipped days are') + ' averaged from the weigh-ins either side. Dots are real weigh-ins.']);
+  return out;
+}
+/** What steps do to him, or null until the TDEE is measured */
+function stepsReport(e) {
+  const l = e.basis === 'measured' && e.learn && e.learn.steps;
+  return !l ? null : l.k != null ? { hero: big(Math.round(l.k * 1000)), unit: 'kcal per 1,000 steps', note: 'Learned from ' + l.n + ' two-week blocks of your own data.' }
+    : { empty: 'Not learned yet: ' + (l.why || '') + '. Needs a few two-week blocks with food and weight logged.' };
+}
+/** The last 28 days, a row a measure: `cells` is 2 on target, 1 logged, 0
+    nothing, and the first `pre` of them are before the count starts. Only what
+    he asked to see. */
+function monthReport() {
+  const days = Day.last(28), cut = countFrom(), pre = days.filter(d => cut && d < cut).length;
+  return { sub: cut && cut > days[0] ? 'since ' + Day.short(cut) : '', pre: pre, rows: liveFields().filter(f => f.viz !== 0).map(f => {
+    const cells = days.map(d => { const v = value(d, f.id); return v == null ? 0 : !f.target || (f.dir === 'lte' ? v <= f.target : v >= f.target) ? 2 : 1; });
+    return { label: f.label, color: fieldColor(f), cells: cells, said: cells.filter((c, i) => i >= pre && c === 2).length + '/' + (28 - pre) };
+  }) };
+}
+/** One day as it ran, on a clock: calories as the day filling up, and what is
+    left in the body of anything that wears off. x is minutes from midnight. */
+function dayShape(d) {
+  /* Minutes into day `d`. One logged for it after midnight sits at the end of
+     that day, or the line runs backwards; one typed with a time has that. */
+  const next = new Date(Day.shift(d, 1) + 'T00:00:00').getTime();
+  const mins = x => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(x.at || ''));
+    if (m) return +m[1] * 60 + +m[2];
+    if ((x.t || 0) >= next) return 1439;
+    const t = new Date(x.t || 0); return t.getHours() * 60 + t.getMinutes();
+  };
+  /* filled in days later, nobody knows when it was eaten: drawn, never said */
+  const known = x => !!x.at || (x.t || 0) < next + 6 * 3600e3;
+  const at = mn => Journal.clockLabel(String(Math.floor(mn / 60) % 24).padStart(2, '0') + ':' + String(mn % 60).padStart(2, '0'));
+  const ms = meals(d).slice().sort((a, b) => mins(a) - mins(b) || (a.t || 0) - (b.t || 0)), out = { label: Day.label(d), at: at, steps: [] };
+  if (!ms.length) return out;
+  let run = 0, late = 0;
+  ms.forEach(x => {
+    const k = num(x.kcal, 0) || 0, mn = mins(x); run += k; if (mn >= 1200 && known(x)) late += k;
+    out.steps.push([mn, run, at(mn) + ' \u00b7 ' + x.name + ' \u00b7 ' + Math.round(k) + ' kcal']);
+  });
+  out.target = calTarget().v || 0; out.targetSaid = 'target ' + big(Math.round(out.target)); out.endSaid = big(Math.round(run));
+  out.said = p => at(p[0]) + ' \u00b7 ' + big(Math.round(p[1])) + ' kcal';
+  /* The two facts the chart is drawn to expose, said in words underneath,
+     because a shape you have to interpret is a shape you stop looking at. */
+  const first = ms.filter(known)[0];
+  out.note = first ? ['First food at ', at(mins(first))] : [];
+  if (first && run && late) out.note.push(' \u00b7 ', Math.round(late / run * 100) + '%', ' of it after 8pm');
+  const f = liveFields().filter(x => x.half && dueToday(x, d) && entries(d, x.id).length)[0];
+  if (f) {
+    const es = entries(d, f.id).map(e => [mins(e), num(e.v, 0) || 0]), pts = [];
+    for (let mn = 0; mn <= 1440; mn += 15) pts.push([mn, es.reduce((a, e) => mn < e[0] ? a : a + e[1] * Math.pow(0.5, (mn - e[0]) / 60 / f.half), 0)]);
+    const unit = f.unit || '', peak = pts.reduce((a, p) => Math.max(a, p[1]), 0);
+    out.wears = { label: f.label, pts: pts, note: [f.label + ' still in body, at most ', Math.round(peak) + unit], said: p => at(p[0]) + ' \u00b7 ' + Math.round(p[1]) + unit };
+  }
+  /* Where the day was spent, if BLOCK published one. Same clock, so the two
+     read together. */
+  const plan = g.Fit ? g.Fit.plan(d) : Rec.get('plan', d, 'routine');
+  if (plan && (plan.blocks || []).length) out.plan = { name: plan.name || '', rows: plan.blocks.slice(0, 12).map(b => [b.s == null ? '' : at(b.s), b.name]) };
+  return out;
+}
+
 g.StatusBook = {
   S, num, r1, fields, field, WHENS, whenLabel, whenRank, CATS, catOf, catLabel, catHas,
   groupedFields, fieldColor, liveFields, evList, realW, notReal, evDrop, entries, fromElsewhere,
@@ -2456,5 +2783,7 @@ g.StatusBook = {
   errTag, mealSpend, logMeal, dropMeal, mealAt, mealMarks, mealFigs, foodSum, findFoods, figSay, foodNamed,
   saveTyped, nameMeal, mealToFood, dropFood, HITS, amountStart, amountSay, amountHit, logAmount,
   onceMeal, saveMeal, saveFood, recost,
+  big, countSaid, rankReport, goodReport, tdeeReport, weightPlan, weightReport, stepsReport, monthReport, dayShape,
+  weightDraw, dayDraw, wearsDraw,
 };
 })(typeof window !== 'undefined' ? window : this);

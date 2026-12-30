@@ -108,11 +108,13 @@ LOG's Day, Week, Month and Year are drawn there too, by `native/Log.cs`, which a
 read from `rows.db` a month at a time (`Brain.Reach`), always before a write to a
 day in one: a row the rules have not read would be replaced, not merged.
 
-STATUS' Today, Food and Money are drawn there too, by `native/Status.cs`, `Food.cs` and
-`Money.cs`, which ask `shared/status.js`. Report and settings open the page, and so do a
+STATUS' four tabs are drawn there too, by `native/Status.cs`, `Food.cs`, `Money.cs` and
+`Report.cs`, which ask `shared/status.js`. A chart is laid out by `shared/chart.js` on
+`_plot`'s paper (`Board.cs`) and drawn by `Plot` (`Cards.cs`). Settings open the page, and so do a
 day's SHARE PICTURE and reading a label or a receipt off a photo. It is
 read in on the first press of STATUS (62 days of readings, half a year of rated lines),
-and an older day a month at a time.
+and an older day a month at a time. Report's first press reads every weigh-in, meal and line
+there is, and one set for each training day.
 
 What a card says is `shared/cards.js`, in both. The page is still the board when:
 the window is under 1440 or 2880 and wider, a card on the 1920 board has no
