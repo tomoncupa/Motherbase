@@ -25,6 +25,7 @@ const measure = (d, id) => (typeof Measure !== 'undefined' ? Measure : g.Measure
 
 /* ── small things every card says the same way ── */
 const MIN2 = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), x = m % 60; return (h % 12 === 0 ? 12 : h % 12) + ':' + String(x).padStart(2, '0') + (h < 12 ? 'am' : 'pm'); };
+const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 const whole = v => Math.round(Math.abs(v)).toLocaleString();
 /* a piece he turned off on the card's menu is named in `cfg.off` */
 const partOn = (cfg, id) => !(cfg && cfg.off && cfg.off.indexOf(id) > -1);
@@ -592,8 +593,34 @@ function month(off, cfg, trn) {
     }
     weeks.push({ days: days, bars: bars });
   }
-  return { off: off, from: a, to: shift(a, n - 1), title: first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }).toUpperCase(),
+  return { off: off, from: a, to: shift(a, n - 1), title: MONTHS[first.getMonth()] + ' ' + first.getFullYear(),
     heads: W.map((x, i) => W[(i + mon) % 7]), weeks: weeks };
+}
+
+/* ══════════════ the board ══════════════
+   Nothing overlaps: a card that would is pushed down until it does not.
+   Nothing is ever pulled UP, which is what lets a gap stay a gap. `list` is
+   the cards, each with x, y, w and h, changed where they stand; `first` the
+   one just moved, which wins a collision; `tall` the rows a card really
+   takes where that differs from its h. */
+function settle(list, cols, first, tall) {
+  const h = i => (tall && tall[i]) || list[i].h, done = [];
+  const ord = list.map((c, i) => i).filter(i => list[i].x)
+    .sort((a, b) => list[a].y - list[b].y || list[a].x - list[b].x || a - b);
+  if (first != null && ord.indexOf(first) > -1) { ord.splice(ord.indexOf(first), 1); ord.unshift(first); }
+  ord.forEach(i => {
+    const c = list[i];
+    c.w = Math.min(c.w, cols);
+    c.x = Math.max(1, Math.min(c.x, cols - c.w + 1));
+    c.y = Math.max(1, c.y);
+    const hit = o => c.x < o.x + o.w && o.x < c.x + c.w && c.y < o.y + o.h && o.y < c.y + h(i);
+    for (let n = 0; n < 500; n++) {
+      const o = done.find(hit);
+      if (!o) break;
+      c.y = o.y + o.h;
+    }
+    done.push({ x: c.x, y: c.y, w: c.w, h: h(i) });
+  });
 }
 
 /* ══════════════ WHAT A PRESS DOES ══════════════
@@ -632,6 +659,6 @@ g.Cards = {
   drinks, dosesTaken, drinkName, dose, doses, mgPer, doseWrite,
   PERIODS, firstDay, periodOf, periodsDef, workCols, weightDays, wFill, setIsWarm, setCounts, sums, workdone,
   lastDays, dayLines, dayNote, weekNote, saveNote, logweek,
-  calDays, calLine, spans, month,
+  calDays, calLine, spans, month, settle,
 };
 })(typeof window !== 'undefined' ? window : this);

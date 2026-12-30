@@ -84,6 +84,22 @@ Top level of Downloads only, statement kinds of file only (pdf, xlsx, xls,
 csv, tsv, txt), 25 MB at most, five per pattern at most, suite pages only.
 Tom's copy only, like Claude. WEALTH's From Downloads uses it.
 
+## The Main Menu's board is native
+
+Since 2026-12-30 Tom's Main Menu opens on `native/Board.cs`: the header, the dock
+and the eight cards of the 1920 board, drawn by Windows from the rows Store.exe
+keeps. No browser runs until something needs a page. An app, `+ WIDGET`, `DATA`,
+CLAUDE, a day's sheet or a card's settings opens the same page as before
+(`MenuApp.cs`), started when the pointer rests on the dock. The page's HOME, or
+closing the sheet it was opened for, brings the native board back, and ten
+minutes after that the browser is let go.
+
+What a card says is `shared/cards.js`, in both. The page is still the board when:
+the window is under 1440 or 2880 and wider, a card on the 1920 board has no
+native drawing (anything but those eight kept short), the day line is off, or
+there is no `rows.db`. `menu-app.log` says which. A client's copy is always the
+page. `use-web-menu.txt` beside the program does that here too.
+
 ## The Main Menu's title bar
 
 The Main Menu keeps Windows' own title bar, because that is what drags, snaps,

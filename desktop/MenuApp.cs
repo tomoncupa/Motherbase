@@ -17,11 +17,21 @@
    Everything the two have in common is forty lines of WebView2 setup. The
    rest of the widget host does not apply here: no drag, no modes, no check
    in, no global hotkey, no tray. Keeping them apart is cheaper than one file
-   that is two programs wearing a switch.                                    */
+   that is two programs wearing a switch.
+
+   Since 2026-12-30 Tom's own copy opens on native/Board.cs, the home board
+   drawn by Windows, and there is no browser until something needs a page: an
+   app, the board at another size, a card the board cannot draw. The page is
+   the same Main Menu page as before. Its HOME brings the native board back,
+   and ten minutes after that the browser is let go. A client's copy, and a PC
+   with no Store.exe rows, is the page alone, as it always was. A file named
+   use-web-menu.txt beside the program does that here too.                   */
 
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
@@ -43,6 +53,10 @@ class Menu : Form
 
     WebView2 web;
     ClaudeBridge claude;
+    Front home;                                  /* the native board, none in a client's copy */
+    bool up;                                     /* the page has loaded and takes orders */
+    readonly List<string> orders = new List<string>();   /* what it is to do once it has */
+    System.Windows.Forms.Timer rest;             /* ten minutes unseen */
     string root, cfgPath, dataDir, pageUrl;
 
     static Mutex only;
@@ -79,6 +93,7 @@ class Menu : Form
     {
         if (args.Length > 1 && args[0] == "--setup" && (args[1] == "new" || args[1] == "existing")) setupMode = args[1];
         bool fresh;
+        Native.Start(args);
         only = new Mutex(true, "Motherbase.MainMenu.App" + (Hosted.Client ? ".client" : ""), out fresh);
         if (!fresh)
         {
@@ -126,17 +141,104 @@ class Menu : Form
         MinimumSize = new Size(720, 480);
         Restore();
 
-        web = new WebView2();
-        web.Dock = DockStyle.Fill;
-        web.DefaultBackgroundColor = BackColor;
-        web.CreationProperties = new CoreWebView2CreationProperties();
-        web.CreationProperties.UserDataFolder = dataDir;
         /* No fresh=1 (2026-11-16): it made every open wait on the network,
            up to 3 s per file, where GitHub's dead address from his ISP made
            it slow. The kept copy opens at once and new code arrives in the
            background (sw.js, mobile.js catching up). See StatusApp.cs. */
         pageUrl = UseFolder() ? new Uri(page).AbsoluteUri : HOSTED;
         if (setupMode != "" && !UseFolder()) pageUrl = Setup.Url(HOSTED, setupMode);
+        Updater.Start(Log);
+        if (CanDraw()) try { home = MakeHome(); } catch (Exception x) { Log("the native board: " + x); home = null; }
+        if (home == null) Browse();
+        else Resize += (s, e) => Fits();
+    }
+
+    /* ── the board is Windows' own ── */
+    bool CanDraw()
+    {
+        return !Hosted.Client && setupMode == "" && !UseFolder() && File.Exists(Path.Combine(Native.Dir, "rows.db")) && Directory.Exists(Native.Shared)
+            && !File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "use-web-menu.txt"));
+    }
+    /* apart, so a copy that draws no board never loads what draws it */
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    Front MakeHome()
+    {
+        var h = new Front(this, Log);
+        h.Open = to => { Ask("goTo(" + to + ")"); };
+        h.Page = js => { Ask("window.mbPage=1;" + js); };
+        h.Size = b => { SizeFor(b, ClientSize.Width); if (!Fits()) Ask(""); };
+        h.Near = () => { if (web == null) Browse(); };
+        h.Cannot = why => { Log("the board is the page: " + why); ShowPage(); };
+        return h;
+    }
+    /* the native board is the 1920 one; a small or a very wide window has a
+       board of its own, which is still the page's */
+    bool Fits()
+    {
+        if (home == null || WindowState == FormWindowState.Minimized) return true;
+        bool ok = ClientSize.Width >= 1440 && ClientSize.Width < 2880;
+        if (!ok && home.Visible) ShowPage();
+        return ok;
+    }
+    /* the page does this now, or as soon as it is up */
+    void Ask(string js)
+    {
+        if (js != "") orders.Add(js);
+        ShowPage();
+        Orders();
+    }
+    void Orders()
+    {
+        if (!up || web == null || web.CoreWebView2 == null) return;
+        string all = string.Join(";", orders.ToArray());
+        orders.Clear();
+        if (all != "") web.CoreWebView2.ExecuteScriptAsync("try{" + all + "}catch(e){console.log(e)}");
+        if (home != null && home.Visible) { home.Hide(); web.Focus(); PaintBar(pageBar); }
+    }
+    void ShowPage()
+    {
+        if (rest != null) rest.Stop();
+        if (web == null) Browse();
+        web.Visible = true;
+        if (home == null) return;
+        home.Waiting(!up);
+        if (up) { home.Hide(); web.Focus(); PaintBar(pageBar); }
+    }
+    /* the page's HOME, or a sheet it was opened for has closed */
+    void ShowHome()
+    {
+        if (home == null || home.Visible || !Fits()) return;
+        home.Try(ok =>
+        {
+            if (!ok || !Fits()) return;
+            home.Waiting(false);
+            home.Show(); home.BringToFront(); web.Visible = false;
+            PaintBar(home.Bar);
+            if (rest == null)
+            {
+                rest = new System.Windows.Forms.Timer { Interval = 600000 };
+                rest.Tick += (s, e) => { if (claude != null && claude.Busy) return; rest.Stop(); LetGo(); };
+            }
+            rest.Stop(); rest.Start();
+        });
+    }
+    void LetGo()
+    {
+        if (web == null || home == null || !home.Visible) return;
+        Log("the page is let go");
+        up = false;
+        var w = web; web = null;
+        Controls.Remove(w); w.Dispose();
+    }
+
+    void Browse()
+    {
+        up = false;
+        web = new WebView2();
+        web.Dock = DockStyle.Fill;
+        web.DefaultBackgroundColor = BackColor;
+        web.CreationProperties = new CoreWebView2CreationProperties();
+        web.CreationProperties.UserDataFolder = dataDir;
         web.CoreWebView2InitializationCompleted += Started;
         Controls.Add(web);
         web.EnsureCoreWebView2Async(null);
@@ -165,13 +267,19 @@ class Menu : Form
             try { System.Diagnostics.Process.Start(e2.Uri); } catch { }
         };
         c.NavigationCompleted += (s2, e2) =>
+        {
             Log("page loaded: " + (e2.IsSuccess ? "yes" : "NO, " + e2.WebErrorStatus));
+            if (home == null) return;
+            c.ExecuteScriptAsync(HOOK);
+            up = true;
+            Orders();
+        };
         /* Claude, as a panel on every suite page (ClaudeBridge.cs) */
         /* Not in a copy given to someone else: it runs Tom's claude.exe. */
         if (!Hosted.Client)
         {
-            claude = new ClaudeBridge(this, c, UseFolder() ? new Uri(root + Path.DirectorySeparatorChar).AbsoluteUri : HOSTED, Log);
-            claude.Attach();
+            if (claude == null) claude = new ClaudeBridge(this, c, UseFolder() ? new Uri(root + Path.DirectorySeparatorChar).AbsoluteUri : HOSTED, Log);
+            claude.Attach(c);
         }
         /* WEALTH's From Downloads button (Downloads.cs). Tom only, like Claude. */
         if (!Hosted.Client)
@@ -180,10 +288,15 @@ class Menu : Form
         new Setup(c, HOSTED, Log).Attach();
         /* signed in to LIVE SYNC with OUTER HEAVEN's account (AutoSign.cs) */
         AutoSign.Attach(c, Log);
-        Updater.Start(Log);
         Caption(c);
         Sizer(c);
-        c.Navigate(pageUrl);
+        if (home != null) c.WebMessageReceived += (s2, e2) =>
+        {
+            string m;
+            try { m = e2.TryGetWebMessageAsString(); } catch { return; }
+            if (m == "mbhome") ShowHome();
+        };
+        c.Navigate(pageUrl + (home != null ? "?boot=0" : ""));
 
         /* â”€â”€ never a one way trip â”€â”€
            Tom, 2026-09-17: "same bug happens in other version, 1 way home
@@ -198,6 +311,21 @@ class Menu : Form
            is always something to go back to. */
         c.Settings.AreBrowserAcceleratorKeysEnabled = true;
     }
+
+    /* The page says when he goes home. When it was opened for one thing on its
+       own board (a day's sheet, a card's settings, DATA), it says so once
+       that has closed: two looks in a row with nothing open. */
+    const string HOOK =
+        "(function(){if(window.mbNative||typeof go!=='function')return;window.mbNative=1;window.mbPage=window.mbPage||0;" +
+        "function home(){chrome.webview.postMessage('mbhome');}" +
+        "var g=go,c=closeOver,t=goTo;" +
+        "go=function(id){g(id);if(id==='home'&&!window.mbPage)home();};" +
+        "closeOver=function(){var was=document.querySelector('#over.on');c();if(was&&view==='home'&&!window.mbPage)home();};" +
+        "goTo=window.mbHome=function(to){if(to&&to[0]==='home'&&to[1])window.mbPage=1;t(to);};" +
+        "var seen=0,shut=0;setInterval(function(){if(!window.mbPage)return;var cl=document.getElementById('mb-claude');" +
+        "var on=document.querySelector('.mb-veil,.mb-menu,.mb-sheet.on,#over.on')||(cl&&!cl.hidden);" +
+        "if(on){seen=1;shut=0;}else if(seen&&++shut>1){seen=shut=0;window.mbPage=0;if(view==='home')home();}},400);" +
+        "})();";
 
     /* ── the title bar wears the page ──
        Tom, 2026-10-18, of the white Windows bar over the dark suite: "how can
@@ -227,7 +355,10 @@ class Menu : Form
             string[] p = m.Substring(6).Split(',');
             int r, g, b;
             if (p.Length == 3 && int.TryParse(p[0], out r) && int.TryParse(p[1], out g) && int.TryParse(p[2], out b))
-                PaintBar(Color.FromArgb(r, g, b));
+            {
+                pageBar = Color.FromArgb(r, g, b);
+                if (home == null || !home.Visible) PaintBar(pageBar);
+            }
         };
     }
 
@@ -256,11 +387,12 @@ class Menu : Form
 
     void SizeFor(string board, int css)
     {
-        if (css <= 0 || web.Width <= 0) return;
+        int wide = home != null && home.Visible ? ClientSize.Width : web == null ? 0 : web.Width;
+        if (css <= 0 || wide <= 0) return;
         int want = board == "wide" ? 3840 : board == "uw" ? 3440 : board == "std" ? 1920 : board == "tab" ? 1280 : 0;
         int least = board == "wide" || board == "uw" ? 2880 : board == "std" ? 1440 : 0;
         if (want == 0) return;
-        double k = web.Width / (double)css;
+        double k = wide / (double)css;
         var wa = Screen.FromControl(this).WorkingArea;
         int edge = Width - ClientSize.Width;
         int fits = (int)((wa.Width - edge) / k);
@@ -273,6 +405,7 @@ class Menu : Form
         Bounds = new Rectangle(x, wa.Top, w, wa.Height);
     }
 
+    Color pageBar = Color.FromArgb(0x08, 0x0B, 0x10);
     void PaintBar(Color bg)
     {
         bool dark = (bg.R * 299 + bg.G * 587 + bg.B * 114) / 1000 < 128;
@@ -294,7 +427,7 @@ class Menu : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        PaintBar(Color.FromArgb(0x08, 0x0B, 0x10));
+        PaintBar(home != null ? home.Bar : pageBar);
     }
 
     Icon AppIcon()
@@ -352,6 +485,7 @@ class Menu : Form
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         base.OnFormClosing(e);
+        if (home != null) home.Close();
         try
         {
             var r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
