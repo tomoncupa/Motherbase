@@ -172,12 +172,13 @@ static class Lay
     public static double[] Stick(Box b)
     {
         Box s = b.Up; double y = b.Y, x = b.X; while (s != null && !(s.N != null && s.N.Scrolls)) { y += s.Y; x += s.X; s = s.Up; } if (s == null) return new double[] { 0, 0 }; bool top = s.N == s.N.D.Root; double view = top ? Css.Tall : s.InnerH, off = 0, offx = 0, sy = s.N.ScrollY; if (!top) y -= s.BT;
-        double room = b.Up.H - b.Up.BB - b.Up.PB - (b.Y + b.H + b.MB); Len t = b.S.Inset[0], u = b.S.Inset[2], l = b.S.Inset[3]; if (t.Is) { double at = t.Px(view) + (top ? 0 : 0); if (y - sy < at) off = Math.Max(0, Math.Min(at - (y - sy), room)); } else if (u.Is) { double at = view - u.Px(view); if (y + b.H - sy > at) off = -Math.Max(0, Math.Min(y + b.H - sy - at, b.Y - b.Up.BT - b.Up.PT)); } if (l.Is && x - s.N.ScrollX < l.Px(0)) offx = l.Px(0) - (x - s.N.ScrollX); return new[] { offx, off };
+        double room = b.Up.H - b.Up.BB - b.Up.PB - (b.Y + b.H + b.MB); Len t = b.S.Inset[0], u = b.S.Inset[2], l = b.S.Inset[3]; if (t.Is) { double at = t.Px(view) + (top ? 0 : s.PT); if (y - sy < at) off = Math.Max(0, Math.Min(at - (y - sy), room)); } else if (u.Is) { double at = view - u.Px(view) - (top ? 0 : s.PB); if (y + b.H - sy > at) off = -Math.Max(0, Math.Min(y + b.H - sy - at, b.Y - b.Up.BT - b.Up.PT)); } if (l.Is && x - s.N.ScrollX < l.Px(0)) offx = l.Px(0) - (x - s.N.ScrollX); return new[] { offx, off };
     }
 
     static void Sides(Box b, double cw)
     {
         Style s = b.S; if (b.Mode == 'i') return; b.BT = s.Bw(0); b.BR = s.Bw(1); b.BB = s.Bw(2); b.BL = s.Bw(3); b.PT = s.Pad[0].Px(cw); b.PR = s.Pad[1].Px(cw); b.PB = s.Pad[2].Px(cw); b.PL = s.Pad[3].Px(cw); b.AT = s.Margin[0].K == 1; b.AR = s.Margin[1].K == 1; b.AB = s.Margin[2].K == 1; b.AL = s.Margin[3].K == 1; b.MT = b.AT ? 0 : s.Margin[0].Px(cw); b.MR = b.AR ? 0 : s.Margin[1].Px(cw); b.MB = b.AB ? 0 : s.Margin[2].Px(cw); b.ML = b.AL ? 0 : s.Margin[3].Px(cw);
+        /* a tick box drawn the usual way is only its box */ if (b.Mode == 'r' && b.N != null && b.N.Tag == "input" && (b.N.Get("type") == "checkbox" || b.N.Get("type") == "radio")) b.BT = b.BR = b.BB = b.BL = b.PT = b.PR = b.PB = b.PL = 0;
     }
     static double Clamp(double v, double lo, double hi) { return Math.Max(lo, Math.Min(v, hi)); }
     static double Border(Box b, Len l, double of) { double v = l.Px(of); return b.S.Sizing == "border-box" ? Math.Max(v, b.SideW) : v + b.SideW; }
@@ -234,16 +235,16 @@ static class Lay
         if (b.Mode == 'i') { b.W = double.IsNaN(W) ? cw : W; double lo, hi; Words(b, b.W, false, out lo, out hi); if (!double.IsNaN(H)) b.H = H; return; }
         Sides(b, cw); double h = !double.IsNaN(H) ? H : Definite(s.Height, ch) ? LimitH(b, BorderH(b, s.Height, ch), ch) : double.NaN; b.W = double.IsNaN(W) ? Wide(b, cw, true, h) : W;
         if (double.IsNaN(h) && s.Aspect > 0 && b.Mode != 'r') h = LimitH(b, b.W / s.Aspect, ch);
-        if (b.Mode == 'r') { var d = Solid(b, cw); b.H = double.IsNaN(h) ? (b.S.Height.K == 1 && d[0] > 0 && d[0] != b.W && Ratio(b) > 0 ? (b.W - b.SideW) / Ratio(b) + b.SideH : d[1]) : h; b.H = LimitH(b, b.H, ch); Scrolling(b); return; }
+        if (b.Mode == 'r') { var d = Solid(b, cw); b.H = double.IsNaN(h) ? (b.S.Height.K == 1 && d[0] > 0 && d[0] != b.W && Ratio(b) > 0 ? (b.W - b.SideW) / Ratio(b) + b.SideH : d[1]) : h; double want = b.H; b.H = LimitH(b, b.H, ch); if (b.H != want && b.S.Height.K == 1 && b.S.Width.K == 1 && double.IsNaN(h) && Ratio(b) > 0) b.W = Limit(b, (b.H - b.SideH) * Ratio(b) + b.SideW, cw); Scrolling(b); return; }
         double iw = Math.Max(0, b.W - b.SideW), ih = double.IsNaN(h) ? double.NaN : Math.Max(0, h - b.SideH), got; b.PadTop = b.PadBottom = 0;
-        switch (b.Mode) { case 'f': got = Flex(b, iw, ih, ch); break; case 'g': got = new Grid(b, iw, ih).Lay(); break; case 't': got = Table(b, iw); break; default: got = Stack(b, iw, ih, ch); break; }
+        switch (b.Mode) { case 'f': got = Flex(b, iw, ih, ch); break; case 'g': got = new Grid(b, iw, ih).Lay(); break; case 't': got = Table(b, iw); break; default: got = b.S.ColW > 0 || b.S.ColN > 1 ? Columns(b, iw, ih, ch) : Stack(b, iw, ih, ch); break; }
         b.H = !double.IsNaN(H) ? H : LimitH(b, double.IsNaN(h) ? got + b.SideH : h, ch);
         if (double.IsNaN(H) && b.Mode == 'f' && b.H != (double.IsNaN(h) ? got + b.SideH : h)) { Flex(b, iw, Math.Max(0, b.H - b.SideH), ch); } if (double.IsNaN(H) && b.Mode == 'g' && double.IsNaN(h) && b.H > got + b.SideH + .01) new Grid(b, iw, b.H - b.SideH).Lay();
         if (b.Mode == 'b' && b.N != null && b.N.Tag == "button") { double free = (b.H - b.SideH - got) / 2; if (free > 0) foreach (Box k in b.Kids) k.Y += free; } if (b.Abs != null) foreach (Box a in b.Abs) Absolute(b, a); Scrolling(b);
     }
     static double Ratio(Box b) { if (b.S.Aspect > 0) return b.S.Aspect; if (b.N.Tag == "svg") { string v = b.N.Get("viewBox"); if (v == null) return 0; var p = v.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries); double a, c; return p.Length == 4 && Css.IsNum(p[2], out a) && Css.IsNum(p[3], out c) && c > 0 && b.N.Get("height") == null ? a / c : 0; } if (b.N.Tag == "canvas" || b.N.Tag == "img") { var d = Solid(b, double.NaN); return d[1] > 0 ? (d[0] - b.SideW) / Math.Max(1, d[1] - b.SideH) : 0; } return 0; }
 
-    static bool Walls(Box b) { return b.Mode != 'b' || b.S.Clips || b.S.Display == "flow-root" || b.S.Display.StartsWith("inline") || b.S.Display == "table-cell" || b.S.Position == "absolute" || b.S.Position == "fixed" || b == root || b.Up != null && (b.Up.Mode == 'f' || b.Up.Mode == 'g'); }
+    static bool Walls(Box b) { return b.Mode != 'b' || b.S.ColW > 0 || b.S.ColN > 1 || b.S.Clips || b.S.Display == "flow-root" || b.S.Display.StartsWith("inline") || b.S.Display == "table-cell" || b.S.Position == "absolute" || b.S.Position == "fixed" || b == root || b.Up != null && (b.Up.Mode == 'f' || b.Up.Mode == 'g'); }
     static double Join(double a, double b) { return a >= 0 && b >= 0 ? Math.Max(a, b) : a < 0 && b < 0 ? Math.Min(a, b) : a + b; }
     /* one under another, margins shared as a page shares them */
     static double Stack(Box b, double iw, double ih, double ch)
@@ -256,6 +257,23 @@ static class Lay
             gap = Join(gap, mt); y += any ? gap : Lead(b, wall, gap); double free = iw - k.W - k.ML - k.MR; k.X = x0 + k.ML + (k.AL && k.AR ? Math.Max(0, free / 2) : k.AL ? Math.Max(0, free) : b.S.Align == "-webkit-center" ? free / 2 : 0); k.Y = y0 + y; if (k.S.Position == "relative") { if (k.S.Inset[0].Is) k.Y += k.S.Inset[0].Px(ih); else if (k.S.Inset[2].Is) k.Y -= k.S.Inset[2].Px(ih); if (k.S.Inset[3].Is) k.X += k.S.Inset[3].Px(iw); else if (k.S.Inset[1].Is) k.X -= k.S.Inset[1].Px(iw); } y += k.H; gap = mb; any = true; i++;
         }
         if (!wall && b.BB == 0 && b.PB == 0 && b.S.Height.K != 0 && !(b.S.MinH.K == 0 && b.S.MinH.A > 0)) { if (any) b.PadBottom = gap; else { b.PadTop = Join(b.PadTop, gap); } } else y += gap; return y;
+    }
+    /* the same stack, broken into columns of one height: what may not break stays whole, and a heading keeps to what follows it */
+    static double Columns(Box b, double iw, double ih, double ch)
+    {
+        double gap = b.S.ColGap.Px(iw); if (gap == 0) gap = b.S.Size; int n = b.S.ColW > 0 ? Math.Max(1, (int)Math.Floor((iw + gap) / (b.S.ColW + gap) + .001)) : b.S.ColN; if (b.S.ColN > 0) n = Math.Min(n, b.S.ColN); double w = (iw - gap * (n - 1)) / n, tall; Again(b); tall = Stack(b, w, ih, ch); if (n == 1) return tall;
+        double y0 = b.BT + b.PT; var l = new List<Piece>(); Pieces(b, 0, l); if (l.Count == 0) return tall; var g = new List<double[]>(); /* first, last, top, bottom */ for (int i = 0; i < l.Count; i++) { int j = i; while (j + 1 < l.Count && l[j].Glued) j++; g.Add(new[] { i, j, l[i].Y, l[j].Y + l[j].B.H }); i = j; }
+        Func<double, List<int>> cut = h => { var at = new List<int> { 0 }; double top = g[0][2]; for (int i = 1; i < g.Count; i++) if (g[i][3] - top > h + .01) { at.Add(i); top = g[i][2]; } return at; };
+        double lo = Math.Max(g.Max(x => x[3] - x[2]), (tall - y0) / n / 2), hi = tall; for (int i = 0; i < 30 && hi - lo > .25; i++) { double m = (lo + hi) / 2; if (cut(m).Count <= n) hi = m; else lo = m; } var cuts = cut(hi); double most = 0;
+        for (int c = 0; c < cuts.Count; c++) { int from = cuts[c], to = c + 1 < cuts.Count ? cuts[c + 1] : g.Count; double top = c == 0 ? y0 : g[from][2]; most = Math.Max(most, g[to - 1][3] - top); for (int i = (int)g[from][0]; i <= (int)g[to - 1][1]; i++) { l[i].B.X += c * (w + gap); l[i].B.Y -= top - y0; } } foreach (Box k in b.Kids) if (!l.Any(p => p.B == k)) Flat(k, y0, iw, most, l); return most;
+    }
+    /* the pieces were moved by hand last time, so whatever holds them stacks them afresh */
+    static void Again(Box b) { foreach (Box k in b.Kids) if (k.Mode == 'b') { k.last = null; Again(k); } }
+    static void Flat(Box k, double y, double w, double h, List<Piece> l) { double d = k.Y - y; k.Y = y; k.W = w - k.ML - k.MR; k.H = h; foreach (Box x in k.Kids) { x.Y += d; if (!l.Any(p => p.B == x)) Flat(x, 0, k.W, h, l); } }
+    class Piece { public Box B; public double Y; public bool Glued; }
+    static void Pieces(Box b, double y, List<Piece> l)
+    {
+        foreach (Box k in b.Kids) { if (k.H == 0) continue; bool open = k.Mode == 'b' && !k.S.Whole && !k.S.Clips && k.SideH == 0 && k.S.Position == "static" && k.Kids.Count > 0 && k.Kids.All(x => x.Mode != 'i'); if (open) { int was = l.Count; Pieces(k, y + k.Y, l); if (k.S.Glued && l.Count > was) l[l.Count - 1].Glued = true; } else l.Add(new Piece { B = k, Y = y + k.Y, Glued = k.S.Glued }); }
     }
     static double Lead(Box b, bool wall, double gap) { if (wall || b.BT > 0 || b.PT > 0) return gap; b.PadTop = gap; return 0; }
 
@@ -463,7 +481,7 @@ static class Lay
             foreach (Frag f in r)
             {
                 l.F.Add(f); width = Math.Max(width, f.X + f.W); Style s = f.Of.S; if (f.Of.K == 'p') continue; if (f.Of.K == 'a') { Box k = f.Of.B; double h = k.H + k.MT + k.MB, bl = k.Mode == 'r' && k.N.Tag != "input" && k.N.Tag != "select" ? h : k.MT + (k.S.Clips && k.Mode == 'b' ? k.H + k.MB : LastBase(k)); double shift; if (Shift(s.VAlign, b.S, st, h, bl, out shift)) { tops = Math.Max(tops, h); f.Y = double.NaN; continue; } f.Y = shift - bl; up = Math.Max(up, -f.Y); down = Math.Max(down, f.Y + h); continue; }
-                var q = font(s); double z = s.LineH(q[0] + q[1] + q[2]), g = (z - q[0] - q[1]) / 2, sh = 0; for (Bit e = f.Of; ;) { double d; Style own = s; if (own.VAlign != "baseline" && Raise(own, par, st, q, z, out d)) sh = d; break; } f.Y = sh; if (f.Of.K == 't' || f.Of.K == 'n' || f.W != 0) { up = Math.Max(up, q[0] + g - sh); down = Math.Max(down, q[1] + g + sh); }
+                var q = font(s); double z = s.LineH(q[0] + q[1] + q[2]), g = (z - q[0] - q[1]) / 2, sh = 0; for (Bit e = f.Of; ;) { double d; Style own = s; if (own != par && own.VAlign != "baseline" && Raise(own, par, st, q, z, out d)) sh = d; break; } f.Y = sh; if (f.Of.K == 't' || f.Of.K == 'n' || f.W != 0) { up = Math.Max(up, q[0] + g - sh); down = Math.Max(down, q[1] + g + sh); }
             }
             l.H = Math.Max(up + down, tops); l.Base = up; if (tops > up + down) { } l.W = width; double free = room - width, off = 0; string al = b.S.Align; bool lastRow = r == rows[rows.Count - 1]; if (free > 0) off = al == "center" || al == "-webkit-center" ? free / 2 : al == "end" ? free : 0; if (off > 0) { foreach (Frag f in l.F) f.X += off; l.W += off; }
             foreach (Frag f in l.F) { if (f.Of.K == 'a') { Box k = f.Of.B; k.X = f.X + k.ML; k.Y = y + (double.IsNaN(f.Y) ? (f.Of.S.VAlign == "bottom" ? l.H - k.H - k.MB : k.MT) : l.Base + f.Y + k.MT); if (k.S.Position == "relative") Nudge(k, room, double.NaN); } else if (f.Of.K == 'p') { f.Of.B.SX = f.X; f.Of.B.SY = y; } }

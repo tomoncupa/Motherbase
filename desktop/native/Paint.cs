@@ -68,7 +68,7 @@ class Paint
     }
     static double[] Pin(Box b)
     {
-        Box s = b.Up; double y = b.Y, x = b.X; while (s != null && !(s.N != null && s.N.Scrolls)) { y += s.Y; x += s.X; s = s.Up; } if (s == null) return null; bool top = s.N == s.N.D.Root; double view = top ? Css.Tall : s.InnerH; if (!top) { y -= s.BT; x -= s.BL; } Len t = b.S.Inset[0], u = b.S.Inset[2], l = b.S.Inset[3]; return new[] { y, b.H, t.Is ? t.Px(view) : double.NaN, u.Is ? u.Px(view) : double.NaN, b.Up.H - b.Up.BB - b.Up.PB - (b.Y + b.H + b.MB), b.Y - b.Up.BT - b.Up.PT, view, x, l.Is ? l.Px(0) : double.NaN };
+        Box s = b.Up; double y = b.Y, x = b.X; while (s != null && !(s.N != null && s.N.Scrolls)) { y += s.Y; x += s.X; s = s.Up; } if (s == null) return null; bool top = s.N == s.N.D.Root; double view = top ? Css.Tall : s.InnerH; if (!top) { y -= s.BT; x -= s.BL; } Len t = b.S.Inset[0], u = b.S.Inset[2], l = b.S.Inset[3]; return new[] { y, b.H, t.Is ? t.Px(view) + (top ? 0 : s.PT) : double.NaN, u.Is ? u.Px(view) + (top ? 0 : s.PB) : double.NaN, b.Up.H - b.Up.BB - b.Up.PB - (b.Y + b.H + b.MB), b.Y - b.Up.BT - b.Up.PT, view, x, l.Is ? l.Px(0) : double.NaN };
     }
     public static double[] Stuck(double[] k, double sx, double sy) { double off = 0, ox = 0; if (!double.IsNaN(k[2])) { if (k[0] - sy < k[2]) off = Math.Max(0, Math.Min(k[2] - (k[0] - sy), k[4])); } else if (!double.IsNaN(k[3])) { double at = k[6] - k[3]; if (k[0] + k[1] - sy > at) off = -Math.Max(0, Math.Min(k[0] + k[1] - sy - at, k[5])); } if (!double.IsNaN(k[8]) && k[7] - sx < k[8]) ox = k[8] - (k[7] - sx); return new[] { ox, off }; }
     /* see-through, turned or made bigger: a group of its own */
