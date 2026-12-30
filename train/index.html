@@ -14534,6 +14534,7 @@ function boot() {
   if (!TRAIN.placed && !TRAIN.placeTouched) TRAIN.placeBack();
   draw();
   TRAIN.placeSettle();
+  SHEET_PLACE.settle();
   /* Tom, 2026-09-25: TRAIN opens on the first exercise of today's session
      that still has a set waiting, so at the gym the first tap is the set. A
      day with nothing waiting opens on the log as before. Once, when the store
@@ -14655,6 +14656,22 @@ TRAIN.placeSettle = function () {
 document.addEventListener('visibilitychange', function () { if (document.hidden) TRAIN.placeSave(); });
 addEventListener('pagehide', function () { TRAIN.placeSave(); });
 
+/* A comment half written, on a set or on the session: the sheet and its words
+   (Mobile.keepPlace). The rest of the place is TRAIN's own, above. */
+commentDialog = Mobile.placed('comment', commentDialog);
+TRAIN.commentWorkout = Mobile.placed('session', TRAIN.commentWorkout);
+var SHEET_PLACE = Mobile.keepPlace({
+  id: PLACE_ID + '.sheet', frame: !!CLIENT, scroll: [],
+  skip: /[?&](import=1|block=)/.test(location.search) || (!!CLIENT && !/[?&]place=1/.test(location.search)),
+  get: function () { return { date: TRAIN.date }; },
+  sheets: {
+    comment: { fn: commentDialog, fresh: function (a) {
+      var s = a[1] === TRAIN.date && TRAIN.setsOn(a[1]).filter(function (x) { return x.key === a[0].key; })[0];
+      return s ? [s, a[1], a[2]] : null;
+    } },
+    session: { fn: TRAIN.commentWorkout, fresh: function (a) { return TRAIN.placed ? a : null; } },
+  },
+});
 var trainBooted = false;
 setTimeout(function () {
   if (trainBooted || !(Rec.count('set') || Rec.count('exercise'))) return;

@@ -400,6 +400,23 @@ async function run() {
     Mobile.placeSet('smoke', null);
     return back && old && localStorage.getItem(k) === null;
   })());
+  ok('mobile: a full phone still keeps the place, in the tab\'s own storage', (() => {
+    const real = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k) {
+      if (this === localStorage && String(k).indexOf('mb.place.') === 0) throw new Error('full');
+      return real.apply(this, arguments);
+    };
+    try { Mobile.placeSet('smokefull', { a: 2 }); } finally { Storage.prototype.setItem = real; }
+    const back = (Mobile.placeGet('smokefull') || {}).a === 2;
+    Mobile.placeSet('smokefull', null);
+    return back && Mobile.placeGet('smokefull') === null;
+  })());
+  ok('mobile: a sheet remembers what opened it, and one handed a callback does not', (() => {
+    const open = Mobile.placed('smoke', (a, f) => Mobile.placing());
+    const got = open({ k: 1 });
+    return !!got && got.n === 'smoke' && got.a[0].k === 1 && open({ k: 1 }, () => {}) === null && Mobile.placing() === null;
+  })());
+  ok('rec: making room lets go of nothing it was not told IndexedDB holds', Rec.spare(0) === 0);
   ok('rec: a TRAIN set stays a whole row with no field times', !Rec.row('set', d, setKey).ft);
   Rec.del('set', d, setKey);
 
@@ -1770,6 +1787,15 @@ async function run() {
       ts: Flow.addArrow(f, b.teeth, b.salt, { gap: 0 }), sc: Flow.addArrow(f, b.salt, b.caf, { gap: 75 }), bg: Flow.addArrow(f, b.bad, b.games) };
     return { f: f, b: b, a: a };
   };
+/* what HOME's card and the native Main Menu both draw */
+  try {
+    const f = Flow.make('Face'), a = Flow.addBox(f, { name: 'One', kind: 't' }), b = Flow.addBox(f, { name: 'Two', kind: 'g' }), w = Flow.addArrow(f, a, b, {});
+    Flow.patchFlow(f, { start: a });
+    const F0 = Flow.face(f); Flow.reach(f, a, null); const F1 = Flow.face(f); Flow.reach(f, b, w); const F2 = Flow.face(f);
+    ok('flow: the card says where he is and every way out', !F0.top && F0.ways.length === 1 && F0.ways[0].name === 'One' && F1.top.name === 'One' && F1.ways[0].b === b && F1.ways[0].id === w && !F2.top && F2.ways[0].name === 'One',
+      JSON.stringify([F0, F1, F2]).slice(0, 300));
+    const d = Day.today(); Flow.walk(f, d).forEach(s => s.j && Rec.del('note', s.jd, s.j)); Rec.del('fwalk', d, f); Rec.del('tick', d, 'two'); Flow.delFlow(f);
+  } catch (e) { ok('flow: the card says where he is and every way out', false, String(e)); }
   ok('flow: loaded', !!window.Flow && typeof Flow.reach === 'function' && Flow.TYPES.join() === 'flow,fbox,farrow,fwalk');
   ok('flow: a pick moves him on, ticks a green box, writes a STATUS entry, and undo takes all three back', flowRun(rows => {
     const x = flowMake(), t0 = Date.now() - 60e3, day = Day.of(t0);

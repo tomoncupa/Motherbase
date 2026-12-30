@@ -584,6 +584,30 @@ function card(host, o) {
   paint(host, fid, st, o);
 }
 
+/** What the travel card says, for whoever draws it (this file, and the native
+    Main Menu): `top` the block he is at, or null before the day starts, `off`
+    when it is his own words; `ways` out of it, last night's sleep's way first,
+    each with a `why` line or ''; `say` when there is nowhere to go. */
+function face(fid) {
+  const h = here(fid); if (!h) return null;
+  const bs = {}; boxes(fid).forEach(b => { bs[b.id] = b; });
+  const cur = h.box, off = !cur && h.free ? h : null, start = !cur && !off && h.start;
+  const last = (cur || off) && h.walk.steps[h.walk.steps.length - 1];
+  const notes = (last && last.n || []).map(x => R().get('note', x.d, x.k)).filter(x => x && x.text).slice(-3).map(x => x.text);
+  let ways = cur ? arrows(fid).filter(a => a.a === cur.id && bs[a.b]) : off ? off.ways : start ? [{ id: null, b: start.id }] : [];
+  const sug = cur ? suggest(fid) : null;
+  if (sug) ways = [ways.find(w => w.id === sug.arrow.id)].concat(ways.filter(w => w.id !== sug.arrow.id)).filter(Boolean);
+  return {
+    top: cur ? { name: cur.name, kind: cur.kind, notes: notes } : off ? { name: off.free.free, off: 1, notes: notes } : null,
+    ways: ways.map(w => {
+      const s = !!(sug && sug.arrow.id === w.id);
+      return { id: w.id || null, b: w.b, name: bs[w.b].name, kind: bs[w.b].kind, sug: s,
+        why: s ? 'Slept ' + hours(sug.hours) : w.why === 'floor' ? 'Floor, not done today' : w.why === 'before' ? 'What you did after this before' : '' };
+    }),
+    say: ways.length ? '' : cur ? 'Nothing comes after this block.' : off ? 'No way back yet. Type what you do next.' : 'This flow has no start block yet.',
+  };
+}
+
 /* Top down, one step at a time (Tom, 2026-11-19: "Travel should be from top
    down", "just show the next set of options", lines like his 2020 chart, no
    arrow words, no "you are here"). The block he is at sits on top; one line
@@ -594,52 +618,41 @@ function card(host, o) {
    the start block is the one way. */
 function paint(host, fid, st, o) {
   host.innerHTML = '';
-  const all = arrows(fid), bs = {}; boxes(fid).forEach(b => { bs[b.id] = b; });
-  const off = String(st.now || '').indexOf('free:') === 0 ? here(fid) : null;
-  const cur = !off && st.now ? bs[st.now] : null, start = get(fid) && bs[get(fid).start];
+  const F = face(fid), T = F.top;
   const stage = E('div', 'flc-stage');
   host.appendChild(stage);
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'flc-wires');
   stage.appendChild(svg);
-  let top;
-  if (cur) {
-    const wk = active(fid), last = wk && wk.steps[wk.steps.length - 1];
-    const lines = (last && last.n || []).map(x => R().get('note', x.d, x.k)).filter(x => x && x.text).slice(-3);
-    top = E('div', 'flc-b flc-top mb-plate', '<span class="n">' + X(cur.name) + '</span>' +
-      (lines.length ? '<span class="flc-notes">' + lines.map(x => '<span class="flc-note">' + X(x.text) + '</span>').join('') + '</span>' : ''));
-    top.style.setProperty('--c', kvar(cur.kind)); top.style.setProperty('--k', kvar(cur.kind));
-  } else if (off && off.free) {
-    /* off the flow: his own words on top, edged in dashes (0.6.0) */
-    const wk = off.walk, last = wk && wk.steps[wk.steps.length - 1];
-    const lines = (last && last.n || []).map(x => R().get('note', x.d, x.k)).filter(x => x && x.text).slice(-3);
-    top = E('div', 'flc-b flc-top off', '<span class="n">' + X(off.free.free) + '</span>' +
-      (lines.length ? '<span class="flc-notes">' + lines.map(x => '<span class="flc-note">' + X(x.text) + '</span>').join('') + '</span>' : ''));
-  } else top = E('div', 'flc-dot');
+  const top = !T ? E('div', 'flc-dot') : E('div', 'flc-b flc-top ' + (T.off ? 'off' : 'mb-plate'), '<span class="n">' + X(T.name) + '</span>' +
+    (T.notes.length ? '<span class="flc-notes">' + T.notes.map(x => '<span class="flc-note">' + X(x) + '</span>').join('') + '</span>' : ''));
+  if (T && !T.off) { top.style.setProperty('--c', kvar(T.kind)); top.style.setProperty('--k', kvar(T.kind)); }
   top.dataset.top = '1';
   stage.appendChild(top);
-  let ways = cur ? all.filter(a => a.a === cur.id && bs[a.b]) : off ? off.ways : start ? [{ id: null, b: start.id }] : [];
-  const sug = cur ? suggest(fid) : null;
-  if (sug) ways = [ways.find(w => w.id === sug.arrow.id)].concat(ways.filter(w => w.id !== sug.arrow.id)).filter(Boolean);
   const list = E('div', 'flc-ways');
-  if (!ways.length) list.appendChild(E('div', 'flc-say', cur ? 'Nothing comes after this block.' : off ? 'No way back yet. Type what you do next.' : 'This flow has no start block yet.'));
-  ways.forEach(w => {
-    const b = bs[w.b], isSug = sug && sug.arrow.id === w.id;
-    const m = E('button', 'flc-b flc-way mb-plate mb-press' + (isSug ? ' sug' : ''), '<span class="n">' + X(b.name) + '</span>' +
-      (isSug ? '<span class="w">Slept ' + hours(sug.hours) + '</span>' : w.why === 'floor' ? '<span class="w">Floor, not done today</span>' :
-        w.why === 'before' ? '<span class="w">What you did after this before</span>' : ''));
-    m.type = 'button'; m.title = b.name; m.dataset.id = w.b;
-    m.style.setProperty('--c', kvar(b.kind)); m.style.setProperty('--k', kvar(b.kind));
+  if (F.say) list.appendChild(E('div', 'flc-say', F.say));
+  F.ways.forEach(w => {
+    const m = E('button', 'flc-b flc-way mb-plate mb-press' + (w.sug ? ' sug' : ''), '<span class="n">' + X(w.name) + '</span>' + (w.why ? '<span class="w">' + X(w.why) + '</span>' : ''));
+    m.type = 'button'; m.title = w.name; m.dataset.id = w.b;
+    m.style.setProperty('--c', kvar(w.kind)); m.style.setProperty('--k', kvar(w.kind));
     m.onclick = () => go(host, fid, st, o, w, m);
     list.appendChild(m);
   });
   stage.appendChild(list);
   /* his words are never cut: each block shrinks its name to fit, then wraps */
   const fitAll = () => {
-    if (cur || off) fitName(top.querySelector('.n'), 20, 14);
+    if (T) fitName(top.querySelector('.n'), 20, 14);
     list.querySelectorAll('.flc-way .n').forEach(n => fitName(n, 18, 12));
   };
   fitAll();
-  const draw = () => wires(stage, svg, top, list, !o.quiet);
+  /* the lines are drawn again when the blocks change size under them: HOME
+     leaves off what does not fit after this has drawn */
+  let was = '';
+  const size = () => [stage.offsetWidth, top.offsetHeight, list.offsetHeight].join(), quiet = o.quiet;
+  const draw = () => { was = size(); wires(stage, svg, top, list, !quiet); };
+  if (typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => { if (was && size() !== was) { was = size(); wires(stage, svg, top, list, false); } });
+    ro.observe(top); ro.observe(list);
+  }
   if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (host.contains(top)) { fitAll(); wires(stage, svg, top, list, false); } });
   if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(draw); else draw();
   o.quiet = false;
@@ -659,9 +672,9 @@ function wires(stage, svg, top, list, grow) {
   const o = stage.getBoundingClientRect();
   if (!o.width) return;
   const R2 = e => { const r = e.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }; };
-  const t = R2(top), ways = [...list.querySelectorAll('.flc-way')];
+  const t = R2(top), ways = [...list.querySelectorAll('.flc-way')].filter(w => w.offsetHeight);   /* HOME leaves off what does not fit */
   if (!ways.length) { svg.innerHTML = ''; return; }
-  const x0 = R2(list).x / 2, y0 = t.y + t.h, rad = 6, hd = 5, d = [], heads = [];
+  const x0 = R2(ways[0]).x / 2, y0 = t.y + t.h, rad = 6, hd = 5, d = [], heads = [];
   ways.forEach(w => {
     const r = R2(w), y = r.y + r.h / 2, x1 = r.x - 2;
     d.push('M' + x0 + ',' + y0 + ' L' + x0 + ',' + (y - rad) + ' Q' + x0 + ',' + y + ' ' + (x0 + rad) + ',' + y + ' L' + (x1 - hd) + ',' + y);
@@ -716,7 +729,7 @@ function go(host, fid, st, o, w, from) {
 }
 
 g.Flow = {
-  VERSION: '0.6.0', card: card, free: free, waysBack: waysBack, frees: frees, offers: offers, takeOffer: takeOffer, dropOffer: dropOffer, fit: fit, note: note, sample: sample, openFlow: openFlow, ink: ink, KINDS: KINDS, TYPES: ['flow', 'fbox', 'farrow', 'fwalk'],
+  VERSION: '0.6.1', card: card, face: face, free: free, waysBack: waysBack, frees: frees, offers: offers, takeOffer: takeOffer, dropOffer: dropOffer, fit: fit, note: note, sample: sample, openFlow: openFlow, ink: ink, KINDS: KINDS, TYPES: ['flow', 'fbox', 'farrow', 'fwalk'],
   list: list, get: get, boxes: boxes, arrows: arrows, box: box, arrow: arrow, outOf: outOf,
   make: make, patchFlow: patchFlow, delFlow: delFlow,
   addBox: addBox, patchBox: patchBox, delBox: delBox,
