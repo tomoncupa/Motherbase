@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.46, 2026-12-30">
+<meta name="mb-version" content="1.0.47, 2026-12-30">
 <title>COACH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -2426,7 +2426,7 @@ function saveProg(key, days, name) {
    are, so TRAIN can make one routine per week and show the target. Still
    only the FIRST set travels as a set, and from FORGE only its load (Tom,
    2026-09-22, kept 2026-09-24: set two onwards follow from set one). */
-const PLAN = ['catName', 'n', 'nr', 'reps', 'bands', 'rir', 'rest', 'note', 'slot'];
+const PLAN = ['catName', 'n', 'nr', 'reps', 'bands', 'rir', 'rest', 'note', 'slot', 'ss'];
 /* an open slot FORGE left for the client: no exercise, a movement pattern
    or muscle group asked for instead */
 const exLabel = x => x.name || (x.slot && x.slot.label ? 'Any ' + x.slot.label : '');
@@ -2472,9 +2472,12 @@ function forgeView(el, key) {
   days.forEach(d => {
     const box = document.createElement('div'); box.className = 'day';
     const h = document.createElement('div'); h.className = 'dayhead'; h.innerHTML = '<b>' + esc(d.day || d.name) + '</b>'; box.appendChild(h);
+    const nth = {};
     (d.ex || []).forEach(x => {
+      /* a superset FORGE made: A1, A2 */
+      const ss = x.ss ? x.ss + (nth[x.ss] = (nth[x.ss] || 0) + 1) + ' · ' : '';
       const r = document.createElement('div'); r.className = 'recent';
-      r.innerHTML = '<div class="r"><span class="x">' + esc(exLabel(x)) + '</span><span class="v">' + esc(planLine(x)) + '</span></div>';
+      r.innerHTML = '<div class="r"><span class="x">' + esc(ss + exLabel(x)) + '</span><span class="v">' + esc(planLine(x)) + '</span></div>';
       box.appendChild(r);
     });
     el.appendChild(box);

@@ -458,7 +458,7 @@ static class Look
         return e.Evaluate("(function(){var s=Skins.get(" + Rules.Quote(skin) + "),t=Skins.tokensFor(s),o=[];" +
             "Object.keys(t).forEach(function(k){o.push(k+'\\t'+String(t[k]).replace(/\\s+/g,' '))});" +
             "o.push('stroke\\t'+((s.icon&&s.icon.weight)||1.6));" +
-            want + "].forEach(function(r){var d=[],m,x=/ d=\"([^\"]+)\"/g,v=Icons.svg(r,{size:24});while(m=x.exec(v))d.push(m[1]);o.push(r+'\\t'+d.join(' '))});" +
+            want + "].forEach(function(r){if(r.indexOf('svg:')==0){o.push(r+'\t'+Icons.svg(r.slice(4),{size:24,weight:2.1,art:true}));return}var d=[],m,x=/ d=\"([^\"]+)\"/g,v=Icons.svg(r,{size:24});while(m=x.exec(v))d.push(m[1]);o.push(r+'\\t'+d.join(' '))});" +
             "return o.join('\\n')})()").AsString();
     }
 
@@ -475,6 +475,10 @@ static class Look
 
     public static FontFamily Body { get { return body; } }
     public static FontFamily Display { get { return display; } }
+    /* a role asked for as `svg:<role>` is the whole drawing, with its own colours */
+    public static bool Has(string role) { string d; return icons.TryGetValue(role, out d) && d != ""; }
+    public static string Svg(string role) { return icons[role]; }
+    public static bool HasToken(string k) { return tokens.ContainsKey(k); }
     public static string Token(string k)
     {
         string v = tokens[k];
