@@ -187,16 +187,19 @@ class Menu : Form
         ShowPage();
         Orders();
     }
+    /* a page only loaded early, for a pointer resting on the dock, stays behind the board */
+    bool asked;
     void Orders()
     {
         if (!up || web == null || web.CoreWebView2 == null) return;
         string all = string.Join(";", orders.ToArray());
         orders.Clear();
         if (all != "") web.CoreWebView2.ExecuteScriptAsync("try{" + all + "}catch(e){console.log(e)}");
-        if (home != null && home.Visible) { home.Hide(); web.Focus(); PaintBar(pageBar); }
+        if (asked && home != null && home.Visible) { home.Hide(); web.Focus(); PaintBar(pageBar); }
     }
     void ShowPage()
     {
+        asked = true;
         if (rest != null) rest.Stop();
         if (web == null) Browse();
         web.Visible = true;
@@ -211,6 +214,7 @@ class Menu : Form
         home.Try(ok =>
         {
             if (!ok || !Fits()) return;
+            asked = false;
             home.Waiting(false);
             home.Show(); home.BringToFront(); web.Visible = false;
             PaintBar(home.Bar);
