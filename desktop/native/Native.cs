@@ -481,7 +481,9 @@ static class Look
     public static bool HasToken(string k) { return tokens.ContainsKey(k); }
     public static string Token(string k)
     {
-        string v = tokens[k];
+        string v;
+        /* a name no theme has: said in the log and drawn as words are, never a crash */
+        if (!tokens.TryGetValue(k, out v)) { Native.Log("no token " + k); if (k == "--text-1") return "#FFFFFF"; return Token("--text-1"); }
         Match m = Regex.Match(v, @"^var\((--[\w-]+)\)$");
         return m.Success ? Token(m.Groups[1].Value) : v;
     }
