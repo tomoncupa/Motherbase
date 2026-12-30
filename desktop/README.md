@@ -108,6 +108,11 @@ LOG's Day, Week, Month and Year are drawn there too, by `native/Log.cs`, which a
 read from `rows.db` a month at a time (`Brain.Reach`), always before a write to a
 day in one: a row the rules have not read would be replaced, not merged.
 
+STATUS' Today is drawn there too, by `native/Status.cs`, which asks `shared/status.js`.
+Food, Money, Report and settings open the page, and so does a day's SHARE PICTURE. It is
+read in on the first press of STATUS (62 days of readings, half a year of rated lines),
+and an older day a month at a time.
+
 What a card says is `shared/cards.js`, in both. The page is still the board when:
 the window is under 1440 or 2880 and wider, a card on the 1920 board has no
 native drawing (anything but those eight kept short, and FLOW), the day line is off, or

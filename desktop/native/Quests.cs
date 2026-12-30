@@ -216,20 +216,20 @@ partial class Board
         if (app == "home") Home();
         else if (app == "quest" && !PAGED.Contains(view ?? "")) Quest(view ?? "");
         else if (app == "log" && (view ?? "") != "mc" && view != "tl" && view != "settings") Log(view ?? "");
+        else if (app == "status" && ((view ?? "") == "" || view == "now")) Status();
         else Open(to);
     }
-    string Here { get { return qOn ? "quest" : lOn ? "log" : "home"; } }
+    string Here { get { return qOn ? "quest" : lOn ? "log" : sOn ? "status" : "home"; } }
     public void Home()
     {
         if (Here == "home") return;
-        qOn = lOn = false; if (quest != null) quest.Visibility = Visibility.Collapsed; if (log != null) log.Visibility = Visibility.Collapsed; scroll.Visibility = Visibility.Visible; Docks(dockApps); Refresh(); Focus();
+        Leave(); scroll.Visibility = Visibility.Visible; Docks(dockApps); Refresh(); Focus();
     }
     void Quest(string view)
     {
         if (!ready) return;
         if (quest == null) QuestFrame();
-        if (lOn) { lOn = false; log.Visibility = Visibility.Collapsed; }
-        if (!qOn) { qOn = true; scroll.Visibility = Visibility.Collapsed; quest.Visibility = Visibility.Visible; Docks(dockApps); }
+        if (!qOn) { Leave(); qOn = true; scroll.Visibility = Visibility.Collapsed; quest.Visibility = Visibility.Visible; Docks(dockApps); }
         if (view != "" || qView == "") { if (view != qView) { qScroll.ScrollToTop(); qSaid = ""; } qView = view; }
         QuestAgain();
     }
@@ -596,7 +596,7 @@ partial class Board
     Popup Pop(UIElement at, UIElement what)
     {
         /* placed by where the button is now: a redraw replaces the button and must not take this with it */
-        Grid on = qOn ? quest : log; Point p = at == null ? Mouse.GetPosition(on) : at.TranslatePoint(new Point(0, at.RenderSize.Height), on);
+        Grid on = Host; Point p = at == null ? Mouse.GetPosition(on) : at.TranslatePoint(new Point(0, at.RenderSize.Height), on);
         var pop = new Popup { PlacementTarget = on, Placement = PlacementMode.Relative, HorizontalOffset = p.X, VerticalOffset = p.Y, StaysOpen = false, AllowsTransparency = true, Child = new Border { Background = Look.Brush("--surface-3"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Child = what, Resources = Resources, UseLayoutRounding = true } };
         TextElement.SetFontFamily(pop.Child, Look.Body); TextOptions.SetTextFormattingMode(pop.Child, TextFormattingMode.Display);
         var in_ = (Border)pop.Child; in_.Focusable = true; in_.FocusVisualStyle = null;

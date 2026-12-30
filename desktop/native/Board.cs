@@ -247,7 +247,7 @@ function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1
             else if (what != "") { Ask(w, q, "ev", "key = ?", what); Ask(w, q, "tick", "(key = ? or key like ?)", what, what + ".%"); }
         }
         if (q.Count > 0) some |= rules.Feed(rows, q);
-        some |= DeepAgain(t, late);
+        some |= DeepAgain(t, late); some |= StatAgain(t, late);
         if (some) { rules.Run("_tr=null"); LogStale(); }
         return some;
     }
@@ -555,6 +555,7 @@ partial class Board : Grid
         if (!IsVisible) { stale = true; return; }
         if (qOn) { stale = true; QuestAgain(); return; }
         if (lOn) { stale = true; LogAgain(); return; }
+        if (sOn) { stale = true; StatAgain(); return; }
         stale = false;
         int o = off, a = ++asking;
         brain.Do(() =>
@@ -752,7 +753,7 @@ partial class Board : Grid
         toast.Visibility = Visibility.Visible;
         toastGone.Stop(); toastGone.Start();
     }
-    void TakeBack() { toast.Visibility = Visibility.Collapsed; if (qOn) QBack(); else if (lOn) LBack(); else Do("_back"); }
+    void TakeBack() { toast.Visibility = Visibility.Collapsed; if (qOn) QBack(); else if (lOn) LBack(); else if (sOn) SBack(); else Do("_back"); }
     void Keys(object o, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && dragEnds != null) { e.Handled = true; dragEnds(false); return; }
@@ -760,6 +761,7 @@ partial class Board : Grid
         if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; TakeBack(); return; }
         if (Keyboard.Modifiers != ModifierKeys.None) return;
         if (lOn && lNow != null && LogKey(e)) { e.Handled = true; return; }
+        if (sOn && sNow != null && StatKey(e)) { e.Handled = true; return; }
         int n = e.Key >= Key.D1 && e.Key <= Key.D9 ? e.Key - Key.D0 : e.Key >= Key.NumPad1 && e.Key <= Key.NumPad9 ? e.Key - Key.NumPad0 : 0;
         if (n < 1 || n > keys.Count) return;
         e.Handled = true;
@@ -783,7 +785,7 @@ partial class Board : Grid
             var w = Paint.Label(nm, 12, .06, Look.Brush(on ? "--text-1" : "--text-2")); w.Margin = new Thickness(6, 0, 0, 0);
             s.Children.Add(w);
             keys.Add(id);
-            var b = Press(s, nm, on ? (Action)(() => (qOn ? qScroll : lOn ? lScroll : scroll).ScrollToTop()) : () => Go("[\"" + id + "\"]"));
+            var b = Press(s, nm, on ? (Action)(() => (qOn ? qScroll : lOn ? lScroll : sOn ? sScroll : scroll).ScrollToTop()) : () => Go("[\"" + id + "\"]"));
             b.ToolTip = nm + ": " + a.S("ds") + (keys.Count < 10 ? " (key " + keys.Count + ")" : "");
             b.Height = 30; b.Padding = new Thickness(9, 0, 9, 0); b.Margin = new Thickness(0, 0, 2, 0);
             if (on) { b.Background = Paint.Tint("--accent", .15); b.BorderBrush = Paint.Tint("--accent", .3); b.BorderThickness = new Thickness(1); b.Padding = new Thickness(8, 0, 8, 0); }
