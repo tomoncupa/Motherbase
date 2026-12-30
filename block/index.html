@@ -1383,7 +1383,10 @@ const {
   setSkippedOn, shiftDate, skipOn, snap, sortPri, spreadToAllDays, startMin, startOf, statsFrom, stepMin,
   streak, syncKin, templates, tickKey, todayIdx, todayKey, todaysBlocks, toggleDone, topWay, trackBlock,
   uid, undo, variant, viewCol, viewKey, weekCols, weekOrd, when, withVariant, writeRows,
+  PL, PL_SNAP, plSlug, plDefault, plDate, plDay, plCol, plHM, plLen, plGo, plSpan, plMoveEvent, plDropEvent, plSaveEvent, plQEnd, plNudgeRoutine, plMoveRoutine, plMoveBlock, plSizeBlock, plTopBlock, plSizeRoutine, plTimeQuest, plSizeQuest, plTopQuest, plUnpick, plPick, plSwap, plTickQuest, plAddQuest, plQuestMenu, plBlockMenu, plTickBlock, plNewBlock, PL_SPLIT0, plSplit, plSrc, planSay, planCal, plTopWay, planPop
 } = BlockBook;
+/* PLAN's own things here: Google's events by date, the zoom and where it is scrolled */
+Object.assign(PL, { cal: {}, calBusy: '', zoom: 1, topM: null });
 BlockBook.share(window);   /* S, RULECHK, SEL, focusId and the rest stay plain names here */
 /* none / easy / moderate / hard. Read at use, so a theme change moves them. */
 
@@ -1651,6 +1654,7 @@ Object.assign(BlockBook.ui, {
   sure: (q, yes, no) => { if (confirm(q)) yes(); else if (no) no(); },
   link: (cur, fn) => UI.pickLink(cur, { what: 'the title' }).then(fn),
   undo: (say, fn) => { if (window.UI && UI.undo) UI.undo(say, fn); else toast(esc(say)); },
+  plan: () => renderPlan(), noteItems: x => Journal.menuItems ? Journal.menuItems(x, renderPlan, 'block') : [],
   backfill: r => rhBackfill(r), often: r => rhEdit(r),
   show: v => { S.view = v; render(); $('#' + v).parentNode.scrollIntoView({ block: 'start' }); },
   naming: id => setTimeout(() => { const n = document.querySelector('[data-id="' + id + '"] .b-name'); if (n) { n.focus(); document.getSelection().selectAllChildren(n); } }, 20),
@@ -1711,77 +1715,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
    `shift` keyed `b|<block id>` (see `bShift`). Every other week is untouched.
    A main quest's colour is its linked QUESTS project's colour, else its place
    in the list: QUESTS keeps no colour on the main quest itself. */
-const PL = { date: null, open: null, logD: null, cal: {}, calBusy: '', zoom: 1, topM: null };
-const PL_SNAP = 5;
-const plSlug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-/* past 3pm the night's planning is for tomorrow; before that, today */
-function plDefault() { return new Date().getHours() >= 15 ? Day.shift(todayKey(), 1) : todayKey(); }
-const plDate = () => PL.date || (PL.date = plDefault());
-const plDay = k => { const d = new Date(k + 'T12:00:00'); return DSHORT[d.getDay()] + ' ' + d.getDate(); };
-const plCol = k => ({ key: k, isToday: k === todayKey(), isPast: k < todayKey(), isFuture: k > todayKey() });
-const plHM = m => hhmm(m);
-const plLen = m => { m = Math.max(0, Math.round(m)); const h = Math.floor(m / 60), r = m % 60; return h ? h + 'h' + (r ? ' ' + r + 'm' : '') : r + 'm'; };
 const plCloud = () => { try { return window.Cloud || (window.parent !== window && window.parent.Cloud) || null; } catch (e) { return null; } };
 
-/* ── the main quests, with a colour each ── */
-function plAims() {
-  if (!window.Goals) return [];
-  const projs = Object.entries(Rec.map('project') || {}).map(([k, p]) => Object.assign({ key: k }, p));
-  return Goals.aims().slice(0, 3).map((a, i) => {
-    const pr = projs.find(p => p.aim === a.key);
-    const slot = (pr && pr.slot) || (i + 1);
-    return Object.assign({}, a, { slot: slot, col: 'var(--data-' + slot + ')' });
-  });
-}
-/* the open quests that serve each main quest, by pace */
-function plServing(aims) {
-  const out = {}; aims.forEach(a => out[a.key] = { d: [], w: [], all: [] });
-  if (!window.Goals) return out;
-  Goals.todos().forEach(x => {
-    const k = Goals.of(x); if (!out[k]) return;
-    out[k].all.push(x);
-    const u = x.rep && x.rep.unit;
-    if (u === 'day') out[k].d.push(x); else if (u === 'week') out[k].w.push(x);
-  });
-  return out;
-}
-/* which main quest a block belongs to: a quest fed by its tick, its ^name in
-   the block's name, or one of its quests named like the block */
-function plAimOfBlock(it, L, aims, serv) {
-  const act = actIdOf(it, L), nm = plSlug(it.name);
-  for (const a of aims) {
-    const src = a.src || {};
-    if (src.kind === 'tick' && src.act && (src.act === act || String(src.act).split('.')[0] === act.split('.')[0])) return a;
-    if (a.tag && nm.includes(plSlug(a.tag))) return a;
-    if ((serv[a.key] || { all: [] }).all.some(t => plSlug(t.text) === nm)) return a;
-  }
-  return null;
-}
-
-/* ── that day's events, the journal's own (1.0.48): LOG's Calendar, STATUS and
-   HOME read the same rows. Written with no `src`, like any line of his own ── */
-function plEvents(d) {
-  if (!window.Journal) return [];
-  return Journal.notes(d).filter(x => x.kind === 'event' && !x.cancelled);
-}
-const plSpan = (s, e) => fmt(s) + (e > s ? ' - ' + fmt(e % 1440) : '');
-function plMoveEvent(x, at, dur) {
-  const p = { at: plHM(at), dur: dur || null, notime: 0 };
-  plPatchQuest(x, p, '<b>' + esc(x.text) + '</b> ' + plSpan(at, at + (dur || 0)));
-}
-function plDropEvent(x) {
-  const was = Rec.get('note', x.date, x.key); if (!was) return;
-  const pub = () => { Journal.publishNotes(x.date, 'block'); renderPlan(); };
-  Rec.del('note', x.date, x.key);
-  /* its Mood reading goes with it and comes back with the undo, as in LOG */
-  Journal.moodToDay(x.date, x.key, null);
-  pub();
-  UI.undo('Removed <b>' + esc(was.text || '') + '</b>', () => {
-    Rec.set('note', x.date, x.key, was);
-    if (was.mood != null && was.mood !== '') Journal.moodToDay(x.date, x.key, +was.mood, was.at, was.t);
-    pub();
-  });
-}
 function plEventMenu(x, node, cx, cy) {
   UI.menu(cx, cy, [
     { label: 'Edit', fn: () => plEventBox({ d: plDate(), x }, node.isConnected ? node : null) },
@@ -1820,22 +1755,10 @@ function plEventBox(o, near) {
   p.append(hd, ti, w, ac);
   const said = () => [ti.value.trim(), a.value, z.value].join('|'), first = said();
   const save = () => {
-    let text = ti.value.trim(), at = a.value ? hm2min(a.value) : null, len = 0;
-    if (!text) { toast('No name'); ti.focus(); return; }
-    if (at != null && z.value) len = (hm2min(z.value) - at + 1440) % 1440;
-    /* a time typed at the end of the name, "Dentist 3pm", wins unless the boxes were changed */
-    if (a.value === (at0 == null ? '' : plHM(at0))) {
-      const pz = Journal.readLine(text, d);
-      if (pz.at && pz.text) { text = pz.text; at = hm2min(pz.at); len = pz.dur || len; }
-    }
+    if (!ti.value.trim()) { toast('No name'); ti.focus(); return; }
+    const say = [ti.value, a.value, z.value];
     plBoxClose();
-    const tm = at == null ? { at: null, dur: null, notime: 1 } : { at: plHM(at), dur: len || null, notime: 0 };
-    const when = at == null ? '' : ' ' + plSpan(at, at + len);
-    if (x) return plPatchQuest(x, Object.assign({ text }, tm), '<b>' + esc(text) + '</b>' + when);
-    /* `cal`: LOG's Calendar shows it, as it does one written there */
-    const key = Journal.add(d, 'event', text, Object.assign({ parsed: true, cal: 1 }, tm), 'block');
-    renderPlan();
-    UI.undo('<b>' + esc(text) + '</b>' + when + ' on ' + plDay(d), () => { Rec.del('note', d, key); Journal.publishNotes(d, 'block'); renderPlan(); });
+    plSaveEvent(d, x, say[0], say[1], say[2], at0 == null ? '' : plHM(at0));
   };
   go.onclick = save;
   /* the draft on the day follows the box */
@@ -1916,46 +1839,6 @@ function plBlankPress(body, d) {
   });
 }
 
-/* ── that day's quests ── */
-function plQuests(d) {
-  if (!window.Journal) return [];
-  return Journal.notes(d).filter(x => x.kind === 'todo' && !x.cancelled && !x.movedAway);
-}
-const plQEnd = x => {
-  if (!x.at) return null;
-  const s = hm2min(x.at);
-  if (x.by) { const e = hm2min(x.by); return e > s ? e : e + 1440; }
-  return s + (x.dur || 0);
-};
-
-/* ── the day's routines, worked out for the date ── */
-function plDayData(d) {
-  const vid = routineForDate(d);
-  const aims = plAims(), serv = plServing(aims);
-  const out = { vid, aims, serv, rts: [], loose: [], untimed: [] };
-  if (!vid || !variant(vid)) return out;
-  atDate(d, () => withVariant(vid, () => {
-    LANES(vid).forEach(L => {
-      const sc = schedule(L.id);
-      const on = sc.filter(r => !r.hidden && !r.skip && runsOn(L, r.it, d) && !skipOn(r.it, L, d));
-      if (startOf(L, d) == null) {
-        if (on.length) out.untimed.push({ L, blocks: on.map(r => r.it) });
-      } else {
-        const tim = on.filter(r => r.s != null);
-        if (tim.length) {
-          const s = Math.min(...tim.map(r => r.s)), e = Math.max(...tim.map(r => r.e));
-          out.rts.push({ L, s, e, mins: tim.reduce((a, r) => a + (r.ongoing ? 0 : r.e - r.s), 0),
-            blocks: tim.map(r => Object.assign({}, r, { aim: plAimOfBlock(r.it, L, aims, serv) })) });
-        }
-      }
-      /* blocks in this day's routines that do not run on this weekday */
-      sc.forEach(r => { if (!r.hidden && !runsOn(L, r.it, d)) out.loose.push({ L, it: r.it }); });
-    });
-  }));
-  out.rts.sort((a, b) => a.s - b.s);
-  return out;
-}
-
 /* ── Google Calendar, read live ── */
 function plCalFor(d) {
   const c = PL.cal[d];
@@ -2005,135 +1888,23 @@ function plCalConnect(btn) {
     .catch(e => { btn.disabled = false; btn.textContent = 'Read Google Calendar'; UI.toast(esc(e.message || String(e)), { bad: 1 }); });
 }
 
-/* ── one place for every change made here, with an Undo ── */
-function plShift(key, payload, said) {
-  const d = plDate(), was = Rec.get('shift', d, key);
-  if (payload) Rec.set('shift', d, key, payload); else Rec.del('shift', d, key);
-  render();
-  UI.undo(said, () => { if (was) Rec.set('shift', d, key, was); else Rec.del('shift', d, key); render(); });
-}
-function plMoveRoutine(L, start) {
-  const v = plHM(start);
-  plShift(L.id, S.fit === false && v === L.start ? null : { start: v }, '<b>' + esc(L.name) + '</b> starts ' + fmt(start) + ' on ' + plDay(plDate()));
-}
-function plMoveBlock(it, at, on) {
-  const d = plDate(), was = Rec.get('shift', d, 'b|' + it.id) || {};
-  const p = Object.assign({}, was, { at: plHM(at) }); if (on) p.on = 1;
-  plShift('b|' + it.id, p, '<b>' + esc(it.name) + '</b> at ' + fmt(at) + ' on ' + plDay(d));
-}
-/* a block's length on this date only (1.0.39): its bottom edge dragged */
-function plSizeBlock(it, dur) {
-  const d = plDate(), was = Rec.get('shift', d, 'b|' + it.id) || {};
-  const p = Object.assign({}, was);
-  if (dur === it.dur) delete p.dur; else p.dur = dur;
-  plShift('b|' + it.id, Object.keys(p).length ? p : null, '<b>' + esc(it.name) + '</b> takes ' + plLen(dur) + ' on ' + plDay(d));
-}
-/* several shift rows as one change with one Undo (1.0.40: top edges and whole routines) */
-function plShiftMany(list, said) {
-  const d = plDate(), was = list.map(([k]) => [k, Rec.get('shift', d, k)]);
-  list.forEach(([k, p]) => { if (p) Rec.set('shift', d, k, p); else Rec.del('shift', d, k); });
-  render();
-  UI.undo(said, () => { was.forEach(([k, p]) => { if (p) Rec.set('shift', d, k, p); else Rec.del('shift', d, k); }); render(); });
-}
-/* a block's shift row with a new length and, when given, a new start; a length back to usual drops it */
-function plBlockPay(it, dur, at) {
-  const p = Object.assign({}, Rec.get('shift', plDate(), 'b|' + it.id) || {});
-  if (dur != null) { if (dur === it.dur) delete p.dur; else p.dur = dur; }
-  if (at != null) p.at = plHM(((at % 1440) + 1440) % 1440);
-  return ['b|' + it.id, Object.keys(p).length ? p : null];
-}
-/* a block's top edge: against the block straight above it, the line between them
-   moves and both lengths change; with room above it, its start moves and its end stays */
-function plTopBlock(b, prev, dm) {
-  const len = (b.e - b.s) - dm, list = [];
-  if (prev) {
-    list.push(plBlockPay(prev.it, (prev.e - prev.s) + dm));
-    list.push(plBlockPay(b.it, len, atOf(b.it, plDate()) ? b.s + dm : null));
-  } else list.push(plBlockPay(b.it, len, b.s + dm));
-  plShiftMany(list, '<b>' + esc(b.it.name) + '</b> ' + fmt(b.s + dm) + ' - ' + fmt(b.e) + (prev ? ', <b>' + esc(prev.it.name) + '</b> ' + plLen((prev.e - prev.s) + dm) : '') + ' on ' + plDay(plDate()));
-}
-/* a routine's bottom edge: every block in that piece stretches or shrinks by the same share */
-function plSizeRoutine(pc, span) {
-  const f = span / Math.max(1, pc.e - pc.s), d = plDate();
-  const list = pc.blocks.map(b => plBlockPay(b.it, Math.max(1, Math.round((b.e - b.s) * f)), atOf(b.it, d) ? pc.s + Math.round((b.s - pc.s) * f) : null));
-  plShiftMany(list, '<b>' + esc(pc.L.name) + '</b> ' + fmt(pc.s) + ' - ' + fmt(pc.s + span) + ' on ' + plDay(d));
-}
-function plPatchQuest(x, patch, said) {
-  const was = Rec.get('note', x.date, x.key);
-  if (!was) return;
-  Rec.patch('note', x.date, x.key, patch);
-  if (Journal.publishNotes) Journal.publishNotes(x.date, 'block');
-  renderPlan();
-  UI.undo(said, () => { Rec.set('note', x.date, x.key, was); if (Journal.publishNotes) Journal.publishNotes(x.date, 'block'); renderPlan(); });
-}
-function plTimeQuest(x, at) {
-  const d = plDate();
-  const len = x.at ? (plQEnd(x) - hm2min(x.at)) : 0;
-  const patch = { at: plHM(at) };
-  if (x.by && !x.done) patch.by = plHM(at + Math.max(len, 0));
-  /* a quest on another day comes to this one; a repeat keeps its pace */
-  if (!x.rep && x.due !== d) patch.due = d;
-  plPatchQuest(x, patch, '<b>' + esc(x.text) + '</b> at ' + fmt(at) + ' in QUESTS');
-}
-function plSizeQuest(x, len) {
-  const s = hm2min(x.at);
-  plPatchQuest(x, { by: plHM((s + len) % 1440), dur: null }, '<b>' + esc(x.text) + '</b> ' + fmt(s) + ' - ' + fmt(s + len));
-}
-function plTopQuest(x, dm) {
-  const s = hm2min(x.at), e = plQEnd(x);
-  plPatchQuest(x, { at: plHM(s + dm), by: plHM(e % 1440), dur: null }, '<b>' + esc(x.text) + '</b> ' + fmt(s + dm) + ' - ' + fmt(e));
-}
-/* ── three for the day (1.0.46, Tom 2026-12-19) ──
-   The night before, up to three tasks for the day are offered, one for each
-   main quest first (shared/tasks.js, three). Pick makes it due that day and
-   marks it (`pick`), and QUESTS puts the three on top of that day's list.
-   Swap offers the next one; nothing is written by swapping. */
-PL.skip = {};
-function plThree(d) {
-  if (!window.Tasks || d < todayKey()) return null;
-  const r = Tasks.three(d, PL.skip[d]), box = el('div', 'pl-three');
-  if (!r.picked.length && !r.offer.length) return null;
-  box.appendChild(el('div', 'pl-k2', 'Your three for ' + esc(plDay(d)) + ' · ' + r.picked.length + ' picked'));
-  const row = (x, on) => {
+function plThreeBox(r) {
+  const box = el('div', 'pl-three');
+  box.appendChild(el('div', 'pl-k2', esc(r.head)));
+  r.rows.forEach(({ x, on, swap }) => {
     const q = el('div', 'pl-qr' + (on ? ' picked' : '') + (x.done ? ' done' : ''));
     q.append(el('span', 'pl-qn', esc(x.text)));
-    const b = (label, tip, go, fn) => { const k = el('button', 'pl-tb' + (go ? ' go' : ''), label); k.dataset.tip = tip; k.setAttribute('aria-label', label + ': ' + x.text); k.onclick = e => { e.stopPropagation(); fn(); }; q.append(k); };
-    if (on && !x.done) b('Take off', 'Takes it off ' + esc(plDay(d)) + ' and leaves it with no date', 0, () => plPatchQuest(x, { pick: '', due: '', at: null, by: null }, '<b>' + esc(x.text) + '</b> is off ' + plDay(d)));
-    if (!on) {
-      if (r.more > r.offer.length) b('Swap', 'Offers a different task', 0, () => { (PL.skip[d] = PL.skip[d] || {})[x.key] = 1; renderPlan(); });
-      b('Pick', 'Puts it on ' + esc(plDay(d)) + ', on top of QUESTS', 1, () => plPatchQuest(x, Tasks.pickFor(x, d), '<b>' + esc(x.text) + '</b> picked for ' + plDay(d)));
-    }
-    q.addEventListener('contextmenu', e => { e.preventDefault(); plQuestMenu(x, e.clientX, e.clientY); });
+    const b = (label, tip, go, fn) => { const k = el('button', 'pl-tb' + (go ? ' go' : ''), label); k.dataset.tip = esc(tip); k.setAttribute('aria-label', label + ': ' + x.text); k.onclick = e => { e.stopPropagation(); fn(x); }; q.append(k); };
+    if (on && !x.done) b('Take off', r.offTip, 0, plUnpick);
+    if (!on) { if (swap) b('Swap', r.swapTip, 0, plSwap); b('Pick', r.pickTip, 1, plPick); }
+    q.addEventListener('contextmenu', e => { e.preventDefault(); UI.menu(e.clientX, e.clientY, plQuestMenu(x)); });
     if (on && !x.done) plDragOnto(q, x.text, m => plTimeQuest(x, m));
     box.appendChild(q);
-  };
-  r.picked.forEach(x => row(x, true));
-  r.offer.forEach(x => row(x, false));
+  });
   return box;
-}
-function plTickQuest(x) {
-  const d = plDate(), t = todayKey();
-  const res = Journal.tick(x.date, x.key, { day: d > t ? t : d, stamp: hhmm(nowMin()), row: x, src: 'block' });
-  renderPlan();
-  if (res && res.undo) UI.undo((res.done ? 'Done: ' : 'Not done: ') + '<b>' + esc(x.text) + '</b>', () => { res.undo(); renderPlan(); });
-}
-/* the quest menu: a time, then QUESTS's own Move to tomorrow, Move to a day, Cancel it */
-function plQuestMenu(x, cx, cy) {
-  const items = [{ label: x.at ? 'Change the time' : 'Set a time', fn: () => {
-    const v = prompt('Time for ' + x.text + ' (like 3pm or 15:30)', x.at ? fmt(hm2min(x.at)) : '');
-    if (v == null || !v.trim()) return;
-    const pz = Journal.parseLine ? Journal.parseLine('x ' + v.trim(), plDate()) : null;
-    if (!pz || !pz.at) return toast('Not a time: ' + esc(v));
-    plTimeQuest(x, hm2min(pz.at));
-  } }];
-  if (x.at) items.push({ label: 'Clear the time', fn: () => plPatchQuest(x, { at: null, by: null, dur: null }, '<b>' + esc(x.text) + '</b> has no time') });
-  (Journal.menuItems ? Journal.menuItems(x, renderPlan, 'block') : []).forEach(i => items.push(i));
-  UI.menu(cx, cy, items);
 }
 
 /* ── the panes: dividers drag, double-click puts them back ── */
-const PL_SPLIT0 = { c: [1.15, 1, .85], m: 0, r: 0 };
-function plSplit() { const v = Rec.setting('block', 'planSplit'); return Object.assign({}, PL_SPLIT0, v || {}); }
 function plApplySplit(root, sp) {
   root.style.gridTemplateColumns = sp.c.map(f => 'minmax(0,' + f + 'fr)').join(' var(--s-3) ');
   root.style.setProperty('--pl-m', sp.m ? sp.m + 'px' : 'fit-content(62%)');
@@ -2191,35 +1962,9 @@ function plSoon() {
 Rec.on(list => { if (S.view === 'plan' && (list || []).some(r => r && /^(note|shift|aim|project|day|tick)$/.test(r.type))) plSoon(); });
 window.addEventListener('resize', () => { if (S.view === 'plan') plSoon(); });
 
-/* a quest's colour: its main quest's, else its QUESTS project's, else none */
-function plQCol(x, aimCol, projs) {
-  const k = window.Goals ? Goals.of(x) : '';
-  if (aimCol[k]) return aimCol[k];
-  const p = x.proj && projs[x.proj];
-  return p && p.slot ? 'var(--data-' + p.slot + ')' : '';
-}
-/* a routine's colour: the colour most of its blocks wear */
-function plLaneCol(blocks) {
-  const n = {}; blocks.forEach(b => { const c = (b.it || b).color; if (c) n[c] = (n[c] || 0) + 1; });
-  return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 'var(--text-muted)';
-}
-
 function renderPlan() {
   const root = $('#planv'); if (!root) return;
-  const d = plDate(), D = plDayData(d), cal = plCalFor(d), qs = plQuests(d), evs = plEvents(d);
-  const projs = Rec.map('project') || {};
-  const aimCol = {}; D.aims.forEach(a => aimCol[a.key] = a.col);
-  const qCol = x => plQCol(x, aimCol, projs);
-  const aimOf = x => (window.Goals ? Goals.of(x) : '') || '';
-  const qsSorted = qs.slice().sort((a, b) => (a.done - b.done) || (a.at || '99').localeCompare(b.at || '99'));
-  /* the span: midnight to midnight, always (Tom, 2026-12-01) */
-  const wake = D.rts.length ? D.rts[0].s : 360, out = D.rts.length ? Math.max(...D.rts.map(r => r.e)) : 1380;
-  const s0 = 0, s1 = 1440;
-  /* hours planned: block minutes, timed quests and events; open is what is left of wake to lights out */
-  const plannedM = D.rts.reduce((a, r) => a + r.mins, 0) + qs.filter(x => x.at && !x.done).reduce((a, x) => a + Math.max(0, plQEnd(x) - hm2min(x.at)), 0)
-    + evs.filter(x => x.at).reduce((a, x) => a + (x.dur || 0), 0);
-  const openM = Math.max(0, (out - wake) - plannedM);
-
+  const d = plDate(), P = planSay(d), D = P.D, evs = P.evs, cal = plCalFor(d), day = esc(P.day);
   root.innerHTML = '';
   plApplySplit(root, plSplit());
   /* LEFT: the calendar */
@@ -2227,18 +1972,16 @@ function renderPlan() {
   const head = el('div', 'pl-calh');
   const prev = el('button', 'pl-ib', ''); prev.setAttribute('aria-label', 'Day before'); prev.dataset.icon = 'back';
   const next = el('button', 'pl-ib', ''); next.setAttribute('aria-label', 'Day after'); next.dataset.icon = 'next';
-  prev.onclick = () => { PL.date = Day.shift(d, -1); PL.logD = null; PL.open = null; renderPlan(); };
-  next.onclick = () => { PL.date = Day.shift(d, 1); PL.logD = null; PL.open = null; renderPlan(); };
-  const rel = d === todayKey() ? 'Today' : d === Day.shift(todayKey(), 1) ? 'Tomorrow' : d === Day.shift(todayKey(), -1) ? 'Yesterday' : '';
-  const ttl = el('div', 'pl-date', '<b>' + esc(plDay(d)) + '</b>' + (rel ? '<span>' + rel + '</span>' : '') + '<span>' + esc((variant(D.vid) || {}).name || 'No day set') + '</span>');
+  prev.onclick = () => plGo(Day.shift(d, -1));
+  next.onclick = () => plGo(Day.shift(d, 1));
+  const ttl = el('div', 'pl-date', '<b>' + day + '</b>' + (P.rel ? '<span>' + P.rel + '</span>' : '') + '<span>' + esc(P.name) + '</span>');
   const nev = el('button', 'pl-ib', ''); nev.setAttribute('aria-label', 'Add an event'); nev.dataset.icon = 'add';
-  nev.dataset.tip = 'Add an event to ' + esc(plDay(d)) + '. A press on a blank hour does the same, and a drag sets its length.';
+  nev.dataset.tip = esc(P.addTip);
   nev.onclick = () => plEventBox({ d }, nev);
   head.append(prev, ttl, next, nev);
   const ad = el('div', 'pl-ad');
   /* events with no time sit up here with Google's all-day ones */
-  const evAll = evs.filter(x => !x.at);
-  evAll.forEach(x => {
+  P.allDay.forEach(x => {
     const c = el('button', 'pl-adev', esc(x.text));
     c.setAttribute('aria-label', 'Change the event: ' + x.text);
     c.onclick = () => plEventBox({ d, x }, c);
@@ -2252,7 +1995,7 @@ function renderPlan() {
   } else if (cal.err) {
     ad.appendChild(el('span', 'pl-err', 'Google Calendar: ' + esc(cal.err)));
   } else if (cal.ad.length) cal.ad.forEach(e => ad.appendChild(el('span', 'pl-adev', esc(e.t))));
-  else if (cal.loading || !evAll.length) ad.appendChild(el('span', 'pl-mut', cal.loading ? 'Reading Google Calendar…' : 'No all-day events'));
+  else if (cal.loading || !P.allDay.length) ad.appendChild(el('span', 'pl-mut', cal.loading ? 'Reading Google Calendar…' : 'No all-day events'));
   head.appendChild(ad);
   calS.appendChild(head);
   const body = el('div', 'pl-calb'); calS.appendChild(body);
@@ -2262,26 +2005,20 @@ function renderPlan() {
   /* MIDDLE */
   const mid = el('div', 'pl-col pl-colm');
   const sum = el('section', 'pl-pane pl-sum');
-  sum.appendChild(el('h3', 'pl-k', 'Main quests <span>' + plLen(plannedM) + ' planned · ' + plLen(openM) + ' open</span>'));
+  sum.appendChild(el('h3', 'pl-k', 'Main quests <span>' + esc(P.sum) + '</span>'));
   const aimsL = el('div', 'pl-aims');
-  if (!D.aims.length) aimsL.appendChild(el('div', 'pl-mut', 'No main quests. Set them in QUESTS.'));
-  D.aims.forEach(a => {
-    const dq = D.serv[a.key].d;
-    const placed = x => !!x.at || D.rts.some(r => r.blocks.some(b => plSlug(b.it.name) === plSlug(x.text)));
-    const miss = dq.filter(x => !placed(x));
-    const ok = dq.length && !miss.length;
-    const why = !dq.length ? 'No daily quests yet.' : miss.length ? 'Not on the day: ' + miss.map(x => esc(x.text)).join(', ') + '.' : 'Daily quests all on the day.';
+  if (!P.aims.length) aimsL.appendChild(el('div', 'pl-mut', P.noAims));
+  P.aims.forEach(a => {
     const g = el('div', 'pl-aimg');
-    const r = el('div', 'pl-aim' + (ok ? ' ok' : ' no'));
+    const r = el('div', 'pl-aim' + (a.ok ? ' ok' : ' no'));
     r.style.setProperty('--q', a.col);
-    r.innerHTML = '<span class="pl-mk">' + (ok ? '✓' : '✕') + '</span><span class="pl-an">' + esc(a.text) + '</span>';
-    r.dataset.tip = why + ' A tick needs every daily quest on the day and the weekly quests planned in the weekly session, which is not built yet.';
+    r.innerHTML = '<span class="pl-mk">' + (a.ok ? '✓' : '✕') + '</span><span class="pl-an">' + esc(a.text) + '</span>';
+    r.dataset.tip = esc(a.why);
     g.appendChild(r);
     /* that day's quests linked to this main quest sit under it */
-    const mine = qsSorted.filter(x => aimOf(x) === a.key);
     const ql = el('div', 'pl-aimq');
-    mine.forEach(x => ql.appendChild(plQRow(x, qCol)));
-    if (!mine.length) ql.appendChild(el('div', 'pl-mut', 'No quests on ' + esc(plDay(d)) + '.'));
+    a.rows.forEach(x => ql.appendChild(plQRow(x)));
+    if (!a.rows.length) ql.appendChild(el('div', 'pl-mut', esc(P.noRows)));
     g.appendChild(ql);
     aimsL.appendChild(g);
   });
@@ -2291,33 +2028,19 @@ function renderPlan() {
   const np = el('section', 'pl-pane pl-np');
   np.appendChild(el('h3', 'pl-k', 'Not planned yet <span>drag onto the day</span>'));
   const npl = el('div', 'pl-list pl-wrap');
-  const fromB = D.untimed.length + D.loose.length;
+  const fromB = P.untimed.length + P.loose.length;
   if (fromB) npl.appendChild(el('div', 'pl-k2', 'From BLOCK'));
-  D.untimed.forEach(u => {
-    const c = el('div', 'pl-chip pl-clu', '<span class="pl-cn">' + esc(u.L.name) + '</span><span class="pl-cf">' + u.blocks.length + ' blocks · ' + plLen(u.blocks.reduce((a, b) => a + b.dur, 0)) + '</span>');
-    c.style.setProperty('--q', plLaneCol(u.blocks));
-    c.dataset.tip = esc(u.L.name) + ' has no start time. Drop it on the day to start it there on ' + esc(plDay(d)) + '.';
-    plDragOnto(c, u.L.name, m => plMoveRoutine(u.L, m));
-    npl.appendChild(c);
-  });
-  D.loose.forEach(({ L, it }) => {
-    const a = plAimOfBlock(it, L, D.aims, D.serv);
-    const c = el('div', 'pl-chip', '<span class="pl-cn">' + esc(it.name) + '</span><span class="pl-cf">' + esc(daysShort(effDays(L, it))) + ' · ' + plLen(it.dur) + '</span>');
-    c.style.setProperty('--q', a ? a.col : (it.color || 'var(--text-muted)'));
-    c.dataset.tip = esc(L.name) + ', not on ' + DSHORT[Day.dow(d)] + 'days. Drop it on the day to run it this date only.';
-    plDragOnto(c, it.name, m => plMoveBlock(it, m, true));
-    npl.appendChild(c);
-  });
-  const noTime = qs.filter(x => !x.at && !x.done);
-  if (noTime.length) npl.appendChild(el('div', 'pl-k2', 'From QUESTS, no time'));
-  noTime.forEach(x => {
-    const c = el('div', 'pl-chip', '<span class="pl-cn">' + esc(x.text) + '</span>');
-    const col = qCol(x); if (col) c.style.setProperty('--q', col);
-    plDragOnto(c, x.text, m => plTimeQuest(x, m));
-    c.addEventListener('contextmenu', e => { e.preventDefault(); plQuestMenu(x, e.clientX, e.clientY); });
-    npl.appendChild(c);
-  });
-  if (!fromB && !noTime.length) npl.appendChild(el('div', 'pl-mut', 'Everything is on the day.'));
+  const chip = (c, cls, words, drop) => {
+    const n = el('div', 'pl-chip' + cls, '<span class="pl-cn">' + esc(words) + '</span>' + (c.how ? '<span class="pl-cf">' + esc(c.how) + '</span>' : ''));
+    if (c.col) n.style.setProperty('--q', c.col);
+    if (c.tip) n.dataset.tip = esc(c.tip);
+    plDragOnto(n, words, drop); npl.appendChild(n); return n;
+  };
+  P.untimed.forEach(u => chip(u, ' pl-clu', u.name, m => plMoveRoutine(u.L, m)));
+  P.loose.forEach(b => chip(b, '', b.name, m => plMoveBlock(b.it, m, true)));
+  if (P.noTime.length) npl.appendChild(el('div', 'pl-k2', 'From QUESTS, no time'));
+  P.noTime.forEach(q => chip(q, '', q.x.text, m => plTimeQuest(q.x, m)).addEventListener('contextmenu', e => { e.preventDefault(); UI.menu(e.clientX, e.clientY, plQuestMenu(q.x)); }));
+  if (!fromB && !P.noTime.length) npl.appendChild(el('div', 'pl-mut', P.allOn));
   np.appendChild(npl);
   mid.appendChild(np);
   root.appendChild(mid);
@@ -2326,57 +2049,42 @@ function renderPlan() {
   /* RIGHT */
   const rt = el('div', 'pl-col pl-colr');
   const qp = el('section', 'pl-pane pl-q');
-  const qh = el('h3', 'pl-k', 'Quests to do <span>' + esc(plDay(d)) + '</span>');
-  const add = el('button', 'pl-ib', ''); add.dataset.icon = 'add'; add.setAttribute('aria-label', 'Add a quest'); add.dataset.tip = 'Add a quest to ' + esc(plDay(d));
-  add.onclick = () => {
-    const t = prompt('A quest for ' + plDay(d) + ' (a time at the end sets it, like "Call Dan 3pm")');
-    if (t && t.trim()) { Journal.add(d, 'todo', t.trim(), { due: d, src: 'block' }, 'block'); renderPlan(); }
-  };
+  const qh = el('h3', 'pl-k', 'Quests to do <span>' + day + '</span>');
+  const add = el('button', 'pl-ib', ''); add.dataset.icon = 'add'; add.setAttribute('aria-label', 'Add a quest'); add.dataset.tip = 'Add a quest to ' + day;
+  add.onclick = plAddQuest;
   qh.appendChild(add); qp.appendChild(qh);
-  qp.appendChild(el('div', 'pl-hint', 'Tick to finish. Drag onto the day to set its time. Its time opens Move and Cancel.'));
-  const p3 = plThree(d); if (p3) qp.appendChild(p3);
+  qp.appendChild(el('div', 'pl-hint', P.hint));
+  if (P.three) qp.appendChild(plThreeBox(P.three));
   const ql = el('div', 'pl-list');
   /* a quest linked to a main quest sits under it in Main quests, not here too */
-  const rest = qsSorted.filter(x => !aimCol[aimOf(x)]);
-  rest.forEach(x => ql.appendChild(plQRow(x, qCol)));
-  if (!rest.length) ql.appendChild(el('div', 'pl-mut', qs.length ? 'Every quest on ' + esc(plDay(d)) + ' is under a main quest.' : 'No quests on ' + esc(plDay(d)) + '.'));
+  P.rest.forEach(x => ql.appendChild(plQRow(x)));
+  if (!P.rest.length) ql.appendChild(el('div', 'pl-mut', esc(P.noRest)));
   qp.appendChild(ql); rt.appendChild(qp);
   rt.appendChild(plSplitter('h', 'r', root));
 
-  const ld = PL.logD || Day.shift(d, -1);
+  const G = P.log, ld = G.d;
   const lp = el('section', 'pl-pane pl-log');
   const lh = el('h3', 'pl-k pl-logh');
   const lb = el('button', 'pl-ib', ''); lb.dataset.icon = 'back'; lb.setAttribute('aria-label', 'Log, day before');
   const lf = el('button', 'pl-ib', ''); lf.dataset.icon = 'next'; lf.setAttribute('aria-label', 'Log, day after');
   lb.onclick = () => { PL.logD = Day.shift(ld, -1); renderPlan(); };
   lf.onclick = () => { PL.logD = Day.shift(ld, 1); renderPlan(); };
-  lh.append(lb, el('span', null, 'Log · ' + esc(plDay(ld))), lf);
+  lh.append(lb, el('span', null, esc(G.day)), lf);
   lp.appendChild(lh);
-  const dayRow = Rec.get('day', ld, '') || {};
-  const e = (S.log || {})[ld];
-  const line = Day.line && dayRow.note ? esc(dayRow.note) : e && e.t ? (e.d || []).length + ' of ' + e.t.length + ' blocks done.' : Day.line ? 'No summary written.' : '';
-  if (line) lp.appendChild(el('div', 'pl-lsum', line));
-  const blockAim = {}; D.rts.forEach(r => r.blocks.forEach(b => { if (b.aim) blockAim[plSlug(b.it.name)] = b.aim.col; }));
+  if (G.line) lp.appendChild(el('div', 'pl-lsum', esc(G.line)));
   const ll = el('div', 'pl-list');
-  const lines = window.Journal ? Journal.notes(ld).filter(x => !x.movedAway && !(x.kind === 'todo' && !x.done)) : [];
-  /* every line's time: typed, else when it was ticked, else when it was written (muted) */
-  const sk = x => Journal.sortClock ? Journal.sortClock(x) : +(String(x.at || '9999').replace(':', ''));
-  lines.sort((a, b) => sk(a) - sk(b));
-  const MKS = { todo: '×', entry: '–', event: '○', idea: '!' };
-  lines.forEach(x => {
-    const tt = Journal.timeText ? Journal.timeText(x) : { s: x.at ? fmt(hm2min(x.at)) : '' };
-    const r = el('div', 'pl-lr', '<span class="pl-lm">' + (MKS[x.kind] || '–') + '</span><span class="pl-lt">' + esc(x.text) + '</span><span class="pl-qt' + (tt.wrote ? ' wrote' : '') + '">' + esc(tt.s || '') + '</span>');
-    if (tt.wrote) r.lastChild.title = 'When it was written';
-    const c = qCol(x) || blockAim[plSlug(x.text)];
-    if (c) r.style.setProperty('--q', c);
+  G.rows.forEach(x => {
+    const r = el('div', 'pl-lr', '<span class="pl-lm">' + x.mark + '</span><span class="pl-lt">' + esc(x.text) + '</span><span class="pl-qt' + (x.wrote ? ' wrote' : '') + '">' + esc(x.time) + '</span>');
+    if (x.wrote) r.lastChild.title = 'When it was written';
+    if (x.col) r.style.setProperty('--q', x.col);
     ll.appendChild(r);
   });
-  if (!lines.length) ll.appendChild(el('div', 'pl-mut', 'No bullets on ' + esc(plDay(ld)) + '.'));
+  if (!G.rows.length) ll.appendChild(el('div', 'pl-mut', esc(G.none)));
   lp.appendChild(ll); rt.appendChild(lp);
   root.appendChild(rt);
 
   if (window.Icons && Icons.paint) Icons.paint(root);
-  body._draw = () => { body.innerHTML = ''; plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol, evs); };
+  body._draw = () => { body.innerHTML = ''; plDrawCal(body, d, P, cal); };
   body._draw();
   plZoomWheel(body);
   plBlankPress(body, d);
@@ -2385,18 +2093,17 @@ function renderPlan() {
 }
 
 /* one quest row: tick, words, its time (the time opens Move and Cancel), drags onto the day */
-function plQRow(x, qCol) {
+function plQRow({ x, col, time }) {
   const r = el('div', 'pl-qr' + (x.done ? ' done' : ''));
-  const col = qCol(x); if (col) r.style.setProperty('--q', col);
+  if (col) r.style.setProperty('--q', col);
   const ck = el('button', 'pl-box' + (x.done ? ' on' : ''));
   ck.setAttribute('aria-label', (x.done ? 'Untick ' : 'Tick ') + x.text);
   ck.onclick = e => { e.stopPropagation(); plTickQuest(x); };
-  const tm = x.at ? fmt(hm2min(x.at)) + (plQEnd(x) > hm2min(x.at) ? ' - ' + fmt(plQEnd(x)) : '') : '<i>no time</i>';
-  const tb = el('button', 'pl-qt pl-qtb', tm);
+  const tb = el('button', 'pl-qt pl-qtb', time || '<i>no time</i>');
   tb.setAttribute('aria-label', 'Time and move: ' + x.text);
-  tb.onclick = e => { e.stopPropagation(); const b = tb.getBoundingClientRect(); plQuestMenu(x, b.left, b.bottom + 4); };
+  tb.onclick = e => { e.stopPropagation(); const b = tb.getBoundingClientRect(); UI.menu(b.left, b.bottom + 4, plQuestMenu(x)); };
   r.append(ck, el('span', 'pl-qn', esc(x.text)), tb);
-  r.addEventListener('contextmenu', e => { e.preventDefault(); plQuestMenu(x, e.clientX, e.clientY); });
+  r.addEventListener('contextmenu', e => { e.preventDefault(); UI.menu(e.clientX, e.clientY, plQuestMenu(x)); });
   if (!x.done) plDragOnto(r, x.text, m => plTimeQuest(x, m));
   return r;
 }
@@ -2429,34 +2136,6 @@ function plFit(list) {
     if (last && last.classList.contains('pl-k2')) last.remove();
   }
 }
-
-/* columns for things that overlap in time: columns per group of things that
-   overlap, so one clash never halves the whole day. Inside a group the most
-   important goes left (rank: lower is first, QUESTS's P1 is 1), then the
-   earliest; something that overlaps nothing keeps the whole width */
-function plPack(items, rank) {
-  rank = rank || (() => 0);
-  const place = group => {
-    const cols = [];
-    group.slice().sort((a, b) => (rank(a) - rank(b)) || (a.s - b.s)).forEach(it => {
-      let c = cols.findIndex(col => col.every(o => o.e <= it.s || o.s >= it.e));
-      if (c < 0) { c = cols.length; cols.push([]); }
-      cols[c].push(it); it.col = c;
-    });
-    group.forEach(it => it.ncol = Math.max(1, cols.length));
-  };
-  let group = [], gEnd = -1;
-  items.sort((a, b) => a.s - b.s).forEach(it => {
-    if (it.s >= gEnd && group.length) { place(group); group = []; gEnd = -1; }
-    group.push(it); gEnd = Math.max(gEnd, it.e);
-  });
-  if (group.length) place(group);
-  return items;
-}
-const plPri = x => +(x && x.pri) || 4;
-/* where a quest came from, named the way QUESTS names it (quest/index.html SRC_NAME) */
-const PL_SRC = { quest: 'QUESTS', status: 'STATUS', block: 'BLOCK', arc: 'ARC', wealth: 'WEALTH', brief: 'BRIEF', todoist: 'TODOIST', goals: 'MAIN QUESTS', woop: 'QUESTS', loadout: 'TOOLS', kitchen: 'KITCHEN' };
-const plSrc = x => { const s = x.src || (('pri' in x && 'proj' in x && 'rep' in x) ? 'quest' : 'status'); return PL_SRC[s] || String(s).toUpperCase(); };
 
 /* a bottom edge that drags: a block's or a quest's length, in fives */
 function plEdge(host, len0, ppm, show, done) {
@@ -2527,7 +2206,9 @@ function plZoomWheel(body) {
   }, { passive: false });
 }
 
-function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol, evs) {
+/* the calendar runs midnight to midnight, always (Tom, 2026-12-01) */
+function plDrawCal(body, d, P, cal) {
+  const s0 = 0, s1 = 1440, D = P.D, qCol = P.qCol;
   const zoom = PL.zoom || 1;
   body.classList.toggle('zoom', zoom > 1);
   const H = (body.clientHeight || 600) * zoom, PAD = 10;
@@ -2545,18 +2226,13 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol, evs) {
      left half, Google's words beside them, quests after; with no Google
      words the quests take the whole right half */
   const tr = el('div', 'pl-track'); g.appendChild(tr);
-  const hasEv = cal.ev.length > 0;
+  const C = planCal(D, P.qs, P.evs, cal.ev, PL.draft && PL.draft.d === d && PL.draft.at != null ? PL.draft : null), hasEv = C.hasEv;
   tr.style.setProperty('--ql', hasEv ? '81%' : '51%');
   tr.style.setProperty('--qw', hasEv ? '19%' : '49%');
   /* Google events: a wide box behind the routines, the words to their right */
-  /* his own events share the lane of Google's words when there are any, else
-     the quests' */
-  const mine = evs.filter(x => x.at).map(x => { const s = hm2min(x.at); return { ev: x, s, e: Math.max(s + (x.dur || 0), s + 20) }; });
-  const dr = PL.draft && PL.draft.d === d && PL.draft.at != null ? PL.draft : null;
-  if (dr) mine.push({ ev: { text: dr.text || 'New event', dur: dr.len }, draft: 1, s: dr.at, e: Math.max(dr.at + dr.len, dr.at + 20) });
   tr.style.setProperty('--el', '51%');
   tr.style.setProperty('--ew', hasEv ? '29%' : '49%');
-  plPack(cal.ev.map(e => Object.assign({}, e)).concat(hasEv ? mine : [])).forEach(e => {
+  C.events.forEach(e => {
     if (e.s >= s1) return;
     if (e.ev) return plDrawEvent(tr, e, y, ppm, cap, d);
     const top = y(e.s), ht = cap(top, Math.max(16, (e.e - e.s) * ppm - 2));
@@ -2568,7 +2244,7 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol, evs) {
     tr.append(bg, b);
   });
   /* timed quests: the box is as tall as the time it takes, and grows to hold its words */
-  plPack(qs.filter(x => x.at).map(x => { const s = hm2min(x.at); return { x, s, e: Math.max(plQEnd(x), s + 20) }; }).concat(hasEv ? [] : mine), q => plPri(q.x || q.ev)).forEach(q => {
+  C.quests.forEach(q => {
     if (q.ev) return plDrawEvent(tr, q, y, ppm, cap, d);
     const x = q.x;
     const b = el('div', 'pl-qc' + (x.done ? ' done' : ''), '<span>' + esc(x.text) + '</span><i class="pl-src">' + esc(plSrc(x)) + '</i>');
@@ -2576,7 +2252,7 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol, evs) {
     b.style.setProperty('--i', q.col); b.style.setProperty('--n', q.ncol);
     const col = qCol(x); if (col) b.style.setProperty('--q', col);
     b.title = x.text + ' · ' + fmt(q.s) + (plQEnd(x) > q.s ? ' - ' + fmt(plQEnd(x)) : '');
-    b.addEventListener('contextmenu', e => { e.preventDefault(); plQuestMenu(x, e.clientX, e.clientY); });
+    b.addEventListener('contextmenu', e => { e.preventDefault(); UI.menu(e.clientX, e.clientY, plQuestMenu(x)); });
     if (!x.done) {
       plDragOnto(b, x.text, m => plTimeQuest(x, m));
       const len0 = Math.max(PL_SNAP, plQEnd(x) - q.s);
@@ -2586,34 +2262,21 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol, evs) {
     }
     tr.appendChild(b);
   });
-  /* routines: a routine is split where a block sits more than half an hour
-     from the one before (a block moved away), and each piece is a cluster
-     with a bar (name, start and end, length) over its blocks, each block
-     named in its own colour when there is room */
-  const pieces = [];
-  D.rts.forEach(r => {
-    let cur = null;
-    r.blocks.filter(b => !b.ongoing).sort((a, b) => a.s - b.s).forEach(b => {
-      if (!cur || b.s - cur.e > 30) { cur = { r, L: r.L, s: b.s, e: b.e, mins: 0, blocks: [] }; pieces.push(cur); }
-      cur.blocks.push(b); cur.e = Math.max(cur.e, b.e); cur.mins += b.e - b.s;
-    });
-  });
+  /* routines: each piece is a cluster with a bar (name, start and end,
+     length) over its blocks, each block named in its own colour when there is room */
   const clusters = [];
-  /* a routine's priority is its most important block's (P1 to P3, none last) */
-  plPack(pieces, pc => Math.min(4, ...pc.blocks.map(b => plPri(b.it)))).forEach((pc, i) => {
+  C.pieces.forEach(pc => {
     if (pc.s >= s1) return;
-    const first = pieces.findIndex(x => x.L === pc.L) === i;
     const c = el('div', 'pl-rt' + (PL.open === pc.L.id ? ' open' : ''));
     const top = y(pc.s), ht = cap(top, Math.max(20, (pc.e - pc.s) * ppm));
     c.style.top = top + 'px'; c.style.height = ht + 'px';
     c.style.setProperty('--i', pc.col); c.style.setProperty('--n', pc.ncol);
-    c.style.setProperty('--rc', plLaneCol(pc.r.blocks));
-    if (first) c.dataset.lane = pc.L.id;
+    c.style.setProperty('--rc', pc.color);
+    if (pc.first) c.dataset.lane = pc.L.id;
     const segs = el('div', 'pl-segs');
     pc.blocks.forEach((b, bi) => {
       const len = b.e - b.s;
-      /* the block straight above, if nothing sits between them: its top edge is the line they share */
-      const pv = bi ? pc.blocks[bi - 1] : null, prev = pv && b.s - pv.e >= 0 && b.s - pv.e <= Math.max(S.gap || 0, 0) ? pv : null;
+      const { prev, step: tStep, lo, hi } = plTopWay(pc, bi);
       const sg = el('div', 'pl-seg' + (b.aim ? ' q' : ''));
       sg.style.top = ((b.s - pc.s) * ppm) + 'px'; sg.style.height = Math.max(1, len * ppm - 2) + 'px';
       sg.style.setProperty('--bc', b.it.color || 'var(--text-muted)');
@@ -2622,9 +2285,7 @@ function plDrawCal(body, d, D, cal, qs, s0, s1, aimCol, qCol, evs) {
       sg.appendChild(lab);
       sg.title = b.it.name + ' · ' + fmt(b.s) + ' - ' + fmt(b.e) + (b.aim ? ' · ' + b.aim.text : '');
       plEdge(sg, len, ppm, n => { sg.style.height = Math.max(1, n * ppm - 2) + 'px'; lab.lastChild.textContent = plLen(n); sg.classList.add('big'); }, n => plSizeBlock(b.it, n));
-      /* a short block on either side of the line moves it a minute at a time */
-      const tStep = Math.min(len, prev ? prev.e - prev.s : 99) < 15 ? 1 : PL_SNAP;
-      plTopEdge(sg, prev ? tStep - (prev.e - prev.s) : -120, len - tStep, ppm, dm => {
+      plTopEdge(sg, lo, hi, ppm, dm => {
         sg.style.top = ((b.s + dm - pc.s) * ppm) + 'px'; sg.style.height = Math.max(1, (len - dm) * ppm - 2) + 'px';
         lab.lastChild.textContent = plLen(len - dm); sg.classList.add('big');
         if (prev) { const ps = segs.children[bi - 1]; ps.style.height = Math.max(1, (prev.e - prev.s + dm) * ppm - 2) + 'px'; }
@@ -2731,9 +2392,7 @@ function plRoutineDrag(c, r, ppm, d) {
       drop: () => {
         c.classList.remove('drag'); c.style.transform = '';
         if (!dm) return renderPlan();
-        /* the routine's own start moves by the same amount, so its first block lands where dropped */
-        const st = atDate(d, () => withVariant(routineForDate(d), () => startMin(r.L, d))) + dm;
-        plMoveRoutine(r.L, ((st % 1440) + 1440) % 1440);
+        plNudgeRoutine(r.L, dm);
       },
       tap: () => { PL.open = PL.open === r.L.id ? null : r.L.id; renderPlan(); },
       cancel: () => { c.classList.remove('drag'); c.style.transform = ''; renderPlan(); },
@@ -2743,44 +2402,34 @@ function plRoutineDrag(c, r, ppm, d) {
 
 /* the blocks of one routine, in a pop-out beside it */
 function plPop(body, r, d, D, y) {
-  const col = plCol(d);
+  const V = planPop(r, d, D);
   const p = el('div', 'pl-pop');
-  const hd = el('div', 'pl-poph', '<b>' + esc(r.L.name) + '</b><span>' + fmt(r.s) + ' - ' + fmt(r.e) + ' · ' + plLen(r.mins) + '</span>');
+  const hd = el('div', 'pl-poph', '<b>' + esc(r.L.name) + '</b><span>' + esc(V.head) + '</span>');
   const x = el('button', 'pl-ib', ''); x.dataset.icon = 'close'; x.setAttribute('aria-label', 'Close');
   x.onclick = () => { PL.open = null; renderPlan(); };
   hd.appendChild(x); p.appendChild(hd);
-  r.blocks.forEach(b => {
-    const it = b.it;
-    const done = withVariant(D.vid, () => isDoneOn(it, col, r.L));
-    const bs = bShift(it, d) || {};
-    const flags = [it.pri ? 'P' + it.pri : '', atOf(it, d) ? 'at ' + fmt(hm2min(atOf(it, d))) : '', bs.at || bs.on || bs.dur ? 'this date' : '', it.ongoing ? 'alongside' : '']
-      .filter(Boolean).join(' · ');
+  V.rows.forEach(({ b, it, done, flags, at, len }) => {
     const row = el('div', 'pl-br' + (b.aim ? ' q' : '') + (done ? ' done' : ''));
     row.style.setProperty('--bc', it.color || 'var(--text-muted)');
     if (b.aim) row.style.setProperty('--q', b.aim.col);
-    const ck = el('button', 'pl-box' + (done ? ' on' : '') + (col.isFuture ? ' fut' : ''));
+    const ck = el('button', 'pl-box' + (done ? ' on' : '') + (V.fut ? ' fut' : ''));
     ck.setAttribute('aria-label', (done ? 'Untick ' : 'Tick ') + it.name);
-    ck.onclick = e => { e.stopPropagation(); withVariant(D.vid, () => setDoneOn(it, col, scheduledFor(d), r.L)); };
+    ck.onclick = e => { e.stopPropagation(); plTickBlock(D, r.L, it, d); };
     row.appendChild(ck);
-    row.appendChild(el('span', 'pl-bt', fmt(b.s)));
+    row.appendChild(el('span', 'pl-bt', at));
     row.appendChild(el('span', 'pl-bn', esc(it.name)));
     if (flags) row.appendChild(el('span', 'pl-bf', esc(flags)));
-    row.appendChild(el('span', 'pl-bl', plLen(b.e - b.s)));
+    row.appendChild(el('span', 'pl-bl', len));
     row.dataset.tip = 'Drag onto the day to move <b>' + esc(it.name) + '</b> alone, on ' + esc(plDay(d)) + ' only';
     row.oncontextmenu = ev => {
       ev.preventDefault(); ev.stopPropagation();
-      openMenu(ev.clientX, ev.clientY, [{ head: it.name },
-        ...(col.isFuture ? [] : [{ label: 'Not needed ' + (col.isToday ? 'today' : dateLabel(d)), k: '–', fn: () => withVariant(D.vid, () => setSkippedOn(it, col, r.L)) }]),
-        ...withVariant(D.vid, () => atDate(d, () => holdItems(r.L, it)))]);
+      openMenu(ev.clientX, ev.clientY, plBlockMenu(D, r.L, it, d));
     };
     plDragOnto(row, it.name, m => plMoveBlock(it, m, false), ck);
     p.appendChild(row);
   });
   const nb = el('button', 'pl-add', '+ blank block');
-  nb.onclick = () => {
-    const n = prompt('Name of the new block in ' + r.L.name, 'New block');
-    if (n && n.trim()) withVariant(D.vid, () => addItem(r.L.id, { name: n.trim(), dur: 15, color: PAL[0], energy: 2 }));
-  };
+  nb.onclick = () => plNewBlock(D, r.L);
   p.appendChild(nb);
   body.appendChild(p);
   /* beside the cluster, kept inside the calendar */

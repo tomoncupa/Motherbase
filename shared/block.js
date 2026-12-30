@@ -17,6 +17,8 @@ const ui = {
   render() {}, toast(html) {}, beep(kind) {},
   /** ask for words, the answer handed to fn; nothing is called on Cancel */
   ask(q, cur, fn) {}, time(q, cur, fn) {}, sure(q, yes, no) {}, link(cur, fn) {},
+  /** PLAN again, and the lines QUESTS's own menu ends with: tomorrow, a day, link, cancel */
+  plan() {}, noteItems(x) { return []; },
   undo(say, fn) {}, backfill(r) {}, often(r) {}, show(view) {}, naming(id) {}, whole() {},
   /** Google's events for a date as [{s, e, t}], or null when not read yet */
   google(key) { return null; },
@@ -2703,7 +2705,418 @@ function sumCut(vid, id) { const f = findItemIn(vid, id); if (!f) return; const 
 function countFrom(d) { const was = S.streakFrom || null; S.streakFrom = d || null; save(); render(); ui.undo(d ? 'Counting from ' + d : 'Counting all of it', () => { S.streakFrom = was; save(); render(); }); }
 function wipeLog() { ui.sure('Delete the completion history? Your routines stay.', () => { snap(); S.log = {}; render(); }); }
 
+/* ══ PLAN ══
+   One date planned on one page: the calendar with the day's routines, the
+   main quests, what is not planned yet, that day's quests and the log of the
+   day before. Moves are for THAT DATE only: a routine moved writes the `shift`
+   row, a block a `shift` keyed `b|<block id>` (see `bShift`).
+   A main quest's colour is its linked QUESTS project's, else its place in the
+   list: QUESTS keeps no colour on the main quest itself.
+   `PL` is where he is in it. A quest or an event is handed about as the note
+   itself, with its own `date` and `key`. */
+const PL = { date: null, open: null, logD: null, skip: {} };
+const PL_SNAP = 5;
+const plSlug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const plDraw = () => ui.plan();
+/* past 3pm the night's planning is for tomorrow; before that, today */
+function plDefault() { return new Date().getHours() >= 15 ? Day.shift(todayKey(), 1) : todayKey(); }
+const plDate = () => PL.date || (PL.date = plDefault());
+const plDay = k => { const d = new Date(k + 'T12:00:00'); return DSHORT[d.getDay()] + ' ' + d.getDate(); };
+const plCol = k => ({ key: k, isToday: k === todayKey(), isPast: k < todayKey(), isFuture: k > todayKey() });
+const plHM = m => hhmm(m);
+const plLen = m => { m = Math.max(0, Math.round(m)); const h = Math.floor(m / 60), r = m % 60; return h ? h + 'h' + (r ? ' ' + r + 'm' : '') : r + 'm'; };
+function plGo(d) { PL.date = d; PL.logD = null; PL.open = null; plDraw(); }
+
+/* ── the main quests, with a colour each ── */
+function plAims() {
+  if (!g.Goals) return [];
+  const projs = Object.entries(Rec.map('project') || {}).map(([k, p]) => Object.assign({ key: k }, p));
+  return g.Goals.aims().slice(0, 3).map((a, i) => {
+    const pr = projs.find(p => p.aim === a.key);
+    const slot = (pr && pr.slot) || (i + 1);
+    return Object.assign({}, a, { slot: slot, col: 'var(--data-' + slot + ')' });
+  });
+}
+/* the open quests that serve each main quest, by pace */
+function plServing(aims) {
+  const out = {}; aims.forEach(a => out[a.key] = { d: [], w: [], all: [] });
+  if (!g.Goals) return out;
+  g.Goals.todos().forEach(x => {
+    const k = g.Goals.of(x); if (!out[k]) return;
+    out[k].all.push(x);
+    const u = x.rep && x.rep.unit;
+    if (u === 'day') out[k].d.push(x); else if (u === 'week') out[k].w.push(x);
+  });
+  return out;
+}
+/* which main quest a block belongs to: a quest fed by its tick, its ^name in
+   the block's name, or one of its quests named like the block */
+function plAimOfBlock(it, L, aims, serv) {
+  const act = actIdOf(it, L), nm = plSlug(it.name);
+  for (const a of aims) {
+    const src = a.src || {};
+    if (src.kind === 'tick' && src.act && (src.act === act || String(src.act).split('.')[0] === act.split('.')[0])) return a;
+    if (a.tag && nm.includes(plSlug(a.tag))) return a;
+    if ((serv[a.key] || { all: [] }).all.some(t => plSlug(t.text) === nm)) return a;
+  }
+  return null;
+}
+
+/* ── that day's events, the journal's own (1.0.48): LOG's Calendar, STATUS and
+   HOME read the same rows. Written with no `src`, like any line of his own ── */
+function plEvents(d) {
+  if (!g.Journal) return [];
+  return g.Journal.notes(d).filter(x => x.kind === 'event' && !x.cancelled);
+}
+const plSpan = (s, e) => fmt(s) + (e > s ? ' - ' + fmt(e % 1440) : '');
+function plMoveEvent(x, at, dur) {
+  const p = { at: plHM(at), dur: dur || null, notime: 0 };
+  plPatchQuest(x, p, '<b>' + esc(x.text) + '</b> ' + plSpan(at, at + (dur || 0)));
+}
+function plDropEvent(x) {
+  const J = g.Journal, was = Rec.get('note', x.date, x.key); if (!was) return;
+  const pub = () => { J.publishNotes(x.date, 'block'); plDraw(); };
+  Rec.del('note', x.date, x.key);
+  /* its Mood reading goes with it and comes back with the undo, as in LOG */
+  J.moodToDay(x.date, x.key, null);
+  pub();
+  ui.undo('Removed <b>' + esc(was.text || '') + '</b>', () => {
+    Rec.set('note', x.date, x.key, was);
+    if (was.mood != null && was.mood !== '') J.moodToDay(x.date, x.key, +was.mood, was.at, was.t);
+    pub();
+  });
+}
+/* an event's box saved: `x` the event being changed or null, `from` and `to`
+   HH:MM or blank, `was` the start the box opened with. A time typed at the end
+   of the name, "Dentist 3pm", wins unless the start was changed. False when
+   there is no name. */
+function plSaveEvent(d, x, text, from, to, was) {
+  const J = g.Journal;
+  text = String(text || '').trim(); if (!text) return false;
+  let at = from ? hm2min(from) : null, len = 0;
+  if (at != null && to) len = (hm2min(to) - at + 1440) % 1440;
+  if (from === was) {
+    const pz = J.readLine(text, d);
+    if (pz.at && pz.text) { text = pz.text; at = hm2min(pz.at); len = pz.dur || len; }
+  }
+  const tm = at == null ? { at: null, dur: null, notime: 1 } : { at: plHM(at), dur: len || null, notime: 0 };
+  const when = at == null ? '' : ' ' + plSpan(at, at + len);
+  if (x) { plPatchQuest(x, Object.assign({ text }, tm), '<b>' + esc(text) + '</b>' + when); return true; }
+  /* `cal`: LOG's Calendar shows it, as it does one written there */
+  const key = J.add(d, 'event', text, Object.assign({ parsed: true, cal: 1 }, tm), 'block');
+  plDraw();
+  ui.undo('<b>' + esc(text) + '</b>' + when + ' on ' + plDay(d), () => { Rec.del('note', d, key); J.publishNotes(d, 'block'); plDraw(); });
+  return true;
+}
+
+/* ── that day's quests ── */
+function plQuests(d) {
+  if (!g.Journal) return [];
+  return g.Journal.notes(d).filter(x => x.kind === 'todo' && !x.cancelled && !x.movedAway);
+}
+const plQEnd = x => {
+  if (!x.at) return null;
+  const s = hm2min(x.at);
+  if (x.by) { const e = hm2min(x.by); return e > s ? e : e + 1440; }
+  return s + (x.dur || 0);
+};
+
+/* ── the day's routines, worked out for the date ── */
+function plDayData(d) {
+  const vid = routineForDate(d);
+  const aims = plAims(), serv = plServing(aims);
+  const out = { vid, aims, serv, rts: [], loose: [], untimed: [] };
+  if (!vid || !variant(vid)) return out;
+  atDate(d, () => withVariant(vid, () => {
+    LANES(vid).forEach(L => {
+      const sc = schedule(L.id);
+      const on = sc.filter(r => !r.hidden && !r.skip && runsOn(L, r.it, d) && !skipOn(r.it, L, d));
+      if (startOf(L, d) == null) {
+        if (on.length) out.untimed.push({ L, blocks: on.map(r => r.it) });
+      } else {
+        const tim = on.filter(r => r.s != null);
+        if (tim.length) {
+          const s = Math.min(...tim.map(r => r.s)), e = Math.max(...tim.map(r => r.e));
+          out.rts.push({ L, s, e, mins: tim.reduce((a, r) => a + (r.ongoing ? 0 : r.e - r.s), 0),
+            blocks: tim.map(r => Object.assign({}, r, { aim: plAimOfBlock(r.it, L, aims, serv) })) });
+        }
+      }
+      /* blocks in this day's routines that do not run on this weekday */
+      sc.forEach(r => { if (!r.hidden && !runsOn(L, r.it, d)) out.loose.push({ L, it: r.it }); });
+    });
+  }));
+  out.rts.sort((a, b) => a.s - b.s);
+  return out;
+}
+
+/* ── one place for every change made here, with an Undo ── */
+function plShift(key, payload, said) { plShiftMany([[key, payload]], said); }
+/* several shift rows as one change with one Undo (1.0.40: top edges and whole routines) */
+function plShiftMany(list, said) {
+  const d = plDate(), was = list.map(([k]) => [k, Rec.get('shift', d, k)]);
+  const put = l => l.forEach(([k, p]) => { if (p) Rec.set('shift', d, k, p); else Rec.del('shift', d, k); });
+  put(list); render();
+  ui.undo(said, () => { put(was); render(); });
+}
+function plMoveRoutine(L, start) {
+  const v = plHM(start);
+  plShift(L.id, S.fit === false && v === L.start ? null : { start: v }, '<b>' + esc(L.name) + '</b> starts ' + fmt(start) + ' on ' + plDay(plDate()));
+}
+/* a routine dragged by `dm` minutes: its own start moves by the same amount,
+   so its first block lands where dropped */
+function plNudgeRoutine(L, dm) {
+  const d = plDate(), st = atDate(d, () => withVariant(routineForDate(d), () => startMin(L, d))) + dm;
+  plMoveRoutine(L, ((st % 1440) + 1440) % 1440);
+}
+function plMoveBlock(it, at, on) {
+  const d = plDate(), was = Rec.get('shift', d, 'b|' + it.id) || {};
+  const p = Object.assign({}, was, { at: plHM(at) }); if (on) p.on = 1;
+  plShift('b|' + it.id, p, '<b>' + esc(it.name) + '</b> at ' + fmt(at) + ' on ' + plDay(d));
+}
+/* a block's length on this date only (1.0.39): its bottom edge dragged */
+function plSizeBlock(it, dur) {
+  const d = plDate(), was = Rec.get('shift', d, 'b|' + it.id) || {};
+  const p = Object.assign({}, was);
+  if (dur === it.dur) delete p.dur; else p.dur = dur;
+  plShift('b|' + it.id, Object.keys(p).length ? p : null, '<b>' + esc(it.name) + '</b> takes ' + plLen(dur) + ' on ' + plDay(d));
+}
+/* a block's shift row with a new length and, when given, a new start; a length back to usual drops it */
+function plBlockPay(it, dur, at) {
+  const p = Object.assign({}, Rec.get('shift', plDate(), 'b|' + it.id) || {});
+  if (dur != null) { if (dur === it.dur) delete p.dur; else p.dur = dur; }
+  if (at != null) p.at = plHM(((at % 1440) + 1440) % 1440);
+  return ['b|' + it.id, Object.keys(p).length ? p : null];
+}
+/* a block's top edge: against the block straight above it, the line between them
+   moves and both lengths change; with room above it, its start moves and its end stays */
+function plTopBlock(b, prev, dm) {
+  const len = (b.e - b.s) - dm, list = [];
+  if (prev) {
+    list.push(plBlockPay(prev.it, (prev.e - prev.s) + dm));
+    list.push(plBlockPay(b.it, len, atOf(b.it, plDate()) ? b.s + dm : null));
+  } else list.push(plBlockPay(b.it, len, b.s + dm));
+  plShiftMany(list, '<b>' + esc(b.it.name) + '</b> ' + fmt(b.s + dm) + ' - ' + fmt(b.e) + (prev ? ', <b>' + esc(prev.it.name) + '</b> ' + plLen((prev.e - prev.s) + dm) : '') + ' on ' + plDay(plDate()));
+}
+/* a routine's bottom edge: every block in that piece stretches or shrinks by the same share */
+function plSizeRoutine(pc, span) {
+  const f = span / Math.max(1, pc.e - pc.s), d = plDate();
+  const list = pc.blocks.map(b => plBlockPay(b.it, Math.max(1, Math.round((b.e - b.s) * f)), atOf(b.it, d) ? pc.s + Math.round((b.s - pc.s) * f) : null));
+  plShiftMany(list, '<b>' + esc(pc.L.name) + '</b> ' + fmt(pc.s) + ' - ' + fmt(pc.s + span) + ' on ' + plDay(d));
+}
+function plPatchQuest(x, patch, said) {
+  const J = g.Journal, was = Rec.get('note', x.date, x.key);
+  if (!was) return;
+  Rec.patch('note', x.date, x.key, patch);
+  if (J.publishNotes) J.publishNotes(x.date, 'block');
+  plDraw();
+  ui.undo(said, () => { Rec.set('note', x.date, x.key, was); if (J.publishNotes) J.publishNotes(x.date, 'block'); plDraw(); });
+}
+function plTimeQuest(x, at) {
+  const d = plDate();
+  const len = x.at ? (plQEnd(x) - hm2min(x.at)) : 0;
+  const patch = { at: plHM(at) };
+  if (x.by && !x.done) patch.by = plHM(at + Math.max(len, 0));
+  /* a quest on another day comes to this one; a repeat keeps its pace */
+  if (!x.rep && x.due !== d) patch.due = d;
+  plPatchQuest(x, patch, '<b>' + esc(x.text) + '</b> at ' + fmt(at) + ' in QUESTS');
+}
+function plSizeQuest(x, len) {
+  const s = hm2min(x.at);
+  plPatchQuest(x, { by: plHM((s + len) % 1440), dur: null }, '<b>' + esc(x.text) + '</b> ' + fmt(s) + ' - ' + fmt(s + len));
+}
+function plTopQuest(x, dm) {
+  const s = hm2min(x.at), e = plQEnd(x);
+  plPatchQuest(x, { at: plHM(s + dm), by: plHM(e % 1440), dur: null }, '<b>' + esc(x.text) + '</b> ' + fmt(s + dm) + ' - ' + fmt(e));
+}
+/* ── three for the day (1.0.46, Tom 2026-12-19) ──
+   The night before, up to three tasks for the day are offered, one for each
+   main quest first (shared/tasks.js, three). Pick makes it due that day and
+   marks it (`pick`), and QUESTS puts the three on top of that day's list.
+   Swap offers the next one; nothing is written by swapping. */
+function plThree(d) {
+  if (!g.Tasks || d < todayKey()) return null;
+  const r = g.Tasks.three(d, PL.skip[d]);
+  if (!r.picked.length && !r.offer.length) return null;
+  return { head: 'Your three for ' + plDay(d) + ' · ' + r.picked.length + ' picked',
+    offTip: 'Takes it off ' + plDay(d) + ' and leaves it with no date', pickTip: 'Puts it on ' + plDay(d) + ', on top of QUESTS', swapTip: 'Offers a different task',
+    rows: r.picked.map(x => ({ x, on: 1, swap: 0 })).concat(r.offer.map(x => ({ x, on: 0, swap: r.more > r.offer.length ? 1 : 0 }))) };
+}
+const plUnpick = x => plPatchQuest(x, { pick: '', due: '', at: null, by: null }, '<b>' + esc(x.text) + '</b> is off ' + plDay(plDate()));
+const plPick = x => plPatchQuest(x, g.Tasks.pickFor(x, plDate()), '<b>' + esc(x.text) + '</b> picked for ' + plDay(plDate()));
+function plSwap(x) { const d = plDate(); (PL.skip[d] = PL.skip[d] || {})[x.key] = 1; plDraw(); }
+function plTickQuest(x) {
+  const d = plDate(), t = todayKey();
+  const res = g.Journal.tick(x.date, x.key, { day: d > t ? t : d, stamp: hhmm(nowMin()), row: x, src: 'block' });
+  plDraw();
+  if (res && res.undo) ui.undo((res.done ? 'Done: ' : 'Not done: ') + '<b>' + esc(x.text) + '</b>', () => { res.undo(); plDraw(); });
+}
+function plAddQuest() {
+  const d = plDate();
+  ask('A quest for ' + plDay(d) + ' (a time at the end sets it, like "Call Dan 3pm")', '', t => { g.Journal.add(d, 'todo', t.trim(), { due: d, src: 'block' }, 'block'); plDraw(); });
+}
+/* the quest menu: a time, then QUESTS's own Move to tomorrow, Move to a day, Cancel it */
+function plQuestMenu(x) {
+  const items = [{ label: x.at ? 'Change the time' : 'Set a time', fn: () => ask('Time for ' + x.text + ' (like 3pm or 15:30)', x.at ? fmt(hm2min(x.at)) : '', v => {
+    const pz = g.Journal.parseLine ? g.Journal.parseLine('x ' + v.trim(), plDate()) : null;
+    if (!pz || !pz.at) return toast('Not a time: ' + esc(v));
+    plTimeQuest(x, hm2min(pz.at));
+  }) }];
+  if (x.at) items.push({ label: 'Clear the time', fn: () => plPatchQuest(x, { at: null, by: null, dur: null }, '<b>' + esc(x.text) + '</b> has no time') });
+  return items.concat(ui.noteItems(x));
+}
+/* a block in the pop-out: right-click, its tick, and a new one */
+function plBlockMenu(D, L, it, d) {
+  const col = plCol(d);
+  return [{ head: it.name },
+    ...(col.isFuture ? [] : [{ label: 'Not needed ' + (col.isToday ? 'today' : dateLabel(d)), k: '–', fn: () => withVariant(D.vid, () => setSkippedOn(it, col, L)) }]),
+    ...withVariant(D.vid, () => atDate(d, () => holdItems(L, it)))];
+}
+const plTickBlock = (D, L, it, d) => withVariant(D.vid, () => setDoneOn(it, plCol(d), scheduledFor(d), L));
+function plNewBlock(D, L) {
+  ask('Name of the new block in ' + L.name, 'New block', n => withVariant(D.vid, () => addItem(L.id, { name: n.trim(), dur: 15, color: PAL[0], energy: 2 })));
+}
+
+/* ── the panes: how the columns and the stacked panes share the room ── */
+const PL_SPLIT0 = { c: [1.15, 1, .85], m: 0, r: 0 };
+function plSplit() { const v = Rec.setting('block', 'planSplit'); return Object.assign({}, PL_SPLIT0, v || {}); }
+
+/* a quest's colour: its main quest's, else its QUESTS project's, else none */
+function plQCol(x, aimCol, projs) {
+  const k = g.Goals ? g.Goals.of(x) : '';
+  if (aimCol[k]) return aimCol[k];
+  const p = x.proj && projs[x.proj];
+  return p && p.slot ? 'var(--data-' + p.slot + ')' : '';
+}
+/* a routine's colour: the colour most of its blocks wear */
+function plLaneCol(blocks) {
+  const n = {}; blocks.forEach(b => { const c = (b.it || b).color; if (c) n[c] = (n[c] || 0) + 1; });
+  return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 'var(--text-muted)';
+}
+/* columns for things that overlap in time: columns per group of things that
+   overlap, so one clash never halves the whole day. Inside a group the most
+   important goes left (rank: lower is first, QUESTS's P1 is 1), then the
+   earliest; something that overlaps nothing keeps the whole width */
+function plPack(items, rank) {
+  rank = rank || (() => 0);
+  const place = group => {
+    const cols = [];
+    group.slice().sort((a, b) => (rank(a) - rank(b)) || (a.s - b.s)).forEach(it => {
+      let c = cols.findIndex(col => col.every(o => o.e <= it.s || o.s >= it.e));
+      if (c < 0) { c = cols.length; cols.push([]); }
+      cols[c].push(it); it.col = c;
+    });
+    group.forEach(it => it.ncol = Math.max(1, cols.length));
+  };
+  let group = [], gEnd = -1;
+  items.sort((a, b) => a.s - b.s).forEach(it => {
+    if (it.s >= gEnd && group.length) { place(group); group = []; gEnd = -1; }
+    group.push(it); gEnd = Math.max(gEnd, it.e);
+  });
+  if (group.length) place(group);
+  return items;
+}
+const plPri = x => +(x && x.pri) || 4;
+/* where a quest came from, named the way QUESTS names it (quest/index.html SRC_NAME) */
+const PL_SRC = { quest: 'QUESTS', status: 'STATUS', block: 'BLOCK', arc: 'ARC', wealth: 'WEALTH', brief: 'BRIEF', todoist: 'TODOIST', goals: 'MAIN QUESTS', woop: 'QUESTS', loadout: 'TOOLS', kitchen: 'KITCHEN' };
+const plSrc = x => { const s = x.src || (('pri' in x && 'proj' in x && 'rep' in x) ? 'quest' : 'status'); return PL_SRC[s] || String(s).toUpperCase(); };
+
+/** everything PLAN shows for a date but where it sits on the calendar */
+function planSay(d) {
+  const J = g.Journal, D = plDayData(d), qs = plQuests(d), evs = plEvents(d), projs = Rec.map('project') || {}, today = todayKey();
+  const aimCol = {}; D.aims.forEach(a => aimCol[a.key] = a.col);
+  const qCol = x => plQCol(x, aimCol, projs), aimOf = x => (g.Goals ? g.Goals.of(x) : '') || '';
+  const sorted = qs.slice().sort((a, b) => (a.done - b.done) || (a.at || '99').localeCompare(b.at || '99'));
+  const row = x => ({ x, col: qCol(x), time: x.at ? fmt(hm2min(x.at)) + (plQEnd(x) > hm2min(x.at) ? ' - ' + fmt(plQEnd(x)) : '') : '' });
+  /* hours planned: block minutes, timed quests and events; open is what is left of wake to lights out */
+  const wake = D.rts.length ? D.rts[0].s : 360, out = D.rts.length ? Math.max(...D.rts.map(r => r.e)) : 1380;
+  const planned = D.rts.reduce((a, r) => a + r.mins, 0) + qs.filter(x => x.at && !x.done).reduce((a, x) => a + Math.max(0, plQEnd(x) - hm2min(x.at)), 0)
+    + evs.filter(x => x.at).reduce((a, x) => a + (x.dur || 0), 0);
+  const aims = D.aims.map(a => {
+    const dq = D.serv[a.key].d, placed = x => !!x.at || D.rts.some(r => r.blocks.some(b => plSlug(b.it.name) === plSlug(x.text)));
+    const miss = dq.filter(x => !placed(x));
+    return { text: a.text, col: a.col, ok: dq.length && !miss.length ? 1 : 0,
+      why: (!dq.length ? 'No daily quests yet.' : miss.length ? 'Not on the day: ' + miss.map(x => x.text).join(', ') + '.' : 'Daily quests all on the day.')
+        + ' A tick needs every daily quest on the day and the weekly quests planned in the weekly session, which is not built yet.',
+      rows: sorted.filter(x => aimOf(x) === a.key).map(row) };
+  });
+  const rest = sorted.filter(x => !aimCol[aimOf(x)]).map(row);
+  const log = plLogSay(PL.logD || Day.shift(d, -1), D, qCol);
+  return { D, qs, evs, qCol, day: plDay(d), rel: d === today ? 'Today' : d === Day.shift(today, 1) ? 'Tomorrow' : d === Day.shift(today, -1) ? 'Yesterday' : '',
+    name: (variant(D.vid) || {}).name || 'No day set', addTip: 'Add an event to ' + plDay(d) + '. A press on a blank hour does the same, and a drag sets its length.',
+    allDay: evs.filter(x => !x.at), sum: plLen(planned) + ' planned · ' + plLen(Math.max(0, (out - wake) - planned)) + ' open',
+    aims, noAims: 'No main quests. Set them in QUESTS.', noRows: 'No quests on ' + plDay(d) + '.',
+    untimed: D.untimed.map(u => ({ L: u.L, name: u.L.name, how: u.blocks.length + ' blocks · ' + plLen(u.blocks.reduce((a, b) => a + b.dur, 0)), col: plLaneCol(u.blocks),
+      tip: u.L.name + ' has no start time. Drop it on the day to start it there on ' + plDay(d) + '.' })),
+    loose: D.loose.map(({ L, it }) => { const a = plAimOfBlock(it, L, D.aims, D.serv);
+      return { L, it, name: it.name, how: daysShort(effDays(L, it)) + ' · ' + plLen(it.dur), col: a ? a.col : (it.color || 'var(--text-muted)'),
+        tip: L.name + ', not on ' + DSHORT[Day.dow(d)] + 'days. Drop it on the day to run it this date only.' }; }),
+    noTime: qs.filter(x => !x.at && !x.done).map(row), allOn: 'Everything is on the day.',
+    three: plThree(d), hint: 'Tick to finish. Drag onto the day to set its time. Its time opens Move and Cancel.',
+    rest, noRest: qs.length ? 'Every quest on ' + plDay(d) + ' is under a main quest.' : 'No quests on ' + plDay(d) + '.', log };
+}
+/* the log pane: the day's summary and its bullets, each with its time: typed,
+   else when it was ticked, else when it was written (muted) */
+function plLogSay(ld, D, qCol) {
+  const J = g.Journal, note = (Rec.get('day', ld, '') || {}).note, e = (S.log || {})[ld];
+  const line = Day.line && note ? note : e && e.t ? (e.d || []).length + ' of ' + e.t.length + ' blocks done.' : Day.line ? 'No summary written.' : '';
+  const blockAim = {}; D.rts.forEach(r => r.blocks.forEach(b => { if (b.aim) blockAim[plSlug(b.it.name)] = b.aim.col; }));
+  const lines = J ? J.notes(ld).filter(x => !x.movedAway && !(x.kind === 'todo' && !x.done)) : [];
+  const sk = x => J.sortClock ? J.sortClock(x) : +(String(x.at || '9999').replace(':', ''));
+  lines.sort((a, b) => sk(a) - sk(b));
+  const MKS = { todo: '×', entry: '–', event: '○', idea: '!' };
+  return { d: ld, day: 'Log · ' + plDay(ld), line, none: 'No bullets on ' + plDay(ld) + '.', rows: lines.map(x => {
+    const tt = J.timeText ? J.timeText(x) : { s: x.at ? fmt(hm2min(x.at)) : '' };
+    return { mark: MKS[x.kind] || '–', text: x.text, time: tt.s || '', wrote: tt.wrote ? 1 : 0, col: qCol(x) || blockAim[plSlug(x.text)] || '' };
+  }) };
+}
+
+/** what sits on the day's hours and in which column: Google's events with his
+    own beside them, the timed quests, the routines in pieces. `google` is that
+    day's [{t, s, e, cal}], `dr` an event being written ({at, len, text}). */
+function planCal(D, qs, evs, google, dr) {
+  const hasEv = google.length > 0;
+  const mine = evs.filter(x => x.at).map(x => { const s = hm2min(x.at); return { ev: x, s, e: Math.max(s + (x.dur || 0), s + 20) }; });
+  if (dr) mine.push({ ev: { text: dr.text || 'New event', dur: dr.len }, draft: 1, s: dr.at, e: Math.max(dr.at + dr.len, dr.at + 20) });
+  /* his own events share the lane of Google's words when there are any, else the quests' */
+  const events = plPack(google.map(e => Object.assign({}, e)).concat(hasEv ? mine : []));
+  const quests = plPack(qs.filter(x => x.at).map(x => { const s = hm2min(x.at); return { x, s, e: Math.max(plQEnd(x), s + 20) }; }).concat(hasEv ? [] : mine), q => plPri(q.x || q.ev));
+  /* a routine is split where a block sits more than half an hour from the one
+     before (a block moved away), and each piece is a cluster of its own */
+  const pieces = [];
+  D.rts.forEach(r => {
+    let cur = null;
+    r.blocks.filter(b => !b.ongoing).sort((a, b) => a.s - b.s).forEach(b => {
+      if (!cur || b.s - cur.e > 30) { cur = { r, L: r.L, s: b.s, e: b.e, mins: 0, blocks: [] }; pieces.push(cur); }
+      cur.blocks.push(b); cur.e = Math.max(cur.e, b.e); cur.mins += b.e - b.s;
+    });
+  });
+  /* a routine's priority is its most important block's (P1 to P3, none last) */
+  plPack(pieces, pc => Math.min(4, ...pc.blocks.map(b => plPri(b.it)))).forEach((pc, i) => {
+    pc.first = pieces.findIndex(x => x.L === pc.L) === i; pc.color = plLaneCol(pc.r.blocks);
+  });
+  return { hasEv, events, quests, pieces };
+}
+/* how far a block's top edge may go. `prev` is the block straight above it, if
+   nothing sits between them: the edge is then the line they share. A short
+   block on either side of the line moves it a minute at a time. */
+function plTopWay(pc, bi) {
+  const b = pc.blocks[bi], len = b.e - b.s, pv = bi ? pc.blocks[bi - 1] : null;
+  const prev = pv && b.s - pv.e >= 0 && b.s - pv.e <= Math.max(S.gap || 0, 0) ? pv : null;
+  const step = Math.min(len, prev ? prev.e - prev.s : 99) < 15 ? 1 : PL_SNAP;
+  return { prev, step, lo: prev ? step - (prev.e - prev.s) : -120, hi: len - step };
+}
+/** one routine's blocks, for the pop-out beside it */
+function planPop(r, d, D) {
+  const col = plCol(d);
+  return { head: fmt(r.s) + ' - ' + fmt(r.e) + ' · ' + plLen(r.mins), fut: col.isFuture ? 1 : 0, rows: r.blocks.map(b => {
+    const it = b.it, bs = bShift(it, d) || {};
+    return { b, it, done: withVariant(D.vid, () => isDoneOn(it, col, r.L)) ? 1 : 0, at: fmt(b.s), len: plLen(b.e - b.s),
+      flags: [it.pri ? 'P' + it.pri : '', atOf(it, d) ? 'at ' + fmt(hm2min(atOf(it, d))) : '', bs.at || bs.on || bs.dur ? 'this date' : '', it.ongoing ? 'alongside' : ''].filter(Boolean).join(' · ') };
+  }) };
+}
+
 g.BlockBook = {
+  PL, PL_SNAP, plSlug, plDraw, plDefault, plDate, plDay, plCol, plHM, plLen, plGo, plAims, plServing, plAimOfBlock, plEvents, plSpan, plMoveEvent, plDropEvent, plSaveEvent, plQuests, plQEnd, plDayData, plShift, plShiftMany, plMoveRoutine, plNudgeRoutine, plMoveBlock, plSizeBlock, plBlockPay, plTopBlock, plSizeRoutine, plPatchQuest, plTimeQuest, plSizeQuest, plTopQuest, plThree, plUnpick, plPick, plSwap, plTickQuest, plAddQuest, plQuestMenu, plBlockMenu, plTickBlock, plNewBlock, PL_SPLIT0, plSplit, plQCol, plLaneCol, plPack, plPri, PL_SRC, plSrc, planSay, plLogSay, planCal, plTopWay, planPop,
   ui, LifeOS,
   /** the live board and the few flags that go with it, as plain names on `to` */
   share(to) {
