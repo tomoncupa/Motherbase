@@ -190,7 +190,7 @@ function _end(){var o=_ops;_ops=null;_run();return o.length?'{""kind"":""motherb
         using (var rows = new Rows())
         {
             if (!Ready(rows)) return 60;
-            const string OPEN = "type = 'note' and deleted = 0 and row like '%\"rep\":{%' and row not like '%\"done\":1%'";
+            const string OPEN = "type = 'note' and deleted = 0 and row like '%\"rep\":{%' and row not like '%\"done\":1,%' and row not like '%\"done\":1}%'";
             if (rows.One("select count(*) from rows where " + OPEN) == "0") return 0;
             var r = new Rules("status", "day.js", "records.js", "journal.js", "tasks.js");
             Days(r, rows);
