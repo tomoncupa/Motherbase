@@ -330,6 +330,28 @@ of 238 at 1280. **Not watched:** TRAIN opening a file with both versions.
   start at 3 × 8-15 (his pick, 2026-12-30); clearing both is the blank.
 - A program sent before this keeps its "RIR 0-3" until it is sent again.
 
+## SHEET (1.0.14, 2026-12-30)
+
+- Tom: *"Compare how space consuming forge is vs what I used to do in
+  sheets"*, with a screenshot of each. Measured: 117px an exercise against his
+  Google Sheet's 24, and 9 of 20 names cut. Read as "make it as tight".
+- **SHEET is a fourth view and the one FORGE opens in** when no view was ever
+  picked. One 24px row (`--row`, 44 on a touch screen) an exercise: name, SETS,
+  REPS, then `+ exercise` and Total sets at the foot, as his sheet had them.
+  DAYS, NAMES and WEEKS are unchanged; a week opened from WEEKS goes back to
+  whichever of SHEET and DAYS was last used.
+- **A day is as wide as its longest name** (cut only past about 300px).
+- **KG, RIR and REST are drawn only in a day that has one** (`sheetCols`), or
+  everywhere after Show KG, RIR And Rest in a day's or an exercise's menu
+  (`forge.allCols`). A blank cell is empty: no "last", "0-3" or dash.
+- **Not on the row:** the rep bands, pattern and muscles are in the name's
+  tooltip. A note is a corner mark. The menu is the three dots on hover, or a
+  right click; dragging is by the name.
+- **Enter and the arrows move down a column** (`sheetKeys`), Tab across; past
+  the last row is `+ exercise`. The total updates as each number goes in,
+  because the board itself waits for the box to be left.
+- Drew on IronTrack (columns shown per program) and Jspreadsheet CE (the keys).
+
 ## Open
 
 - The reverse shelf (`coach/CLAUDE.md`, client files item 2) will carry the
