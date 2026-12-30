@@ -18,6 +18,11 @@ same day, when it became the view over STATUS's journal: STATUS's
 `NOTE_KINDS` had already been routing entries, events and ideas "to LOG, the
 journal module" before this app existed.
 
+**What it says and writes is `shared/log.js`** (`LogBook`, since LOG 1.0.57):
+which day a line stands on, the views, columns, dates, summaries, contexts and
+saves. Main Menu.exe asks the same file, so a rule changes there, never in the
+page or in C#. This page draws.
+
 **On a phone it is a view of its own** (since LOG 1.0.43), below, "The phone".
 
 ---

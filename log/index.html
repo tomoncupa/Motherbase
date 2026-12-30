@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.56, 2026-12-30">
+<meta name="mb-version" content="1.0.57, 2026-12-30">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -18,6 +18,7 @@
 <script src="../shared/journal.js"></script>
 <script src="../shared/muscles.js"></script>
 <script src="../shared/measure.js"></script>
+<script src="../shared/log.js"></script>
 <script src="../shared/mobile.js"></script>
 <script src="../shared/sound.js"></script>
 <script src="../shared/ui.js"></script>
@@ -484,7 +485,6 @@ textarea.sum{display:block;resize:none;field-sizing:content;white-space:pre-wrap
    only their days, and a day picked shows over there. */
 body.split .cal.list:not(.pair) .lday{display:none}
 body.split .cal.list:not(.pair) .dlist{width:100%}
-
 
 /* ── CALENDAR: Google Calendar's month, week and day (2026-12-29) ──
    Tom: "very close to Google Calendar. In appearance and functionality ...
@@ -1010,27 +1010,21 @@ IO.register({ app: APP.id, name: APP.name, types: ['note', 'day', 'recap', 'cell
 
 const esc = UI.esc;
 const attr = s => esc(String(s == null ? '' : s)).replace(/"/g, '&quot;');
-/* Month names in full. Tom, 2026-09-13: "Don't abbreviate the name of the
-   months." */
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const DATE_OK = /^\d{4}-\d{2}-\d{2}$/;
+/* What LOG says and writes is shared/log.js, which Main Menu.exe asks too: the
+   views, the columns, what stands on which day, the dates, the summaries and
+   every save. This file draws them. */
+const {
+  MONTHS, WEEKDAYS, clamp, S, orNone, setInList, p2, monthOn, LEVELS, LV, OFFERABLE, APART, viewsOn,
+  viewOn, onStrip, nearestView, openLevel, COL_NAMES, COL_KIND, hiddenSide, toggleSide, desc, xDef,
+  xKeys, defaultName, colName, isXOn, xOrder, visibleX, myCols, NOTE_KINDS, hhmm, clockLabel, SORTS,
+  GROUPS, dayHolds, evList, minuteOf, xValue, firstRecord, startDate, WEEK_STARTS, LABEL_PARTS,
+  labelParts, labelTotals, weekMode, labelKey, dayLabel, WEEK_FROM, weekFrom, span, recapRow,
+  recapOf, noteOf, cellOf, saveSummary, saveCell, TL_ZOOMS, tlZoom, TL_PARTS, tlParts, tlHidden,
+  SLOTS, periods, pOpen, pEnd, pDays, daysWord, pSays, slotOf, findRuns, CAL_FROM, calFrom,
+  CAL_MODES, calMode, calHide, wkStart, mins, hmOf, shortClock, endOf, calLines, dayLine, whenSays,
+  blocksOf, setsWord, readPri, timesFor,
+} = LogBook;
 const $ = id => document.getElementById(id);
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-let seq = 0;
-const uid = () => Rec.USER + '-' + Date.now().toString(36) + '-' +
-  (seq++).toString(36) + Math.random().toString(36).slice(2, 5);
-
-const S = {
-  get: (k, d) => { const v = Rec.setting(APP.id, k); return v == null ? d : v; },
-  set: (k, v) => Rec.setting(APP.id, k, v),
-};
-
-/* A setting that is a list, kept in a fixed order so it reads the same way
-   twice. */
-/* Live sync keeps no empty list, and a list gone missing reads as everything
-   on, so none is saved as a word. */
-const orNone = list => list.length ? list : ['none'];
-const setInList = (key, all, cur, id, on) => S.set(key, all.filter(v => v === id ? on : cur.indexOf(v) > -1));
 
 /* ══════════════════════ VIEWS ══════════════════════
    Each is how many days fill the screen; Weeks is two, Month 31 and Quarter
@@ -1040,60 +1034,6 @@ const setInList = (key, all, cur, id, on) => S.set(key, all.filter(v => v === id
    marks a view that can be a notebook. 2 Days is always a notebook; the
    others that have a spread follow the Notebook switch. `snap` is the edge a
    scroll settles on: a day, or the named side block. */
-/* Tom, 2026-12-30: "Views should be Day Week Month Year. Seperate calendar and
-   timeline away from these". Those four are the strip; `apart` marks the two
-   with buttons of their own, and `off` one that is gone from every menu but
-   whose code stays, as Weeks has since 2026-09-22. */
-const LEVELS = [
-  /* Tom, 2026-12-01, with a sketch: "This is what I want the day view to
-     be". The date, the day's line beside it growing as it is written, What
-     got done as a box on the right, the bullets under the date. That is the
-     column layout with one day, so Day is no longer a notebook. */
-  { id: 'd1', name: 'Day',     n: 1,   cols: [],              one: true },
-  /* Tom, 2026-09-22: "a view in LOG that has a list of days on the left
-     side, and a day view open on the right." The right is Day's own drawing
-     of the one day chosen; `focus` is that day. */
-  { id: 'ls', name: 'List',    n: 1,   cols: [],              list: true, off: true },
-  /* Tom, 2026-11-10: "For 2 days I just want to see 2 days side by side",
-     and "For week I want to see all 7 days on 1 side and the open day on
-     the other", each day "only its line". Both are drawn like List: 2 Days
-     is two pages, a day on each; Week is List limited to the week group.
-     They were notebook views; "Not everything needs a notebook view." */
-  { id: 'd2', name: '2 Days',  n: 2,   cols: [],              list: true, pair: true, off: true },
-  { id: 'd3', name: '3 Days',  n: 3,   cols: [],              spread: 3, off: true },
-  { id: 'w1', name: 'Week',    n: 7,   cols: [],              list: true, wk: true },
-  /* Tom, 2026-12-03: "it's time we add a calendar view". A month as a wall
-     calendar: seven columns, a week a row, each day its line and every
-     bullet, wrapping, so a day is never cut off and a row grows to its
-     busiest day. Drawn like List (`list`), one month at a time; the arrows
-     move a month. */
-  { id: 'mc', name: 'Calendar', n: 31, cols: [],              list: true, grid: true, apart: true },
-  /* Tom, 2026-12-11, with a sketch: "a chronological left to right timeline
-     view that also lets me see over how many days i've been sick and such".
-     The days left to right along a line, each with its line and bullets
-     under it; spans (`period` rows) above it, a bar over the days they
-     cover, named with how many days that is. Drawn like List (`list`), its
-     own scroller moving sideways. */
-  { id: 'tl', name: 'Timeline', n: 7,  cols: [],              list: true, tl: true, apart: true },
-  /* Off the strip since 2026-09-22. Tom: "the week and weeks view dont do
-     much different from each other, I think just remove the weeks view."
-     Kept whole; deleting `off` puts it back. */
-  { id: 'w2', name: 'Weeks',   n: 14,  cols: ['w'],           spread: 'ww', off: true },
-  /* `far`: a zoomed-out view, which never becomes the journal however tall
-     the window. Until 2026-10-02 the journal zoom was picked by pixels alone,
-     so a window 1300 tall gave Month 38px a day, past the line where a day
-     opens up, and every day with bullets grew: Month showed nine days, not
-     31, and scrolled 5.5 screens where a 1000-tall window scrolled 3.4. */
-  { id: 'm',  name: 'Month',   n: 31,  cols: ['m', 'w'],      snap: 'w', far: 1 },
-  { id: 'q',  name: 'Quarter', n: 92,  cols: ['q', 'm'],      snap: 'm', far: 1, off: true },
-  /* Tom, 2026-12-30: "Year view should show week summaries". Every week and
-     what he wrote about it, a month a block, on a page of its own (`yr`); it
-     was a sliver a day with the year, quarters and months beside it. */
-  { id: 'y',  name: 'Year',    n: 366, cols: [],              list: true, yr: true, far: 1 },
-];
-const LV = id => LEVELS.findIndex(l => l.id === id);
-const OFFERABLE = LEVELS.filter(l => !l.off && !l.apart);
-const APART = LEVELS.filter(l => l.apart);
 /* The split pane is the open day, drawn as a page like 2 Days draws each
    of its days, so it is one of the list views too. */
 const ONE_PAGE = /[?&]pane=1(&|$)/.test(location.search);
@@ -1104,94 +1044,10 @@ const PHONE_MQ = matchMedia('(max-width: 699px), (max-height: 499px) and (pointe
 const isPhone = () => !ONE_PAGE && PHONE_MQ.matches;
 const listMode = () => ONE_PAGE || !!LEVELS[level].list;
 
-/* Which views are offered at all. Tom, 2026-09-13: "Right click
-   functionality to pick what view modes are even available." A right click
-   on the view strip, or the Views row in Settings. One always stays. Kept as
-   `strip` since 2026-12-30: the old `views` was a choice among ten. */
-const viewsOn = () => { const v = S.get('strip', null); const ok = Array.isArray(v) ? v.filter(id => OFFERABLE.some(l => l.id === id)) : []; return ok.length ? ok : OFFERABLE.map(l => l.id); };
-const viewOn = i => !!LEVELS[i].apart || viewsOn().indexOf(LEVELS[i].id) > -1;
-const onStrip = i => !LEVELS[i].apart && viewOn(i);
-/* The nearest offered view to `i`, looking in `dir` first. */
-function nearestView(i, dir) {
-  if (viewOn(i)) return i;
-  for (let j = i; j >= 0 && j < LEVELS.length; j += dir || 1) if (onStrip(j)) return j;
-  for (let j = i; j >= 0 && j < LEVELS.length; j -= dir || 1) if (onStrip(j)) return j;
-  return LV(viewsOn()[0]);
-}
-/* The view LOG opens on is a setting; Month unless he picks another. */
-/* A view taken off the strip opens on the one below it: Weeks on Week. */
-const openLevel = () => { const i = LV(S.get('open', 'm')); return i < 0 ? nearestView(LV('m'), 1) : nearestView(i, LEVELS[i].off ? -1 : 1); };
-
-/* Singular since 2026-10-18. Tom: "Use singular nouns for the dates". */
-const COL_NAMES = { y: 'Year', q: 'Quarter', m: 'Month', w: 'Week' };
-const COL_KIND = { y: 'year', q: 'quarter', m: 'month', w: 'week' };
 let level = LV('m'), dayHeight = 20;
 let touched = false;         /* once he has moved the view himself, a late theme load must not yank it */
 
-/* Side columns he has hidden, per view. Tom, 2026-09-13: "definitely include
-   the option to hide quarters in the year view." */
-const hiddenSide = id => { const h = S.get('hide', null); return h && Array.isArray(h[id]) ? h[id] : []; };
-function toggleSide(id, k) {
-  const h = Object.assign({}, S.get('hide', null) || {}), cur = hiddenSide(id);
-  h[id] = cur.indexOf(k) > -1 ? cur.filter(x => x !== k) : cur.concat(k);
-  S.set('hide', h);
-}
-
-/* ── the day columns ──
-   The days themselves (`d`), and beside them, in his order: what got done,
-   then every measure STATUS tracks, then calories, protein and spending
-   from its meals and purchases.
-
-   Tom, 2026-09-14: "Pair LOG closer to STATUS, so I don't have to ask for a
-   manual weight column. Sometimes I will want to see it, sometimes I won't.
-   LOG is like a way to view my STATUS entries en masse." So the columns are
-   read off STATUS's own field list: a measure added in STATUS is a column
-   here without anyone asking. Each can be shown or hidden, renamed, resized
-   and moved. What got done, mood and energy show until hidden; everything
-   else waits to be shown. */
-const X_EXTRA = [
-  { key: 'kcal',    kind: 'meal',  prop: 'kcal', name: 'Calories' },
-  { key: 'protein', kind: 'meal',  prop: 'p',    name: 'Protein', unit: 'g' },
-  { key: 'spent',   kind: 'spend',               name: 'Spent' },
-];
-/* Spent joined these on 2026-09-18: Tom wanted the day's spending beside the days. */
-/* Why is off until he turns it on. Tom, 2026-12-30: "The why as well, why is
-   that there? Who put that there?" */
-const X_SHOWN_FIRST = ['sum', 'done', 'f-mood', 'f-energy', 'spent'];
-let xDefCache = null;        /* cleared whenever the store changes, since a field can be added in STATUS */
-function xDefs() {
-  if (xDefCache) return xDefCache;
-  const fields = Object.values(Rec.map('field')).filter(f => f && f.id)
-    .sort((a, b) => (a.order || 0) - (b.order || 0) || String(a.label || '').localeCompare(String(b.label || '')));
-  /* Tom, 2026-10-18: "I want the date and the summary of the day to be
-     different columns." The day's line was a box beside the date inside the
-     Days column; it is a column of its own now, still `day.note`. */
-  xDefCache = (Day.line ? [{ key: 'sum', kind: 'sum', name: 'Summary' }] : []).concat([{ key: 'why', kind: 'text', name: 'Why' },
-    { key: 'done', kind: 'text', name: 'What got done today' }])
-    /* Tom, 2026-09-19: "Give me the option to add columns in LOG". Text
-       columns of his own, each day's box a `cell` row like What got done. */
-    .concat(myCols().map(c => ({ key: c.k, kind: 'text', name: c.name, mine: true })))
-    .concat(fields.map(f => ({ key: 'f-' + String(f.id).replace(/[^a-zA-Z0-9_-]/g, '_'), kind: 'field', name: f.label || f.id, unit: f.unit || '', f })))
-    .concat(X_EXTRA);
-  return xDefCache;
-}
-const xDef = k => xDefs().find(x => x.key === k) || null;
-const xKeys = () => xDefs().map(x => x.key);
-const defaultName = k => { const d = xDef(k); return d ? d.name : k === 'd' ? 'Day' : COL_NAMES[k] || k; };
-const colName = k => { const n = S.get('colnames', null); return (n && n[k]) || defaultName(k); };
-const isXOn = k => { const v = S.get('xvis', null) || {}; return k in v ? !!v[k] : X_SHOWN_FIRST.indexOf(k) > -1; };
 const xWidth = k => 'var(--w-' + k + ', ' + (k === 'why' ? 'calc(var(--s-10) * 1.5)' : xDef(k) && (xDef(k).kind === 'text' || xDef(k).kind === 'sum') ? 'calc(var(--s-10) * 2.5)' : 'var(--s-9)') + ')';
-function xOrder() {
-  const all = ['d'].concat(xKeys()), saved = S.get('xorder', null);
-  const out = (Array.isArray(saved) ? saved : []).filter(k => all.indexOf(k) > -1);
-  /* An order saved before the Summary column existed gets it beside the date, not at the end. */
-  if (Day.line && out.length && out.indexOf('sum') < 0) out.splice(Math.max(0, out.indexOf('d')) + 1, 0, 'sum');
-  /* and one saved before the why line gets it beside the summary (2026-12-29) */
-  if (out.length && out.indexOf('why') < 0) out.splice(Math.max(out.indexOf('sum'), out.indexOf('d')) + 1, 0, 'why');
-  all.forEach(k => { if (out.indexOf(k) < 0) out.push(k); });
-  return out;
-}
-const visibleX = () => xOrder().filter(k => k === 'd' || isXOn(k));
 
 /* Columns saved before 2026-09-14 were called `mood` and `energy` and were
    hidden by a list; they are STATUS's fields now, `f-mood` and `f-energy`,
@@ -1218,9 +1074,6 @@ const visibleX = () => xOrder().filter(k => k === 'd' || isXOn(k));
   });
 })();
 
-/* Newest days first, or oldest first. A re-click on the view that is on
-   flips it, and the "Newest day first" switch shows and sets the same. */
-const desc = () => !!S.get('desc', false);
 const notebookOn = () => !!S.get('notebook', false);
 /* Day as Tom sketched it (2026-12-01): one day in columns, its line in the
    date band. */
@@ -1229,6 +1082,7 @@ const isBook = () => { const L = LEVELS[level]; return !!L.spread && (!!L.book |
 const colsNow = () => isBook() ? [] : LEVELS[level].cols.filter(k => hiddenSide(LEVELS[level].id).indexOf(k) < 0);
 
 let TODAY = Day.today();
+LogBook.at({ today: TODAY });
 /* A LOG left open past midnight moves to the new day: ADD, a tick and the end
    of the timeline all read TODAY, and it was read once, at load, so they went
    on writing to yesterday (audit 2026-10-08). If today was the day in focus,
@@ -1238,6 +1092,7 @@ function rollDay() {
   const t = Day.today(), was = TODAY;
   if (t === was) return false;
   TODAY = t;
+  LogBook.at({ today: t });
   if (focus === was) { focus = t; rolled = true; }
   return true;
 }
@@ -1261,14 +1116,6 @@ function applyText() {
    shared/journal.js, the one set of rules STATUS, QUESTS and the home screen
    read too. The half-life sum is shared/measure.js since 2026-09-16. */
 
-const NOTE_KINDS = Journal.KINDS;
-const MARK = { todo: '×', entry: '·', event: '–', idea: '!' };
-function parseLine(raw, date) { return Journal.parseLine(raw, date); }
-function hhmm(ms) { return Journal.hhmm(ms); }
-function clockLabel(at) { return Journal.clockLabel(at); }
-function durLabel(d) { return Journal.durLabel(d); }
-function publishNotes(d) { return Journal.publishNotes(d, APP.id); }
-
 /* ══════════════════════ WHAT SHOWS, AND ON WHICH DAY ══════════════════════
    The day rules are STATUS's: an entry, event or idea is on the day it is
    written on; a finished todo is on the day it was ticked; an open todo is
@@ -1279,106 +1126,18 @@ function publishNotes(d) { return Journal.publishNotes(d, APP.id); }
    (`showv`, `sortv`, `groupv`: {viewId: value}); a view never set reads the
    old shared `show`, `sort` and `group`. */
 const viewId = () => LEVELS[level] ? LEVELS[level].id : 'm';
-const perView = (key, dflt) => { const m = S.get(key + 'v', null); return m && m[viewId()] !== undefined ? m[viewId()] : S.get(key, dflt); };
-const setPerView = (key, v) => S.set(key + 'v', Object.assign({}, S.get(key + 'v', null) || {}, { [viewId()]: v }));
-/* Month, Quarter and Year draw no bullets, so no kind can be switched off there. */
-const shown = () => { if (isPhone() || (LEVELS[level] || {}).far) return NOTE_KINDS.map(k => k.id); const v = perView('show', null); return Array.isArray(v) ? v.filter(k => k !== 'none') : NOTE_KINDS.map(k => k.id); };
-const sortMode = () => isPhone() ? 'time' : perView('sort', 'time');
-const SORTS = [{ id: 'time', name: 'By time' }, { id: 'manual', name: 'As arranged' }, { id: 'newest', name: 'Latest first' },
-  { id: 'kind', name: 'By kind' }, { id: 'az', name: 'A to Z' }];
-/* Tom, 2026-12-01: "more comprehensive bullet organization. Todo and quests
-   together, or grouped vertically or along 2 columns". Todos (his own and
-   QUESTS's, which are todo lines too) apart from entries, events and ideas:
-   one list, the two stacked, or the two side by side. */
-const GROUPS = [{ id: 'none', name: 'One list' }, { id: 'stack', name: 'Todos, then notes' }, { id: 'cols', name: 'Side by side' }];
-const groupMode = () => { const v = perView('group', 'none'); return GROUPS.some(g => g.id === v) ? v : 'none'; };
-const KIND_ORDER = { todo: 0, event: 1, entry: 2, idea: 3 };
+const shown = () => isPhone() ? NOTE_KINDS.map(k => k.id) : LogBook.shown(viewId());
+const sortMode = () => isPhone() ? 'time' : LogBook.sortMode(viewId());
+const groupMode = () => LogBook.groupMode(viewId());
+const setPerView = (key, v) => LogBook.setPerView(viewId(), key, v);
 
-let byDay = new Map();
-let byKey = new Map();
-let firstMin = new Map();
-let lineCount = 0;
-/* The todos ticked on each day, for What got done. Tom, 2026-10-25, picked
-   from a count of his own log: 57 todos ticked on 23 days, the column typed
-   on 12. Read off the journal every draw and never written, so a tick or an
-   untick anywhere shows here at once. Not filtered by the Show panel: what
-   got done does not depend on which kinds the day is showing. */
-let doneBy = new Map(), doneRow = new Map(); /* the same lines by row, for editing one */
-
-/* Time order is the start, the same as STATUS: Journal.sortClock. */
-function sortClock(p) { return Journal.sortClock(p); }
+let byDay = new Map(), byKey = new Map(), firstMin = new Map(), lineCount = 0, doneBy = new Map(), doneRow = new Map();
 
 let indexedFor = '';
 const indexKey = () => shown().join() + '|' + sortMode();
 function indexJournal() {
   indexedFor = indexKey();
-  byDay = new Map(); byKey = new Map(); firstMin = new Map(); doneBy = new Map(); doneRow = new Map(); lineCount = 0;
-  const show = shown();
-  Rec.all('note', {}).forEach(r => {
-    const p = r.payload;
-    if (!p) return;
-    const kind = p.kind === 'para' ? 'entry' : p.kind;
-    if (!MARK[kind]) return;
-    lineCount++;
-    /* A todo Alice wrote (a session, a gym day) is her
-       reminder, not his words: never in What got done, and one closed after
-       the day it was for is on no day here. Tom, 2026-12-30: "I might not want
-       this for my log". Still in STATUS, QUESTS and Todoist. */
-    const alice = kind === 'todo' && p.done && p.src === 'todoist' && (p.tags || []).indexOf('alice') > -1;
-    if (alice && p.doneOn > (p.due || r.date)) return;
-    /* A cancelled todo shows faded and is not counted, the way STATUS shows
-       it. An open todo with a due date sits on its due day, so Move to
-       tomorrow moves it here too. (Tom, 2026-09-14: no differences.) */
-    const open = kind === 'todo' && !p.done && !p.cancelled;
-    /* `due: ''` is QUESTS's No date: shown nowhere until done, as in STATUS */
-    if (open && p.due === '') return;
-    if (open && Journal.fed(p)) return;
-    const day = kind === 'todo' && p.done ? (p.doneOn || r.date) : (open && p.due ? Journal.dueNow(p, r.date) : r.date);
-    if (!day || !DATE_OK.test(day)) return;
-    if (kind === 'todo' && p.done && !alice && !p.cancelled && String(p.text || '').trim()) {
-      if (!doneBy.has(day)) doneBy.set(day, []);
-      const y = { key: r.key, date: r.date, day, kind, open: false, p };
-      doneBy.get(day).push(y);
-      doneRow.set(r.date + '|' + r.key, y);
-    }
-    const c = sortClock(p);
-    if (c !== 9999) {
-      const m = Math.floor(c / 100) * 60 + c % 100;
-      if (!firstMin.has(day) || m < firstMin.get(day)) firstMin.set(day, m);
-    }
-    if (show.indexOf(kind) < 0) return;
-    const x = { key: r.key, date: r.date, day, kind, open, p };
-    byKey.set(r.date + '|' + r.key, x);
-    if (!byDay.has(day)) byDay.set(day, []);
-    byDay.get(day).push(x);
-    /* A todo moved to another day still shows on the days it was moved from,
-       as > at the bottom, the way STATUS shows it (Tom, 2026-09-14). The
-       spans are `moved`, written by Journal.moveToTomorrow. */
-    if (kind === 'todo' && Array.isArray(p.moved)) p.moved.forEach(m => {
-      if (!m || !DATE_OK.test(m.from || '') || !DATE_OK.test(m.to || '')) return;
-      /* every day it touched and was not done on, from the day it sat on to
-         the day it was moved from; never the days it skipped after the move
-         (Tom, 2026-09-14) */
-      for (let dd = m.from, n = 0; dd <= m.to && n < 400; dd = Day.shift(dd, 1), n++) {
-        if (dd === day || (p.due && dd >= p.due) || (p.done && p.doneOn === dd)) continue;
-        if (!byDay.has(dd)) byDay.set(dd, []);
-        if (byDay.get(dd).some(y => y.key === r.key && y.movedAway)) continue;
-        byDay.get(dd).push({ key: r.key, date: r.date, day: dd, kind, open: false, p, movedAway: true });
-      }
-    });
-  });
-  const mode = sortMode();
-  const cmp = (a, b) => {
-    if (!!a.movedAway !== !!b.movedAway) return a.movedAway ? 1 : -1;
-    if (a.open !== b.open) return a.open ? -1 : 1;
-    if (mode === 'manual') return (a.p.ord || 0) - (b.p.ord || 0) || (a.p.t || 0) - (b.p.t || 0);
-    if (mode === 'newest') return (b.p.t || 0) - (a.p.t || 0);
-    if (mode === 'kind') return KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || sortClock(a.p) - sortClock(b.p) || (a.p.t || 0) - (b.p.t || 0);
-    if (mode === 'az') return String(a.p.text || '').localeCompare(String(b.p.text || ''), undefined, { sensitivity: 'base', numeric: true });
-    return sortClock(a.p) - sortClock(b.p) || (a.p.t || 0) - (b.p.t || 0);
-  };
-  byDay.forEach(list => list.sort(cmp));
-  doneBy.forEach(list => list.sort((a, b) => String(a.p.doneAt || '').localeCompare(String(b.p.doneAt || '')) || (a.p.t || 0) - (b.p.t || 0)));
+  ({ byDay, byKey, firstMin, doneBy, doneRow, count: lineCount } = LogBook.index(shown(), sortMode()));
 }
 
 /* ══════════════════════ THE DAY GRAPH ══════════════════════
@@ -1394,71 +1153,7 @@ const cafTop = () => Math.max(50, +S.get('caftop', 400) || 400);
 const MIN_SPAN = 360;
 
 let G = null;
-function indexGraph() {
-  const F = Rec.map('field');
-  const caf = (F.caffeine && +F.caffeine.half > 0) ? F.caffeine
-    : Object.values(F).find(f => f && f.from === 'caff' && +f.half > 0) || null;
-  /* Meals and purchases by day, for caffeine off a label and for the
-     calories, protein and spending columns. */
-  const byDate = type => {
-    const m = new Map();
-    Rec.all(type, {}).forEach(r => {
-      if (!r.payload || !r.date) return;
-      if (!m.has(r.date)) m.set(r.date, []);
-      m.get(r.date).push(r.payload);
-    });
-    return m;
-  };
-  /* The days TRAIN has a session or a set on. Tom, 2026-10-25: "Fill in the
-     trained column for me". STATUS's tile already ticks Trained off TRAIN
-     (its `logged`, 2026-09-18) and LOG's column never did, so 15 of his 34
-     TRAIN days since 21 Aug read blank here. Same rule as STATUS, read and
-     never written. Sets are read only once the store is in, as STATUS does,
-     so LOG's first paint never waits on them; their arrival redraws. */
-  const trained = new Set(Rec.all('session', {}).map(r => r.date));
-  if (Rec.hydrated || Rec.loaded('set')) Rec.all('set', {}).forEach(r => trained.add(r.date));
-  G = { mood: F.mood || null, energy: F.energy || null, caf, meals: byDate('meal'), spends: byDate('spend'), trained };
-  xDefCache = null;
-}
-const evList = (date, fid) => { const r = Rec.get('ev', date, fid); return r && r.e ? r.e : []; };
-const minuteOf = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
-/* A day's figure for a column, as STATUS shows it on its tile. A measure is
-   STATUS's value(): typed entries plus any food-label amount it is fed by,
-   then the last reading, the average or the total, as the field says. A
-   check is a tick; a scale or a decimal field has one decimal; anything
-   else is a whole number. Calories and protein are the day's meals added
-   up; Spent is the day's purchases. Blank when there is nothing. */
-const r1 = v => String(Math.round(v * 10) / 10);
-const money = v => Math.round(v).toLocaleString();
-function xValue(def, d) {
-  if (def.kind === 'meal') {
-    const s = (G.meals.get(d) || []).reduce((a, m) => a + (parseFloat(m[def.prop]) || 0), 0);
-    return s ? Math.round(s).toLocaleString() : '';
-  }
-  if (def.kind === 'spend') {
-    const s = (G.spends.get(d) || []).reduce((a, x) => a + (parseFloat(String(x.amt).replace(/,/g, '')) || 0), 0);
-    return s ? money(s) : '';
-  }
-  const f = def.f, per = f.per == null ? 1 : f.per;
-  /* STATUS's trainField: Trained, or any field whose id starts with train */
-  if (f.measure === 'check' && (f.id === 'trained' || /^train/i.test(f.id)) && G.trained.has(d)) return '✓';
-  const e = evList(d, f.id).map(x => ({ t: +x.t || 0, v: +x.v || 0 }));
-  if (f.from) (G.meals.get(d) || []).forEach(m => {
-    const v = (parseFloat(m[f.from]) || 0) * per;
-    if (v > 0) e.push({ t: +m.t || 0, v: v });
-  });
-  if (!e.length) return '';
-  e.sort((a, b) => a.t - b.t);
-  /* The rule for a day's one number lives in shared/measure.js since
-     2026-09-16, so LOG, STATUS and the home screen cannot answer differently.
-     The READING stays here: the calendar draws a year at a time off G's
-     indexes, and going back to the store per day per column would be slow. */
-  const v = Measure.dayValue(f, e);
-  if (v == null) return '';
-  if (f.measure === 'check') return v ? '✓' : '';
-  if (f.measure === 'scale' || f.dec) return r1(v);
-  return Math.round(v).toLocaleString();
-}
+function indexGraph() { G = LogBook.graph(); }
 
 function dayStart(d) {
   let s = firstMin.has(d) ? firstMin.get(d) : null;
@@ -1541,58 +1236,7 @@ function graphHTML(d) {
    earliest dated journal line, day, measurement or meal; Settings can set a
    different start. A period the timeline cuts through is drawn as the part
    inside it. */
-function firstRecord() {
-  let s = TODAY;
-  ['note', 'day', 'ev', 'meal', 'spend', 'cell'].forEach(t => Rec.all(t, {}).forEach(r => {
-    if (r.date && DATE_OK.test(r.date) && r.date < s) s = r.date;
-  }));
-  return s;
-}
-function startDate() {
-  const set = S.get('start', '');
-  return set && DATE_OK.test(set) && set <= TODAY ? set : firstRecord();
-}
 
-const WEEK_STARTS = [1, 8, 15, 22, 29];
-
-/* ── what a day is called ──
-   Tom, 2026-09-14: "I want to see things like 2026, M9, Week 37, Day 256",
-   configured in Settings, since sometimes just "Day 256" or "Week 37" or
-   "Week 37/52" or "Week 37 Day 2" is what he wants. So a label is built from
-   parts he switches on, always in this order: the year, the month's number,
-   the week of the year with the day's place in that week, the day of the
-   year, then the date in words. "Out of" adds the totals.
-
-   WEEKS OF THE YEAR count from January 1 in sevens by default, the same way
-   his week groups count from the 1st of a month, so week 1 is January 1 to 7
-   and Day 2 of a week is its second day. Settings can switch to ISO weeks
-   instead: Monday to Sunday, week 1 holding the year's first Thursday, Day 1
-   a Monday. Either way a 365-day year has 53 weeks, the last one short. */
-const LABEL_PARTS = [
-  { id: 'yr', name: 'Year' },
-  { id: 'mn', name: 'Month number' },
-  { id: 'wk', name: 'Week of year' },
-  { id: 'wn', name: 'Day of week' },
-  { id: 'dy', name: 'Day of year' },
-  { id: 'wd', name: 'Weekday' },
-  { id: 'dt', name: 'Date' },
-  { id: 'mo', name: 'Month' },
-];
-const labelParts = () => {
-  const v = S.get('dlabel', null);
-  const ok = Array.isArray(v) ? LABEL_PARTS.map(p => p.id).filter(id => v.indexOf(id) > -1) : [];
-  return ok.length ? ok : ['wd', 'dt'];
-};
-const labelTotals = () => !!S.get('dltot', false);
-const weekMode = () => S.get('wkmode', 'jan1') === 'iso' ? 'iso' : 'jan1';
-const labelKey = () => labelParts().join() + '|' + labelTotals() + '|' + weekMode();
-const yearLen = y => Day.diff(y + '-12-31', y + '-01-01') + 1;
-function isoWeek(d) {
-  const t = new Date(d + 'T12:00:00'), wd = (t.getDay() + 6) % 7;
-  t.setDate(t.getDate() - wd + 3);
-  const jan4 = new Date(t.getFullYear(), 0, 4, 12);
-  return { week: 1 + Math.round(((t - jan4) / 86400000 - 3 + (jan4.getDay() + 6) % 7) / 7), year: t.getFullYear() };
-}
 /* A day's name drawn as a straight column: the words on the left edge, the
    last number on the right, each digit in a slot of its own. Tom,
    2026-12-01: "I don't like how the day column creates a wavy line". */
@@ -1602,78 +1246,7 @@ function labHTML(l) {
   return (m[1] && m[1].trim() ? '<span>' + esc(m[1].trim()) + '</span>' : '') +
     '<span>' + m[2].replace(/\d/g, '<span class="mb-dg">$&</span>') + '</span>';
 }
-function dayLabel(d) {
-  const parts = labelParts(), tot = labelTotals(), has = id => parts.indexOf(id) > -1;
-  const y = +d.slice(0, 4), doy = Day.diff(d, y + '-01-01') + 1, out = [];
-  if (has('yr')) out.push(String(y));
-  if (has('mn')) out.push('M' + +d.slice(5, 7));
-  let week = '';
-  if (weekMode() === 'iso') {
-    const w = isoWeek(d);
-    if (has('wk')) week = 'Week ' + w.week + (tot ? '/' + isoWeek(w.year + '-12-28').week : '');
-    if (has('wn')) week += (week ? ' ' : '') + 'Day ' + ((Day.dow(d) + 6) % 7 + 1) + (tot ? '/7' : '');
-  } else {
-    if (has('wk')) week = 'Week ' + Math.ceil(doy / 7) + (tot ? '/' + Math.ceil(yearLen(y) / 7) : '');
-    if (has('wn')) week += (week ? ' ' : '') + 'Day ' + ((doy - 1) % 7 + 1) + (tot ? '/7' : '');
-  }
-  if (week) out.push(week);
-  if (has('dy')) out.push('Day ' + doy + (tot ? '/' + yearLen(y) : ''));
-  const words = [];
-  if (has('wd')) words.push(Day.label(d, { weekday: 'short' }));
-  if (has('dt')) words.push(String(+d.slice(8)));
-  if (has('mo')) words.push(MONTHS[+d.slice(5, 7) - 1]);
-  if (words.length) out.push(words.join(' '));
-  return out.join(', ');
-}
 
-function buildTimeline(first, last) {
-  const days = Day.range(first, last);
-  const span = (from, to, extra) => {
-    const f = from < first ? first : from, t = to > last ? last : to;
-    return f > t ? null : Object.assign({ from: f, to: t, p0: from, i0: Day.diff(f, first), n: Day.diff(t, f) + 1 }, extra);
-  };
-  const mStart = (y, m) => y + '-' + String(m + 1).padStart(2, '0') + '-01';
-  const mEnd = (y, m) => Day.shift(m === 11 ? (y + 1) + '-01-01' : mStart(y, m + 1), -1);
-  const add = (list, s) => { if (s) list.push(s); };
-  const y0 = +first.slice(0, 4), y1 = +last.slice(0, 4);
-
-  const years = [], quarters = [], months = [], weeks = [];
-  /* Every week group's place counted from January 2000, so the soft surface
-     on every other group stays put whichever stretch of days is drawn. */
-  let g = 0;
-  for (let y = 2000; y < y0; y++) for (let m = 0; m < 12; m++) g += +mEnd(y, m).slice(8) >= 29 ? 5 : 4;
-  for (let y = y0; y <= y1; y++) {
-    add(years, span(mStart(y, 0), mEnd(y, 11), { label: String(y) }));
-    [0, 1, 2, 3].forEach(q => add(quarters, span(mStart(y, q * 3), mEnd(y, q * 3 + 2), { label: 'Q' + (q + 1) + ' ' + y })));
-    MONTHS.forEach((nm, m) => {
-      const ms = mStart(y, m), me = mEnd(y, m);
-      add(months, span(ms, me, { label: nm + (m === 0 || (ms <= first && me >= first) ? ' ' + y : '') }));
-      const end = +me.slice(8);
-      WEEK_STARTS.forEach((s, i) => {
-        if (s > end) return;
-        const gi = g++;
-        const e = i < WEEK_STARTS.length - 1 ? Math.min(WEEK_STARTS[i + 1] - 1, end) : end;
-        const dd = n => ms.slice(0, 8) + String(n).padStart(2, '0');
-        const w = span(dd(s), dd(e), { gi });
-        if (!w) return;
-        const a = +w.from.slice(8), b = +w.to.slice(8);
-        w.label = 'Week ' + (i + 1) + ': ' + a + (a === b ? '' : '–' + b);
-        weeks.push(w);
-      });
-    });
-  }
-
-  const dayList = days.map(d => {
-    const lab = dayLabel(d);
-    const month = d.slice(8) === '01' || d === first ? MONTHS[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : '';
-    return span(d, d, { label: lab, month });
-  });
-  /* Every other week group along the whole timeline, for the soft surface
-     that groups days without lines. */
-  weeks.forEach(w => { for (let k = 0; k < w.n; k++) dayList[w.i0 + k].alt = w.gi % 2 === 1; });
-
-  return { y0, y1, first, last, days, years, quarters, months, weeks, dayList };
-}
 const ascIdx = date => clamp(Day.diff(date, T.first), 0, T.days.length - 1);
 /* List draws one day, so every day is the one on the page. */
 const domIdx = date => listMode() ? 0 : desc() ? T.days.length - 1 - ascIdx(date) : ascIdx(date);
@@ -1702,7 +1275,7 @@ function winFor(c) {
 function setWindow(c) {
   const [a, b] = winFor(c);
   if (T && T.first === a && T.last === b) return false;
-  T = buildTimeline(a, b);
+  T = LogBook.timeline(a, b);
   return true;
 }
 /* Near either end of what is drawn, and the timeline goes on: draw the
@@ -1741,23 +1314,6 @@ function bulletHTML(x) {
       : '<span class="k" aria-hidden="true">' + Journal.markHTML(x.kind) + '</span>') +
     '<span class="tx">' + (pr ? '<span class="pr">P' + pr + '</span>' : '') + Journal.textHTML(line) + '</span></div>';
 }
-
-/* A summary belongs to its week, month, quarter or year, found by the real
-   first day. One written before 2026-12-29 on the timeline's first block was
-   dated on the first record instead, so the rest of the period is looked
-   through too. */
-const recapRow = (kind, from, to) => {
-  if (Rec.get('recap', from, kind)) return from;
-  const r = Rec.all('recap').filter(x => x.key === kind && x.date > from && x.date <= to).sort((a, b) => a.date < b.date ? -1 : 1)[0];
-  return r ? r.date : from;
-};
-const recapOf = (kind, from, to) => Journal.weekText(Rec.get('recap', recapRow(kind, from, to), kind));
-/* What made the difference (Tom, 2026-12-29) is `why` on the day's `day` row,
-   beside the summary, because STATUS writes it from the phone. */
-const cellOf = (d, col) => col === 'why' ? (Rec.get('day', d, '') || {}).why || '' : col === 'sum' ? noteOf(d) : (Rec.get('cell', d, col) || {}).text || '';
-
-/* the day summary */
-const noteOf = d => Day.line ? (Rec.get('day', d, '') || {}).note || '' : '';
 
 function dayHTML(p, page) {
   const book = page || isBook(), one = !page && oneMode();
@@ -1848,29 +1404,9 @@ const xHeadsHTML = () => visibleX().filter(k => !(oneMode() && (xDef(k) || {}).k
   (k === 'd' ? '' : ' style="--cw:' + xWidth(k) + '"') + ' title="' + attr(colName(k)) + '">' + esc(colName(k)) +
   '<span class="rz" data-col="' + k + '" title="Drag to resize"></span></div>').join('');
 
-/* ── the List view's days ──
-   Newest at the top, back to the first record. Each row is the day's name
-   and its line. */
-/* The days down the side: every day in List, the week group in Week. */
-function weekDays() {
-  const a = unitStart(focus), z = Day.shift(nextStart(a), -1);
-  const d = Day.range(a < FIRST ? FIRST : a, z > TODAY ? TODAY : z);
-  return desc() ? d.reverse() : d;
-}
-/* 2 Days: the day in focus and its neighbour, older on the left. */
-function pairDays() {
-  if (desc()) { const z = focus <= FIRST ? Day.shift(FIRST, 1) : focus; return [Day.shift(z, -1), z > TODAY ? TODAY : z]; }
-  const a = focus >= TODAY ? Day.shift(TODAY, -1) : focus;
-  return [a < FIRST ? FIRST : a, Day.shift(a, 1)];
-}
-/* What a day's row in the list says while the day line is hidden: its events,
-   what got done and its entries, three at most. An open todo is left out. */
-const dayHolds = d => { const r = { event: 0, todo: 1, entry: 2, idea: 3 };
-  return (byDay.get(d) || []).filter(x => x.p && x.p.text && !x.p.cancelled && !(x.kind === 'todo' && !x.p.done))
-    .sort((a, b) => r[a.kind] - r[b.kind]).slice(0, 3).map(x => x.p.text).join(', '); };
 function listRowsHTML() {
   let out = '';
-  const ps = LEVELS[level].wk ? weekDays().map(d => T.dayList[ascIdx(d)]) : T.dayList.slice().reverse();
+  const ps = LEVELS[level].wk ? LogBook.weekDays(focus).map(d => T.dayList[ascIdx(d)]) : T.dayList.slice().reverse();
   for (const p of ps) {
     const note = Day.line ? noteOf(p.from) : dayHolds(p.from);
     out += '<button type="button" class="lrow' + (p.from === focus ? ' on' : '') + (p.from === TODAY ? ' today' : '') +
@@ -1919,11 +1455,6 @@ function listPick(d) {
    for any past stretch: dragged across the band above the line, typed with
    two dates, or found from the words already in the journal ("sick" on
    3, 4 and 6 Nov is one run, 3 to 6 Nov). */
-const TL_ZOOMS = [{ id: 'read', name: 'Read' }, { id: 'scan', name: 'Scan' }, { id: 'far', name: 'Far' }];
-const tlZoom = () => { const v = S.get('tlZoom', 'read'); return TL_ZOOMS.some(z => z.id === v) ? v : 'read'; };
-const TL_PARTS = (Day.line ? [{ id: 'sum', name: 'Day line' }] : []).concat([{ id: 'bul', name: 'Bullets' }, { id: 'spn', name: 'Contexts' }]);
-const tlParts = () => { const v = S.get('tlParts', null); return Array.isArray(v) ? v : TL_PARTS.map(p => p.id); };
-const tlHidden = () => { const v = S.get('tlHide', null); return Array.isArray(v) ? v : []; };
 const tlFocus = () => focus;
 const isTl = () => !ONE_PAGE && !!LEVELS[level].tl;
 const tok = name => parseFloat(getComputedStyle(document.body).getPropertyValue(name)) || 0;
@@ -1933,24 +1464,9 @@ const tlW = () => { const z = tlZoom(), s10 = tok('--s-10') || 128; return z ===
 /* The last day it draws: a year past today, or further if something is on a
    later day, never past five years. Every other view still ends on today. */
 let tlEnd = Day.shift(TODAY, 366);
-function tlReach() {
-  let z = Day.shift(TODAY, 366);
-  byDay.forEach((l, d) => { if (d > z) z = d; });
-  periods().forEach(p => { if (pEnd(p) > z) z = pEnd(p); });
-  const cap = Day.shift(TODAY, 1826);
-  tlEnd = z > cap ? cap : z;
-}
+function tlReach() { tlEnd = LogBook.tlReach(); }
 const tlN = () => Day.diff(tlEnd, FIRST) + 1;
 const tlI = d => clamp(Day.diff(d, FIRST), 0, tlN() - 1);
-const SLOTS = [1, 2, 3, 4, 5];
-
-const periods = () => Rec.all('period').filter(r => r && r.payload && DATE_OK.test(r.payload.from || ''))
-  .map(r => Object.assign({ key: r.key }, r.payload));
-const pOpen = p => !DATE_OK.test(p.to || '');
-const pEnd = p => { const z = pOpen(p) ? TODAY : p.to; return z < p.from ? p.from : z; };
-const pDays = p => Day.diff(pEnd(p), p.from) + 1;
-const daysWord = n => n + (n === 1 ? ' day' : ' days');
-const pSays = p => daysWord(pDays(p)) + (pOpen(p) ? ', still going' : '');
 
 /* Spans in rows, so two that overlap stack. A row is free once the span
    before it has ended, its name included: a short span's name runs past
@@ -2111,25 +1627,11 @@ function tlZoomTo(id) {
    other block. A quarter shows only where one was written about. */
 const isYr = () => !ONE_PAGE && !!LEVELS[level].yr;
 function yrHTML() {
-  /* every summary read once: a week is found by its first day, else by any
-     day in it (recapRow's rule) */
-  const by = {};
-  Rec.all('recap').forEach(x => { const t = Journal.weekText(x.payload); if (t) (by[x.key] = by[x.key] || []).push([x.date, t]); });
-  const said = (kind, p) => { const l = (by[kind] || []).filter(x => x[0] >= p.p0 && x[0] <= p.to).sort((a, b) => a[0] < b[0] ? -1 : 1); return l.length ? l[0][1] : ''; };
   const at = p => ' data-p0="' + p.p0 + '" data-from="' + p.from + '" data-to="' + p.to + '"';
   const put = (cls, kind, p, label, t) => '<div class="yb ' + cls + (t ? ' has' : '') + '" data-kind="' + kind + '"' + at(p) + '><span class="lab">' + esc(label) + '</span>' + (t ? '<p>' + esc(t) + '</p>' : '') + '</div>';
-  const flip = l => desc() ? l.slice().reverse() : l;
-  let html = '';
-  flip(T.years).forEach(y => {
-    html += put('yby', 'year', y, y.label, said('year', y));
-    const ms = T.months.filter(m => m.from.slice(0, 4) === y.label);
-    flip(ms).forEach(m => {
-      const mi = +m.from.slice(5, 7) - 1, q = T.quarters.find(x => x.from <= m.from && x.to >= m.from), qt = q && q.from.slice(0, 7) === m.from.slice(0, 7) ? said('quarter', q) : '';
-      html += '<section class="ybs' + (mi % 2 ? '' : ' alt') + '" data-m="' + m.from.slice(0, 7) + '"><div>' + '<div class="ybh">' + put('ybm', 'month', m, MONTHS[mi], said('month', m)) + (qt ? put('ybq', 'quarter', q, q.label, qt) : '') + '</div></div><div>' +
-        flip(T.weeks.filter(w => w.from >= m.from && w.from <= m.to)).map(w => put('ybw' + (w.to === TODAY ? ' now' : ''), 'week', w, w.label, said('week', w))).join('') + '</div></section>';
-    });
-  });
-  return html;
+  return LogBook.year(T).map(y => put('yby', 'year', y.p, y.p.label, y.said) + y.months.map(m =>
+    '<section class="ybs' + (m.mi % 2 ? '' : ' alt') + '" data-m="' + m.p.from.slice(0, 7) + '"><div>' + '<div class="ybh">' + put('ybm', 'month', m.p, MONTHS[m.mi], m.said) + (m.quarter ? put('ybq', 'quarter', m.quarter.p, m.quarter.p.label, m.quarter.said) : '') + '</div></div><div>' +
+    m.weeks.map(w => put('ybw' + (w.p.to === TODAY ? ' now' : ''), 'week', w.p, w.p.label, w.said)).join('') + '</div></section>').join('')).join('');
 }
 function yrRender(cal) {
   const old = $('yv'), keep = old ? old.scrollTop : null;
@@ -2183,48 +1685,17 @@ function yrTarget(dir) {
 }
 
 /* ── making a span ── */
-const pLabel = d => Day.label(d, { day: 'numeric', month: 'short' }) + ' ' + d.slice(0, 4);
-/* Runs of days whose bullets or day line hold a word, a quiet day or two
-   between still one run. Newest first. */
-function findRuns(word) {
-  const w = String(word || '').trim().toLowerCase();
-  if (w.length < 2) return [];
-  const re = new RegExp('(^|[^a-z0-9])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-  const hits = new Map();
-  const hit = d => { if (DATE_OK.test(d || '') && d <= TODAY) hits.set(d, (hits.get(d) || 0) + 1); };
-  Rec.all('note', {}).forEach(r => {
-    const p = r.payload;
-    if (!p || p.cancelled || !re.test(String(p.text || ''))) return;
-    hit(p.kind === 'todo' && p.done ? (p.doneOn || r.date) : r.date);
-  });
-  if (Day.line) Rec.all('day', {}).forEach(r => { if (r.payload && re.test(String(r.payload.note || ''))) hit(r.date); });
-  const days = [...hits.keys()].sort(), runs = [];
-  days.forEach(d => {
-    const last = runs[runs.length - 1];
-    if (last && Day.diff(d, last.to) <= 3) { last.to = d; last.n += hits.get(d); last.days++; }
-    else runs.push({ from: d, to: d, n: hits.get(d), days: 1 });
-  });
-  return runs.reverse();
-}
 function spanDialog(p, opts) {
   opts = opts || {};
   const isNew = !p || !p.key;
   p = p || {};
   /* one that starts on a day to come cannot still be going */
   if (isNew && opts.from > TODAY && !opts.to) opts = Object.assign({}, opts, { to: opts.from });
-  const used = periods().map(x => +x.slot);
-  let slot = SLOTS.indexOf(+p.slot) > -1 ? +p.slot : (SLOTS.find(s => used.indexOf(s) < 0) || SLOTS[periods().length % SLOTS.length]);
+  let slot = SLOTS.indexOf(+p.slot) > -1 ? +p.slot : LogBook.freeSlot();
   let name, from, to, still, finder, finderTouched = false;
   const save = h => {
-    const nm = name.value.trim(), a = from.value, z = still.on ? '' : to.value;
-    if (!nm) { UI.toast('Give it a name', { bad: true }); UI.focusSoon(name); return; }
-    if (!DATE_OK.test(a)) { UI.toast('Pick the day it started', { bad: true }); return; }
-    if (a > TODAY && !z) { UI.toast('Pick the day it ends', { bad: true }); return; }
-    if (z && z < a) { UI.toast('It ends before it starts', { bad: true }); return; }
-    const key = isNew ? 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) : p.key;
-    const cur = isNew ? null : Rec.get('period', null, key);
-    Rec.set('period', null, key, Object.assign({}, cur || {}, { name: nm, from: a, to: z, slot, t: (cur && cur.t) || Date.now() }));
-    if (tlHidden().indexOf(key) > -1) S.set('tlHide', tlHidden().filter(k => k !== key));
+    const r = LogBook.saveSpan(isNew ? null : p.key, name.value, from.value, still.on ? '' : to.value, slot);
+    if (r.error) { UI.toast(r.error, { bad: true }); if (r.at) UI.focusSoon(name); return; }
     Mobile.feedback('success');
     h.close();
   };
@@ -2292,11 +1763,10 @@ function spanDialog(p, opts) {
   });
 }
 function removeSpan(key) {
-  const keep = Rec.get('period', null, key);
-  if (!keep) return;
-  Rec.del('period', null, key);
+  const r = LogBook.removeSpan(key);
+  if (!r) return;
   Mobile.haptic('warn');
-  UI.undo('Removed <b>' + esc(keep.name || '') + '</b>', () => Rec.set('period', null, key, keep));
+  UI.undo('Removed <b>' + esc(r.name) + '</b>', r.undo);
 }
 const spanOf = el => periods().find(p => p.key === el.dataset.p);
 
@@ -2363,7 +1833,7 @@ function render(force) {
       dayEls = [...cal.querySelectorAll('.cd.live')];
       $('calModeBtn').textContent = CAL_MODES.find(m => m.id === calMode()).name.toUpperCase();
     } else if (L.pair || ONE_PAGE) {
-      cal.innerHTML = '<div class="pair' + (ONE_PAGE ? ' one' : '') + '">' + (ONE_PAGE ? [focus] : pairDays()).map(d => '<div class="pg">' + dayHTML(T.dayList[ascIdx(d)], true) + '</div>').join('') + '</div>';
+      cal.innerHTML = '<div class="pair' + (ONE_PAGE ? ' one' : '') + '">' + (ONE_PAGE ? [focus] : LogBook.pairDays(focus)).map(d => '<div class="pg">' + dayHTML(T.dayList[ascIdx(d)], true) + '</div>').join('') + '</div>';
       blocks = []; aggCols = []; flows = []; dayCol = null;
       dayEls = [...cal.querySelectorAll('.pg > .day')];
     } else {
@@ -2648,39 +2118,6 @@ function openBox(box) {
 
 const addTarget = () => { if (rollDay()) soon(); return LEVELS[level].n === 1 ? focus : TODAY; };
 
-/* ── the arrows ──
-   Tom, 2026-09-14: "The arrows should change between dates, not the year."
-   One step is what the view shows: Day, 2 Days and 3 Days move that many
-   days; Week one week group; Weeks two (1–14, 15–28, the rest); Month a
-   month; Quarter a quarter; Year a year. Between them, what is in focus. */
-const p2 = n => String(n).padStart(2, '0');
-const monthOn = (d, k) => { const t = new Date(+d.slice(0, 4), +d.slice(5, 7) - 1 + k, 1, 12); return t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-01'; };
-const STEP_STARTS = { w1: WEEK_STARTS, w2: [1, 15, 29] };
-/* Tom, 2026-12-01: "Week View should have an option to either show the last
-   seven days or starting from the last sunday". Last 7 days counts back in
-   sevens from today; Sunday start is Sunday to Saturday; Month weeks is the
-   1–7, 8–14 groups Week always used. */
-const WEEK_FROM = [{ id: 'last7', name: 'Last 7 days' }, { id: 'sun', name: 'Sunday start' }, { id: 'group', name: 'Month weeks' }];
-const weekFrom = () => { const v = S.get('weekFrom', 'last7'); return WEEK_FROM.some(w => w.id === v) ? v : 'last7'; };
-function unitStart(d) {
-  const id = LEVELS[level].id, m = +d.slice(5, 7);
-  if (id === 'w1' && weekFrom() === 'sun') return Day.shift(d, -Day.dow(d));
-  if (id === 'w1' && weekFrom() === 'last7') return Day.shift(TODAY, -6 - 7 * Math.floor(Math.max(0, Day.diff(TODAY, d)) / 7));
-  if (id === 'y') return d.slice(0, 4) + '-01-01';
-  if (id === 'q') return d.slice(0, 5) + p2(m - (m - 1) % 3) + '-01';
-  if (id === 'm' || id === 'mc') return d.slice(0, 8) + '01';
-  return d.slice(0, 8) + p2(STEP_STARTS[id].filter(s => s <= +d.slice(8)).pop());
-}
-function nextStart(u) {
-  const id = LEVELS[level].id;
-  if (id === 'w1' && weekFrom() !== 'group') return Day.shift(u, 7);
-  if (id === 'y') return (+u.slice(0, 4) + 1) + '-01-01';
-  if (id === 'q') return monthOn(u, 3);
-  if (id === 'm' || id === 'mc') return monthOn(u, 1);
-  const len = new Date(+u.slice(0, 4), +u.slice(5, 7), 0).getDate();
-  const s = STEP_STARTS[id].find(v => v > +u.slice(8));
-  return s && s <= len ? u.slice(0, 8) + p2(s) : monthOn(u, 1);
-}
 /* Where an arrow would put the focus. The same date back means it cannot go. */
 function arrowTarget(dir) {
   if (!T) return focus;
@@ -2694,27 +2131,7 @@ function arrowTarget(dir) {
     return t > tlEnd ? tlEnd : t < FIRST ? FIRST : t;
   }
   if (isYr()) return yrTarget(dir);
-  const n = LEVELS[level].n;
-  if (n <= 3) {
-    if (!desc()) {
-      const base = focus === TODAY ? Day.shift(TODAY, 1 - n) : focus;
-      const t = Day.shift(base, dir * n);
-      if (Day.shift(t, n - 1) >= TODAY) return TODAY;
-      return t < FIRST ? FIRST : t;
-    }
-    const base = focus === FIRST ? Day.shift(FIRST, n - 1) : focus;
-    const t = Day.shift(base, dir * n);
-    if (Day.shift(t, 1 - n) <= FIRST) return FIRST;
-    return t > TODAY ? TODAY : t;
-  }
-  const cur = unitStart(focus);
-  if (dir < 0 && cur <= FIRST) return focus;
-  const u = dir > 0 ? nextStart(cur) : unitStart(Day.shift(cur, -1));
-  if (u > TODAY) return focus;
-  const end = Day.shift(nextStart(u), -1);
-  if (desc()) return end > TODAY ? TODAY : end;
-  if (end >= TODAY) return TODAY;
-  return u < FIRST ? FIRST : u;
+  return LogBook.stepDay(viewId(), focus, dir);
 }
 function goStep(dir) {
   if (isGrid()) { calStep(dir); return; }
@@ -2738,8 +2155,7 @@ function goStep(dir) {
    columns already name the week, month and year, so the header names the
    days instead of repeating one of them. */
 function focusLabel() {
-  const yr = d => d.slice(0, 4), mon = d => MONTHS[+d.slice(5, 7) - 1];
-  const one = d => Day.label(d, { weekday: 'short' }) + ' ' + +d.slice(8) + ' ' + mon(d).slice(0, 3) + ' ' + yr(d);
+  const yr = d => d.slice(0, 4), one = LogBook.oneSay;
   if (isGrid()) {
     const d = calDay(), [a, z] = calSpan(), my = x => MONTHS[+x.slice(5, 7) - 1].slice(0, 3);
     if (calMode() === 'day') return one(d);
@@ -2755,7 +2171,7 @@ function focusLabel() {
      currently visible" */
   if (isYr()) { const m = yrTop(); return MONTHS[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4); }
   if (LEVELS[level].wk || LEVELS[level].pair) {
-    const s = LEVELS[level].pair ? pairDays() : weekDays().sort();
+    const s = LEVELS[level].pair ? LogBook.pairDays(focus) : LogBook.weekDays(focus).sort();
     return span(s[0], s[s.length - 1]);
   }
   if (LEVELS[level].n === 1 || !dayEls.length) return one(focus);
@@ -2764,15 +2180,6 @@ function focusLabel() {
   const j = Math.max(i, bot.f < 0.5 && bot.i > 0 ? bot.i - 1 : bot.i);
   let a = dayEls[i].dataset.from, b = dayEls[j].dataset.from;
   return span(a, b);
-}
-function span(a, b) {
-  const yr = d => d.slice(0, 4), mon = d => MONTHS[+d.slice(5, 7) - 1];
-  const one = d => Day.label(d, { weekday: 'short' }) + ' ' + +d.slice(8) + ' ' + mon(d).slice(0, 3) + ' ' + yr(d);
-  if (a > b) { const t = a; a = b; b = t; }
-  if (a === b) return one(a);
-  const short = d => mon(d).slice(0, 3);
-  if (a.slice(0, 7) === b.slice(0, 7)) return +a.slice(8) + '–' + +b.slice(8) + ' ' + short(b) + ' ' + yr(b);
-  return +a.slice(8) + ' ' + short(a) + (yr(a) === yr(b) ? '' : ' ' + yr(a)) + ' – ' + +b.slice(8) + ' ' + short(b) + ' ' + yr(b);
 }
 function showFocus() {
   if (!T) return;
@@ -2943,10 +2350,6 @@ function columnsDialog() {
     actions: [{ label: 'ADD A COLUMN', fn: () => { setTimeout(addCol, 0); } }, { label: 'DONE', kind: 'go' }],
   });
 }
-/* His own columns, in the setting `xcols`: [{k, name}]. A deleted one leaves
-   its days' writing in the store, so bringing a column back by the same name
-   is not possible, but nothing he wrote is destroyed. */
-function myCols() { const v = S.get('xcols', null); return Array.isArray(v) ? v.filter(c => c && c.k && c.name) : []; }
 function addCol() {
   let inp = null;
   const save = h => {
@@ -2955,7 +2358,7 @@ function addCol() {
     const k = 't' + Date.now().toString(36);
     S.set('xcols', myCols().concat([{ k: k, name: name }]));
     const vis = Object.assign({}, S.get('xvis', null) || {}); vis[k] = true; S.set('xvis', vis);
-    xDefCache = null; dayCache.clear(); h.close(); render();
+    LogBook.freshCols(); dayCache.clear(); h.close(); render();
   };
   UI.dialog({
     title: 'ADD A COLUMN', width: 420,
@@ -2975,7 +2378,7 @@ function deleteCol(k) {
   UI.confirm('Delete ' + c.name + '?', 'The column goes. What you wrote in it stays saved.').then(ok => {
     if (!ok) return;
     S.set('xcols', myCols().filter(x => x.k !== k));
-    xDefCache = null; dayCache.clear(); render();
+    LogBook.freshCols(); dayCache.clear(); render();
   });
 }
 function renameCol(k) {
@@ -3317,15 +2720,6 @@ $('cal').addEventListener('dblclick', e => {
 let reveal = null;
 let heldAt = 0;
 
-function saveSummary(d, raw, field) {
-  const f = field || 'note', v = String(raw || '').trim();
-  const cur = Rec.get('day', d, '') || {};
-  if ((cur[f] || '') === v) return;
-  const next = Object.assign({}, cur, { [f]: v });
-  if (!v) delete next[f];
-  if (Object.keys(next).length) Rec.set('day', d, '', next);
-  else Rec.del('day', d, '');
-}
 /* A ticked todo in What got done, edited where it stands. Tom, 2026-12-30:
    "Clicking this should let me edit what's already on. Instead it's just
    letting me put in a new entry". Only its words are written, merged into
@@ -3339,19 +2733,7 @@ function saveDone(el) {
   const v = el.textContent.replace(/\s+/g, ' ').trim();
   if (v === String(x.p.text || '').replace(/\s+/g, ' ').trim()) { el.textContent = x.p.text; return; }
   if (!v) { removeLine(x); return; }
-  Rec.patch('note', x.date, x.key, { text: v });
-  publishNotes(x.date);
-}
-/* One day's entry in a text column. Trailing space is dropped, the lines
-   inside are kept. */
-function saveCell(d, col, raw) {
-  if (col === 'why') { saveSummary(d, raw, 'why'); return; }
-  if (col === 'sum') { saveSummary(d, raw); return; }
-  const v = String(raw || '').replace(/\s+$/, '');
-  const cur = Rec.get('cell', d, col);
-  if (((cur && cur.text) || '') === v) return;
-  if (v) Rec.set('cell', d, col, Object.assign({}, cur || {}, { text: v }));
-  else if (cur) Rec.del('cell', d, col);
+  LogBook.saveDone(x, v);
 }
 
 function summaryDialog(box) {
@@ -3370,11 +2752,7 @@ function summaryDialog(box) {
   const save = h => {
     const v = ta.value.trim();
     if (kind === 'day') saveSummary(from, v);
-    else {
-      const at = recapRow(kind, box.dataset.p0 || from, to), cur = Rec.get('recap', at, kind);
-      if (v || (cur && cur.look)) Rec.set('recap', at, kind, Object.assign({}, cur || {}, { text: v }));
-      else if (cur) Rec.del('recap', at, kind);
-    }
+    else LogBook.saveRecap(kind, box.dataset.p0 || from, to, v);
     Mobile.feedback('success');
     h.close();
   };
@@ -3402,13 +2780,6 @@ function summaryDialog(box) {
   });
 }
 
-/* A priority typed into the words, QUESTS's way: "p1" to "p3" as a word of
-   its own, "p4" for none. Taken out of the words. */
-function readPri(raw) {
-  let pri = null;
-  const text = raw.replace(/(^|\s)p([1-4])(?=\s|$)/gi, (m, sp, n) => { pri = +n === 4 ? 0 : +n; return sp; }).replace(/\s{2,}/g, ' ').trim();
-  return { text, pri };
-}
 function noteDialog(x, d, opts) {
   opts = opts || {};
   const isNew = !x.key;
@@ -3426,42 +2797,15 @@ function noteDialog(x, d, opts) {
     Day.label(isNew ? d : x.date, { weekday: 'short', day: 'numeric', month: 'long' }).toUpperCase();
 
   const commit = (h, again) => {
-    const rp = readPri(ta.value.trim());
-    const raw = rp.text;
-    if (rp.pri != null) pri = rp.pri;
     /* Tom, 2026-09-14: "Im unable to delete a bullet?" Emptying a line and
        saving it deletes it, with an undo, as well as the DELETE button. */
-    if (!raw && !isNew) { h.close(); removeLine(x); return; }
-    if (!raw) { UI.toast('Nothing to save', { bad: true }); return; }
-    /* STATUS's BULLETS can switch time tracking off, and then a time at the
-       end of the words stays words (shared/journal.js, 2026-09-25) */
-    const pz = Journal.readLine(raw, isNew ? d : (x.day || x.date));
-    const timed = Journal.timesOn();
-    let own = d;
-    if (isNew) {
-      /* the suite's one creator, shared/journal.js, so a line written here is
-         the same row STATUS would write (Tom, 2026-09-18) */
-      const ex = {};
-      if (pri) ex.pri = pri;
-      if (cal) ex.cal = 1;
-      Journal.add(d, kind, raw, ex, APP.id);
-      reveal = d;
-    } else {
-      own = x.date;
-      const cur = Rec.get('note', own, x.key);
-      if (!cur) { UI.toast('That line is gone', { bad: true }); h.close(); return; }
-      /* a range on a todo is its start and its end, as Journal.add and STATUS save it */
-      const span = timed && kind === 'todo' && pz.at && pz.dur;
-      Rec.set('note', own, x.key, Object.assign({}, cur, {
-        kind: kind, text: pz.text,
-        /* off, the times the line already has are kept, since they are not in the box */
-        at: timed ? pz.at : (cur.at || null), dur: timed && !span ? pz.dur : timed ? null : (cur.dur || null),
-        by: kind !== 'todo' ? null : span ? Journal.endAt(pz.at, pz.dur) : timed && cur.at && cur.by ? null : (cur.by || null),
-        pri: pri || 0, cal: cal ? 1 : 0,
-      }));
-      reveal = x.day;
-    }
-    publishNotes(own);
+    if (!isNew && !readPri(ta.value.trim()).text) { h.close(); removeLine(x); return; }
+    const r = LogBook.saveLine(isNew ? null : x, d, { raw: ta.value, kind, pri, cal });
+    if (r.error) { UI.toast(r.error, { bad: true }); if (r.gone) h.close(); return; }
+    /* a priority typed in the words stays picked for the next line */
+    const typed = readPri(ta.value.trim()).pri;
+    if (typed != null) pri = typed;
+    reveal = r.day;
     Mobile.feedback(again ? 'tick' : 'success');
     if (again) { ta.value = ''; UI.focusSoon(ta, true); }
     else h.close();
@@ -3480,9 +2824,7 @@ function noteDialog(x, d, opts) {
       ct.appendChild(UI.el('span', null, 'On the calendar'));
       opt.appendChild(ct);
       b.appendChild(opt);
-      const p = x.p || {};
-      ta = UI.field('note', { rows: 2, value: isNew ? '' :
-        String(p.text || '') + (Journal.timesOn() ? (p.at ? ' ' + clockLabel(p.at) + (x.kind === 'todo' && p.by ? '-' + clockLabel(p.by) : '') : '') + (p.dur ? ' ' + durLabel(p.dur) : '') : '') });
+      ta = UI.field('note', { rows: 2, value: isNew ? '' : LogBook.lineText(x) });
       ta.style.marginTop = 'var(--s-3)';
       ta.onkeydown = e => {
         if (e.key !== 'Enter' || e.shiftKey || e.altKey) return;
@@ -3515,25 +2857,15 @@ function tick(x) {
 
 /* A field or two on a line, merged into what is there. */
 function patchLine(x, ch) {
-  if (!Rec.get('note', x.date, x.key)) return;
-  Rec.patch('note', x.date, x.key, ch);
-  publishNotes(x.date);
+  if (!LogBook.patchLine(x, ch)) return;
   Mobile.feedback('select');
 }
 
 function removeLine(x) {
-  const keep = Rec.get('note', x.date, x.key);
-  if (!keep) return;
-  Rec.del('note', x.date, x.key);
-  publishNotes(x.date);
-  /* its Mood reading goes with it and comes back with the undo, as in STATUS */
-  Journal.moodToDay(x.date, x.key, null);
+  const r = LogBook.removeLine(x);
+  if (!r) return;
   Mobile.haptic('warn');
-  UI.undo('Removed <b>' + esc(keep.text || '') + '</b>', () => {
-    Rec.set('note', x.date, x.key, keep);
-    publishNotes(x.date);
-    if (keep.mood != null && keep.mood !== '') Journal.moodToDay(x.date, x.key, +keep.mood, keep.at, keep.t);
-  });
+  UI.undo('Removed <b>' + esc(r.text) + '</b>', r.undo);
 }
 
 const bulletOf = el => byKey.get(el.dataset.d + '|' + el.dataset.k);
@@ -3778,33 +3110,20 @@ sc.addEventListener('scroll', () => {
 
    `calAt` is the date this view is on. It can be past today, where `focus`,
    the day every other view shares, cannot. */
-const CAL_FROM = [{ id: 'sun', name: 'Sunday first' }, { id: 'mon', name: 'Monday first' }];
-const calFrom = () => S.get('calFrom', 'sun') === 'mon' ? 'mon' : 'sun';
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const CAL_MODES = [{ id: 'month', name: 'Month', key: 'M' }, { id: 'week', name: 'Week', key: 'W' }, { id: 'day', name: 'Day', key: 'D' }];
-const calMode = () => { const v = S.get('calMode', 'month'); return CAL_MODES.some(m => m.id === v) ? v : 'month'; };
 const isGrid = () => !isPhone() && !ONE_PAGE && !!LEVELS[level].grid;
 const SIDE_MIN = 1100;
 const sideFits = () => sc.clientWidth >= SIDE_MIN;
-const calHide = () => { const v = S.get('calHide', null); return Array.isArray(v) ? v : []; };
 let calAt = null, calDraft = null, calTop = null, miniAt = null;
 const inFocusRange = d => d < FIRST ? FIRST : d > TODAY ? TODAY : d;
 const calDay = () => { if (!calAt || inFocusRange(calAt) !== focus) calAt = focus; return calAt; };
-const wkStart = d => Day.shift(d, -((Day.dow(d) - (calFrom() === 'mon' ? 1 : 0) + 7) % 7));
-const calSpan = () => {
-  const d = calDay(), m = calMode();
-  if (m === 'day') return [d, d];
-  if (m === 'week') return [wkStart(d), Day.shift(wkStart(d), 6)];
-  const a = d.slice(0, 8) + '01', z = Day.shift(monthOn(a, 1), -1);
-  return [wkStart(a), Day.shift(wkStart(z), 6)];
-};
+const calSpan = () => LogBook.calSpan(calDay(), calMode());
 function calGo(d) {
   touched = true;
   calAt = d; focus = inFocusRange(d); miniAt = null;
   calClose();
   render(); applySizes(); showFocus();
 }
-const calStep = dir => { const d = calDay(), m = calMode(); calGo(m === 'day' ? Day.shift(d, dir) : m === 'week' ? Day.shift(d, 7 * dir) : monthOn(d, dir)); };
+const calStep = dir => calGo(LogBook.calNext(calDay(), calMode(), dir));
 function calSetMode(id, d) {
   calClose();
   S.set('calMode', id);
@@ -3846,19 +3165,6 @@ function calInks() {
   });
 }
 
-/* ── what a day holds ── */
-const mins = hm => { const a = String(hm || '').split(':'); return +a[0] * 60 + (+a[1] || 0); };
-const hmOf = m => p2(Math.floor(m / 60) % 24) + ':' + p2(m % 60);
-/* "3pm", "3:30pm", the way Google writes it */
-const shortClock = hm => clockLabel(hm).replace(':00', '');
-/* a line's end in minutes past its day's midnight, or null when it has none */
-const endOf = p => { if (!p.at) return null; const a = mins(p.at); if (p.dur) return a + p.dur; const e = p.kind === 'todo' && p.by ? mins(p.by) : null; return e != null && e > a ? e : null; };
-const kindRank = x => +x.p.pri === 1 ? 0 : { event: 1, todo: 2, entry: 3, idea: 4 }[x.kind];
-const calLines = d => (byDay.get(d) || []).filter(x => x.p && !x.movedAway && (x.p.cal || +x.p.pri === 1))
-  .sort((a, b) => (a.p.at ? 1 : 0) - (b.p.at ? 1 : 0) || (a.p.at ? mins(a.p.at) - mins(b.p.at) : (a.p.done ? 1 : 0) - (b.p.done ? 1 : 0) || kindRank(a) - kindRank(b)));
-const dayLine = d => calHide().indexOf('sum') > -1 ? '' : noteOf(d);
-const whenSays = p => { const e = endOf(p); return p.at ? shortClock(p.at) + (e ? ' – ' + shortClock(hmOf(e)) : '') : ''; };
-
 const chipCls = x => {
   const pr = +x.p.pri, p1 = pr === 1 && !x.p.done;
   return 'k-' + (p1 ? 'p1' : x.kind) + (pr >= 2 && pr <= 3 ? ' p' + pr : '') + (p1 || (x.kind === 'event') ? ' solid' : '') + (x.p.done ? ' done' : '') + (x.p.cancelled ? ' cancelled' : '');
@@ -3875,38 +3181,17 @@ const draftHTML = () => '<div class="gc fl draft k-' + calDraft.kind + (calDraft
 
 /* LOG's spans as bars across the days, in rows, drawn week by week */
 function spanBars(a, z) {
-  if (calHide().indexOf('spn') > -1) return { html: '', lanes: {} };
-  const n = Day.diff(z, a) + 1, ends = [], lanes = {};
-  const html = periods().filter(p => p.from <= z && pEnd(p) >= a).sort((x, y) => x.from < y.from ? -1 : x.from > y.from ? 1 : pDays(y) - pDays(x)).map(p => {
-    const i = Math.max(0, Day.diff(p.from, a)), j = Math.min(n - 1, Day.diff(pEnd(p), a));
-    let l = ends.findIndex(e => e < i);
-    if (l < 0) l = ends.length;
-    ends[l] = j;
-    for (let k = i; k <= j; k++) lanes[k] = Math.max(lanes[k] || 0, l + 1);
-    return spanBar(p, '--a:' + i + ';--n:' + (j - i + 1) + ';--l:' + l, (p.from < a ? ' cl' : '') + (pEnd(p) > z ? ' cr' : ''));
-  }).join('');
-  return { html, lanes };
+  const r = LogBook.spanRows(a, z);
+  return { lanes: r.lanes, html: r.bars.map(b => spanBar(b.p, '--a:' + b.i + ';--n:' + b.n + ';--l:' + b.l, (b.cl ? ' cl' : '') + (b.cr ? ' cr' : ''))).join('') };
 }
-const slotOf = p => SLOTS.indexOf(+p.slot) > -1 ? +p.slot : 1;
 const spanBar = (p, css, cls) => '<div class="gsp' + (cls || '') + '" data-p="' + attr(p.key) + '" style="--gf-s:var(--gf-s' + slotOf(p) + ');--gi-s:var(--gi-s' + slotOf(p) + ');' + (css || '') +
   '" title="' + attr((p.name || '') + ', ' + span(p.from, pEnd(p)) + ', ' + pSays(p)) + '"><span class="t">' + esc(p.name || '') + '</span></div>';
 
-/* ── what he trained ──
-   Tom: "I want to see what muscle group I trained in calendar view". TRAIN's
-   working sets by muscle group, one quiet line at the top of the day; a press
-   says the lifts. Sets are kept out of the open (records.js), so they are
-   asked for the first time this view is drawn, and the days fill in after. */
-let trainMap = null, trainAsked = false;
+let trainAsked = false;
 function trainedDay(d) {
-  if (!window.Muscles || !Muscles.trained || calHide().indexOf('trn') > -1) return null;
-  if (!Rec.loaded('set')) {
-    if (!trainAsked) { trainAsked = true; Rec.need('set').then(() => { trainMap = null; if (isGrid() || isPhone()) soon(); }); }
-    return null;
-  }
-  if (!trainMap) trainMap = Muscles.trained(Rec);
-  return trainMap[d] || null;
+  if (calHide().indexOf('trn') < 0 && !trainAsked && !Rec.loaded('set')) { trainAsked = true; Rec.need('set').then(() => { LogBook.freshTrain(); if (isGrid() || isPhone()) soon(); }); }
+  return LogBook.trainedDay(d);
 }
-const setsWord = n => n + (n === 1 ? ' set' : ' sets');
 function trainHTML(d) {
   const t = trainedDay(d);
   if (!t) return '';
@@ -3948,22 +3233,6 @@ function monthHTML() {
   return out;
 }
 
-/* Two lines at the same time stand side by side: each run of overlapping
-   lines shares its width between as many columns as it needs. */
-function blocksOf(list) {
-  const min = 24, bs = list.map(x => { const s = mins(x.p.at), e = endOf(x.p); return { x, s, e: Math.min(1440, e || s + 30), v: Math.min(1440, Math.max(s + min, e || s + 30)) }; }).sort((a, b) => a.s - b.s || b.v - a.v);
-  let run = [], cols = [], end = -1;
-  const close = () => { run.forEach(b => { b.cs = cols.length; }); run = []; cols = []; };
-  bs.forEach(b => {
-    if (b.s >= end) close();
-    let c = cols.findIndex(e => e <= b.s);
-    if (c < 0) c = cols.length;
-    cols[c] = b.v; b.co = c; run.push(b); end = Math.max(end, b.v);
-    if (run.length === 1) end = b.v;
-  });
-  close();
-  return bs;
-}
 const blockCss = (s, m, co, cs) => '--s:' + s + ';--m:' + m + ';--co:' + (co || 0) + ';--cs:' + (cs || 1);
 function blockHTML(b) {
   const x = b.x, m = b.e - b.s;
@@ -4086,35 +3355,9 @@ function nowLine() {
    the row's own date, which is part of its id, so it is written on the new
    day and removed from the old. */
 function putLine(x, ch, d) {
-  const cur = Rec.get('note', x.date, x.key);
-  if (!cur) { UI.toast('That line is gone', { bad: true }); return null; }
-  const next = Object.assign({}, cur, ch), todo = next.kind === 'todo', open = todo && !next.done && !next.cancelled;
-  if (d > TODAY && !open && next.kind !== 'event') { UI.toast('Only open todos and events go on a day to come', { bad: true }); return null; }
-  let date = x.date;
-  if (open) {
-    if (d !== x.day || (x.kind !== 'todo' && d !== x.date)) { next.moved = Journal.movedAfter(cur, x.date, d, TODAY); next.due = d; if (!next.moved.length) delete next.moved; }
-  } else if (todo && next.done) next.doneOn = d;
-  else {
-    date = d;
-    if (!todo) ['due', 'moved', 'by', 'byWas', 'byAuto', 'rep'].forEach(k => { delete next[k]; });
-  }
-  const mood = (from, to) => { if (cur.mood == null || cur.mood === '') return; Journal.moodToDay(from, x.key, null); Journal.moodToDay(to, x.key, +cur.mood, next.at, cur.t); };
-  Rec.set('note', date, x.key, next);
-  if (date !== x.date) { Rec.del('note', x.date, x.key); mood(x.date, date); }
-  publishNotes(x.date);
-  if (date !== x.date) publishNotes(date);
-  return () => {
-    Rec.set('note', x.date, x.key, cur);
-    if (date !== x.date) { Rec.del('note', date, x.key); mood(date, x.date); publishNotes(date); }
-    publishNotes(x.date);
-  };
-}
-/* A start and an end in minutes, as this kind of line keeps them. */
-function timesFor(kind, cur, at, end) {
-  if (at == null) return kind === 'todo' ? Object.assign({ at: null, dur: null }, (cur || {}).done ? {} : { by: null }) : { at: null, dur: null, notime: 1 };
-  const m = end != null && end !== at ? (end > at ? end - at : end + 1440 - at) : null;
-  if (kind !== 'todo') return { at: hmOf(at), dur: m, notime: 0 };
-  return Object.assign({ at: hmOf(at), dur: null }, (cur || {}).done && m == null ? {} : { by: m == null ? null : hmOf(at + m) });
+  const r = LogBook.putLine(x, ch, d);
+  if (r.error) UI.toast(r.error, { bad: true });
+  return r.undo || null;
 }
 const saidDay = d => Day.label(d, { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -4201,29 +3444,9 @@ function calEdit(x, r, o) {
   const undraft = () => { if (calDraft) { calDraft = null; render(true); applySizes(); } };
   const save = close => {
     if (done) return;
-    const rp = readPri(ti.value.trim()), d = dt.value;
-    if (rp.pri != null) pri = rp.pri;
-    if (!DATE_OK.test(d)) { UI.toast('Pick a day', { bad: true }); return; }
-    let text = rp.text, at = a.value ? mins(a.value) : null, end = a.value && z.value ? mins(z.value) : null;
-    if (!text) { UI.toast('Nothing to save', { bad: true }); UI.focusSoon(ti); return; }
-    /* a time typed at the end of the words, "Dentist 3pm" */
-    if (Journal.timesOn()) {
-      const pz = Journal.readLine(text, d);
-      if (pz.at && (at == null || (!x && a.value === startAt))) { text = pz.text; at = mins(pz.at); end = pz.dur ? at + pz.dur : null; }
-    }
-    if (d > TODAY && kind !== 'todo' && kind !== 'event') { UI.toast('Only todos and events go on a day to come', { bad: true }); return; }
-    if (x) {
-      const same = at === (p.at ? mins(p.at) : null) && (end == null ? null : end % 1440) === (e0 == null ? null : e0 % 1440) && kind === x.kind;
-      const back = putLine(x, Object.assign({ kind, text, pri }, same ? {} : timesFor(kind, p, at, end)), d);
-      if (!back) return;
-      UI.undo('Saved', back);
-    } else {
-      const future = kind === 'todo' && d > TODAY, tm = timesFor(kind, null, at, end), on = future ? TODAY : d;
-      const ex = Object.assign({ parsed: true, cal: 1 }, tm, pri ? { pri } : {}, future ? { due: d } : {});
-      if (at == null) delete ex.notime;
-      const key = Journal.add(on, kind, text, ex, APP.id);
-      UI.undo('Added to ' + saidDay(d), () => { Rec.del('note', on, key); publishNotes(on); });
-    }
+    const r = LogBook.calSave(x, { raw: ti.value, kind, pri, day: dt.value, at: a.value, end: z.value, was: startAt });
+    if (r.error) { UI.toast(r.error, { bad: true }); if (r.at) UI.focusSoon(ti); return; }
+    UI.undo(r.new ? 'Added to ' + saidDay(dt.value) : 'Saved', r.undo);
     done = true;
     Mobile.feedback('success');
     close();
@@ -4439,7 +3662,7 @@ function rebuild() {
   const an = T && !moved ? anchorAt(sc.scrollTop + headH()) : null;
   indexJournal();
   indexGraph();
-  FIRST = startDate();
+  FIRST = startDate(); LogBook.at({ first: FIRST });
   T = null;
   setWindow(touched && an ? an.date : focus);
   if (labelKey() !== measuredLabel) measure();
@@ -4541,7 +3764,7 @@ function deskStart() {
 deskUp = true;
 indexJournal();
 indexGraph();
-FIRST = startDate();
+FIRST = startDate(); LogBook.at({ first: FIRST });
 level = PANE ? LV('d1') : openLevel();
 if (!LEVELS[level].apart) lastStrip = level;
 placeSplit();
@@ -4590,7 +3813,7 @@ document.addEventListener('visibilitychange', dayTurned);
    the whole store, so it still redraws. */
 const DRAWS = /^(note|day|ev|meal|spend|cell|recap|field|session|set|period|exercise|excat|ftag)$/;
 Rec.on(list => {
-  if (!Array.isArray(list) || !list.length || list.some(r => r && /^(set|exercise|excat|ftag)$/.test(r.type || ''))) trainMap = null;
+  if (!Array.isArray(list) || !list.length || list.some(r => r && /^(set|exercise|excat|ftag)$/.test(r.type || ''))) LogBook.freshTrain();
   if (Array.isArray(list) && list.length &&
       !list.some(r => r && (DRAWS.test(r.type) || (r.type === 'setting' && /^log\./.test(r.key || ''))))) return;
   soon();
@@ -4641,7 +3864,7 @@ function phDraw(top) {
   if (!isPhone()) return;
   indexJournal();
   indexGraph();
-  FIRST = startDate();
+  FIRST = startDate(); LogBook.at({ first: FIRST });
   if (!phMonth) phMonth = focus.slice(0, 7);
   phShow(top);
 }
