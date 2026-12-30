@@ -572,7 +572,7 @@ partial class Board : Grid
         if (lOn) { stale = true; LogAgain(); return; }
         if (sOn) { stale = true; StatAgain(); return; }
         if (bOn) { stale = true; BlockAgain(); return; }
-        if (cOn) { stale = true; CoAgain(); return; }
+        if (cOn) { stale = true; CoAgain(); CoAfter(); return; }
         stale = false;
         int o = off, a = ++asking;
         brain.Do(() =>

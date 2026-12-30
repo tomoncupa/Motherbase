@@ -1,4 +1,4 @@
-/* shared/creatures.js — 0.2.0 — the Pokémon a person is shown as.
+/* shared/creatures.js — 0.2.1 — the Pokémon a person is shown as.
 
    Moved out of CHECK IN on 2026-09-22 so COACH's box and CHECK IN draw the
    same creature for the same client from one table. Tom asked for Pokémon in

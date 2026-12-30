@@ -121,10 +121,12 @@ COACH is drawn there too, by `native/Coach.cs` (the box, the card board, the dia
 `native/CoachProg.cs` (Programs) and `native/CoachRange.cs`, which plays the strokes
 `shared/range.js` makes on a recording canvas; all ask `shared/coach.js`. It opens on the last
 42 days and reads the rest right after. What a client's history adds up to is kept until one
-of their rows changes (`_ckept`). Logging, importing, Sends, photos, settings and sending to a
-signed-in client open the page by `{lifeos: 1, show}` (`SPOTS` in `coach/index.html`), and the
-page waits for the row it was named, so an older copy of a program is never sent. Only the
-page writes that a program went.
+of their rows changes (`_ckept`). Logging, importing, photos and settings
+open the page by `{lifeos: 1, show}` (`SPOTS` in `coach/index.html`). Sends and programs go
+through Store.exe (`CoPost`, `NATIVE.md`, Clients' sends): the glue's `Cloud` hands each ask out
+as a file, and `_P`, a promise whose turns run inside `_crun`, keeps what `coach.js` writes after
+an answer in the same recorded press. It looks when COACH is opened, and again on coming back
+after five minutes; nothing polls.
 
 STATUS' four tabs are drawn there too, by `native/Status.cs`, `Food.cs`, `Money.cs` and
 `Report.cs`, which ask `shared/status.js`. A chart is laid out by `shared/chart.js` on

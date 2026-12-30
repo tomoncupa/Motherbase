@@ -548,6 +548,8 @@ board, `syncPending`, `openTrain`, the settings. The old quick logger
 178 presses on the demo: every screen, row and message the same.
 
 Main Menu.exe draws all of it since 1.0.50 (`desktop/README.md`). Still only
-the page's: logging and importing (TRAIN in a frame), Sends, photos, settings,
-and handing a program to a signed-in client. A spot it opens here goes in
+the page's: logging and importing (TRAIN in a frame), photos, settings. Sends
+come in and programs go out there with no page, by the same `lookShelf`,
+`takeKnown` and `sendProg`, through Store.exe (`NATIVE.md`, Clients' sends). A
+photo is left in the tray for the page. A spot it opens here goes in
 `SPOTS`, and waits for the row it names (`onceHere`).

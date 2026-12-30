@@ -1777,8 +1777,7 @@ function placeBack() {
 Rec.ready(() => { draw(); placeBack(); setTimeout(forgeOut, 2500); });
 /* Main Menu's own COACH window opens what only this page can do:
    {lifeos: 1, show}. What it just saved reaches this page by live sync, so a
-   client or a program is waited for, 20 seconds at most, and an older copy of
-   a program is never the one sent. */
+   client is waited for, 20 seconds at most. */
 function onceHere(ok, then, n) {
   if (ok()) { then(); return; }
   if ((n || 0) > 39) { UI.toast('Not here yet. Try again in a minute.', { bad: true }); return; }
@@ -1789,12 +1788,7 @@ const SPOTS = {
   settings: () => settings(),
   train: a => { const o = JSON.parse(a); onceHere(() => people()[o.pid], () => { sel = o.pid; view = 'client'; draw(); openTrain(o.pid, o); }); },
   take: a => CoachBook.takeBags(JSON.parse(a).map(t => { try { return JSON.parse(t); } catch (e) { return null; } })),
-  check: a => { const [pid, d] = a.split('|'); onceHere(() => people()[pid], () => { sel = pid; view = 'client'; CoachBook.showCheckin(d); }); },
-  send: a => {
-    const [k, ed] = a.split('|'), pid = k.replace(/^c-/, '');
-    onceHere(() => { const p = Rec.get('cprog', null, k); return p && (p.ed || 0) >= +ed && people()[pid] && window.Cloud && Cloud.ready; },
-      () => CoachBook.sendProg(k, people()[pid].name || 'Client', pid));
-  }
+  check: a => { const [pid, d] = a.split('|'); onceHere(() => people()[pid], () => { sel = pid; view = 'client'; CoachBook.showCheckin(d); }); }
 };
 addEventListener('message', e => {
   const m = e.data; if (e.origin !== location.origin || !m || m.lifeos !== 1 || typeof m.show !== 'string') return;

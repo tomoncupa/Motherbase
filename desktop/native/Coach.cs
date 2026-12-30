@@ -37,16 +37,47 @@ var CB=CoachBook,_cR={},_cM=[],_cL={},_cLn=0,_cin=0,_cfull=0,_clive=0,_cgiven={}
 function _cplain(h){return String(h==null?'':h).replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'""').replace(/&amp;/g,'&')}
 /* words with some of them bold: every second piece is */
 function _cbold(h){return String(h||'').split(/<\/?b>/).map(_cplain)}
-Object.assign(CB.ui,{toast:function(h,o){if(o&&o.bad)_cR.bad=_cplain(h);else _cR.say=_cbold(h)},undo:function(s,f){_cR.say=_cbold(s);_undo=f},
+Object.assign(CB.ui,{toast:function(h,o){h=String(h).replace(/ for COACH on the PC/,'');if(o&&o.bad)_cR.bad=_cplain(h);else _cR.say=_cbold(h)},undo:function(s,f){_cR.say=_cbold(s);_undo=f},
   train:function(p,o){_cR.go=['coach','train:'+JSON.stringify(Object.assign({pid:p},o||{}))]},forge:function(q){_cR.go=['forge',q]},
   edit:function(p,at){var q=p&&CB.people()[p];_cR.edit={pid:p||'',at:at==null?-1:at,name:q?q.name:'',animal:Creatures.pick(q?q.animal:'pikachu')}},step:function(p){_cR.step=Object.assign({pid:p},CB.stepSay(p))},
   copy:function(t,w){_cR.copy=t;_cR.say=[(w||'Copied')+' to the clipboard']},file:function(k,l,w){_cR.file={text:JSON.stringify(CB.fileOf(k),null,1),name:l||'',why:_cplain(w)}},
+  /* a photo is too big for the rows here, so it waits for the page, which keeps photos */
+  photosHere:function(){return false},draw:function(){_cR.draw=1},sends:function(n,why){var m=/^(\d+) photo/.exec(why||'');_csends={n:n,photos:m?+m[1]:0,why:(why||'').replace(/ for COACH on the PC/,'')};_cR.draw=1},
   syncPending:function(){return !_clive},cardItems:function(id){
     var l=[],i=_cord.indexOf(id);if(CB.view!='client'||i<0)return l;if(i>0)l.push({label:'Move Up',fn:function(){_cR.move=[id,-1]}});if(i<_cord.length-1)l.push({label:'Move Down',fn:function(){_cR.move=[id,1]}});
     if(CB.opt('board')&&CB.opt('board')[_cbd]||CB.opt('layout')){if(l.length)l.push('-');l.push({label:'Reset Layout',fn:_creset})}return l},
   later:function(f,ms){_cL[++_cLn]=f;(_cR.later||(_cR.later=[])).push([_cLn,ms]);return _cLn},unlater:function(t){delete _cL[t]}});
 /* one press: what it changed is written before this returns, and can be taken back */
-function _crun(f){_undo=null;_cR={};_cin=1;try{f()}finally{_cin=0}if(_undo)_cR.undo=1;return JSON.stringify(_cR)}
+function _crun(f){_undo=null;_cR={};_cin=1;var P=globalThis.Promise;globalThis.Promise=_P;window.Cloud=_cCloud;try{f();for(var n=0;_pq.length&&n<100000;n++)_pq.shift()();if(_ckeeps&&_cfull&&_clive){_ckeeps=0;CB.keepSoon()}}finally{_cin=0;globalThis.Promise=P;window.Cloud=undefined}if(_undo)_cR.undo=1;return JSON.stringify(_cR)}
+/* ── sends, with no page ── the trays of shared/cloud.js through Store.exe's post\ folder.
+   coach.js chains promises; here they are kept in a line of their own, so that what each
+   one writes is still inside the press that is being kept (Rules.Do). */
+var _pq=[],_ckeeps=0;
+function _P(f){var me=this;me.s=0;me.l=[];function end(s,v){if(me.s)return;if(s==1&&v&&typeof v.then=='function'){me.s=3;v.then(function(x){me.s=0;end(1,x)},function(e){me.s=0;end(2,e)});return}me.s=s;me.v=v;me.l.splice(0).forEach(me.go)}
+  me.go=function(w){_pq.push(function(){var h=w[me.s-1];try{if(typeof h!='function'){(me.s==1?w[2]:w[3])(me.v);return}w[2](h(me.v))}catch(e){w[3](e)}})};
+  try{f(function(v){end(1,v)},function(e){end(2,e)})}catch(e){end(2,e)}}
+_P.prototype.then=function(a,b){var me=this;return new _P(function(ok,no){var w=[a,b,ok,no];if(me.s==1||me.s==2)me.go(w);else me.l.push(w)})};
+_P.prototype['catch']=function(b){return this.then(null,b)};
+_P.resolve=function(v){return v instanceof _P?v:new _P(function(ok){ok(v)})};_P.reject=function(e){return new _P(function(_,no){no(e)})};
+_P.all=function(l){return new _P(function(ok,no){var n=l.length,o=[];if(!n)ok(o);l.forEach(function(x,i){_P.resolve(x).then(function(v){o[i]=v;if(!--n)ok(o)},no)})})};
+Rec.whole=function(){return _P.resolve()};
+var _cA={},_cAn=0;
+function _cask(o){return new _P(function(ok,no){var n=++_cAn;_cA[n]=[ok,no];o.kind='motherbase-post';(_cR.ask||(_cR.ask=[])).push([n,o['do'],JSON.stringify(o)])})}
+function _cgot(n,text){return _crun(function(){var w=_cA[n],a;delete _cA[n];if(!w)return;try{a=JSON.parse(text)}catch(e){a={}}if(a.ok)w[0](a.data);
+  else w[1](new Error(a.why=='refused'?'the database refused it. Only the coach account can read the shelf':a.why=='bad'?a.msg:/signed in/.test(a.msg||'')?'not signed in':'no signal'))})}
+var _cCloud={ready:function(){return !!_clive},unpost:function(){},
+  list:function(){return _cask({'do':'names'}).then(function(l){return l.map(function(p){return p.id?{from:p.from,id:p.id,grp:p.id.split('@')[0]}:{from:p.from,id:'',grp:'',legacy:1}})})},
+  fetch:function(f,id){return _cask({'do':'fetch',from:f,id:id||''}).then(function(v){if(!v)return null;var b=null;try{b=JSON.parse(v.data||'null')}catch(e){}return {from:f,id:id||'',grp:v.grp||(id?id.split('@')[0]:f),kind:v.kind||'',at:v.at||'',n:v.n||0,body:b,legacy:id?0:1}})},
+  took:function(f,id){return _cask({'do':'took',from:f,id:id||''})},
+  give:function(uid,id,kind,bag){return _cask({'do':'give',to:uid,id:id,what:kind,at:new Date().toISOString(),n:bag&&bag.rows?bag.rows.length:0,data:JSON.stringify(bag)}).then(function(r){return {sent:r.left?0:1,left:r.left,why:r.why,keys:[]}})}};
+_cCloud.waiting=_cCloud.list;
+var _csends={n:0,photos:0,why:''};
+/* what came in from elsewhere: a session logged for a client bills once, nothing is lost, and
+   a program FORGE put on a client goes to them (coach/index.html does the same) */
+var _cbill={};
+Rec.on(function(l){if(!_cfull)return;(l||[]).forEach(function(r){if(!r)return;if(/^(cperson|cex|cset)$/.test(r.type))_ckeeps=1;if(r.type=='cset'&&r.date){var k=String(r.key),i=k.indexOf('|k-');if(i>0)_cbill[k.slice(0,i)+'|'+r.date]=1}})});
+function _cafter(look){return _crun(function(){if(!_cfull||!_clive)return;
+  Object.keys(_cbill).forEach(function(q){delete _cbill[q];var j=q.lastIndexOf('|');CB.countSession(q.slice(0,j),q.slice(j+1))});CB.forgeOut();if(look)CB.lookShelf(false)})}
 function _clate(n){var f=_cL[n];delete _cL[n];return _crun(function(){if(f)f()})}
 function _cwhole(){return _crun(function(){CB.whole()})}
 /* ── the board: which spots its cards have, and how wide a column is ── */
@@ -89,7 +120,7 @@ function _cstrength(w){
   o.plot=_plot('cpct',w,180,function(c){c.xTime(S.from,S.to);c.yFit(S.all);c.grid(function(v){return Math.round(v)+'%'});c.timeAxis();S.series.forEach(function(s,i){c.line(s,'mb-line k'+(i+1))});return S.tags},function(p){return [p[2]]});return o}
 function _cview(avail,bd,tall){return _crunview(function(){
   _cbd=bd;_cart.l=null;CB.settle();var o={v:CB.view=='prog'?'prog':'client',sel:CB.sel,box:CB.boxSay(),bname:CB.box,boxes:CB.BOXES.map(function(b){return [b.id,b.tab||b.name]}),coming:CB.coming()?1:0},p=CB.people()[CB.sel];
-  o.box.slots.forEach(function(s){if(s.name)s.kind=_cart(s.animal)});if(p)o.who=p.name||'Client';
+  o.sends=_csends;o.box.slots.forEach(function(s){if(s.name)s.kind=_cart(s.animal)});if(p)o.who=p.name||'Client';
   if(o.v=='prog'){o.prog=_cprog();return o}
   if(!p){o.none=CB.sel&&CB.coming()?'':1;return o}
   var B=o.board=_cspots(avail),W=function(id){return Math.round(B.at[id].w*B.cw+(B.at[id].w-1)*CGAP-2-32)},ss=_ckept('sessions','',function(){return CB.sessionsOf(CB.sel)});
@@ -113,13 +144,13 @@ function _cmenu(kind,a,b,ord){
       if(p&&CB.people()[p])l.push('-',{label:CB.people()[p].name||'Client',sub:CB.clientItems(p)});if(CB.ui.cardItems('name').some(function(x){return x.label=='Reset Layout'}))l.push('-',{label:'Reset Layout',fn:_creset});l.push('-',{label:'Settings',fn:function(){_cR.go=['coach','settings']}})}
   }finally{_cin=0}
   return JSON.stringify({l:_clist(l)})}
-function _cpress(n){return _crun(function(){var f=_cM[n];if(f)_cwith(f)})}
+function _cpress(n){return _crun(function(){var f=_cM[n];if(f)f()})}
 function _cact(j){var a=JSON.parse(j),k=a[0],x=a[1],y=a[2],z=a[3],p=CB.sel;return _crun(function(){
   if(k=='pick')CB.pickClient(x);else if(k=='box')CB.goBox(x);else if(k=='step')CB.stepBox(x);else if(k=='drop')CB.dropSlot(x,y,z,a[4]||undefined);
   else if(k=='new')CB.ui.edit(null,x);else if(k=='edit')CB.ui.edit(p);else if(k=='client'){if(CB.saveClient(x||null,y,z,a[4]<0?null:a[4]))_cR.ok=1}else if(k=='setstep')CB.setStep(x,y);
   else if(k=='train')CB.ui.train(p,x||{});else if(k=='week')CB.stepWeek(x);else if(k=='block'){_cstep++;CB.stepBlock(x)}else if(k=='more')CB.moreRecent();else if(k=='check')CB.showCheckin(x);
   else if(k=='print')Rec.setting('coach','rangePrint',x);else if(k=='spots'){_cbd=x;_csave(y)}
-  else if(k=='view'){CB.view=x;CB.tab='first';CB.editing=''}else _cpact(k,x,y,z,a[4])})}
+  else if(k=='take')CB.takeBags(x.map(function(t){try{return JSON.parse(t)}catch(e){return null}}));else if(k=='sends'){if(_csends.photos&&!_csends.n)_cR.go=['coach','sends'];else CB.lookShelf(true)}else if(k=='view'){CB.view=x;CB.tab='first';CB.editing=''}else _cpact(k,x,y,z,a[4])})}
 ";
     /* Clients and their last six weeks first, so the screen is up at once; then every row, however old */
     static readonly string[] COACH_WHO = { "cperson", "client", "cprog", "cfield", "cex", "cphase", "cprogram" }, COACH_DAYS = { "cset", "csession", "cval", "checkin", "cphoto", "sesh", "pack" };
@@ -146,6 +177,7 @@ function _cact(j){var a=JSON.parse(j),k=a[0],x=a[1],y=a[2],z=a[3],p=CB.sel;retur
     public string CoachMenu(object[] a) { return rules.Call("_cmenu", a).ToString(); }
     public string CoachAsk(string fn, params object[] a) { return rules.Call(fn, a).ToString(); }
     public string CoachDo(string fn, params object[] a) { Coaches(false); CoachLive(); return Run(fn, a); }
+    public bool Coached { get { return coached == 2; } }
 }
 
 partial class Board
@@ -160,7 +192,7 @@ partial class Board
     {
         if (!ready) return; if (coach == null) CoachFrame();
         if (!cOn) { Leave(); cOn = true; scroll.Visibility = Visibility.Collapsed; coach.Visibility = Visibility.Visible; Docks(dockApps); }
-        CoAgain();
+        CoAgain(); CoAfter();
     }
     bool CoBusy { get { var t = Keyboard.FocusedElement as TextBox; return bMenu || dragEnds != null || Mouse.LeftButton == MouseButtonState.Pressed && coach.IsMouseOver || coach.Children.OfType<Grid>().Any(g => g.Focusable) || t != null && t.IsVisible && coach.IsAncestorOf(t); } }
     string CoName { get { return ActualWidth >= 2880 ? "wide" : "std"; } }
@@ -171,7 +203,7 @@ partial class Board
         brain.Do(() =>
         {
             if (n != cAsk) return; bool half = brain.CoachHalf; string s = brain.CoachView(false, w, b, 140); Dispatcher.BeginInvoke(new Action(() => { if (n == cAsk && cOn) CoShow(s); }));
-            if (!half) return; string all = brain.CoachView(true, w, b, 140), kept = brain.CoachDo("_cwhole"); Dispatcher.BeginInvoke(new Action(() => { if (cOn) CoAgain(); CoHeard(kept); }));
+            if (!half) return; string all = brain.CoachView(true, w, b, 140), kept = brain.CoachDo("_cwhole"); Dispatcher.BeginInvoke(new Action(() => { if (cOn) CoAgain(); CoHeard(kept); CoAfter(); }));
         });
     }
     void CoShow(string s) { if (CoBusy) { cHeld = true; return; } cHeld = false; if (s == cSaid) return; cSaid = s; cNow = Bag.Read(s); CoDraw(); }
@@ -187,7 +219,31 @@ partial class Board
         if (b.Has("say")) Undo(b.W("say"), b.B("undo")); if (b.Has("bad")) Undo(new List<string> { b.S("bad") }, false);
         foreach (object x in (System.Collections.IEnumerable)(b.Raw("later") ?? new object[0])) { var p = (object[])x; var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Max(50, Convert.ToDouble(p[1], CultureInfo.InvariantCulture))) }; int id = Convert.ToInt32(p[0]); t.Tick += (o, e) => { t.Stop(); if (cOn) CoLate(id); }; t.Start(); }
         if (b.Has("move")) { var m = (object[])b.Raw("move"); CoStep((string)m[0], Convert.ToInt32(m[1])); }
-        if (b.Has("edit")) CoClient(b.O("edit")); if (b.Has("step")) CoStepBox(b.O("step")); if (b.Has("file")) CoFile(b.O("file")); if (b.Has("open")) CoOpenFile(); if (b.Has("go")) Go(b.Json("go"));
+        if (b.Has("edit")) CoClient(b.O("edit")); if (b.Has("step")) CoStepBox(b.O("step")); if (b.Has("file")) CoFile(b.O("file")); if (b.Has("open")) CoOpenFile(); foreach (object x in (System.Collections.IEnumerable)(b.Raw("ask") ?? new object[0])) { var p = (object[])x; CoPost(Convert.ToInt32(p[0]), (string)p[1], (string)p[2]); } if (b.Has("go")) Go(b.Json("go")); if (b.Has("draw") && cOn) CoAgain();
+    }
+    /* ── Store.exe's post office ── one file asked, one answered. It alone holds the sign-in. */
+    readonly Dictionary<string, int> cPosts = new Dictionary<string, int>(); static int cPostN; FileSystemWatcher cPostEye; DateTime cLooked;
+    void CoPost(int n, string what, string text)
+    {
+        string dir = System.IO.Path.Combine(Native.Dir, "post"), done = System.IO.Path.Combine(dir, "done"); Directory.CreateDirectory(done);
+        string name = DateTime.UtcNow.Ticks + "-" + System.Diagnostics.Process.GetCurrentProcess().Id + "-" + (++cPostN) + ".json", f = System.IO.Path.Combine(dir, name);
+        if (what == "took") text = text.Substring(0, text.Length - 1) + ",\"after\":" + Rules.Quote(Rules.Last) + "}";
+        lock (cPosts) cPosts[name] = n;
+        if (cPostEye == null) { cPostEye = new FileSystemWatcher(done, "*.json"); FileSystemEventHandler h = (o, e) => CoPosted(done, System.IO.Path.GetFileName(e.FullPath)); cPostEye.Created += h; cPostEye.Renamed += (o, e) => h(o, e); cPostEye.EnableRaisingEvents = true; }
+        File.WriteAllText(f + ".part", text, new UTF8Encoding(false)); File.Move(f + ".part", f);
+        /* no answer at all: Store.exe is not running. A program keeps its file and goes when it is; a look is let go */
+        var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(120) }; t.Tick += (o, e) => { t.Stop(); lock (cPosts) if (!cPosts.Remove(name)) return; if (what != "give") try { File.Delete(f); } catch (IOException) { } CoGot(n, what == "give" ? "{\"ok\":true,\"data\":{\"left\":1,\"why\":\"offline\"}}" : "{\"ok\":false,\"why\":\"offline\"}"); }; t.Start();
+    }
+    void CoPosted(string done, string name)
+    {
+        int n; lock (cPosts) { if (!cPosts.TryGetValue(name, out n)) return; cPosts.Remove(name); } string f = System.IO.Path.Combine(done, name), text = "";
+        for (int i = 0; i < 20; i++) try { text = File.ReadAllText(f, Encoding.UTF8); File.Delete(f); break; } catch (IOException) { System.Threading.Thread.Sleep(20); } CoGot(n, text);
+    }
+    void CoGot(int n, string text) { brain.Do(() => { string r = brain.CoachDo("_cgot", n, text); Dispatcher.BeginInvoke(new Action(() => CoHeard(r))); }); }
+    /* a look at what clients sent: on opening COACH, and on coming back to it after five minutes */
+    void CoAfter()
+    {
+        brain.Do(() => { if (!brain.Coached) return; bool look = (DateTime.UtcNow - cLooked).TotalMinutes > 5; if (look) cLooked = DateTime.UtcNow; string r = brain.CoachDo("_cafter", look); Dispatcher.BeginInvoke(new Action(() => CoHeard(r))); });
     }
     /* a rule's own "in a moment": drawn again only if it wrote something, which the store says by itself */
     void CoLate(int id) { brain.Do(() => { string r = brain.CoachDo("_clate", id); Dispatcher.BeginInvoke(new Action(() => CoHeard(r))); }); }
@@ -230,7 +286,7 @@ partial class Board
         put(Paint.Label("COACH", 18, .1, ink, true), Dock.Left, 16);
         Func<string, string, Action, bool, Button> b = (s, tip, go, on) => { var x = BBox(BSay(s, 14, on ? "--accent" : "--text-1"), s, go); x.Height = 44; x.ToolTip = tip; if (on) x.BorderBrush = Look.Brush("--accent"); return x; };
         put(BBox(Look.Icon("settings", 16, ink), "Settings", () => Go("[\"coach\",\"settings\"]"), 44), Dock.Right, 8); put(b("Open Client File", "A file a client sent", CoOpenFile, false), Dock.Right, 8);
-        put(b("Sends", "What clients have sent", () => Go("[\"coach\",\"sends\"]"), false), Dock.Right, 8); put(b("Programs", "First sets and saved programs", () => CoAct("view", prog ? "client" : "prog"), prog), Dock.Right, 0); return bar;
+        Bag sn = cNow.O("sends"); double wait = sn.N("n") + (sn.N("n") == 0 && sn.N("photos") > 0 ? 1 : 0); put(b(wait > 0 ? "Sends \u00b7 " + wait : "Sends", wait > 0 ? wait + " waiting" : sn.S("why") != "" ? sn.S("why") : "Nothing waiting", () => CoAct("sends"), wait > 0), Dock.Right, 8); put(b("Programs", "First sets and saved programs", () => CoAct("view", prog ? "client" : "prog"), prog), Dock.Right, 0); return bar;
     }
 
     /* ── the Pokemon ── one dot a cell, blown up with its edges kept */
@@ -495,6 +551,7 @@ partial class Board
     void CoOpenFile()
     {
         var d = new Microsoft.Win32.OpenFileDialog { Filter = "Client files|*.json", Multiselect = true }; if (d.ShowDialog() != true) return; var l = new List<string>(); foreach (string f in d.FileNames) try { l.Add(File.ReadAllText(f, Encoding.UTF8)); } catch (Exception x) { Undo(new List<string> { "Could not read it: " + x.Message }, false); return; }
-        Go(Bag.Write(new[] { "coach", "take:" + Bag.Write(l) }));
+        /* a check-in may hold photos, which only the page can keep, and a backup is read for lost names there */
+        if (l.All(x => Regex.IsMatch(x, "\"kind\"\\s*:\\s*\"motherbase-train\""))) CoAct("take", l); else Go(Bag.Write(new[] { "coach", "take:" + Bag.Write(l) }));
     }
 }

@@ -137,12 +137,15 @@ it to `<milliseconds>-<anything>.json`, so it is never read half written:
   "ops": [ { "do": "patch", "type": "note", "date": "2026-12-26", "key": "...",
              "changes": { "done": 1, "base.ca": 120 }, "drop": ["pri"] },
            { "do": "set",   "type": "...", "date": null, "key": "...", "payload": {} },
-           { "do": "del",   "type": "...", "date": null, "key": "..." } ] }
+           { "do": "del",   "type": "...", "date": null, "key": "..." },
+           { "do": "merge", "type": "...", "date": null, "key": "...", "row": {} } ] }
 ```
 
 - They are `Rec.patch`, `Rec.set` and `Rec.del`, run by `records.js`. **Patch,
   unless the whole row is yours** (`CLAUDE.md`, Many writers is fine). `by` is
-  the app's id, `drop` the fields to take out.
+  the app's id, `drop` the fields to take out. `merge` is `Rec.merge`: a whole
+  row with its own `updated_at`, for one that came from elsewhere, a client's
+  send. The newer copy wins, never a new stamp.
 - The row is in `rows.db`, and `changed.json` has moved, within about 0.1 s,
   1 s when the interpreter has to load first. Draw his tap at once and let the
   row confirm it. The file going away is the receipt.
@@ -156,7 +159,32 @@ it to `<milliseconds>-<anything>.json`, so it is never read half written:
 
 **COACH.** `cperson`, `cex`, `cset` and `ckeep` rows are never deleted,
 blanked or trimmed by a native program, whatever it thinks it found missing.
-Store.exe refuses anything on them but a `patch` with no `drop`.
+Store.exe (`Guard`) takes a `patch` with no `drop`; a `set` where nothing is
+held, or that loses no field and no name; a `merge` of a `cset`, and of a `cex`
+unless it is a tombstone with no `ckeep` copy behind it. It refuses the rest.
+Until 2026-12-31 it took only the patch, so a new client could not be saved.
+
+### Clients' sends, and programs back
+
+**[TESTED]** on the emulator, 23 checks (2026-12-31). Store.exe holds the only
+sign-in, so a program that needs a tray in the database asks it with a file,
+`%LOCALAPPDATA%\Motherbase\post\<name>.json`, renamed into place like a write:
+
+```
+{ "kind": "motherbase-post", "do": "names" }                    what waits: [{from, id}]
+{ ..., "do": "fetch", "from": "<uid>", "id": "train@1" }          one parcel, as cloud.js wrote it
+{ ..., "do": "took",  "from": "...", "id": "...", "after": "<write file>" }
+{ ..., "do": "give",  "to": "<uid>", "id": "prog@c-<pid>", "what": "program", "at": "...", "n": 0, "data": "<text>" }
+```
+
+- The answer is `post\done\<name>.json`: `{ok: true, data}`, or `{ok: false,
+  why: 'offline' | 'refused' | 'bad', msg}`. Delete it once read.
+- **`took` waits for its rows.** `after` names the write file that carried them;
+  the parcel is cleared only once that file is in, and not at all if it was
+  refused. A send is never cleared off the rows it brought.
+- A `give` that cannot go is kept in `post\waiting\` and goes when it can, one
+  per program, the newest. It answers `{left: 1, why}`.
+- Nothing polls. Store.exe is woken by the file, the asker by the answer.
 
 ## Running the suite's own rules
 
