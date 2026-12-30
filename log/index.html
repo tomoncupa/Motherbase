@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.49, 2026-12-30">
+<meta name="mb-version" content="1.0.50, 2026-12-30">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -75,7 +75,12 @@ body.split #pane{display:block;position:fixed;top:0;bottom:0;right:0;width:50vw;
 body.split.pane-left #pane{right:auto;left:0;border-left:0;border-right:var(--border-width) solid var(--border)}
 #swapBtn{display:none}
 body.split #swapBtn{display:inline-flex}
-body.pane .nopane{display:none}
+#paneBtn{display:none}
+body.wide:not(.pane) #paneBtn{display:inline-flex;align-items:center}
+/* Calendar and Timeline stand apart from the strip (Tom, 2026-12-30) */
+#apart{display:flex;gap:var(--s-2)}
+#apart button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+body.pane .nopane.nopane{display:none}
 .yr{display:flex;align-items:center;gap:var(--s-1)}
 .yr b{font-family:var(--font-display);font-size:var(--f-4);font-weight:var(--w-bold);
   min-width:calc(var(--s-10) * 1.5);text-align:center;white-space:nowrap}
@@ -752,42 +757,34 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
 .nopts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-3) var(--s-5);margin-top:var(--s-3)}
 .calon{display:inline-flex;align-items:center;gap:var(--s-2);font-size:var(--f-3);color:var(--text-2);cursor:pointer}
 
-/* ── LISTS: quick lists beside the journal, tied to no day (2026-12-03) ── */
 .work{flex:1;min-height:0;display:flex}
 .work>main{min-width:0}
-#lists{flex:0 0 calc(var(--s-10) * 3);display:flex;flex-direction:column;min-height:0;
-  background:var(--surface-1);box-shadow:inset var(--border-width) 0 0 var(--border)}
-#lists[hidden]{display:none}
-.qhd{display:flex;align-items:center;gap:var(--s-2);padding:var(--s-3) var(--s-4)}
-.qt{font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-4)}
-.qtabs{display:flex;flex-wrap:wrap;gap:var(--s-2);padding:0 var(--s-4) var(--s-3)}
-.qtab{display:inline-flex;align-items:center;gap:var(--s-2);min-height:var(--s-7);padding:0 var(--s-3);
-  border:var(--border-width) solid var(--border);border-radius:var(--radius-full);background:var(--surface-2);
-  color:var(--text-2);font:inherit;font-size:var(--f-3);cursor:pointer}
-.qtab.on{border-color:var(--accent);color:var(--text-1)}
-.qtab .qn{font-size:var(--f-2);color:var(--text-muted)}
-.qbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--s-3);padding:0 var(--s-4) var(--s-5)}
-.qname{background:none;border:0;border-bottom:var(--border-width) solid var(--border);color:var(--text-1);
-  font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-5);padding:var(--s-2) 0;min-width:0}
-.qname::placeholder{color:var(--text-2)}
-.qitems{display:flex;flex-direction:column}
-.qi{display:flex;align-items:center;gap:var(--s-3);min-height:var(--s-8);font-size:var(--tb, var(--f-4))}
-.qi+.qi{box-shadow:inset 0 var(--border-width) 0 var(--border)}
-.qi .tx{flex:1;cursor:text;padding:var(--s-1) 0}
-.qi .qx{flex:0 0 auto;background:none;border:0;color:var(--text-muted);cursor:pointer;opacity:.5;padding:var(--s-1)}
-.qi:hover .qx,.qi .qx:focus-visible{opacity:1}
-.qedit,.qadd{flex:1;min-width:0;font:inherit;color:var(--text-1);background:var(--surface-2);
-  border:var(--border-width) solid var(--border);border-radius:var(--radius-md);padding:var(--s-2) var(--s-3)}
-.qadd{flex:0 0 auto;min-height:var(--s-8)}
-.qclear{align-self:flex-start}
-.qdel{align-self:flex-start;background:none;border:0;color:var(--text-muted);font:inherit;font-size:var(--f-2);
-  cursor:pointer;padding:var(--s-2) 0;min-height:var(--s-8)}
-.qdel:hover{color:var(--danger);text-decoration:underline}
-/* A narrow window: the panel comes over the page from the right. */
-@media (max-width: 899px){
-  #lists{position:fixed;right:0;top:0;bottom:0;width:min(100vw, calc(var(--s-10) * 3));z-index:20;box-shadow:var(--e-3)}
-  .qhd{padding-top:calc(var(--s-3) + var(--safe-t))}
-}
+
+/* ── YEAR: his weeks, a month a block (2026-12-30) ──
+   What he wrote about a week is the content, so it is the loudest thing; a
+   week with nothing written is a slim quiet row, seen but not shouting. */
+.cal.yrv{display:block}
+.yv{width:100%;height:var(--sh);overflow-y:auto;overscroll-behavior:contain}
+.yb{padding:var(--s-2) var(--s-4);line-height:var(--lh-tight);cursor:pointer}
+.yb .lab{font-family:var(--font-display);font-weight:var(--w-bold);white-space:nowrap}
+.yb .lab:hover{text-decoration:underline}
+.yb p{max-width:90ch;font-size:var(--ts, var(--f-3));white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-1)}
+.yby{display:flex;align-items:baseline;gap:var(--s-4);padding-top:var(--s-5);box-shadow:inset 0 var(--border-width) 0 var(--border-strong)}
+.yby .lab{font-size:var(--f-6)}
+.ybs{display:grid;grid-template-columns:clamp(calc(var(--s-10) * 1.5), 22%, calc(var(--s-10) * 3)) minmax(0,1fr);box-shadow:inset 0 var(--border-width) 0 var(--border-strong)}
+.ybs.alt{background:var(--surface-1)}
+.ybm{position:sticky;top:0;padding:var(--s-3) var(--s-4)}
+.ybm .lab{font-size:var(--tl, var(--f-4))}
+.ybm p{margin-top:var(--s-2);color:var(--text-2)}
+.ybq .lab{font-size:var(--f-2);color:var(--text-muted)}
+.ybq p{color:var(--text-2)}
+.ybw{display:grid;grid-template-columns:calc(var(--s-10) * 1.1) minmax(0,1fr);gap:var(--s-3);align-items:baseline;min-height:var(--s-6)}
+.ybw+.ybw{box-shadow:inset 0 var(--border-width) 0 var(--border)}
+.ybw .lab{font-family:var(--font-body);font-weight:var(--w-body);font-size:var(--f-2);color:var(--text-muted)}
+.ybw.has .lab{color:var(--text-2)}
+.ybw p{font-size:var(--tb, var(--f-4));font-weight:var(--w-bold)}
+.ybw.now .lab{color:var(--accent)}
+.yb:hover{background:var(--surface-2)}
 
 #probe{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;width:calc(var(--s-10) * 2)}
 #probe .blk{position:static}
@@ -829,13 +826,13 @@ body.ph #ph{--pw:var(--f-4);--pl:calc(var(--pw) * var(--lh-tight));--pcol:calc(v
 .phd{display:flex;gap:calc(var(--s-1) / 2);height:var(--s-1)}
 .phd i{width:var(--s-1);height:var(--s-1);border-radius:var(--radius-full);background:var(--text-muted)}
 .phb{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:var(--s-3) calc(var(--s-4) + var(--safe-r)) var(--s-5) calc(var(--s-4) + var(--safe-l))}
-.phb .bl,.phb .qi{position:relative;padding:0;margin:0;gap:var(--s-3);min-height:var(--tap);align-items:flex-start;font-size:var(--pw);cursor:pointer}
+.phb .bl{position:relative;padding:0;margin:0;gap:var(--s-3);min-height:var(--tap);align-items:flex-start;font-size:var(--pw);cursor:pointer}
 /* hairlines start where the words do */
-.phb .bl+.bl,.phb .qi+.qi{box-shadow:none}
-.phb .bl+.bl::before,.phb .qi+.qi::before{content:"";position:absolute;top:0;right:0;left:var(--pcol);height:var(--border-width);background:var(--border)}
-.phb .bl .k,.phb .qi .k{align-self:flex-start;height:var(--pl);margin-top:calc((var(--tap) - var(--pl)) / 2)}
-.phb .bl .tx,.phb .qi .tx{flex:1;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:var(--lh-tight);padding:calc((var(--tap) - var(--pl)) / 2) 0}
-.phb .bl .mb-dots,.phb .qi .qx,.phlh .mb-dots{flex:0 0 auto;margin-right:calc(var(--s-3) * -1);color:var(--text-2)}
+.phb .bl+.bl{box-shadow:none}
+.phb .bl+.bl::before{content:"";position:absolute;top:0;right:0;left:var(--pcol);height:var(--border-width);background:var(--border)}
+.phb .bl .k{align-self:flex-start;height:var(--pl);margin-top:calc((var(--tap) - var(--pl)) / 2)}
+.phb .bl .tx{flex:1;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:var(--lh-tight);padding:calc((var(--tap) - var(--pl)) / 2) 0}
+.phb .bl .mb-dots{flex:0 0 auto;margin-right:calc(var(--s-3) * -1);color:var(--text-2)}
 .phb .mb-dots svg{stroke-width:3}
 /* the mark already carries the priority's colour, so its tag is words alone */
 .phb .bl .pr{padding:0;border:0;font-size:var(--f-2);font-weight:var(--w-bold);line-height:1;vertical-align:baseline}
@@ -901,18 +898,19 @@ body.ph #ph{--pw:var(--f-4);--pl:calc(var(--pw) * var(--lh-tight));--pcol:calc(v
 .phsel{display:flex;align-items:center;min-height:var(--tap);border-top:var(--border-width) solid var(--border-strong);
   font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-5)}
 .phnew{margin-top:var(--s-4)}
-/* lists */
-.phb .qtabs{padding:0 0 var(--s-3)}
-.phb .qtab{min-height:var(--tap)}
-.phlh{display:flex;align-items:center;border-bottom:var(--border-width) solid var(--border-strong)}
-.phb .qname{flex:1;color:var(--text-1);min-width:0;min-height:var(--tap);padding:0;border:0;font-size:var(--f-5)}
-.phb .qi .qx{opacity:1;min-width:var(--tap);min-height:var(--tap)}
-.phb .qedit{font-size:var(--pw)}
+/* the year: a month, then its weeks, his words the biggest thing on a row */
+.phy+.phy{margin-top:var(--s-5)}
+.phyw{display:grid;grid-template-columns:calc(var(--tap) + var(--s-3)) minmax(0,1fr);width:100%;min-height:var(--tap);align-items:baseline;padding:var(--s-3) 0;
+  border:0;background:none;text-align:left;font:inherit;line-height:var(--lh-tight);color:var(--text-1);cursor:pointer}
+.phyw+.phyw{border-top:var(--border-width) solid var(--border)}
+.phyw .lab{font-size:var(--f-2);color:var(--text-muted)}
+.phyw.now .lab{color:var(--accent)}
+.phyw .t{font-size:var(--f-3);white-space:pre-wrap;overflow-wrap:anywhere}
 /* the box to write in, by the thumb */
 .phw1{flex:0 0 auto;background:var(--surface-1);border-top:var(--border-width) solid var(--border);
   padding:var(--s-2) calc(var(--s-3) + var(--safe-r)) var(--s-2) calc(var(--s-3) + var(--safe-l))}
 .phk{display:none;margin-bottom:var(--s-2);background:var(--bg);border-radius:var(--radius-md)}
-.phw1.open:not(.phit) .phk{display:flex}
+.phw1.open .phk{display:flex}
 .phk button{flex:1;min-width:0;min-height:var(--tap);display:flex;align-items:center;justify-content:center;gap:var(--s-2);padding:0;border:0;border-radius:var(--radius-md);background:none;color:var(--text-muted);font:inherit;font-size:var(--f-2);cursor:pointer}
 .phk button>i{font-style:normal;font-family:var(--font-mono);color:var(--text-muted)}
 .phk button.on{color:var(--text-1);background:var(--surface-3);font-weight:var(--w-bold)}
@@ -954,16 +952,16 @@ body.ph .mb-toast{bottom:calc(var(--tap) * 2 + var(--s-7) + var(--safe-b) + var(
   <button id="filterBtn" class="mb-btn mb-press mb-tap" aria-label="Filters" aria-expanded="false" data-icon="filter"></button>
   <button class="mb-btn go mb-press mb-tap" onclick="addPress()">ADD</button>
   <button id="spanBtn" class="mb-btn mb-press mb-tap nopane" onclick="spanDialog(null, { from: tlFocus() })" title="Something that ran over several days" hidden>NEW CONTEXT</button>
-  <button id="listsBtn" class="mb-btn mb-press mb-tap nopane" onclick="qlToggle(!qlOpen())" aria-expanded="false" title="Quick lists, tied to no day">LISTS</button>
   <span class="quiet" id="state"></span>
   <div class="spacer"></div>
+  <div id="apart" class="nopane"></div>
+  <button id="paneBtn" class="mb-btn mb-press mb-tap nopane" onclick="togglePane()" title="The day on the other half"></button>
   <button id="swapBtn" class="mb-btn mb-press mb-tap nopane" onclick="swapSides()" aria-label="Swap sides" title="Swap sides" data-icon="compare"></button>
   <button class="mb-btn mb-press mb-tap nopane" onclick="openSettings()" aria-label="Settings" title="Settings" data-icon="settings"></button>
   <button class="mb-btn mb-press mb-tap nopane" onclick="location.href='../index.html'" aria-label="Home" data-icon="app.home"></button>
   <div class="bar" id="bar" hidden></div>
 </header>
-<div class="work"><main id="scroller" class="mb-scroll"><div class="cal" id="cal"></div></main>
-<aside id="lists" class="nopane" aria-label="Lists" hidden></aside></div>
+<div class="work"><main id="scroller" class="mb-scroll"><div class="cal" id="cal"></div></main></div>
 <!-- PHONE: its own screens, see the PHONE block at the end of the file -->
 <section id="ph" aria-label="LOG">
   <div class="phh">
@@ -1056,6 +1054,10 @@ const setInList = (key, all, cur, id, on) => S.set(key, all.filter(v => v === id
    marks a view that can be a notebook. 2 Days is always a notebook; the
    others that have a spread follow the Notebook switch. `snap` is the edge a
    scroll settles on: a day, or the named side block. */
+/* Tom, 2026-12-30: "Views should be Day Week Month Year. Seperate calendar and
+   timeline away from these". Those four are the strip; `apart` marks the two
+   with buttons of their own, and `off` one that is gone from every menu but
+   whose code stays, as Weeks has since 2026-09-22. */
 const LEVELS = [
   /* Tom, 2026-12-01, with a sketch: "This is what I want the day view to
      be". The date, the day's line beside it growing as it is written, What
@@ -1065,28 +1067,28 @@ const LEVELS = [
   /* Tom, 2026-09-22: "a view in LOG that has a list of days on the left
      side, and a day view open on the right." The right is Day's own drawing
      of the one day chosen; `focus` is that day. */
-  { id: 'ls', name: 'List',    n: 1,   cols: [],              list: true },
+  { id: 'ls', name: 'List',    n: 1,   cols: [],              list: true, off: true },
   /* Tom, 2026-11-10: "For 2 days I just want to see 2 days side by side",
      and "For week I want to see all 7 days on 1 side and the open day on
      the other", each day "only its line". Both are drawn like List: 2 Days
      is two pages, a day on each; Week is List limited to the week group.
      They were notebook views; "Not everything needs a notebook view." */
-  { id: 'd2', name: '2 Days',  n: 2,   cols: [],              list: true, pair: true },
-  { id: 'd3', name: '3 Days',  n: 3,   cols: [],              spread: 3 },
+  { id: 'd2', name: '2 Days',  n: 2,   cols: [],              list: true, pair: true, off: true },
+  { id: 'd3', name: '3 Days',  n: 3,   cols: [],              spread: 3, off: true },
   { id: 'w1', name: 'Week',    n: 7,   cols: [],              list: true, wk: true },
   /* Tom, 2026-12-03: "it's time we add a calendar view". A month as a wall
      calendar: seven columns, a week a row, each day its line and every
      bullet, wrapping, so a day is never cut off and a row grows to its
      busiest day. Drawn like List (`list`), one month at a time; the arrows
      move a month. */
-  { id: 'mc', name: 'Calendar', n: 31, cols: [],              list: true, grid: true },
+  { id: 'mc', name: 'Calendar', n: 31, cols: [],              list: true, grid: true, apart: true },
   /* Tom, 2026-12-11, with a sketch: "a chronological left to right timeline
      view that also lets me see over how many days i've been sick and such".
      The days left to right along a line, each with its line and bullets
      under it; spans (`period` rows) above it, a bar over the days they
      cover, named with how many days that is. Drawn like List (`list`), its
      own scroller moving sideways. */
-  { id: 'tl', name: 'Timeline', n: 7,  cols: [],              list: true, tl: true },
+  { id: 'tl', name: 'Timeline', n: 7,  cols: [],              list: true, tl: true, apart: true },
   /* Off the strip since 2026-09-22. Tom: "the week and weeks view dont do
      much different from each other, I think just remove the weeks view."
      Kept whole; deleting `off` puts it back. */
@@ -1097,11 +1099,15 @@ const LEVELS = [
      opens up, and every day with bullets grew: Month showed nine days, not
      31, and scrolled 5.5 screens where a 1000-tall window scrolled 3.4. */
   { id: 'm',  name: 'Month',   n: 31,  cols: ['m', 'w'],      snap: 'w', far: 1 },
-  { id: 'q',  name: 'Quarter', n: 92,  cols: ['q', 'm'],      snap: 'm', far: 1 },
-  { id: 'y',  name: 'Year',    n: 366, cols: ['y', 'q', 'm'], snap: 'q', far: 1 },
+  { id: 'q',  name: 'Quarter', n: 92,  cols: ['q', 'm'],      snap: 'm', far: 1, off: true },
+  /* Tom, 2026-12-30: "Year view should show week summaries". Every week and
+     what he wrote about it, a month a block, on a page of its own (`yr`); it
+     was a sliver a day with the year, quarters and months beside it. */
+  { id: 'y',  name: 'Year',    n: 366, cols: [],              list: true, yr: true, far: 1 },
 ];
 const LV = id => LEVELS.findIndex(l => l.id === id);
-const OFFERABLE = LEVELS.filter(l => !l.off);
+const OFFERABLE = LEVELS.filter(l => !l.off && !l.apart);
+const APART = LEVELS.filter(l => l.apart);
 /* The split pane is the open day, drawn as a page like 2 Days draws each
    of its days, so it is one of the list views too. */
 const ONE_PAGE = /[?&]pane=1(&|$)/.test(location.search);
@@ -1112,38 +1118,18 @@ const PHONE_MQ = matchMedia('(max-width: 699px), (max-height: 499px) and (pointe
 const isPhone = () => !ONE_PAGE && PHONE_MQ.matches;
 const listMode = () => ONE_PAGE || !!LEVELS[level].list;
 
-/* A saved list of views predates List, so List is added to it once; hiding
-   it afterwards sticks. */
-(function addListView() {
-  const v = S.get('views', null);
-  if (!Array.isArray(v) || S.get('listAdded', false)) return;
-  if (v.indexOf('ls') < 0) S.set('views', v.concat('ls'));
-  S.set('listAdded', true);
-})();
-/* The same for Timeline, 2026-12-11. */
-(function addTlView() {
-  const v = S.get('views', null);
-  if (!Array.isArray(v) || S.get('tlAdded', false)) return;
-  if (v.indexOf('tl') < 0) S.set('views', v.concat('tl'));
-  S.set('tlAdded', true);
-})();
-/* The same for Calendar, 2026-12-03. */
-(function addCalView() {
-  const v = S.get('views', null);
-  if (!Array.isArray(v) || S.get('calAdded', false)) return;
-  if (v.indexOf('mc') < 0) S.set('views', v.concat('mc'));
-  S.set('calAdded', true);
-})();
-
 /* Which views are offered at all. Tom, 2026-09-13: "Right click
    functionality to pick what view modes are even available." A right click
-   on the view strip, or the Views row in Settings. One always stays. */
-const viewsOn = () => { const v = S.get('views', null); const ok = Array.isArray(v) ? v.filter(id => LV(id) > -1 && !LEVELS[LV(id)].off) : []; return ok.length ? ok : OFFERABLE.map(l => l.id); };
-const viewOn = i => viewsOn().indexOf(LEVELS[i].id) > -1;
+   on the view strip, or the Views row in Settings. One always stays. Kept as
+   `strip` since 2026-12-30: the old `views` was a choice among ten. */
+const viewsOn = () => { const v = S.get('strip', null); const ok = Array.isArray(v) ? v.filter(id => OFFERABLE.some(l => l.id === id)) : []; return ok.length ? ok : OFFERABLE.map(l => l.id); };
+const viewOn = i => !!LEVELS[i].apart || viewsOn().indexOf(LEVELS[i].id) > -1;
+const onStrip = i => !LEVELS[i].apart && viewOn(i);
 /* The nearest offered view to `i`, looking in `dir` first. */
 function nearestView(i, dir) {
-  for (let j = i; j >= 0 && j < LEVELS.length; j += dir || 1) if (viewOn(j)) return j;
-  for (let j = i; j >= 0 && j < LEVELS.length; j -= dir || 1) if (viewOn(j)) return j;
+  if (viewOn(i)) return i;
+  for (let j = i; j >= 0 && j < LEVELS.length; j += dir || 1) if (onStrip(j)) return j;
+  for (let j = i; j >= 0 && j < LEVELS.length; j -= dir || 1) if (onStrip(j)) return j;
   return LV(viewsOn()[0]);
 }
 /* The view LOG opens on is a setting; Month unless he picks another. */
@@ -2102,6 +2088,86 @@ function tlZoomTo(id) {
   drawBar();
 }
 
+/* ══════════════════════ YEAR ══════════════════════
+   Tom, 2026-12-30: "Year view should show week summaries". Every week group
+   from the first record to today with what he wrote about it, a month a block
+   with the month's own summary beside its weeks. One page that scrolls through
+   the years; the header names the month at the top of it. A name opens its
+   week or month, the space beside it is for writing about it, as on every
+   other block. A quarter shows only where one was written about. */
+const isYr = () => !ONE_PAGE && !!LEVELS[level].yr;
+function yrHTML() {
+  /* every summary read once: a week is found by its first day, else by any
+     day in it (recapRow's rule) */
+  const by = {};
+  Rec.all('recap').forEach(x => { const t = Journal.weekText(x.payload); if (t) (by[x.key] = by[x.key] || []).push([x.date, t]); });
+  const said = (kind, p) => { const l = (by[kind] || []).filter(x => x[0] >= p.p0 && x[0] <= p.to).sort((a, b) => a[0] < b[0] ? -1 : 1); return l.length ? l[0][1] : ''; };
+  const at = p => ' data-p0="' + p.p0 + '" data-from="' + p.from + '" data-to="' + p.to + '"';
+  const put = (cls, kind, p, label, t) => '<div class="yb ' + cls + (t ? ' has' : '') + '" data-kind="' + kind + '"' + at(p) + '><span class="lab">' + esc(label) + '</span>' + (t ? '<p>' + esc(t) + '</p>' : '') + '</div>';
+  const flip = l => desc() ? l.slice().reverse() : l;
+  let html = '';
+  flip(T.years).forEach(y => {
+    html += put('yby', 'year', y, y.label, said('year', y));
+    const ms = T.months.filter(m => m.from.slice(0, 4) === y.label);
+    flip(ms).forEach(m => {
+      const mi = +m.from.slice(5, 7) - 1, q = T.quarters.find(x => x.from <= m.from && x.to >= m.from), qt = q && q.from.slice(0, 7) === m.from.slice(0, 7) ? said('quarter', q) : '';
+      html += '<section class="ybs' + (mi % 2 ? '' : ' alt') + '" data-m="' + m.from.slice(0, 7) + '"><div>' + '<div class="ybh">' + put('ybm', 'month', m, MONTHS[mi], said('month', m)) + (qt ? put('ybq', 'quarter', q, q.label, qt) : '') + '</div></div><div>' +
+        flip(T.weeks.filter(w => w.from >= m.from && w.from <= m.to)).map(w => put('ybw' + (w.to === TODAY ? ' now' : ''), 'week', w, w.label, said('week', w))).join('') + '</div></section>';
+    });
+  });
+  return html;
+}
+function yrRender(cal) {
+  const old = $('yv'), keep = old ? old.scrollTop : null;
+  cal.innerHTML = '<div id="yv" class="yv mb-scroll">' + yrHTML() + '</div>';
+  blocks = []; aggCols = []; flows = []; dayCol = null; dayEls = [];
+  const el = $('yv');
+  if (keep != null) el.scrollTop = keep;
+  el.addEventListener('scroll', () => {
+    if (Date.now() - yrProg > 300) { touched = true; yrReadFocus(); }
+    showFocus();
+  }, { passive: true });
+}
+let yrProg = 0;
+const yrBlocks = () => [...$('yv').querySelectorAll('.ybs')];
+/* The month at the top of the page. */
+function yrTop() {
+  const el = $('yv');
+  if (!el) return focus.slice(0, 7);
+  const l = yrBlocks(), s = l.find(b => b.offsetTop + b.offsetHeight - el.scrollTop > 24) || l[l.length - 1];
+  return s ? s.dataset.m : focus.slice(0, 7);
+}
+/* The day every view shares: the top month's first day, or at the far end of
+   the page the last day there is, as Month does it. */
+function yrReadFocus() {
+  const el = $('yv');
+  if (!el) return;
+  if (el.scrollTop >= el.scrollHeight - el.clientHeight - 1) { focus = desc() ? FIRST : TODAY; return; }
+  const d = yrTop() + '-01';
+  focus = d < FIRST ? FIRST : d;
+}
+function yrPlace(d) {
+  const el = $('yv'), s = el && el.querySelector('.ybs[data-m="' + d.slice(0, 7) + '"]');
+  if (!s) return;
+  yrProg = Date.now();
+  /* the first month under a year takes the year's own line with it */
+  const y = s.previousElementSibling;
+  el.scrollTop = (y && y.classList.contains('yby') ? y : s).offsetTop;
+}
+/* An arrow turns a page: the whole months on screen, one at least. */
+function yrTarget(dir) {
+  const el = $('yv');
+  if (!el) return focus;
+  const max = el.scrollHeight - el.clientHeight, up = dir < 0;
+  if (up ? el.scrollTop <= 1 : el.scrollTop >= max - 1) return focus;
+  const l = yrBlocks(), i = l.findIndex(b => b.dataset.m === yrTop());
+  const n = Math.max(1, l.filter(b => b.offsetTop >= el.scrollTop - 1 && b.offsetTop + b.offsetHeight <= el.scrollTop + el.clientHeight + 1).length);
+  const j = clamp(i + dir * n, 0, l.length - 1);
+  if (j === i) return focus;
+  const m = l[j].dataset.m;
+  return m === focus.slice(0, 7) ? focus : m === TODAY.slice(0, 7) ? TODAY : m + '-01' < FIRST ? FIRST : m + '-01';
+}
+
 /* ── making a span ── */
 const pLabel = d => Day.label(d, { day: 'numeric', month: 'short' }) + ' ' + d.slice(0, 4);
 /* Runs of days whose bullets or day line hold a word, a quiet day or two
@@ -2249,7 +2315,7 @@ let renderedKey = '';
 function render(force) {
   const list = listMode();
   if (list) focus = focus < T.first ? T.first : focus > T.last ? T.last : focus;
-  const key = level + '|' + isBook() + '|' + desc() + '|' + T.first + '|' + T.last + (list && !isTl() ? '|' + focus : '') + (isGrid() ? '|' + calDay() + calMode() : '');
+  const key = level + '|' + isBook() + '|' + desc() + '|' + T.first + '|' + T.last + (list && !isTl() && !isYr() ? '|' + focus : '') + (isGrid() ? '|' + calDay() + calMode() : '');
   if (!force && key === renderedKey) return;
   renderedKey = key;
   const cal = $('cal'), book = isBook();
@@ -2259,7 +2325,7 @@ function render(force) {
   const pageDay = ONE_PAGE || !!LEVELS[level].pair || !!LEVELS[level].wk;
   cal.classList.toggle('book', book || pageDay);
   cal.classList.toggle('list', list);
-  if (!list) cal.classList.remove('wk', 'pair', 'grid', 'tlv');
+  if (!list) cal.classList.remove('wk', 'pair', 'grid', 'tlv', 'yrv');
   cal.style.height = '';
   if (list) {
     /* The list is newest first whatever the timeline's order, and the right
@@ -2270,7 +2336,10 @@ function render(force) {
     cal.classList.toggle('pair', !!L.pair);
     cal.classList.toggle('grid', !!L.grid && !ONE_PAGE);
     cal.classList.toggle('tlv', isTl());
-    if (isTl()) {
+    cal.classList.toggle('yrv', isYr());
+    if (isYr()) {
+      yrRender(cal);
+    } else if (isTl()) {
       tlRender(cal);
     } else if (L.grid && !ONE_PAGE) {
       cal.innerHTML = gridHTML();
@@ -2471,6 +2540,7 @@ function setTop(y) {
 }
 
 function restore(an, y) {
+  if (!dayEls.length) return;
   const i = domIdx(an.date);
   setTop(dayY(i) + an.f * dayHt(i) - y);
 }
@@ -2491,13 +2561,14 @@ function readFocus() {
   focus = dayEls[a.f > 0.5 ? Math.min(a.i + 1, dayEls.length - 1) : a.i].dataset.from;
 }
 function placeFocus() {
-  if (!T || !dayEls.length) return;
+  if (!T || (!dayEls.length && !isYr())) return;
   if (focus < FIRST) focus = FIRST;
   if (focus > TODAY) focus = TODAY;
   /* a day outside what is drawn: draw the stretch around it first */
   if (!listMode() && setWindow(focus)) { render(true); applySizes(); }
   /* In List the focus is the day on the right: draw it if it changed. */
   if (isTl()) { render(); applySizes(); tlPlace(focus); return; }
+  if (isYr()) { render(); applySizes(); yrPlace(focus); return; }
   if (listMode()) { render(); applySizes(); setTop(0); return; }
   setTop(dayY(domIdx(focus)) - headH());
 }
@@ -2506,6 +2577,8 @@ function placeFocus() {
    the sizes are measured off what is left of the screen. */
 function setLevel(i) {
   level = PANE ? LV('d1') : clamp(i, 0, LEVELS.length - 1);
+  if (!LEVELS[level].apart) lastStrip = level;
+  placeSplit();
   /* each view has its own kinds, sort and grouping */
   if (indexKey() !== indexedFor) indexJournal();
   dayCache = new Map();
@@ -2522,7 +2595,7 @@ function setLevel(i) {
 }
 /* One offered view in or out from the current one. */
 function stepLevel(dir) {
-  for (let j = level + dir; j >= 0 && j < LEVELS.length; j += dir) if (viewOn(j)) return j;
+  for (let j = level + dir; j >= 0 && j < LEVELS.length; j += dir) if (onStrip(j)) return j;
   return level;
 }
 
@@ -2535,8 +2608,7 @@ function toToday() {
   showFocus();
 }
 
-/* Open a box: a day at Day; a week group at Week, or at 2 or 3 Days for the
-   short end-of-month groups; a month at Month; a quarter at Quarter; a year
+/* Open a box: a day at Day; a week group at Week; a month at Month; a quarter at Quarter; a year
    at Year. If that view is not offered, the nearest one that is. */
 function openBox(box) {
   touched = true;
@@ -2548,19 +2620,10 @@ function openBox(box) {
   if (!isDay) {
     const kind = box.dataset.kind, n = Day.diff(to, from) + 1;
     id = kind === 'year' ? 'y' : kind === 'quarter' ? 'q' : kind === 'month' ? 'm'
-      : n <= 1 ? 'd1' : n === 2 ? 'd2' : n === 3 ? 'd3' : 'w1';
+      : n <= 1 ? 'd1' : 'w1';
   }
-  level = nearestView(LV(id), -1);
   focus = desc() ? to : from;
-  setWindow(focus);
-  applyColW();
-  drawBar();
-  render();
-  syncLevels();
-  showFocus();
-  applySizes();
-  placeFocus();
-  showFocus();
+  setLevel(nearestView(LV(id), -1));
   Mobile.feedback('open');
 }
 
@@ -2609,6 +2672,7 @@ function arrowTarget(dir) {
     const t = Day.shift(focus, dir * n);
     return t > TODAY ? TODAY : t < FIRST ? (focus === FIRST ? focus : FIRST) : t;
   }
+  if (isYr()) return yrTarget(dir);
   const n = LEVELS[level].n;
   if (n <= 3) {
     if (!desc()) {
@@ -2654,6 +2718,9 @@ function focusLabel() {
     return my(a) + (a.slice(0, 4) === z.slice(0, 4) ? '' : ' ' + a.slice(0, 4)) + ' – ' + my(z) + ' ' + z.slice(0, 4);
   }
   if (isTl()) { const v = tlVisible(); return span(v[0], v[1]); }
+  /* Tom, 2026-12-30: no date in Year, "just The starting month of what's
+     currently visible" */
+  if (isYr()) { const m = yrTop(); return MONTHS[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4); }
   if (LEVELS[level].wk || LEVELS[level].pair) {
     const s = LEVELS[level].pair ? pairDays() : weekDays().sort();
     return span(s[0], s[s.length - 1]);
@@ -2736,14 +2803,16 @@ const snapSoon = () => { clearTimeout(snapT); snapT = setTimeout(snapNow, 160); 
 /* ── the view strip ──
    Only the offered views. Clicking the one already on flips the order of
    the days; a right click picks which views are offered. */
-let levelSeg = null, syncing = false;
+let levelSeg = null, syncing = false, segHas = '', lastStrip = LV('m');
 function drawLevels() {
   const box = $('levels');
   box.innerHTML = '';
   /* the split pane is always Day, offered on the strip or not */
   if (!PANE && !viewOn(level)) level = nearestView(level, 1);
-  const on = LEVELS.filter((l, i) => viewOn(i));
-  levelSeg = UI.segmented(on.map(l => ({ id: l.id, name: l.name })), LEVELS[level].id, id => {
+  const on = LEVELS.filter((l, i) => onStrip(i));
+  segHas = LEVELS[level].apart ? '' : LEVELS[level].id;
+  drawApart();
+  levelSeg = UI.segmented(on.map(l => ({ id: l.id, name: l.name })), segHas, id => {
     if (syncing) return;
     touched = true;
     setLevel(LV(id));
@@ -2755,8 +2824,25 @@ function drawLevels() {
   }, true);
   box.appendChild(levelSeg);
 }
+/* Calendar and Timeline: a press opens one, a press on the one that is open
+   goes back to the view before it. */
+function drawApart() {
+  if (PANE) return;
+  $('apart').innerHTML = APART.map(l => '<button type="button" class="mb-btn mb-press mb-tap" data-v="' + l.id + '" aria-pressed="' + (l.id === LEVELS[level].id) + '">' + l.name.toUpperCase() + '</button>').join('');
+}
+$('apart').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  touched = true;
+  const i = LV(b.dataset.v);
+  setLevel(i === level ? nearestView(lastStrip, 1) : i);
+  Mobile.feedback('select');
+});
 function syncLevels() {
   if (!levelSeg) return;
+  /* the strip holds nothing while Calendar or Timeline is open, and a strip
+     button cannot be let go, so it is drawn again on the way in and out */
+  if (LEVELS[level].apart || !segHas) { drawLevels(); return; }
   syncing = true;
   levelSeg.select(LEVELS[level].id);
   syncing = false;
@@ -2764,7 +2850,7 @@ function syncLevels() {
 function toggleView(id) {
   const cur = viewsOn(), on = cur.indexOf(id) > -1;
   if (on && cur.length === 1) { UI.toast('One view stays on'); return; }
-  setInList('views', LEVELS.map(l => l.id), cur, id, !on);
+  setInList('strip', OFFERABLE.map(l => l.id), cur, id, !on);
   const was = level;
   drawLevels();
   if (level !== was) setLevel(level); else syncLevels();
@@ -2922,7 +3008,7 @@ function toggleEl(label, on, onChange, sw) {
 function drawBar() {
   const bar = $('bar');
   bar.innerHTML = '';
-  const L = LEVELS[level], lines = !L.far, oneDay = !!L.one || (!!L.list && !L.pair && !L.wk) || PANE;
+  const L = LEVELS[level], lines = !L.far, oneDay = !!L.one || (!!L.list && !L.pair && !L.wk && !L.yr) || PANE;
   bar.appendChild(UI.el('div', 'bt', L.name + ' view'));
   if (lines) {
     const g = UI.el('div', 'grp');
@@ -2950,7 +3036,7 @@ function drawBar() {
 
   const g3 = UI.el('div', 'grp');
   g3.appendChild(UI.el('span', 'k', 'Days'));
-  if (!oneDay) g3.appendChild(toggleEl('Newest day at the top', desc(), on => setDesc(on)));
+  if (!oneDay) g3.appendChild(toggleEl(L.yr ? 'Newest at the top' : 'Newest day at the top', desc(), on => setDesc(on)));
   if (L.grid) g3.appendChild(UI.segmented(CAL_FROM, calFrom(), v => {
     touched = true;
     S.set('calFrom', v);
@@ -3025,7 +3111,7 @@ function drawLogSettings(pane) {
 
   const sel = document.createElement('select');
   sel.className = 'mb-sel';
-  OFFERABLE.forEach(l => { const o = document.createElement('option'); o.value = l.id; o.textContent = l.name; sel.appendChild(o); });
+  LEVELS.filter(l => !l.off).forEach(l => { const o = document.createElement('option'); o.value = l.id; o.textContent = l.name; sel.appendChild(o); });
   sel.value = LEVELS[openLevel()].id;
   sel.onchange = () => S.set('open', sel.value);
   grp.appendChild(UI.row('Opens on', 'The view LOG starts in', sel));
@@ -3426,7 +3512,7 @@ $('cal').addEventListener('click', e => {
     noteDialog({}, td.dataset.from);
     return;
   }
-  const box = e.target.closest('.day, .agg .blk');
+  const box = e.target.closest('.day, .agg .blk, .yb');
   if (!box) return;
   if (e.target.closest('.lab, .mo')) { openBox(box); return; }
   const bl = e.target.closest('.bl');
@@ -3513,7 +3599,7 @@ Mobile.hold($('cal'), e => {
     ], { title: Day.label(d, { weekday: 'short', day: 'numeric', month: 'long' }) });
     return;
   }
-  const box = e.target.closest('.day, .agg .blk');
+  const box = e.target.closest('.day, .agg .blk, .yb');
   if (!box) return;
   const d = box.dataset.from;
   const items = [{ label: 'Open', fn: () => openBox(box) }, box.classList.contains('day') && !Day.line ? null : { label: 'Write about it', fn: () => summaryDialog(box) }].filter(Boolean);
@@ -3539,7 +3625,7 @@ window.addEventListener('mouseup', e => {
 /* In List, Up and Down move through the days: Up is the newer day, as the
    list reads, Down the older. Not while typing, or with a menu or box open. */
 window.addEventListener('keydown', e => {
-  if (!T || !listMode() || LEVELS[level].grid || isTl() || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  if (!T || !listMode() || LEVELS[level].grid || isTl() || isYr() || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
   if (e.altKey || e.ctrlKey || e.metaKey || (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]'))) return;
   if (document.querySelector('[aria-modal="true"], .mb-menu')) return;
   e.preventDefault();
@@ -3561,7 +3647,7 @@ sc.addEventListener('pointerdown', e => {
   if (e.pointerType !== 'mouse' || (e.button !== 0 && e.button !== 2)) return;
   if (e.target.closest('button,input,select,textarea,a,.rz')) return;
   if (e.button === 0 && isTl() && e.target.closest('.tl-lanes') && !e.target.closest('.tl-sp,.tl-empty')) { mkStart(e); return; }
-  const box = isTl() && $('tl') ? $('tl') : sc;
+  const box = isTl() && $('tl') ? $('tl') : isYr() && $('yv') ? $('yv') : sc;
   drag = { x: e.clientX, y: e.clientY, top: box.scrollTop, left: box.scrollLeft, moved: false, button: e.button, box };
 });
 window.addEventListener('pointermove', e => {
@@ -4392,6 +4478,7 @@ function rebuild() {
   if (!touched) toToday();
   else if (moved) placeFocus();
   else if (an) restore(an, headH());
+  if (reveal && !dayEls.length) reveal = null;
   if (reveal) {
     const d = reveal;
     reveal = null;
@@ -4419,10 +4506,23 @@ const soon = () => {
 const PANE = /[?&]pane=1(&|$)/.test(location.search);
 const SPLIT_MIN = 2400;
 let paneDay = null;
+/* Tom, 2026-12-30: "What if I want to see timeline without today visible?" On
+   his wide screen the other half always held a day, today until another was
+   picked. Timeline has the whole window now, and HIDE DAY / SHOW DAY in the
+   header says so for any view, remembered view by view. */
+const paneShown = () => { const m = S.get('paneOn', null) || {}, id = viewId(); return id in m ? !!m[id] : id !== 'tl'; };
+function togglePane() {
+  touched = true;
+  S.set('paneOn', Object.assign({}, S.get('paneOn', null) || {}, { [viewId()]: !paneShown() }));
+  setLevel(level);
+  Mobile.feedback('toggle');
+}
 const splitOn = () => !PANE && document.body.classList.contains('split');
 function placeSplit() {
   if (PANE) return;
-  const on = innerWidth >= SPLIT_MIN, b = document.body;
+  const wide = innerWidth >= SPLIT_MIN, on = wide && paneShown(), b = document.body;
+  b.classList.toggle('wide', wide);
+  $('paneBtn').textContent = on ? 'HIDE DAY' : 'SHOW DAY';
   b.classList.toggle('split', on);
   b.classList.toggle('pane-left', S.get('paneSide', 'right') === 'left');
   if (on && !$('pane')) {
@@ -4467,6 +4567,8 @@ indexJournal();
 indexGraph();
 FIRST = startDate();
 level = PANE ? LV('d1') : openLevel();
+if (!LEVELS[level].apart) lastStrip = level;
+placeSplit();
 setWindow(focus);
 applyColW();
 drawLevels();
@@ -4502,221 +4604,7 @@ if (!PANE) addEventListener('message', e => {
   const off = () => { s.textContent = ''; ['pointerdown', 'wheel', 'keydown'].forEach(t => removeEventListener(t, off, true)); };
   ['pointerdown', 'wheel', 'keydown'].forEach(t => addEventListener(t, off, true));
 });
-/* ══════════════════════ LISTS ══════════════════════
-   Tom, 2026-12-03: "Any way we can start doing some sort of impromptu list
-   in LOG". A quick list started on the spot (groceries, packing, things to
-   ask), kept beside the journal and tied to no day, so it never counts as
-   a bullet and never lands on a date. LISTS in the header opens the panel
-   on the right; it stays open over a reload.
-
-   Rows, never a blob: a list is a `qlist` row (key its id, undated,
-   `{name, ord, made}`) and every item its own `qitem` row (key
-   `<list id>|<item id>`, undated, `{text, done, doneAt, ord, t}`), so
-   ticking one item on the phone and adding another on the PC both survive.
-   Every change is a patch, never a rebuilt payload. */
-const QL_NAME = 'List';
-const qlLists = () => Rec.all('qlist').map(r => Object.assign({ key: r.key }, r.payload))
-  .sort((a, b) => (a.ord || 0) - (b.ord || 0) || (a.made || 0) - (b.made || 0) || a.key.localeCompare(b.key));
-const qlItems = id => Rec.all('qitem').filter(r => r.key.indexOf(id + '|') === 0)
-  .map(r => Object.assign({ key: r.key }, r.payload))
-  /* open items first, in the order written; ticked ones sink, latest tick first */
-  .sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || (a.done ? (b.doneAt || 0) - (a.doneAt || 0) : (a.ord || a.t || 0) - (b.ord || b.t || 0)));
-const qlId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-const qlOpen = () => !!S.get('listsOpen', false);
-const qlCur = () => {
-  const ls = qlLists(), v = S.get('listCur', '');
-  return ls.some(l => l.key === v) ? v : ls.length ? ls[0].key : '';
-};
-/* A typing box inside the panel holds the redraw until it is left. */
-let qlPending = false;
-const qlTyping = () => { const a = document.activeElement; return !!(a && a.closest && a.closest('#lists') && /^(INPUT|TEXTAREA)$/.test(a.tagName)); };
-
-function qlToggle(on) {
-  S.set('listsOpen', !!on);
-  qlShow();
-  Mobile.feedback('toggle');
-  if (on) setTimeout(() => { const f = $('lists').querySelector('.qadd'); if (f) f.focus(); }, 40);
-}
-function qlShow() {
-  const on = qlOpen();
-  document.body.classList.toggle('lists', on);
-  $('lists').hidden = !on;
-  $('listsBtn').setAttribute('aria-expanded', on ? 'true' : 'false');
-  if (on) qlDraw();
-}
-function qlNew() {
-  const key = qlId(), ls = qlLists();
-  Rec.set('qlist', null, key, { name: '', ord: ls.length ? Math.max.apply(null, ls.map(l => l.ord || 0)) + 1 : 1, made: Date.now() });
-  S.set('listCur', key);
-  qlDraw();
-  setTimeout(() => { const f = $('lists').querySelector('.qname'); if (f) f.focus(); }, 40);
-}
-function qlAdd(text) {
-  text = String(text || '').trim();
-  if (!text) return;
-  let cur = qlCur();
-  /* Typing into the panel with no list yet starts one. Impromptu means no
-     setup step. */
-  if (!cur) { cur = qlId(); Rec.set('qlist', null, cur, { name: '', ord: 1, made: Date.now() }); S.set('listCur', cur); }
-  const now = Date.now();
-  Rec.set('qitem', null, cur + '|' + qlId(), { text, done: false, ord: now, t: now });
-  Mobile.feedback('tick');
-}
-function qlTick(key) {
-  const it = Rec.get('qitem', null, key);
-  if (!it) return;
-  Rec.patch('qitem', null, key, it.done ? { done: false, doneAt: null } : { done: true, doneAt: Date.now() });
-  Mobile.feedback(it.done ? 'toggle' : 'tick');
-}
-function qlDelItem(key) {
-  const keep = Rec.get('qitem', null, key);
-  if (!keep) return;
-  Rec.del('qitem', null, key);
-  UI.undo('Removed <b>' + esc(keep.text || '') + '</b>', () => Rec.set('qitem', null, key, keep));
-}
-function qlClearTicked() {
-  const cur = qlCur(), gone = qlItems(cur).filter(i => i.done);
-  if (!gone.length) return;
-  const keep = gone.map(i => [i.key, Rec.get('qitem', null, i.key)]);
-  gone.forEach(i => Rec.del('qitem', null, i.key));
-  UI.undo('Cleared ' + gone.length + ' ticked', () => keep.forEach(([k, p]) => p && Rec.set('qitem', null, k, p)));
-}
-function qlDelList(key) {
-  const l = Rec.get('qlist', null, key);
-  if (!l) return;
-  const items = qlItems(key).map(i => [i.key, Rec.get('qitem', null, i.key)]);
-  items.forEach(([k]) => Rec.del('qitem', null, k));
-  Rec.del('qlist', null, key);
-  UI.undo('Deleted <b>' + esc(l.name || QL_NAME) + '</b>', () => {
-    Rec.set('qlist', null, key, l);
-    items.forEach(([k, p]) => p && Rec.set('qitem', null, k, p));
-    S.set('listCur', key);
-  });
-}
-const qlName = (l, i) => (l.name || '').trim() || QL_NAME + ' ' + (i + 1);
-
-function qlDraw() {
-  const box = $('lists');
-  if (!qlOpen()) return;
-  if (qlTyping()) { qlPending = true; return; }
-  const ls = qlLists(), cur = qlCur(), l = ls.find(x => x.key === cur), items = cur ? qlItems(cur) : [];
-  const ticked = items.filter(i => i.done).length;
-  box.innerHTML =
-    '<div class="qhd"><span class="qt">Lists</span><div class="spacer"></div>' +
-      '<button type="button" class="mb-btn mb-press mb-tap qnew">NEW LIST</button>' +
-      '<button type="button" class="mb-btn mb-press mb-tap qclose" aria-label="Close lists" data-icon="close"></button></div>' +
-    (ls.length > 1 ? '<div class="qtabs">' + ls.map((x, i) => '<button type="button" class="qtab mb-tap' + (x.key === cur ? ' on' : '') + '" data-l="' + attr(x.key) + '">' +
-      esc(qlName(x, i)) + '<span class="qn">' + qlItems(x.key).filter(t => !t.done).length + '</span></button>').join('') + '</div>' : '') +
-    '<div class="qbody mb-scroll">' +
-      (l ? '<input class="qname" type="text" maxlength="60" data-l="' + attr(cur) + '" placeholder="' + attr(qlName(l, ls.indexOf(l))) + '" value="' + attr(l.name || '') + '" aria-label="List name">' : '') +
-      '<div class="qitems">' + items.map(i => '<div class="qi mb-bullet' + (i.done ? ' done' : '') + '" data-k="' + attr(i.key) + '">' +
-        '<button type="button" class="k mb-tap" aria-label="' + (i.done ? 'Untick' : 'Tick') + '">' + Journal.markHTML('todo') + '</button>' +
-        '<span class="tx">' + esc(i.text || '') + '</span>' +
-        '<button type="button" class="qx mb-tap" aria-label="Remove" data-icon="close"></button></div>').join('') + '</div>' +
-      '<input class="qadd" type="text" maxlength="200" placeholder="' + 'Item' + '" aria-label="Add an item">' +
-      (ticked ? '<button type="button" class="mb-btn mb-press mb-tap qclear">CLEAR ' + ticked + ' TICKED</button>' : '') +
-      (l ? '<button type="button" class="qdel">Delete this list</button>' : '') +
-    '</div>';
-  if (window.Icons) Icons.paint(box);
-}
-/* An item's words edit in place: a click turns them into a box, Enter or
-   leaving saves, Escape puts them back, saving it empty removes it. */
-function qlEdit(row) {
-  const key = row.dataset.k, it = Rec.get('qitem', null, key);
-  if (!it) return;
-  const tx = row.querySelector('.tx'), inp = document.createElement('input');
-  inp.type = 'text'; inp.className = 'qedit'; inp.maxLength = 200; inp.value = it.text || '';
-  inp.setAttribute('aria-label', 'Edit item');
-  tx.replaceWith(inp);
-  let done = false;
-  const finish = save => {
-    if (done) return;
-    done = true;
-    const v = inp.value.trim();
-    if (save && v !== (it.text || '')) { if (v) Rec.patch('qitem', null, key, { text: v }); else qlDelItem(key); }
-    qlDraw();
-  };
-  inp.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
-  });
-  inp.addEventListener('blur', () => finish(true));
-  UI.focusSoon(inp);
-}
-$('lists').addEventListener('click', e => {
-  const t = e.target;
-  if (t.closest('.qclose')) { qlToggle(false); return; }
-  if (t.closest('.qnew')) { qlNew(); return; }
-  if (t.closest('.qclear')) { qlClearTicked(); return; }
-  if (t.closest('.qdel')) {
-    const cur = qlCur(), n = qlItems(cur).length;
-    if (!n) { qlDelList(cur); return; }
-    UI.confirm('Delete this list?', n + (n === 1 ? ' item goes' : ' items go') + ' with it. Undo is offered.', { yes: 'DELETE', danger: true }).then(ok => { if (ok) qlDelList(cur); });
-    return;
-  }
-  const tab = t.closest('.qtab');
-  if (tab) { S.set('listCur', tab.dataset.l); qlDraw(); return; }
-  const row = t.closest('.qi');
-  if (!row) return;
-  if (t.closest('.qx')) { qlDelItem(row.dataset.k); return; }
-  if (t.closest('.k')) { qlTick(row.dataset.k); return; }
-  if (t.closest('.tx')) qlEdit(row);
-});
-$('lists').addEventListener('keydown', e => {
-  const t = e.target;
-  if (t.classList.contains('qadd') && e.key === 'Enter') {
-    e.preventDefault();
-    const v = t.value;
-    t.value = '';
-    qlAdd(v);
-    /* the box stays where it is and keeps the caret for the next item */
-    qlPending = true;
-    qlRedrawKeepingAdd();
-    return;
-  }
-  if (t.classList.contains('qname') && (e.key === 'Enter' || e.key === 'Escape')) {
-    e.preventDefault();
-    if (e.key === 'Escape') t.value = t.defaultValue;
-    const f = $('lists').querySelector('.qadd');
-    if (f) f.focus(); else t.blur();
-  }
-  if (e.key === 'Escape' && t.classList.contains('qadd')) { t.blur(); qlToggle(false); }
-});
-$('lists').addEventListener('focusout', e => {
-  const t = e.target;
-  /* saved a moment later, once the caret has landed in its next box, so the
-     redraw this write starts waits for that box rather than wiping it */
-  if (t.classList.contains('qname')) setTimeout(() => {
-    const v = t.value.trim(), l = Rec.get('qlist', null, t.dataset.l);
-    if (l && v !== (l.name || '')) Rec.patch('qlist', null, t.dataset.l, { name: v });
-  }, 0);
-  setTimeout(() => { if (qlPending && !qlTyping()) { qlPending = false; qlDraw(); } }, 0);
-});
-/* After an Enter in the add box: draw the new item, put the caret back. */
-function qlRedrawKeepingAdd() {
-  qlPending = false;
-  const a = document.activeElement;
-  if (a) a.blur();
-  qlDraw();
-  const f = $('lists').querySelector('.qadd');
-  if (f) f.focus();
-  const b = $('lists').querySelector('.qbody');
-  if (b) b.scrollTop = b.scrollHeight;
-}
-/* Right click on a list's tab: rename or delete it. */
-Mobile.hold($('lists'), e => {
-  const tab = e.target.closest('.qtab');
-  if (!tab) return;
-  const key = tab.dataset.l;
-  UI.menu(e.clientX, e.clientY, [
-    { label: 'Rename', fn: () => { S.set('listCur', key); qlDraw(); const f = $('lists').querySelector('.qname'); if (f) UI.focusSoon(f); } },
-    '-',
-    { label: 'Delete', kind: 'bad', fn: () => qlDelList(key) },
-  ], { title: tab.firstChild ? tab.firstChild.textContent : QL_NAME });
-}, { skip: 'input,.k,.qx' });
-qlShow();
-
-Rec.ready(() => { soon(); qlDraw(); });
+Rec.ready(() => soon());
 /* The day turning over writes nothing, so nothing above hears it. */
 const dayTurned = () => { nowLine(); if (!document.hidden && Day.today() !== TODAY) soon(); };
 setInterval(dayTurned, 30000);
@@ -4727,7 +4615,6 @@ document.addEventListener('visibilitychange', dayTurned);
 const DRAWS = /^(note|day|ev|meal|spend|cell|recap|field|session|set|period|exercise|excat|ftag)$/;
 Rec.on(list => {
   if (!Array.isArray(list) || !list.length || list.some(r => r && /^(set|exercise|excat|ftag)$/.test(r.type || ''))) trainMap = null;
-  if (!Array.isArray(list) || !list.length || list.some(r => r && (r.type === 'qlist' || r.type === 'qitem' || (r.type === 'setting' && /^log\.list/.test(r.key || ''))))) { qlDraw(); phLists(); }
   if (Array.isArray(list) && list.length &&
       !list.some(r => r && (DRAWS.test(r.type) || (r.type === 'setting' && /^log\./.test(r.key || ''))))) return;
   soon();
@@ -4746,17 +4633,17 @@ if (window.ResizeObserver) new ResizeObserver(() => {
    one between desktop and PC." Four screens, one thumb:
 
      Day     one day, whole; the days slide along the top, a swipe turns one
-     Weeks   the past weeks down one page, newest first, LOG's main job
+     Week    the past weeks down one page, newest first, LOG's main job
      Month   the month as dots, the pressed day's lines under it
-     Lists   the quick lists
+     Year    every week's summary, a month a block, newest first
 
    and one box at the bottom that writes to whatever day is on screen.
    It keeps no data and no rules of its own: which lines a day has is
    indexJournal, how a line reads is bulletHTML, and every write goes through
    the desktop's own functions. `focus` is the day, shared by Day and Month. */
-const PH_TABS = [{ id: 'day', name: 'Day', icon: 'note' }, { id: 'weeks', name: 'Weeks', icon: 'log' }, { id: 'month', name: 'Month', icon: 'calendar' }, { id: 'lists', name: 'Lists', icon: 'done' }];
+const PH_TABS = [{ id: 'day', name: 'Day', icon: 'note' }, { id: 'weeks', name: 'Week', icon: 'log' }, { id: 'month', name: 'Month', icon: 'calendar' }, { id: 'year', name: 'Year', icon: 'board' }];
 const PH_CHUNK = 6;                     /* week groups drawn at a time */
-let phTab = 'day', phMonth = '', phWeeks = PH_CHUNK, phKind = 'entry', phStripKey = '', phAway = 0, phOnTab = '';
+let phTab = 'day', phMonth = '', phWeeks = PH_CHUNK, phMonths = 12, phKind = 'entry', phStripKey = '', phAway = 0, phOnTab = '';
 const phAt = {};                        /* where each tab was left, so going back to one is going back */
 const phBody = $('phBody'), phText = $('phText');
 const phLinesOf = d => byDay.get(d) || [];
@@ -4796,12 +4683,10 @@ function phShow(top) {
   $('phTitle').textContent = mo ? phMonthName(phMonth) : phTab === 'day' ? phMonthName(focus.slice(0, 7)) : PH_TABS.find(t => t.id === phTab).name;
   $('phStrip').hidden = phTab !== 'day';
   if (phTab === 'day') phStrip(top);
-  if (phTab === 'lists') phLists(true);
-  else {
-    phBody.innerHTML = phTab === 'day' ? phDayHTML(focus) : mo ? phMonthHTML() : phWeeksHTML(0, phWeeks);
-    phFit();
-  }
+  phBody.innerHTML = phTab === 'day' ? phDayHTML(focus) : mo ? phMonthHTML() : phTab === 'year' ? phYearHTML(0, phMonths) : phWeeksHTML(0, phWeeks);
+  phFit();
   phBody.scrollTop = top ? phAt[phTab] || 0 : at;
+  phYearTitle();
   $('phTabs').querySelectorAll('button').forEach(b => { const on = b.dataset.t === phTab; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   phBar();
 }
@@ -4889,7 +4774,39 @@ function phWeeksHTML(skip, n) {
   return html;
 }
 let phMore = false;
+/* ── the year ── every week with what he wrote about it, a month a block */
+function phYearHTML(skip, n) {
+  const m0 = +TODAY.slice(0, 4) * 12 + +TODAY.slice(5, 7) - 1, mz = +FIRST.slice(0, 4) * 12 + +FIRST.slice(5, 7) - 1;
+  let html = '';
+  for (let k = m0 - skip; k > m0 - skip - n && k >= mz; k--) {
+    const one = Math.floor(k / 12) + '-' + p2(k % 12 + 1) + '-01', end = Day.shift(monthOn(one, 1), -1), z = end > TODAY ? TODAY : end, a = one < FIRST ? FIRST : one;
+    const name = MONTHS[k % 12], text = recapOf('month', one, z);
+    const at = (kind, p0, from, to) => ' data-kind="' + kind + '" data-p0="' + p0 + '" data-from="' + from + '" data-to="' + to + '"';
+    html += '<section class="phw phy" data-m="' + one.slice(0, 7) + '"><button type="button" class="wkh"' + at('month', one, a, z) + ' aria-label="' + attr('Write about ' + name + ' ' + one.slice(0, 4)) + '"><span class="lab">' + name + '</span>' + Icons.svg('edit', { size: 18 }) + '</button>' +
+      (text ? '<button type="button" class="wks">' + esc(text) + '</button>' : '');
+    for (let d = z; d >= a;) {
+      const g = phGroup(d), t = recapOf('week', g.from, g.to), f = g.from < a ? a : g.from;
+      html += '<button type="button" class="phyw' + (d === TODAY ? ' now' : '') + '"' + at('week', g.from, f, g.to) + '><span class="lab">' + +g.from.slice(8) + (g.to !== g.from ? '–' + +g.to.slice(8) : '') + '</span><span class="t">' + esc(t) + '</span></button>';
+      d = Day.shift(g.from, -1);
+    }
+    html += '</section>';
+  }
+  phMoreM = m0 - skip - n >= mz;
+  return html;
+}
+let phMoreM = false;
+/* the months name themselves down the page, so the header has the year */
+function phYearTitle() {
+  if (phTab !== 'year') return;
+  const l = [...phBody.querySelectorAll('.phy')], y = phBody.getBoundingClientRect().top + 24, s = l.find(b => b.getBoundingClientRect().bottom > y);
+  if (s) $('phTitle').textContent = s.dataset.m.slice(0, 4);
+}
 phBody.addEventListener('scroll', () => {
+  phYearTitle();
+  if (phTab === 'year' && phMoreM && phBody.scrollTop + phBody.clientHeight * 2 > phBody.scrollHeight) {
+    phBody.insertAdjacentHTML('beforeend', phYearHTML(phMonths, 12));
+    phMonths += 12;
+  }
   if (phTab !== 'weeks' || !phMore || phBody.scrollTop + phBody.clientHeight * 2 < phBody.scrollHeight) return;
   phBody.insertAdjacentHTML('beforeend', phWeeksHTML(phWeeks, PH_CHUNK));
   phWeeks += PH_CHUNK;
@@ -4911,51 +4828,21 @@ function phMonthHTML() {
     '<button type="button" class="mb-btn mb-press phnew" data-act="ctx">NEW CONTEXT</button>';
 }
 
-/* ── lists ── the desktop panel's own rows and functions ── */
-function phLists(force) {
-  if (!isPhone() || phTab !== 'lists') return;
-  const a = document.activeElement;
-  if (!force && a && a !== phText && phBody.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
-  const at = phBody.scrollTop, ls = qlLists(), cur = qlCur(), l = ls.find(x => x.key === cur), items = cur ? qlItems(cur) : [], ticked = items.filter(i => i.done).length;
-  phBody.innerHTML = (ls.length > 1 ? '<div class="qtabs">' + ls.map((x, i) => '<button type="button" class="qtab' + (x.key === cur ? ' on' : '') + '" data-l="' + attr(x.key) + '">' + esc(qlName(x, i)) + '<span class="qn">' + qlItems(x.key).filter(t => !t.done).length + '</span></button>').join('') + '</div>' : '') +
-    (l ? '<div class="phlh"><input class="qname" type="text" maxlength="60" autocapitalize="words" enterkeyhint="done" data-l="' + attr(cur) + '" placeholder="' + attr(qlName(l, ls.indexOf(l))) + '" value="' + attr(l.name || '') + '" aria-label="List name">' + PH_MORE + '</div>' : '') +
-    (items.length ? items.map(i => '<div class="qi mb-bullet' + (i.done ? ' done' : '') + '" data-k="' + attr(i.key) + '"><button type="button" class="k mb-tap" aria-label="' + (i.done ? 'Untick' : 'Tick') + '">' + Journal.markHTML('todo') + '</button><span class="tx">' + esc(i.text || '') + '</span>' +
-      '<button type="button" class="qx" aria-label="Remove" data-icon="close"></button></div>').join('') : '<div class="phn">No items</div>');
-  if (window.Icons) Icons.paint(phBody);
-  phBody.scrollTop = at;
-}
-
-/* what is done to a whole list, on one button */
-function phListMenu(b) {
-  const r = b.getBoundingClientRect(), cur = qlCur(), n = qlItems(cur).length, ticked = qlItems(cur).filter(i => i.done).length;
-  UI.menu(r.right, r.bottom, [
-    { label: 'New list', fn: () => { qlNew(); phLists(true); const f = phBody.querySelector('.qname'); if (f) UI.focusSoon(f); } },
-    ticked ? { label: 'Clear ' + ticked + ' ticked', fn: () => { qlClearTicked(); phLists(true); } } : null,
-    '-',
-    { label: 'Delete list', kind: 'bad', fn: () => {
-      if (!n) { qlDelList(cur); phLists(true); }
-      else UI.confirm('Delete this list?', n + (n === 1 ? ' item goes' : ' items go') + ' with it. Undo is offered.', { yes: 'DELETE', danger: true }).then(ok => { if (ok) { qlDelList(cur); phLists(true); } });
-    } },
-  ].filter(Boolean));
-}
-
 /* ── the box that writes ── never redrawn, so a half-typed line outlives a
-   sync landing. It writes to the day on screen; on Weeks, to today. ── */
-const phOn = () => phTab === 'weeks' ? TODAY : focus;
+   sync landing. It writes to the day on screen; on Week and Year, to today. ── */
+const phOn = () => phTab === 'weeks' || phTab === 'year' ? TODAY : focus;
 const phKindsFor = d => d > TODAY ? ['event', 'todo'] : ['entry', 'todo', 'event', 'idea'];
 function phBar() {
-  const d = phOn(), ks = phKindsFor(d), item = phTab === 'lists';
+  const d = phOn(), ks = phKindsFor(d);
   if (ks.indexOf(phKind) < 0) phKind = ks[0];
-  $('phWrite').classList.toggle('phit', item);
-  phText.placeholder = item ? 'Item' : d === TODAY ? 'Today' : phSay(d);
-  phText.setAttribute('aria-label', item ? 'Add an item' : d === TODAY ? 'Write a line for today' : 'Write a line for ' + phSay(d));
+  phText.placeholder = d === TODAY ? 'Today' : phSay(d);
+  phText.setAttribute('aria-label', d === TODAY ? 'Write a line for today' : 'Write a line for ' + phSay(d));
   $('phKinds').innerHTML = ks.map(k => '<button type="button" data-k="' + k + '" class="' + (k === phKind ? 'on' : '') + '" aria-pressed="' + (k === phKind) + '"><i aria-hidden="true">' + Journal.markHTML(k) + '</i>' + esc(NOTE_KINDS.find(n => n.id === k).label) + '</button>').join('');
 }
 function phAdd() {
   rollDay();
   const raw = phText.value.trim();
   if (!raw) { phText.blur(); return; }
-  if (phTab === 'lists') { qlAdd(raw); phWrote(); phLists(true); return; }
   const d = phOn(), rp = readPri(raw), ahead = d > TODAY;
   if (!rp.text) return;
   const ex = rp.pri ? { pri: rp.pri } : {};
@@ -5008,7 +4895,6 @@ $('phStrip').addEventListener('click', e => { const b = e.target.closest('button
 phBody.addEventListener('click', e => {
   if (Date.now() - heldAt < 800) return;
   const t = e.target, hit = q => t.closest(q);
-  if (hit('.phlh .mb-dots')) { phListMenu(hit('.mb-dots')); return; }
   if (hit('.mb-dots')) { const x = bulletOf(hit('.bl')), r = hit('.mb-dots').getBoundingClientRect(); if (x) lineMenu(x, r.right, r.bottom); return; }
   const act = hit('[data-act]');
   if (act) {
@@ -5017,14 +4903,8 @@ phBody.addEventListener('click', e => {
     if (a === 'ctx') spanDialog(null, { from: focus > TODAY ? TODAY : focus });
     return;
   }
-  const row = hit('.qi');
-  if (row) {
-    if (hit('.k')) qlTick(row.dataset.k); else if (hit('.qx')) qlDelItem(row.dataset.k); else { if (hit('.tx')) qlEdit(row); return; }
-    phLists(true);
-    return;
-  }
-  if (hit('.qtab')) { S.set('listCur', hit('.qtab').dataset.l); phLists(true); return; }
   if (hit('.phc')) { const p = spanOf(hit('.phc')); if (p) spanDialog(p); return; }
+  if (hit('.phyw')) { summaryDialog(hit('.phyw')); return; }
   if (hit('.wkh,.wks')) { summaryDialog(hit('.phw').querySelector('.wkh')); return; }
   const bl = hit('.bl');
   if (bl) { const x = bulletOf(bl); if (x) { if (hit('button.k')) tick(x); else noteDialog(x, x.day); } return; }
@@ -5040,14 +4920,9 @@ Mobile.hold(phBody, e => {
   lineMenu(x, e.clientX, e.clientY);
 }, { skip: 'textarea,input,button' });
 phBody.addEventListener('input', e => { if (e.target.classList.contains('cell')) phGrow(e.target); });
-phBody.addEventListener('keydown', e => {
-  if (e.target.classList.contains('qname') && e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
-});
 phBody.addEventListener('focusout', e => {
   const t = e.target;
-  if (typingIn(t)) { leaveField(t); return; }
-  if (t.classList.contains('qname')) { const l = Rec.get('qlist', null, t.dataset.l), v = t.value.trim(); if (l && v !== (l.name || '')) Rec.patch('qlist', null, t.dataset.l, { name: v }); }
-  if (phTab === 'lists') setTimeout(() => phLists(), 0);
+  if (typingIn(t)) leaveField(t);
 });
 /* A sideways swipe on the day turns it, and on the month's grid the month. Never from the screen's own edge,
    which is the phone's back gesture. */
