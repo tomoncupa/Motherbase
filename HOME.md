@@ -972,3 +972,7 @@ Tom: "we could use a 3440 1440 mode cant we". Until now that screen wore the Wid
 
 Tom: "I seem unable to change the locations of widgets". The name in a card's title is a link to its app, and it refused every drag; only the empty part of the title moved a card. Now a press on the name opens the app and a drag from it moves the card (`startMove`, 4px of slop, `liftCard`), and a mouse no longer opens the card menu by holding the title or pulling it away fast (`Mobile.hold` there is a thumb's; right click is the mouse's).
 [TESTED] headless Chromium, real mouse drags on his boards from the backup, grabbed by the icon, the name, the middle and the right of the title, half of them held 0.7 s first: 57 of 57 landed where dropped on the 3440, 1920, Wide and Small boards; a press on a name still opens its app.
+
+## 1.0.171, 2026-12-30: a press on LOG CALENDAR takes a bullet or a summary
+
+Tom: "I should be able to pick if it's a bullet or a summary for that day". The day's sheet (`logDaySheet`) has Bullet and Summary at the top. Bullet is as before and is what it opens on. Summary shows one box holding the day's summary, already filled when there is one; Enter or SAVE saves and closes, CANCEL leaves it, saving it empty removes it. A press on a summary, on the card or in the sheet, goes straight to it. Words typed before switching come along when that day has no summary. A day to come has no summary, so no choice. Saved by LOG WEEK's `save`.
