@@ -953,3 +953,13 @@ Tom, on his 1920 board: "it's quite cluttered when you look at everything in tot
   - EAT: the number big, six foods. ELEMENT DOSES: the first drink with something left is open, a finished one steps out of the way. WORK DONE: no headings and no day counts; a figure from under half its days is grey, the count on hover.
 - `.qfoot` sits at the card's foot with its room kept, and `cutCards` leaves it alone: cut, there was no way to close the list.
 - Looked at for this: Apple's widgets page (balance density, one glance then a longer look, 16 margins) and `linuz90/fab-dashboard` on GitHub (small cards stay flat).
+
+## 1.0.168, 2026-12-30: a board for a 3440 x 1440 screen
+
+Tom: "we could use a 3440 1440 mode cant we". Until now that screen wore the Wide (3840 x 1080) board shrunk to 87%.
+- **The fourth board**, `uw`, row `lifeos.board.uw`, called 3440 on the board button. A window 2880 to 3640 wide AND 1150 or taller wears it. Both are asked, so a window dragged narrower on the 3840 x 1080 screen keeps Wide.
+- **How it starts** (`startUw`, worked out in memory, saved on the first change like every board): the 1920 board's cards, edges and zoom opened out to 43 by 30 units (`spread`), and a right-hand column of the first three widgets his own Wide board has and the 1920 one lacks. With no Wide board of his own there is no column and the cards take the whole width. Reset on this board goes back to that.
+- Stretching the cards without the zoom left each about half empty, so the zoom goes up with them, except on charts that read zoom as fewer days.
+- `MenuApp.cs` `SizeFor` knows `uw`: 3440 wide, or maximised where that fills the screen.
+- **Also fixed, every board:** a card dropped or resized onto others was saved before they were pushed aside, so a reload found two cards on one spot and could swap them. Saved again after the draw.
+[TESTED] headless Chromium at 3438 x 1353 on his boards from the backup: 15 of 15 (nothing written on open, no overlap, a real title drag kept over a reload, 1920 and Wide rows unchanged, the pick, Reset). [UNTESTED] a real 3440 x 1440 screen.
