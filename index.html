@@ -7772,8 +7772,13 @@ function spread(list, extra) {
   put.forEach(c => {
     const x = at(c.x, fx), y = at(c.y, fy);
     c.w = at(c.x + c.w, fx) - x; c.h = at(c.y + c.h, fy) - y; c.x = x; c.y = y;
-    /* a chart that reads its zoom as fewer days fills its card already */
-    if (z > 1 && ['weight', 'measure', 'sleep', 'trainvol', 'halflife'].indexOf(c.t) < 0) c.zoom = Math.min(3, Math.round((c.zoom || 1) * z * 100) / 100);
+    /* a chart that reads its zoom as fewer days, and the body, fill the card */
+    if (z > 1 && ['weight', 'measure', 'sleep', 'trainvol', 'halflife', 'bodyheat'].indexOf(c.t) < 0) c.zoom = Math.min(3, Math.round((c.zoom || 1) * z * 100) / 100);
+  });
+  /* columns that ended a little apart end together */
+  put.forEach(c => {
+    const end = c.y + c.h, under = put.some(o => o.y >= end && o.x < c.x + c.w && c.x < o.x + o.w);
+    if (!under && end + 3 > UW_UNITS.h) c.h = Math.max(c.h, UW_UNITS.h + 1 - c.y);
   });
   const all = extra.reduce((a, c) => a + c.h, 0), left = Math.max(...put.map(c => c.x + c.w));
   let sum = 0;
@@ -7784,11 +7789,15 @@ function spread(list, extra) {
 }
 /* The 3440 board before he arranges it: the 1920 board's cards, and beside
    them the first three widgets of a Wide board of his own that the 1920 one
-   does not have. Apps drawn as cards are left out; they are a screen each. */
+   does not have. Apps drawn as cards are left out; they are a screen each.
+   Tom, 2026-12-30: it is for "everyone", so somebody with no Wide board of
+   their own gets LOG CALENDAR and WORK DONE there: three columns alone came
+   out 1100px wide each, mostly empty. */
+const UW_ADD = [{ t: 'logcal', x: 1, y: 1, w: 13, h: 17 }, { t: 'workdone', x: 1, y: 18, w: 13, h: 13 }];
 function startUw() {
   const std = loadBoard('std'), has = {};
   std.forEach(c => { has[c.t] = 1; });
-  const extra = (readBoard('wide') || []).filter(c => known(c) && c.x && !has[c.t] && c.t.indexOf('app-') !== 0)
+  const extra = (readBoard('wide') || UW_ADD).filter(c => known(c) && c.x && !has[c.t] && c.t.indexOf('app-') !== 0)
     .sort((a, b) => a.y - b.y || a.x - b.x).slice(0, 3);
   return spread(std, extra);
 }
