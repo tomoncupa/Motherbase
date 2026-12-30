@@ -459,6 +459,7 @@ static class Store
                             if (Past("checked", CHECK_HOURS)) DailyCheck();
                             if (!Late()) return "again";
                             Save.Daily();
+                            Heavy.Fill();
                         }
                         else got.Tell(false);
                         /* a write inside a row, not a whole one: read the window again */
@@ -534,6 +535,21 @@ static class Store
             if (db.Owed) { db.Owed = false; Writes.Ring(); }
             if (Took == 0 && !always) return;
             Changed(quiet ? null : types);
+        }
+    }
+
+    public static string Meta(string k) { lock (Db.Gate) return db.Meta(k); }
+    public static void Meta(string k, string v) { lock (Db.Gate) db.Meta(k, v); }
+    public static void Tell(HashSet<string> types) { Changed(types); }
+    /* kept when it is newer than the one here, and never sent */
+    public static bool Settle(Row r)
+    {
+        lock (Db.Gate)
+        {
+            string held = db.One("select updated_at from rows where id = ?", r.Id);
+            if (held != "" && string.CompareOrdinal(held, r.At) >= 0) return false;
+            db.Keep(r, null);
+            return true;
         }
     }
 
@@ -749,7 +765,7 @@ static class Store
                     catch (Jint.Runtime.JavaScriptException ex) { db.Run("rollback"); db.LoadOutbox(); no = ex.Message; }
                     catch { try { db.Run("rollback"); db.LoadOutbox(); } catch { } throw; }
                 }
-                if (no == null) { File.Delete(f); continue; }
+                if (no == null) { if (heavy.Count > 0) Heavy.Hand(heavy); File.Delete(f); continue; }
                 /* all of a file or none of it, and one refused is kept to be looked at */
                 Log("a change was refused: " + no);
                 string dir = Path.Combine(In, "refused"), to = Path.Combine(dir, Path.GetFileName(f));
@@ -761,8 +777,10 @@ static class Store
             return again;
         }
 
+        static readonly List<string> heavy = new List<string>();
         static void Make(string text, HashSet<string> types)
         {
+            heavy.Clear();
             Dictionary<string, string> top;
             try { top = Json.Members(text); }
             catch (IOException) { throw new FormatException("the file stops halfway"); }
@@ -792,16 +810,18 @@ static class Store
                 if (made == "" || made == held) return;
                 Row r = Row.Read(made);
                 if (r == null || r.Id != id) throw new FormatException(type + ": records.js made another row");
-                if (made.Length > BIG) throw new FormatException(type + ": over 64 KB, which live sync never carries");
                 if (string.CompareOrdinal(r.At, Iso(DateTime.UtcNow.AddDays(1))) > 0) throw new FormatException(type + ": the row held is stamped in the future");
                 /* A patch of a row not here: if the cloud turns out to have it,
                    the patch is made again on that one, or its other fields go. */
                 string redo = db.One("select redo from outbox where id = ?", id);
                 if (redo != "" || (held == "" && act == "patch"))
                     redo += (redo == "" ? "" : "\n") + "{\"at\":" + at + ",\"by\":" + Json.Quote(by) + ",\"op\":" + op.Replace("\r", "").Replace("\n", "") + "}";
+                types.Add(type);
+                /* a photo, or a picture on a mind map: live sync never carries it, so it goes to the web
+                   copy on this PC through the inbox, once the rest of the file is in */
+                if (made.Length > BIG) { if (!Heavy.MADE.Contains(type)) throw new FormatException(type + ": over 64 KB, which live sync never carries"); db.Keep(r, null); db.Paid(id); heavy.Add(made); return; }
                 db.Keep(r, null);
                 db.Owe(id, redo);
-                types.Add(type);
             });
         }
 
@@ -1214,6 +1234,70 @@ static class Save
             for (int i = 0; i < all.Count - KEEP; i++) File.Delete(all[i]);
         }
         catch (Exception ex) { Store.Log("no backup: " + ex.Message); }
+    }
+}
+
+/* ══ the rows live sync never carries ══
+   Over 64 KB: check-in photos, a picture on a mind map, a photographed label.
+   They come here from the web copy on this PC, whose nightly backup holds
+   every one, and what is made here goes back to it through Documents\\Motherbase
+   inbox, which that same nightly program reads (tools/backup.html). */
+static class Heavy
+{
+    const int BIG = 64 * 1024;
+    /* a take's sound and picture stay with SPEAK: large, and nothing here plays them */
+    static readonly HashSet<string> NOT = new HashSet<string> { "tclip", "smodel" };
+    /* what an app here may make that big; tools/backup.html, BIG_TYPES, is the same list */
+    public static readonly HashSet<string> MADE = new HashSet<string> { "cphoto", "cref", "node", "map", "shot", "food" };
+    static string Docs { get { return Path.GetDirectoryName(Store.Backups); } }
+    static string Inbox { get { return Path.Combine(Path.GetFileName(Docs) == "Backups" ? Path.GetDirectoryName(Docs) : Docs, "Motherbase inbox"); } }
+
+    /* once for each nightly file */
+    public static void Fill()
+    {
+        try
+        {
+            string dir = Path.Combine(Docs, "Motherbase nightly");
+            if (!Directory.Exists(dir)) return;
+            string[] all = Directory.GetFiles(dir, "motherbase-all-*.json");
+            if (all.Length == 0) return;
+            System.Array.Sort(all, StringComparer.Ordinal);
+            string file = all[all.Length - 1], mark = Path.GetFileName(file) + " " + File.GetLastWriteTimeUtc(file).Ticks;
+            if (Store.Meta("heavy") == mark) return;
+            int took = 0;
+            var types = new HashSet<string>();
+            using (var rd = new StreamReader(file, Encoding.UTF8, true, 1 << 16))
+            {
+                var s = new Json(rd);
+                s.Object(k =>
+                {
+                    if (k != "rows") { s.Raw(); return; }
+                    s.Array(() =>
+                    {
+                        string raw = s.Raw();
+                        if (raw.Length <= BIG) return;
+                        Row r = Row.Read(raw);
+                        if (r == null || r.Deleted || NOT.Contains(r.Type)) return;
+                        if (Store.Settle(r)) { took++; types.Add(r.Type); }
+                    });
+                });
+            }
+            Store.Meta("heavy", mark);
+            if (took > 0) { Store.Tell(types); Store.Log("photos and other big rows brought in from " + Path.GetFileName(file) + ": " + took); }
+        }
+        catch (Exception ex) { Store.Log("the big rows wait: " + ex.Message); }
+    }
+
+    public static void Hand(List<string> rows)
+    {
+        try
+        {
+            Directory.CreateDirectory(Inbox);
+            string file = Path.Combine(Inbox, "big-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture) + ".json");
+            File.WriteAllText(file + ".part", "{\"kind\":\"motherbase-inbox\",\"big\":[" + string.Join(",\n", rows) + "]}", new UTF8Encoding(false));
+            File.Move(file + ".part", file);
+        }
+        catch (Exception ex) { Store.Log("a big row stays in this copy only: " + ex.Message); }
     }
 }
 
