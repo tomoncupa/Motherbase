@@ -55,14 +55,15 @@ class Bag
     public bool B(string k) { object v = Raw(k); return v is bool ? (bool)v : v != null && !(v is string && (string)v == "") && N(k) != 0; }
     public Bag O(string k) { return new Bag(Raw(k)); }
     public string Json(string k) { return Write(Raw(k)); }
+    public string All() { return Write(d); }
     public List<Bag> L(string k) { var o = new List<Bag>(); var a = Raw(k) as IEnumerable; if (a != null && !(a is string)) foreach (object x in a) o.Add(new Bag(x)); return o; }
     public List<string> W(string k) { var o = new List<string>(); var a = Raw(k) as IEnumerable; if (a != null && !(a is string)) foreach (object x in a) o.Add(Convert.ToString(x, CultureInfo.InvariantCulture)); return o; }
 }
 
 /* ══ the rules, on a thread of their own ══ */
-class Brain
+partial class Brain
 {
-    static readonly string[] FILES = { "day.js", "records.js", "journal.js", "fit.js", "flow.js", "today.js", "dose.js", "chapter.js", "e1rm.js", "goals.js", "tasks.js", "measure.js", "muscles.js", "element.js", "cards.js" };
+    static readonly string[] FILES = { "day.js", "records.js", "journal.js", "fit.js", "flow.js", "today.js", "dose.js", "chapter.js", "e1rm.js", "goals.js", "tasks.js", "quests.js", "measure.js", "muscles.js", "element.js", "cards.js" };
 
     /* The home screen's list of apps and the order he put them in are read
        out of index.html itself, so an app added there is in this dock too.
@@ -71,7 +72,7 @@ class Brain
 var CARD={today:['TODAY','','info',['block']],next:['NEXT 3 TASKS','quest','',['quest','today']],logcal:['LOG CALENDAR','log','',['log']],
   logweek:['LOG WEEK','log','',['log']],workdone:['WORK DONE','','done',null],eat:['EAT','status','',['status','food']],
   toweigh:['ELEMENT DOSES','mix','',['over','mix']],thisweek:['THIS WEEK','quest','',['quest','goals']],flow:['FLOW','block','',['block','flow'],1]};
-var _tr=null,_undo=null;
+var _tr=null,_undo=null,_undos=[];
 function _cards(){var s=Rec.setting('lifeos','board.std');return s&&typeof s=='object'&&Array.isArray(s.cards)?s.cards:null}
 function _why(){var l=_cards();if(!l)return 'no 1920 board of his own yet';if(!Day.line)return 'the day line is off';
   var n=l.filter(function(c){return !(c&&CARD[c.t]&&(c.q||c.t=='flow')&&c.x&&!(c.t=='next'&&c.n===1))})[0];return n===undefined?'':'no native drawing of '+(n?n.t+(CARD[n.t]?' at full size':''):'a card')}
@@ -96,7 +97,9 @@ function _board(off){var y=_why(),l=_cards()||[],r=Rec.setting('lifeos','boardRe
   return JSON.stringify({why:y,reach:r&&r.std||0,spots:y?[]:l.map(function(c){return {t:c.t,x:c.x,y:c.y,w:c.w,h:c.h}}),cards:y?[]:l.map(function(c,i){return _one(i,off)}),
     dock:typeof APPS=='undefined'?[]:dockOrder().map(function(id){return APPS.filter(function(a){return a.id==id})[0]}).filter(Boolean).map(function(a){return {id:a.id,nm:a.nm,ds:a.ds,mine:a.mine||0}})})}
 function _act(a){_undo=null;var r=Cards.act(JSON.parse(a));if(!r)return '';_undo=r.undo||null;return JSON.stringify({say:r.say})}
-function _back(){var u=_undo;_undo=null;if(u)u()}
+/* every undo is kept, newest last, so Ctrl+Z goes back as far as the pages' does */
+function _kept(){if(_undo)_undos.push(_undo);if(_undos.length>50)_undos.shift();_undo=null}
+function _back(){var u=_undos.pop();if(u)u()}
 function _save(l){Rec.setting('lifeos','board.std',{cards:l,at:Date.now()})}
 function _put(i,x,y,w,h,cols){var l=_cards(),c=l[i];if(!c)return;c.x=x;c.y=y;c.w=w;if(h!=c.h){c.h=h;c.hs=1}Cards.settle(l,cols,i);_save(l)}
 function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1)[0];_save(l);_undo=function(){_save(was)};return JSON.stringify({say:['',CARD[g.t][0],' removed']})}
@@ -132,6 +135,7 @@ function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1
         if (!rows.Open()) return false;
         rules = new Rules("lifeos", FILES);
         rules.Run(GLUE);
+        rules.Run(QUESTS);
         try { rules.Run(Roster()); } catch (Exception x) { Native.Log("the dock's list: " + x.Message); }
         rows.Changed(t =>
         {
@@ -188,9 +192,10 @@ function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1
         string late = DateTime.UtcNow.AddDays(-3).ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
         q.Clear();
         foreach (string x in new[] { "note", "ev", "meal", "day", "set" }) Ask(t, q, x, "date >= ?", from);
-        foreach (string x in new[] { "tick", "session", "dose", "kplan", "plan", "wrun", "recap" }) Ask(t, q, x, "date >= ?", Ago(45));
+        foreach (string x in new[] { "tick", "session", "dose", "kplan", "plan", "wrun", "recap", "brief" }) Ask(t, q, x, "date >= ?", Ago(45));
         Ask(t, q, "note", "date < ? and deleted = 0 and row like '%\"kind\":\"todo\"%' and row not like '%\"done\":1%'", from);
         Ask(t, q, "note", "date < ? and updated_at >= ?", from, late);
+        Ask(t, q, "note", "date < ? and key like 'aimrev-%'", from);          /* a review asked once, deleted ones too, so it is not asked again */
         Ask(t, q, "fwalk", "date >= ?", Ago(62));          /* what he did after the same words before (flow.js, frees) */
         if (t == null) q.Add(new[] { "type = 'take' and deleted = 0 limit 1" });
         some |= rules.Feed(rows, q);
@@ -225,7 +230,7 @@ function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1
             if (rules.Feed(rows, q)) rules.Run("_tr=null");
         }
     }
-    public string Run(string fn, params object[] a) { return rules.Do(fn, a); }
+    public string Run(string fn, params object[] a) { string r = rules.Do(fn, a); if (fn != "_back") rules.Run("_kept()"); return r; }
 }
 
 /* ══ the pieces a card is made of ══ */
@@ -310,7 +315,7 @@ static class Paint
 }
 
 /* ══ the window's inside ══ */
-class Board : Grid
+partial class Board : Grid
 {
     const double UNIT = 67, GAP = 12, ROW = 42, EDGE = 14, HEAD = 60, PAD = 16;
 
@@ -341,6 +346,7 @@ class Board : Grid
     int cols = 24;
     bool stale = true, ready;
     string dockSaid = "", dayWas = "";
+    List<Bag> dockApps = new List<Bag>();
     public string Why = "";
 
     class Card { public string Said = ""; public string Size = ""; public Border Box; public bool Held; public Bag Data; }
@@ -348,7 +354,7 @@ class Board : Grid
     public Board()
     {
         string[] apps = Apps();
-        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open" };
+        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat" };
         foreach (string a in apps) roles.Add("svg:app." + a);
         Look.Load("block", roles.ToArray());
         Resources = Styles();
@@ -479,6 +485,7 @@ class Board : Grid
     {
         if (!ready) return;
         if (!IsVisible) { stale = true; return; }
+        if (qOn) { stale = true; QuestAgain(); return; }
         stale = false;
         int o = off, a = ++asking;
         brain.Do(() =>
@@ -527,7 +534,7 @@ class Board : Grid
         reach = (int)b.N("reach");
         spots = b.L("spots");
         string d = b.Json("dock");
-        if (d != dockSaid) { dockSaid = d; Docks(b.L("dock")); }
+        if (d != dockSaid) { dockSaid = d; Docks(dockApps = b.L("dock")); }
         var said = b.W("cards");
         foreach (int i in new List<int>(cards.Keys)) if (i >= said.Count) { grid.Children.Remove(cards[i].Box); cards.Remove(i); }
         Measures();
@@ -602,7 +609,7 @@ class Board : Grid
         dots.Click += (o, e) => CardMenu(i, b, dots);
         head.Children.Add(dots);
         Bag to = b;
-        Drag(g, i, name, b.Has("to") ? (Action)(() => Open(to.Json("to"))) : null);
+        Drag(g, i, name, b.Has("to") ? (Action)(() => Go(to.Json("to"))) : null);
         g.Children.Add(head);
         g.MouseRightButtonUp += (o, e) => { CardMenu(i, b, null); e.Handled = true; };
 
@@ -633,7 +640,7 @@ class Board : Grid
     void CardMenu(int i, Bag b, UIElement at)
     {
         var l = new List<object>();
-        if (b.Has("to")) l.Add(Item("Open " + (b.S("app") == "mix" ? "ELEMENT" : b.S("t") == "today" ? "BLOCK" : Name(b.S("app"))), () => Open(b.Json("to"))));
+        if (b.Has("to")) l.Add(Item("Open " + (b.S("app") == "mix" ? "ELEMENT" : b.S("t") == "today" ? "BLOCK" : Name(b.S("app"))), () => Go(b.Json("to"))));
         l.Add(Item("Card settings", () => Page("(function(){var n=document.querySelector('#grid > .w[data-i=\"" + i + "\"]');if(n){var r=n.getBoundingClientRect();widgetMenu(" + i + ",r.right-40,r.top+40)}})()")));
         l.Add(new Separator());
         l.Add(Item("Remove", () => Do("_off", i)));
@@ -662,20 +669,23 @@ class Board : Grid
         t.MaxWidth = 700; Paint.Trim(t);
         for (int i = 0; i < say.Count; i++) t.Inlines.Add(new Run(say[i]) { FontWeight = i == 1 ? FontWeights.SemiBold : FontWeights.Normal });
         toastSays.Children.Add(t);
-        var u = Press(Paint.Label("UNDO", 12, .08, Look.Brush("--accent"), true), "Undo", () => { toast.Visibility = Visibility.Collapsed; Do("_back"); });
+        var u = Press(Paint.Label("UNDO", 12, .08, Look.Brush("--accent"), true), "Undo", TakeBack);
         u.Height = 44; u.Padding = new Thickness(16, 0, 16, 0);
         toastSays.Children.Add(u);
         toast.Visibility = Visibility.Visible;
         toastGone.Stop(); toastGone.Start();
     }
+    void TakeBack() { toast.Visibility = Visibility.Collapsed; if (qOn) QBack(); else Do("_back"); }
     void Keys(object o, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && dragEnds != null) { e.Handled = true; dragEnds(false); return; }
-        if (Keyboard.FocusedElement is TextBox || Keyboard.Modifiers != ModifierKeys.None) return;
+        if (Keyboard.FocusedElement is TextBox) return;
+        if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; TakeBack(); return; }
+        if (Keyboard.Modifiers != ModifierKeys.None) return;
         int n = e.Key >= Key.D1 && e.Key <= Key.D9 ? e.Key - Key.D0 : e.Key >= Key.NumPad1 && e.Key <= Key.NumPad9 ? e.Key - Key.NumPad0 : 0;
         if (n < 1 || n > keys.Count) return;
         e.Handled = true;
-        if (keys[n - 1] != "home") Open("[\"" + keys[n - 1] + "\"]");
+        if (keys[n - 1] != "home" || qOn) Go("[\"" + keys[n - 1] + "\"]");
     }
 
     /* ── the dock ── */
@@ -690,11 +700,11 @@ class Board : Grid
             if (a.B("mine") && !mine) { mine = true; dock.Children.Add(new Rectangle { Width = 1, Height = 22, Fill = Look.Brush("--border-strong"), Margin = new Thickness(4, 0, 6, 0) }); }
             var s = new StackPanel { Orientation = Orientation.Horizontal };
             if (Look.Has("svg:app." + id)) s.Children.Add(Paint.Art(Look.Svg("svg:app." + id), 20));
-            bool on = id == "home";
+            bool on = id == (qOn ? "quest" : "home");
             var w = Paint.Label(nm, 12, .06, Look.Brush(on ? "--text-1" : "--text-2")); w.Margin = new Thickness(6, 0, 0, 0);
             s.Children.Add(w);
             keys.Add(id);
-            var b = Press(s, nm, on ? (Action)(() => scroll.ScrollToTop()) : () => Open("[\"" + id + "\"]"));
+            var b = Press(s, nm, on ? (Action)(() => (qOn ? qScroll : scroll).ScrollToTop()) : () => Go("[\"" + id + "\"]"));
             b.ToolTip = nm + ": " + a.S("ds") + (keys.Count < 10 ? " (key " + keys.Count + ")" : "");
             b.Height = 30; b.Padding = new Thickness(9, 0, 9, 0); b.Margin = new Thickness(0, 0, 2, 0);
             if (on) { b.Background = Paint.Tint("--accent", .15); b.BorderBrush = Paint.Tint("--accent", .3); b.BorderThickness = new Thickness(1); b.Padding = new Thickness(8, 0, 8, 0); }
@@ -822,7 +832,7 @@ class Board : Grid
         if (d.B("none"))
         {
             var s = new StackPanel(); s.Children.Add(Quiet("No flows."));
-            var b = Boxed("MAKE ONE", "Make a flow in BLOCK", () => Open("[\"block\",\"flow\"]")); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 12, 0, 0); s.Children.Add(b);
+            var b = Boxed("MAKE ONE", "Make a flow in BLOCK", () => Go("[\"block\",\"flow\"]")); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 12, 0, 0); s.Children.Add(b);
             return s;
         }
         Func<string, string> tone = k => k == "r" ? "--danger" : k == "t" ? "--warn" : k == "d" ? "--info" : "--success";
@@ -845,13 +855,13 @@ class Board : Grid
         }
         else
         {
-            var dot = new Grid { Width = 32, Height = 32, HorizontalAlignment = HorizontalAlignment.Left };
-            dot.Children.Add(new Ellipse { Fill = Paint.Tint("--accent", .25) }); dot.Children.Add(new Ellipse { Fill = Look.Brush("--accent"), Margin = new Thickness(4) });
+            var dot = new Grid { Width = 24, Height = 24, HorizontalAlignment = HorizontalAlignment.Left };
+            dot.Children.Add(new Ellipse { Fill = Paint.Tint("--accent", .25), Margin = new Thickness(-4) }); dot.Children.Add(new Ellipse { Fill = Look.Brush("--accent") });
             top = dot;
         }
         var all = new Canvas { Height = h };
         double y = Paint.High(top, w);
-        top.Width = f.Has("top") ? w : 32; all.Children.Add(top);
+        top.Width = f.Has("top") ? w : 24; all.Children.Add(top);
         double from = y; y += IN;
         if (f.S("say") != "") { var t = Paint.Wrap(Paint.Say(f.S("say"), 12, Look.Brush("--text-muted")), 16); t.Width = w - IN; Canvas.SetLeft(t, IN); Canvas.SetTop(t, y + 8); all.Children.Add(t); }
         Brush line = Look.Brush("--border-strong");
@@ -988,7 +998,7 @@ class Board : Grid
         if (d.S("none") != "")
         {
             var s = new StackPanel(); s.Children.Add(Quiet(d.S("none")));
-            var b = Boxed("SET A GOAL", "Set a goal in QUESTS", () => Open("[\"quest\",\"goals\"]")); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 12, 0, 0);
+            var b = Boxed("SET A GOAL", "Set a goal in QUESTS", () => Go("[\"quest\",\"goals\"]")); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 12, 0, 0);
             s.Children.Add(b); return s;
         }
         var rows = new List<FrameworkElement>();
@@ -1006,7 +1016,7 @@ class Board : Grid
             foreach (string l in x.W("small")) col.Children.Add(Paint.Wrap(Paint.Say(l, 12, Look.Brush("--text-2")), 19.2));
             p.Children.Add(col);
             string to = x.Json("go");
-            var b = Press(p, x.S("text"), () => Open(to)); b.ToolTip = null; b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            var b = Press(p, x.S("text"), () => Go(to)); b.ToolTip = null; b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             rows.Add(Ruled(b, rows.Count > 0));
         }
         return Fit(rows, null, w, h, " more");
@@ -1030,7 +1040,7 @@ class Board : Grid
             var n = Paint.Wrap(Paint.Say(x.S("text"), 14, Look.Brush("--text-1")), 18); n.Margin = new Thickness(0, 6, 0, 6);
             p.Children.Add(n);
             string go = x.Json("go"), act = x.Json("act");
-            var b = Press(p, x.S("say") != "" ? "Log " + x.S("text") + ", " + x.S("say").Replace("Log ", "") : x.S("text"), x.Has("go") ? (Action)(() => Open(go)) : () => Act(act));
+            var b = Press(p, x.S("say") != "" ? "Log " + x.S("text") + ", " + x.S("say").Replace("Log ", "") : x.S("text"), x.Has("go") ? (Action)(() => Go(go)) : () => Act(act));
             b.ToolTip = x.S("say") == "" ? null : x.S("say"); b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             rows.Add(Ruled(b, rows.Count > 0));
         }
@@ -1047,7 +1057,7 @@ class Board : Grid
         if (d.S("none") != "")
         {
             var s = new StackPanel(); s.Children.Add(Quiet(d.S("none")));
-            if (d.S("none").StartsWith("No plan", StringComparison.Ordinal)) { var b = Boxed("OPEN ELEMENT", "Open ELEMENT", () => Open("[\"over\",\"mix\"]")); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 12, 0, 0); s.Children.Add(b); }
+            if (d.S("none").StartsWith("No plan", StringComparison.Ordinal)) { var b = Boxed("OPEN ELEMENT", "Open ELEMENT", () => Go("[\"over\",\"mix\"]")); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 12, 0, 0); s.Children.Add(b); }
             return s;
         }
         var rows = new List<FrameworkElement>();
@@ -1103,7 +1113,7 @@ class Board : Grid
         string nut = y.S("nut"), min = nut == "na" ? " sodium" : nut == "k" ? " potassium" : nut == "zn" ? " zinc" : nut == "mg" ? " magnesium" : "";
         Action tell = () => { double? v = read(); mg.Text = per > 0 ? Math.Round((v ?? held) * per).ToString("N0", CultureInfo.InvariantCulture) + " mg" + min : ""; };
         Action<double, bool> write = (v, tick) => { typed.Remove(key); Act("[\"dose\"," + Rules.Quote(x.S("slot")) + "," + x.Json("x") + "," + v.ToString("R", CultureInfo.InvariantCulture) + "," + (tick ? "true" : "false") + "]"); };
-        var ck = Tick((on ? "Untick " : "Taken: ") + x.S("name"), on, () => { if (!on && y.S("nut") == "") { Open("[\"over\",\"mix\"]"); return; } write(read() ?? held, !on); });
+        var ck = Tick((on ? "Untick " : "Taken: ") + x.S("name"), on, () => { if (!on && y.S("nut") == "") { Go("[\"over\",\"mix\"]"); return; } write(read() ?? held, !on); });
         DockPanel.SetDock(ck, Dock.Left); p.Children.Add(ck);
         var u = Paint.Say("g", 12, Look.Brush("--text-muted")); u.Margin = new Thickness(4, 0, 0, 0); DockPanel.SetDock(u, Dock.Right); p.Children.Add(u);
         DockPanel.SetDock(box, Dock.Right); p.Children.Add(box);
@@ -1209,7 +1219,7 @@ class Board : Grid
         while (s.Children.Count > 1 && Paint.High(s, w) > h + 1) s.Children.RemoveAt(s.Children.Count - 1);
         return s;
     }
-    Button Lab(object what, string day) { var b = Press(what, "Open in LOG", () => Open("[\"log\",\"" + day + "\"]")); b.MinHeight = 44; b.HorizontalContentAlignment = HorizontalAlignment.Left; return b; }
+    Button Lab(object what, string day) { var b = Press(what, "Open in LOG", () => Go("[\"log\",\"" + day + "\"]")); b.MinHeight = 44; b.HorizontalContentAlignment = HorizontalAlignment.Left; return b; }
     /* a summary: typed in place, saved half a second after the last key and when he leaves it */
     FrameworkElement Sum(int card, string kind, string day, string text, string none, double w)
     {
@@ -1263,7 +1273,7 @@ class Board : Grid
                 string from = b.S("from"), now = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                 if (string.CompareOrdinal(from, now) > 0) from = now;
                 var bar = new Border { Background = f, CornerRadius = new CornerRadius(l, r, r, l), Child = t, ToolTip = b.S("say"), Cursor = Cursors.Hand };
-                bar.MouseLeftButtonUp += (o, e) => { e.Handled = true; Open("[\"log\",\"" + from + "\"]"); };
+                bar.MouseLeftButtonUp += (o, e) => { e.Handled = true; Go("[\"log\",\"" + from + "\"]"); };
                 at(bar, b.N("a") * cw, y + 1 + by, b.N("n") * cw - (b.B("cr") ? 0 : 4), 18);
             }
         }
@@ -1282,7 +1292,7 @@ class Board : Grid
         bool now = x.B("now");
         var top = new Grid { Height = 24 };
         var num = Paint.Say(x.S("n"), 12, now ? Look.Brush("--accent-fg") : Look.Brush(x.B("out") ? "--text-2" : "--text-1"), null, now ? FontWeights.SemiBold : FontWeights.Normal); num.HorizontalAlignment = HorizontalAlignment.Center;
-        var nb = Press(num, "Open in LOG", () => { if (x.B("ahead")) Page("logDaySheet(\"" + d + "\")"); else Open("[\"log\",\"" + d + "\"]"); });
+        var nb = Press(num, "Open in LOG", () => { if (x.B("ahead")) Page("logDaySheet(\"" + d + "\")"); else Go("[\"log\",\"" + d + "\"]"); });
         nb.Style = (Style)Resources["round"]; nb.Height = 22; nb.MinWidth = 22; nb.HorizontalAlignment = HorizontalAlignment.Left; nb.Margin = new Thickness(4, 0, 0, 0);
         if (now) nb.Background = Look.Brush("--accent");
         else { num.HorizontalAlignment = HorizontalAlignment.Left; Brush ink = num.Foreground; nb.MouseEnter += (o, e) => num.Foreground = Look.Brush("--accent"); nb.MouseLeave += (o, e) => num.Foreground = ink; }
@@ -1476,6 +1486,10 @@ class Board : Grid
       <Border x:Name='b' Background='Transparent' BorderBrush='Transparent' BorderThickness='0,0,0,2'><ScrollViewer x:Name='PART_ContentHost' Margin='-2,0,0,-2' Focusable='False'/></Border>
       <ControlTemplate.Triggers><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='ACCENT'/></Trigger></ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key='bareText' TargetType='TextBox'>
+    <Setter Property='Foreground' Value='TEXT1'/><Setter Property='CaretBrush' Value='TEXT1'/><Setter Property='SelectionBrush' Value='ACCENT'/><Setter Property='FocusVisualStyle' Value='{x:Null}'/>
+    <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='TextBox'><ScrollViewer x:Name='PART_ContentHost' Margin='-2,0,0,0' Focusable='False'/></ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key='grams' TargetType='TextBox'>
     <Setter Property='Foreground' Value='TEXT1'/><Setter Property='CaretBrush' Value='TEXT1'/><Setter Property='SelectionBrush' Value='ACCENT'/><Setter Property='FocusVisualStyle' Value='{x:Null}'/>

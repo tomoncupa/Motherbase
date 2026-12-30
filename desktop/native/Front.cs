@@ -37,7 +37,7 @@ class Front
     public bool Visible { get { return shown; } }
     public void Waiting(bool on) { board.Wait(on); }
     public void Hide() { if (!shown) return; shown = false; board.Commit(); board.Wait(false); host.Visible = false; }
-    public void Show() { shown = true; host.Visible = true; board.Focus(); }
+    public void Show() { board.Home(); shown = true; host.Visible = true; board.Focus(); }
     public void BringToFront() { host.BringToFront(); }
     public void Close() { board.Commit(); board.Flush(); }
     /* can it draw the board he has? asked before it comes back */

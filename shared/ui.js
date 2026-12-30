@@ -218,6 +218,10 @@ input[type=date]::-webkit-calendar-picker-indicator{pointer-events:none;opacity:
    ticks. Chakra Petch has no tabular figures (a 1 is .36em, a 0 .63em), so
    font-variant-numeric does nothing there. UI.digits writes these. */
 .mb-dg{display:inline-block;width:.67em;text-align:center}
+.mb-golist,.mb-gogrp{display:flex;flex-direction:column;gap:var(--s-1,4px)}
+.mb-golist{margin-bottom:var(--s-3,12px)}
+.mb-golink{color:inherit;text-decoration:underline dotted var(--accent,#f0b323);text-underline-offset:3px;cursor:pointer}
+.mb-golink:hover{color:var(--accent,#f0b323)}
 `;
   document.head.appendChild(s);
 
@@ -255,10 +259,6 @@ input[type=date]::-webkit-calendar-picker-indicator{pointer-events:none;opacity:
   border-top:1px solid var(--border,#1e2a38);margin-top:12px}
 .mb-act{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 12px;border:0;
   cursor:pointer;border-radius:var(--radius-md,10px);background:var(--surface-2,#131b26);color:inherit;font:inherit}
-.mb-golist,.mb-gogrp{display:flex;flex-direction:column;gap:var(--s-1,4px)}
-.mb-golist{margin-bottom:var(--s-3,12px)}
-.mb-golink{color:inherit;text-decoration:underline dotted var(--accent,#f0b323);text-underline-offset:3px;cursor:pointer}
-.mb-golink:hover{color:var(--accent,#f0b323)}
 `;
     document.head.appendChild(l);
   }
@@ -1377,6 +1377,7 @@ Object.assign(UI, {
   /** words that open `link`, `words` already escaped; the words alone when there is none */
   linkHTML(link, words, cls) {
     if (!UI.isLink(link)) return words;
+    css();      /* or the browser's own blue shows until a dialog opens */
     const s = UI.spot(link);
     return '<a class="mb-golink' + (cls ? ' ' + cls : '') + '" href="' + esc(UI.linkHref(link)) + '" data-go="' + esc(link) + '" title="' +
       esc(s ? 'Opens ' + s.name : link) + '">' + words + '</a>';

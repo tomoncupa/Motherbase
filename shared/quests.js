@@ -571,6 +571,40 @@ function blockOf(b, d, next) {
   meta.push({ t: 'BLOCK' + (b.lane ? ' \u00b7 ' + b.lane : ''), cls: 'src' });
   return { on, now, past: past && !on, meta };
 }
+/* What the add line would write. `picked` is what was chosen from its menus
+   ({date: {due, at, rep}, pri, proj, aim}), and `at` the view it stands in,
+   whose day and project a line takes when it names none. The words win. */
+function compose(text, ignore, picked, at) {
+  const p = parseQuest(text, ignore), set = picked || {}, view = at || {};
+  const o = { text: p.text, due: p.due, at: p.at, dur: p.dur, pri: p.pri, proj: p.proj, projName: p.projName, rep: p.rep, tags: p.tags, p: p };
+  if (o.due == null) {
+    if (set.date) { o.due = set.date.due; o.at = o.at || set.date.at; o.rep = set.date.rep; }
+    else o.due = o.at ? T() : (view.due || '');
+  }
+  if (o.pri == null) o.pri = set.pri || 0;
+  o.aim = p.aim || (set.aim !== undefined ? set.aim : '');
+  if (!o.proj) {
+    if (set.proj !== undefined) { o.proj = set.proj ? set.proj.key : ''; o.projName = set.proj ? set.proj.name : ''; }
+    else o.proj = view.proj || '';
+  }
+  return o;
+}
+/* A todo's new words, read like a new line: a day, time, priority or project
+   typed in them wins over `st`, what the row holds or a menu picked. Null
+   when no words are left. */
+function reworded(text, st) {
+  const p = parseQuest(text);
+  if (!p.text) return null;
+  const patch = { text: p.text, due: st.due, at: st.at, rep: st.rep, pri: st.pri, proj: st.proj, aim: p.aim || st.aim };
+  if (p.due) { patch.due = p.due; patch.at = p.at || null; patch.rep = p.rep || null; }
+  else if (p.at) patch.at = p.at;
+  if (p.at) patch.dur = p.dur || null;
+  if (p.pri != null) patch.pri = p.pri;
+  if (p.proj) { patch.proj = p.proj; patch.projName = p.projName; }
+  else if (st.projName) patch.projName = st.projName;
+  if (patch.rep && !patch.rep.from) patch.rep = Object.assign({}, patch.rep, { from: patch.due });
+  return patch;
+}
 /* The list down the side: {id, ic or mark, name, n} and {head} between. */
 function side(at) {
   const c = counts(), out = [], nav = (id, ic, name, o) => out.push(Object.assign({ id, ic, name, n: c[id] || 0 }, o));
@@ -600,12 +634,97 @@ function tree(items, open) {
   return out;
 }
 
+/* ══════════════ MAIN QUESTS, READ ══════════════ */
+const HZ = [
+  /* `one` is the name before a noun ("a 6 month goal"), `more` after Another */
+  { id: '1m', name: '1 month', one: '1 month', more: 'month', months: 1, rev: 'week', every: 'every week' },
+  { id: '3m', name: '3 months', one: '3 month', more: '3 months', months: 3, rev: 'month', every: 'every month' },
+  { id: '6m', name: '6 months', one: '6 month', more: '6 months', months: 6, rev: 'month', every: 'every month' },
+  { id: '1y', name: '1 year', one: '1 year', more: 'year', months: 12, rev: 'quarter', every: 'every quarter' },
+  { id: '5y', name: '5 years', one: '5 year', more: '5 years', months: 60, rev: 'year', every: 'every year' },
+  { id: '10y', name: '10 years', one: '10 year', more: '10 years', months: 120, rev: 'year', every: 'every year' },
+];
+const hzOf = id => HZ.find(h => h.id === id) || HZ[0];
+/* What has moved on each goal: the newest linked todo finished, how many are
+   still open, and how many days since anything was done (or since it was set). */
+function aimWorkAll() {
+  const w = {};
+  aims().forEach(a => { w[a.key] = { last: null, open: 0 }; });
+  quests().forEach(x => {
+    const k = aimOf(x), o = w[k];
+    if (!o) return;
+    if (!x.done) o.open++;
+    else if (x.doneOn && (!o.last || x.doneOn > o.last.doneOn)) o.last = x;
+  });
+  aims().forEach(a => { const o = w[a.key]; o.idle = Day.diff(T(), o.last ? o.last.doneOn : (a.made || T())); });
+  return w;
+}
+const STALE = 14;
+/* Today's one goal. The ones nothing has been done on for STALE days take
+   turns first; with none of those, every open goal does. A turn is a day,
+   counted from a fixed date, so it changes daily and needs nothing stored. */
+function aimForToday() {
+  const open = openAims();
+  if (!open.length) return null;
+  const w = aimWorkAll(), stale = open.filter(a => w[a.key].idle >= STALE);
+  const pool = (stale.length ? stale : open).slice().sort((a, b) => a.key.localeCompare(b.key));
+  return pool[Math.abs(Day.diff(T(), '2000-01-01')) % pool.length];
+}
+/* ── reviews ──
+   1 month weekly, 6 months monthly, 1 year quarterly, 5 and 10 years yearly.
+   One todo per rhythm per period, dated and due on the period's first day,
+   keyed `aimrev-<rhythm>-<that day>`, so every device makes the same row and a
+   deleted one stays deleted. Only for goals set before the period began, so a
+   goal made today does not ask to be reviewed today. */
+function periodStart(unit, d) {
+  if (unit === 'week') return weekStart(d);
+  if (unit === 'month') return d.slice(0, 8) + '01';
+  if (unit === 'quarter') return d.slice(0, 5) + pad(Math.floor((+d.slice(5, 7) - 1) / 3) * 3 + 1) + '-01';
+  return d.slice(0, 5) + '01-01';
+}
+function reviewTodos() {
+  const t = T(), open = openAims(), due = {};
+  HZ.forEach(h => {
+    const s = periodStart(h.rev, t);
+    if (!open.some(a => a.h === h.id && (a.made || t) < s)) return;
+    (due[h.rev] = due[h.rev] || { s: s, hs: [] }).hs.push(h);
+  });
+  Object.keys(due).forEach(u => {
+    const s = due[u].s, k = 'aimrev-' + u + '-' + s;
+    if (Rec.get('note', s, k) || Rec.tombstone('note', s, k)) return;
+    Rec.set('note', s, k, { kind: 'todo', src: 'goals', aimrev: u, t: Date.now(), made: s,
+      text: 'Review your ' + due[u].hs.map(h => h.one).join(' and ') + ' main quests',
+      at: null, dur: null, ord: Rec.all('note', { date: s }).length, done: 0, cancelled: 0,
+      due: s, pri: 0, proj: null, rep: null });
+    Journal.publishNotes(s, 'quest');
+  });
+}
+/* The morning brief's action items as todos due that day, each written once:
+   a deleted one stays deleted. `brief` is in the root brief's table. */
+function briefTodos() {
+  const t = T(), b = Rec.get('brief', t, '');
+  if (!b || !Array.isArray(b.todo)) return;
+  let wrote = 0;
+  b.todo.forEach((it, i) => {
+    const text = String((it && it.text) || it || '').trim();
+    if (!text) return;
+    const k = 'brief-' + t + '-' + i;
+    if (Rec.get('note', t, k) || Rec.tombstone('note', t, k)) return;
+    Rec.set('note', t, k, { kind: 'todo', src: 'brief', text: text, t: Date.now(), made: t,
+      at: null, dur: null, ord: Rec.all('note', { date: t }).length, done: 0, cancelled: 0,
+      due: t, pri: 0, proj: null, rep: null });
+    wrote++;
+  });
+  if (wrote) Journal.publishNotes(t, 'quest');
+}
+
 g.Quests = {
-  metaOf, nextBlock, blockOf, side, tree,
+  metaOf, nextBlock, blockOf, compose, reworded, side, tree,
   parse: parseQuest, view: viewInfo, save: saveRow, add: addQuest, shelf,
   nowHHMM, pad, T, ymd, partsOf, lastDay, asDate, addMonths, nextDow, weekStart, DOWN, DAYNAME,
   clock12, dayWord, whenLabel, firstDue, repLabel, hm, slug, wordsOf, quests, dueOf, mine,
   fedOpen, ordinal, srcOf, srcName, projects, projName, aims, openAims, aimByTag, aimName, aimOf, sortQ,
   sortDay, dayTitle, onDay, tagsInUse, counts,
+  HZ, hzOf, aimWorkAll, STALE, aimForToday, periodStart, reviewTodos, briefTodos,
 };
 })(typeof window !== 'undefined' ? window : this);

@@ -94,6 +94,10 @@ CLAUDE, a day's sheet or a card's settings opens the same page as before
 closing the sheet it was opened for, brings the native board back, and ten
 minutes after that the browser is let go.
 
+QUESTS' lists are drawn in the same window by `native/Quests.cs`, which asks
+`shared/quests.js` what they say. `Go` there decides which presses stay native and
+which open the page (Calendar, Main quests, Board, the week draft).
+
 What a card says is `shared/cards.js`, in both. The page is still the board when:
 the window is under 1440 or 2880 and wider, a card on the 1920 board has no
 native drawing (anything but those eight kept short, and FLOW), the day line is off, or
