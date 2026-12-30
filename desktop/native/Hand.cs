@@ -84,6 +84,13 @@ class Hand
     {
         if (!n.On) return; string was = Dom.Value(n); n.SelA = a; n.SelB = b; if (text == was) return; if (n.Tag != "input" && n.Tag != "textarea") { n.Kids.Clear(); n.Give(d.Say(text), 0); d.Dirty = true; } else { n.Val = text; n.Dirty = true; d.Dirty = true; } d.Fire(n, d.Event("input", "data", data == null ? (object)JsValue.Null : data, "inputType", how, "isComposing", false));
     }
+    /* letters that came before the window had the box: put in at the page's own caret, null takes the last one out */
+    public void Put(string t)
+    {
+        Node n = d.Focus; if (n == null || !n.On || n.Has("readonly") || n.Has("disabled")) return; string ty = n.Get("type") ?? "text"; if (n.Tag == "input" ? "checkbox radio range color file button submit date time datetime-local month week reset image hidden".Split(' ').Contains(ty) : n.Tag != "textarea" && !n.Has("contenteditable")) return;
+        string was = Dom.Value(n) ?? ""; int a = Math.Max(0, Math.Min(Math.Min(n.SelA, n.SelB), was.Length)), b = Math.Max(a, Math.Min(Math.Max(n.SelA, n.SelB), was.Length)); if (t == null) { if (a == b) { if (a == 0) return; a--; } } else { int room; if (int.TryParse(n.Get("maxlength"), out room) && room >= 0 && was.Length - (b - a) + t.Length > room) return; }
+        Typed(n, was.Substring(0, a) + t + was.Substring(b), a + (t == null ? 0 : t.Length), a + (t == null ? 0 : t.Length), t, t == null ? "deleteContentBackward" : "insertText"); d.SelN++;
+    }
     public void Chosen(Node n, int i) { var o = n.All().Where(x => x.Tag == "option").ToList(); if (i < 0 || i >= o.Count) return; string v = o[i].Get("value") ?? o[i].Words.Trim(); if (v == Dom.Value(n)) return; n.Val = v; n.Dirty = true; d.Dirty = true; d.Fire(n, d.Event("input")); d.Fire(n, d.Event("change")); }
     /* moved by the wheel or a finger, on the window's side already */
     public void Scrolled(Node n, double x, double y) { if (!n.On || n.ScrollX == x && n.ScrollY == y) return; n.ScrollX = x; n.ScrollY = y; d.Fire(n == d.Root ? d.Doc : n, d.Event("scroll")); }

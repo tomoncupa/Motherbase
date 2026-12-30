@@ -24,7 +24,7 @@ class Sheaf
 }
 /* the box being typed in */
 class Field { public Node N; public Rect R; public string Text, Family; public double Size, Line, Room; public int Weight, A, B, ValN, SelN; public bool Many, Fixed, Secret; public Color Ink, Caret, Mark; public string Align; public double Spacing; }
-class Shot { public Sheaf Top; public Field Field; public Node Focus; public string Cursor, Tip; public int Typed; public string Title; public uint Back; public List<Rect> Wheels; public double Ms; }
+class Shot { public Sheaf Top; public Field Field; public Node Focus; public string Cursor, Tip; public int Typed, Step; public string Title; public uint Back; public List<Rect> Wheels; public double Ms; }
 
 class Paint
 {
