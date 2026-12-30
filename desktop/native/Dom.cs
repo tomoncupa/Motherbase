@@ -71,7 +71,7 @@ class Node : ObjectInstance
     public Node Next(int way) { if (Up == null) return null; for (int i = Up.Kids.IndexOf(this) + way; i >= 0 && i < Up.Kids.Count; i += way) if (Up.Kids[i].Tag != null) return Up.Kids[i]; return null; }
     public override string ToString() { return Tag == null ? "\"" + Text + "\"" : "<" + Tag + (Has("id") ? "#" + Get("id") : "") + string.Concat(Classes.Select(c => "." + c)) + ">"; }
 }
-class Ear { public string Name; public JsValue F; public bool Catch, Once, Quiet; }
+class Ear { public string Name; public JsValue F; public bool Catch, Once, Quiet; public string Src; }
 
 /* element.style, .dataset and .classList: a view onto the node */
 class Part : ObjectInstance
@@ -252,10 +252,17 @@ class Dom
     public static readonly DateTime Began = DateTime.UtcNow;
     static readonly HashSet<string> still = new HashSet<string>("focus blur mouseenter mouseleave pointerenter pointerleave load error scroll toggle".Split(' '));
     /* to the target and up through its parents, the way a page expects. False when it was stopped from doing its own thing. */
+    /* onclick="..." written in the file itself, made into a function the first time it is wanted */
+    void Written(Node n, string name, string src)
+    {
+        var e = n.Ears == null ? null : n.Ears.FirstOrDefault(z => z.Name == name && z.Quiet); if (e != null && (e.Src == null || e.Src == src)) return; if (n.Ears == null) n.Ears = new List<Ear>(); if (e != null) n.Ears.Remove(e);
+        n.Ears.Insert(0, new Ear { Name = name, Quiet = true, Src = src, F = E.Evaluate("(function(event){" + src + "\n})") });
+    }
     public bool Fire(Node to, ObjectInstance e)
     {
         string name = Str(e.Get("type")); e.Set("target", to == null ? (JsValue)Window : to); var path = new List<Node>(); for (Node n = to; n != null; n = n.Up) path.Add(n); bool up = !still.Contains(name) && Yes(e.Get("bubbles"));
         if (!Tell(WinEars, Window, e, name, true)) return !Yes(e.Get("defaultPrevented"));
+        string on = "on" + name; foreach (Node n in path) if (n.At != null && n.At.ContainsKey(on)) Written(n, name, n.At[on]);
         for (int i = path.Count - 1; i >= 0; i--) if (!Tell(path[i].Ears, path[i], e, name, true)) return !Yes(e.Get("defaultPrevented"));
         for (int i = 0; i < path.Count; i++) { if (i > 0 && !up) break; if (!Tell(path[i].Ears, path[i], e, name, false)) return !Yes(e.Get("defaultPrevented")); }
         if (up || to == null || name == "load") Tell(WinEars, Window, e, name, false); return !Yes(e.Get("defaultPrevented"));
