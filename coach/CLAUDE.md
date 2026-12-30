@@ -513,6 +513,12 @@ client, and Tom's own `set`, `exercise` and `tick` counts did not move.
 
 - Tom: "minimize for a few minutes and we're already losing place". `placeSave` keeps the client, view, scroll and an open TRAIN on this device as the page goes to the back; `placeBack` puts them back on an open within two hours, TRAIN with `&place=1` so it takes its own place back too. TRAIN closed by hand stays closed, and Log Session starts fresh. Tried in headless Chromium at iPad size with a reload; not yet seen on his iPad.
 
+## Arrived, and their comments (1.0.46, TRAIN 1.0.117, 2026-12-30)
+
+- Tom: "what happens if I dont think to ask about something", after a program to Zef sat unread while COACH said it went. The card says "US 1 sent <when>, not in their TRAIN yet" until the client's TRAIN has loaded it, then "US 1 arrived <when>" (`sentLine`).
+- **Arrived is the client's TRAIN's own word.** After `takeProgram`, TRAIN posts `got@c-<pid>` into `drop/in` with the send's stamp and its own time (`TRAIN.sayGot`). COACH takes those by itself (`takeGot`), never counts them as Sends, believes one only from the account on that card, and keeps it as `got` on `cprog c-<pid>`. A new send reads "not in" again, because `got.sent` is older than `dl`. No rule change: a client may already write to their own `drop/in`. A client on TRAIN before 1.0.117 never says so.
+- "where can I see HIS movement notes?" RECENT SESSIONS shows each set comment under its lift, numbered as in the list (warmups are not in it), and the day's own comment under the date. Never cut.
+
 ## Session numbers (1.0.43, 2026-12-29)
 
 - Tom: "update coach to show the session number when I'm looking at the history". He was opening the client in WEALTH to see how many were left. Each day in RECENT SESSIONS says "Session 12 of 30", and a line under the heading says what is left.

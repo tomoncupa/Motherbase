@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.116, 2026-12-30">
+<meta name="mb-version" content="1.0.117, 2026-12-30">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -10651,6 +10651,7 @@ TRAIN.fromCoach = function () {
       try { n = TRAIN.takeProgram(p.body); } catch (e) { return; }
       names.push(n.name);
       Cloud.opened(p.id).catch(function () {});
+      TRAIN.sayGot(p);
     });
     if (names.length) {
       UI.toast('<b>' + names.map(UI.esc).join(', ') + '</b> from your coach ' + (names.length > 1 ? 'are' : 'is') + ' in Training Routines');
@@ -10658,6 +10659,15 @@ TRAIN.fromCoach = function () {
     }
     return names.length;
   }, function () { return 0; });
+};
+/* A program that is in tells the coach so (1.0.117, 2026-12-30): one small
+   parcel, `got@<program>`, through the outbox like any send, so COACH says
+   Arrived for what is really in this TRAIN and not for what was only sent.
+   `sent` is the send it answers. Nothing of the log goes with it. */
+TRAIN.sayGot = function (p) {
+  if (!Cloud.post || String(p.body.id || '').indexOf('c-') !== 0) return;
+  Cloud.post([{ to: 'coach', id: 'got@' + p.body.id, kind: 'got',
+    bag: { kind: 'motherbase-got', v: 1, id: p.body.id, sent: p.at, at: new Date().toISOString() } }]).catch(function () {});
 };
 document.addEventListener('visibilitychange', function () {
   if (!document.hidden && Date.now() - (TRAIN._inboxAt || 0) > 300000) TRAIN.fromCoach();
