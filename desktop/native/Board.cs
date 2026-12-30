@@ -63,7 +63,7 @@ class Bag
 /* ══ the rules, on a thread of their own ══ */
 partial class Brain
 {
-    static readonly string[] FILES = { "day.js", "records.js", "journal.js", "fit.js", "flow.js", "today.js", "dose.js", "chapter.js", "e1rm.js", "goals.js", "tasks.js", "quests.js", "measure.js", "muscles.js", "element.js", "cards.js" };
+    static readonly string[] FILES = { "day.js", "records.js", "journal.js", "fit.js", "flow.js", "today.js", "dose.js", "chapter.js", "e1rm.js", "goals.js", "tasks.js", "quests.js", "measure.js", "muscles.js", "element.js", "cards.js", "log.js" };
 
     /* The home screen's list of apps and the order he put them in are read
        out of index.html itself, so an app added there is in this dock too.
@@ -212,7 +212,8 @@ function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1
             else if (what != "") { Ask(w, q, "ev", "key = ?", what); Ask(w, q, "tick", "(key = ? or key like ?)", what, what + ".%"); }
         }
         if (q.Count > 0) some |= rules.Feed(rows, q);
-        if (some) rules.Run("_tr=null");
+        some |= DeepAgain(t, late);
+        if (some) { rules.Run("_tr=null"); LogStale(); }
         return some;
     }
     /* the board as text; the month asked for is fed first when it is an old one */
@@ -354,7 +355,7 @@ partial class Board : Grid
     public Board()
     {
         string[] apps = Apps();
-        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat" };
+        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat", "filter", "settings" };
         foreach (string a in apps) roles.Add("svg:app." + a);
         Look.Load("block", roles.ToArray());
         Resources = Styles();
@@ -486,6 +487,7 @@ partial class Board : Grid
         if (!ready) return;
         if (!IsVisible) { stale = true; return; }
         if (qOn) { stale = true; QuestAgain(); return; }
+        if (lOn) { stale = true; LogAgain(); return; }
         stale = false;
         int o = off, a = ++asking;
         brain.Do(() =>
@@ -662,7 +664,7 @@ partial class Board : Grid
             Dispatcher.BeginInvoke(new Action(() => { if (r != "") Undo(Bag.Read(r).W("say")); if (o == off) Show(s, true); }));
         });
     }
-    void Undo(List<string> say)
+    void Undo(List<string> say, bool back = true)
     {
         toastSays.Children.Clear();
         var t = Paint.Say("", 14, Look.Brush("--text-1"));
@@ -671,26 +673,28 @@ partial class Board : Grid
         toastSays.Children.Add(t);
         var u = Press(Paint.Label("UNDO", 12, .08, Look.Brush("--accent"), true), "Undo", TakeBack);
         u.Height = 44; u.Padding = new Thickness(16, 0, 16, 0);
-        toastSays.Children.Add(u);
+        if (back) toastSays.Children.Add(u);
         toast.Visibility = Visibility.Visible;
         toastGone.Stop(); toastGone.Start();
     }
-    void TakeBack() { toast.Visibility = Visibility.Collapsed; if (qOn) QBack(); else Do("_back"); }
+    void TakeBack() { toast.Visibility = Visibility.Collapsed; if (qOn) QBack(); else if (lOn) LBack(); else Do("_back"); }
     void Keys(object o, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && dragEnds != null) { e.Handled = true; dragEnds(false); return; }
         if (Keyboard.FocusedElement is TextBox) return;
         if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; TakeBack(); return; }
         if (Keyboard.Modifiers != ModifierKeys.None) return;
+        if (lOn && lNow != null && LogKey(e)) { e.Handled = true; return; }
         int n = e.Key >= Key.D1 && e.Key <= Key.D9 ? e.Key - Key.D0 : e.Key >= Key.NumPad1 && e.Key <= Key.NumPad9 ? e.Key - Key.NumPad0 : 0;
         if (n < 1 || n > keys.Count) return;
         e.Handled = true;
-        if (keys[n - 1] != "home" || qOn) Go("[\"" + keys[n - 1] + "\"]");
+        if (keys[n - 1] != "home" || Here != "home") Go("[\"" + keys[n - 1] + "\"]");
     }
 
     /* ── the dock ── */
     void Docks(List<Bag> apps)
     {
+        if (dock.IsKeyboardFocusWithin) Focus();            /* the button pressed is about to go, and the keys with it */
         dock.Children.Clear(); keys.Clear(); names.Clear();
         bool mine = false;
         foreach (Bag a in apps)
@@ -700,11 +704,11 @@ partial class Board : Grid
             if (a.B("mine") && !mine) { mine = true; dock.Children.Add(new Rectangle { Width = 1, Height = 22, Fill = Look.Brush("--border-strong"), Margin = new Thickness(4, 0, 6, 0) }); }
             var s = new StackPanel { Orientation = Orientation.Horizontal };
             if (Look.Has("svg:app." + id)) s.Children.Add(Paint.Art(Look.Svg("svg:app." + id), 20));
-            bool on = id == (qOn ? "quest" : "home");
+            bool on = id == Here;
             var w = Paint.Label(nm, 12, .06, Look.Brush(on ? "--text-1" : "--text-2")); w.Margin = new Thickness(6, 0, 0, 0);
             s.Children.Add(w);
             keys.Add(id);
-            var b = Press(s, nm, on ? (Action)(() => (qOn ? qScroll : scroll).ScrollToTop()) : () => Go("[\"" + id + "\"]"));
+            var b = Press(s, nm, on ? (Action)(() => (qOn ? qScroll : lOn ? lScroll : scroll).ScrollToTop()) : () => Go("[\"" + id + "\"]"));
             b.ToolTip = nm + ": " + a.S("ds") + (keys.Count < 10 ? " (key " + keys.Count + ")" : "");
             b.Height = 30; b.Padding = new Thickness(9, 0, 9, 0); b.Margin = new Thickness(0, 0, 2, 0);
             if (on) { b.Background = Paint.Tint("--accent", .15); b.BorderBrush = Paint.Tint("--accent", .3); b.BorderThickness = new Thickness(1); b.Padding = new Thickness(8, 0, 8, 0); }
