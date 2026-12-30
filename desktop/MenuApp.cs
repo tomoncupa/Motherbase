@@ -134,7 +134,7 @@ class Menu : Form
             Environment.Exit(1);
         }
 
-        Text = TITLE;
+        Text = TITLE + (Native.Trial ? " TEST" : "");       /* a test copy never passes for the real one */
         StartPosition = FormStartPosition.Manual;
         BackColor = Color.FromArgb(0x08, 0x0B, 0x10);   // Block #080B10, the same as the bar and the page (was #0B0E14)
         Icon = AppIcon();
