@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.173, 2026-12-30">
+<meta name="mb-version" content="1.0.174, 2026-12-30">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -61,6 +61,8 @@ html.wmode #cardframes, html.wmode #over:empty { display: none; }
 <script src="shared/chart.js"></script>
 <script src="shared/muscles.js"></script>
 <script src="shared/muscle-key.js"></script>
+<script src="shared/element.js"></script>
+<script src="shared/cards.js"></script>
 <script src="shared/mobile.js"></script>
 <script src="shared/sound.js"></script>
 <script src="shared/ui.js"></script>
@@ -915,7 +917,6 @@ body.dragging #cardframes{z-index:0}
 @container (max-width:9.7rem){ .mixw .mixt .n small,.mixw .mixt .u{display:none} }
 .mixw .mixmore{grid-column:1/-1;font-size:var(--f-1);color:var(--dim2);padding-top:var(--s-1)}
 .row.mixr .n small{display:block;font-size:var(--f-1);color:var(--dim2);font-variant-numeric:tabular-nums}
-.mixfeed{position:fixed;width:0;height:0;border:0;visibility:hidden;pointer-events:none}
 .mixq{grid-template-columns:minmax(0,1fr);gap:0}
 .mixq .mixt{padding:0}
 .mixq .mixt .n{font-size:var(--f-2);display:flex;align-items:baseline;gap:var(--s-2)}
@@ -1726,7 +1727,11 @@ function probe(a) {
 }
 
 /* ══════════════ helpers ══════════════ */
-const MIN2 = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), x = m % 60; const ap = h < 12 ? 'am' : 'pm', hh = h % 12 === 0 ? 12 : h % 12; return hh + ':' + String(x).padStart(2, '0') + ap; };
+/* What the cards on the 1920 board say, and the small helpers they share with
+   the rest, are shared/cards.js since 2026-12-30: the native Main Menu asks
+   the same file. */
+const { MIN2, linkIn, partOn, wFill, weightDays, PERIODS, firstDay, periodOf, setIsWarm, setCounts, macroToday, foodServe, logFood,
+  targets: statusTargets, open: SHOWN, nextQ, dueOfRow, openTodo, atMins } = Cards;
 const DUR = d => d >= 60 ? (d % 60 ? Math.floor(d / 60) + 'h' + String(d % 60).padStart(2, '0') : Math.floor(d / 60) + 'h') : d + 'm';
 const DLET = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 /* the board's one clock style, 7:25am, not the device's 7:25 AM */
@@ -1756,8 +1761,6 @@ function weightSaid(pts, v, d) {
    seven days ending that day. Tom, 2026-10-06, asked for it as a switch on
    WEIGHT ("an average weight right click option"); off, the chart is the
    weigh-ins alone, as he asked on 2026-09-14. */
-/* an open can pair this page with a kept, older dose.js: then no estimates */
-const wFill = v => Dose.fill ? Dose.fill(v) : v;
 function weightAvg7(pts) {
   if (!pts.length) return [];
   const at = {}, days = Day.range(pts[0].d, pts[pts.length - 1].d);
@@ -1768,24 +1771,6 @@ function weightAvg7(pts) {
     const got = w.slice(Math.max(0, i - 6), i + 1).filter(v => v != null);
     out.push([d, got.reduce((a, v) => a + v, 0) / got.length]);
   });
-  return out;
-}
-/* ── weight for an average ──
-   Tom, 2026-12-29: "Any weigh-in that is not entered, just average it
-   between". The n days ending on `to`, oldest first, as {d, v, est}: `est`
-   marks a day on the straight line between the weigh-ins either side
-   (Dose.fill, shared/dose.js, has the limits). It looks past both ends of the
-   stretch for the weigh-in it needs. Never saved, and never drawn as a
-   weigh-in: a card says how many were real. */
-function weightDays(n, to) {
-  const t = LifeOS.day(), days = [], vals = [];
-  const read = d => { const v = evValue(d, 'weight'); return v != null && isFinite(v) && Number(v) > 0 ? Number(v) : null; };
-  for (let i = n - 1; i >= 0; i--) { const d = LifeOS.shift(to, -i); days.push(d); vals.push(read(d)); }
-  let pre = 0;
-  if (vals[0] == null) for (let k = 1; k < (Dose.FILL_MAX || 0); k++) { const v = read(LifeOS.shift(days[0], -k)); vals.unshift(v); pre++; if (v != null) break; }
-  if (vals[vals.length - 1] == null) for (let k = 1; k < (Dose.FILL_MAX || 0); k++) { const d = LifeOS.shift(to, k); if (d > t) break; const v = read(d); vals.push(v); if (v != null) break; }
-  const f = wFill(vals), out = [];
-  days.forEach((d, i) => { if (f[i + pre] != null) out.push({ d: d, v: f[i + pre], est: vals[i + pre] == null }); });
   return out;
 }
 /* ── the cut's plan ──
@@ -1925,38 +1910,6 @@ function weightSeries(days) {
     if (v != null) out.push({ d: d, v: v });
   }
   return out;
-}
-
-/* STATUS's targets, read by STATUS's own rule (status/index.html, TARGETS
-   and calTarget): its defaults when nothing is set, and calories from the
-   macros switched on when its calorie mode says so. Calories from the
-   measured TDEE need STATUS's estimate, which lives only in STATUS, so in
-   that mode the calories line has no target rather than a wrong one. */
-const statusTargets = () => {
-  const t = Object.assign({}, Rec.setting('status', 'targets') || { p: 175, c: 200, f: 80, kcal: 2220 });
-  const mode = Rec.setting('status', 'calMode') || 'fixed';
-  if (mode === 'macros') {
-    const on = Rec.setting('status', 'macroOn') || { p: 1, c: 1, f: 1 };
-    let k = 0;
-    [['p', 4], ['c', 4], ['f', 9]].forEach(x => { if (on[x[0]]) k += (Number(t[x[0]]) || 0) * x[1]; });
-    if (k > 0) t.kcal = Math.round(k);
-  } else if (mode === 'tdee') t.kcal = 0;
-  return t;
-};
-
-/** what one macro adds up to today, out of the meals STATUS logged. A meal
-    with no figure for it adds nothing and is counted apart in `o`, so a
-    blank is never read as zero. */
-function macroToday(key, o) {
-  let n = 0, known = 0, all = 0;
-  Rec.all('meal', { date: LifeOS.day() }).forEach(r => {
-    all++;
-    const v = r.payload[key];
-    if (v == null || v === '' || !isFinite(Number(v))) return;
-    known++; n += Number(v);
-  });
-  if (o) { o.known = known; o.all = all; }
-  return n;
 }
 
 /* One drawing for protein and calories: same shape, same question, different
@@ -2110,20 +2063,7 @@ const ageNow = born => {
    Each widget is a pure function of the shared doc: given a body element, fill
    it. The grid owns size and position; the widget owns nothing but its content,
    which is what lets you drag and resize them without touching this table. */
-/* A block's note is where a link lives, written in BLOCK either as a plain
-   address or as [label](address). Only http and https: a note is text a person
-   typed, and text a person typed is not a reason to follow any scheme a
-   browser happens to understand. */
-const LINK_OK = /^https?:\/\//i;
-const LINK_RE = /\[[^\]]{1,120}\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"']+)/i;
-function linkIn(x) {
-  /* The block's own link first. Falling back to one written into a note keeps
-     anything set up before the link field existed working. */
-  if (x && x.link && (LINK_OK.test(x.link) || (typeof UI !== 'undefined' && UI.spot && UI.spot(x.link)))) return x.link;
-  const m = LINK_RE.exec(String((x && x.note) || ''));
-  return m ? (m[1] || m[2]) : null;
-}
-
+/* A block's note is where a link lives (Cards.linkIn). */
 /* ── what you are meant to be doing, right now ──
    Tom, 2026-09-05: "make the Today widget good enough to follow without
    thinking. If BLOCK and STATUS are properly set up then it should be able to
@@ -2418,12 +2358,6 @@ const peso = n => (n < 0 ? '-' : '') + '\u20b1' + Math.round(Math.abs(n)).toLoca
    QUESTS's sortQ (priority, time, when written) for late ones, its sortDay
    (the clock first) for today's. A todo with no `due` is due the day it was
    written; `''` is No date. */
-/* a daily todo is due today, not the day it was last ticked; Claude's for SPEAK are on no list (shared/journal.js) */
-const dueOfRow = r => Journal.dueNow(r.payload, r.date);
-const openTodo = r => r.payload.kind === 'todo' && !r.payload.done && !r.payload.cancelled && !Journal.fed(r.payload);
-const atMins = r => r.payload.at ? +r.payload.at.slice(0, 2) * 60 + +r.payload.at.slice(3, 5) : 9999;
-const nextQ = (a, b) => ((+a.payload.pri || 4) - (+b.payload.pri || 4)) || (atMins(a) - atMins(b)) ||
-  ((a.payload.t || 0) - (b.payload.t || 0));
 function nextOrder(rows) {
   const t = LifeOS.day();
   return rows.filter(r => dueOfRow(r) < t).sort(nextQ)
@@ -2477,43 +2411,12 @@ const textBlock = s => esc(String(s || '').trim()).replace(/\n/g, '<br>');
      is the ones he turned off. Missing means all on, which is also what an
      empty list reads as after live sync drops it.
    A widget showing one stretch keeps `days`, a single pick. */
-const PERIODS = [
-  ['d3', 'Last 3 days', '3D'], ['d7', 'Last 7 days', '7D'], ['d14', 'Last 14 days', '14D'], ['d30', 'Last 30 days', '30D'],
-  ['d90', 'Last 90 days', '90D'], ['d180', 'Last 180 days', '180D'], ['d365', 'Last 365 days', '365D'],
-  ['wk', 'This week', 'WEEK'], ['lwk', 'Last week', 'LAST WK'], ['mo', 'This month', 'MONTH'],
-  ['lmo', 'Last month', 'LAST MO'], ['yr', 'This year', 'YEAR'], ['all', 'All time', 'ALL'],
-];
-/* the first day anything was recorded, read off the rows themselves */
-function firstDay() {
-  let first = null;
-  ['ev', 'meal', 'note', 'set'].forEach(t => Rec.all(t).forEach(r => { if (r.date && (!first || r.date < first)) first = r.date; }));
-  return first;
-}
-/* a period as {id, label, head, from, to, n}; weeks start on Monday. A
-   stretch still running ends today. */
-function periodOf(id, today) {
-  today = today || LifeOS.day();
-  const P = PERIODS.filter(p => p[0] === id)[0]; if (!P) return null;
-  const dt = new Date(today + 'T12:00:00'), dow = (dt.getDay() + 6) % 7;
-  const ym = today.slice(0, 7), y = today.slice(0, 4);
-  let from = today, to = today;
-  if (id[0] === 'd' && id !== 'd') from = LifeOS.shift(today, -(+id.slice(1) - 1));
-  else if (id === 'wk') from = LifeOS.shift(today, -dow);
-  else if (id === 'lwk') { to = LifeOS.shift(today, -dow - 1); from = LifeOS.shift(to, -6); }
-  else if (id === 'mo') from = ym + '-01';
-  else if (id === 'lmo') { to = LifeOS.shift(ym + '-01', -1); from = to.slice(0, 7) + '-01'; }
-  else if (id === 'yr') from = y + '-01-01';
-  else if (id === 'all') from = firstDay() || today;
-  const n = Math.round((new Date(to + 'T12:00:00') - new Date(from + 'T12:00:00')) / 864e5) + 1;
-  return { id: id, label: P[1], head: P[2], from: from, to: to, n: n };
-}
-const partOn = (cfg, id) => !(cfg && cfg.off && cfg.off.indexOf(id) > -1);
+
 /* A card kept short (`cfg.q`, Keep it short on its menu): Tom, 2026-12-29,
    the 1080 board is "quite cluttered when you look at everything in
    totality". One main thing, a few plain lines under it, and the rest one
    press away. What is opened is kept until the page is, never saved. */
 const isShort = cfg => !!(cfg && cfg.q) && !NARROW();
-const SHOWN = {};
 function foldLine(label, open, fn) {
   const b = el('button', 'qfold mb-press', '<span>' + esc(label) + '</span>' +
     ((typeof Icons !== 'undefined' && Icons.svg(open ? 'collapse' : 'expand', { size: 14 })) || ''));
@@ -2627,63 +2530,6 @@ const WM = (() => {
   return { num, month, back, monthLabel, monthIn, monthOut, billsOwed };
 })();
 
-/* ELEMENT, running unseen beside the board (Tom, 2026-11-09). Its sums
-   live in ELEMENT and only there, and it writes today's plan (`mix.plan`)
-   each time it draws, which until now was only when he opened it. Loaded
-   once by the cards that read the plan, on the top page only, outside the
-   grid so a redraw never reloads it. It redraws itself on every store write,
-   so food logged anywhere moves the night drink; a plan left from yesterday
-   is redrawn at most once a minute. */
-let mixFrame = null, mixNudged = 0;
-function mixFeed() {
-  /* the path is read off the roster, never written here: the client build
-     drops ELEMENT from it, and a written path stops that build */
-  if (window.top !== window || !app('mix')) return;
-  if (!mixFrame) {
-    mixFrame = document.createElement('iframe');
-    mixFrame.src = app('mix').file;
-    mixFrame.title = 'ELEMENT';
-    mixFrame.tabIndex = -1;
-    mixFrame.setAttribute('aria-hidden', 'true');
-    mixFrame.className = 'mixfeed';
-    document.body.appendChild(mixFrame);
-    return;
-  }
-  const p = Rec.setting('mix', 'plan');
-  if (p && p.date === LifeOS.day()) return;
-  if (Date.now() - mixNudged < 60000) return;
-  mixNudged = Date.now();
-  setTimeout(() => { try { mixFrame.contentWindow.draw(); } catch (e) {} }, 0);
-}
-
-/* A copy of ELEMENT's own `toStatus`, for ELEMENT's tick:
-   what went down today, summed from the `dose` rows, written to STATUS as
-   zinc and magnesium readings and as salt and citrate meals. Change both. */
-function mixToStatus(d) {
-  const wb = Rec.setting('mix', 'writeBack');
-  if (wb != null && !wb) return;
-  const n = v => { const x = parseFloat(String(v).replace(/,/g, '')); return isFinite(x) ? x : 0; };
-  const sum = { na: 0, k: 0, zn: 0, mg: 0 };
-  Rec.all('dose', { date: d }).forEach(r => { const p = r.payload; if (p && sum[p.nut] != null) sum[p.nut] += n(p.mg); });
-  [['zinc', sum.zn], ['magnesium', sum.mg]].forEach(([fid, mg]) => {
-    const r = Rec.get('ev', d, fid);
-    const e = (r && r.e ? r.e : []).filter(x => x.src !== 'mix');
-    if (mg > 0) e.push({ t: Date.now(), v: Math.round(mg), src: 'mix' });
-    if (e.length) Rec.set('ev', d, fid, { e: e });
-    else if (r) Rec.del('ev', d, fid);
-  });
-  const meal = (key, name, na, k) => {
-    if (!(na > 0 || k > 0)) { if (Rec.get('meal', d, key)) Rec.del('meal', d, key); return; }
-    Rec.set('meal', d, key, {
-      fid: null, name: name, serve: 'mixed by ELEMENT', unit: 'g', amt: 0, mult: 1,
-      kcal: 0, p: 0, c: 0, f: 0, na: Math.round(na), k: Math.round(k), ca: 0, caff: 0,
-      price: 0, t: Date.now(), src: 'mix',
-    });
-  };
-  meal('mix-salt', 'Salt (ELEMENT)', sum.na, 0);
-  meal('mix-cit', 'Potassium citrate (ELEMENT)', 0, sum.k);
-}
-
 /* HALF-LIFE's stores: the share of a dose a store keeps until it is full.
    A guess fitted to creatine studies: 20 g a day fills it in under a week,
    3 to 5 g a day in about four. */
@@ -2730,52 +2576,43 @@ const WIDGETS = {
     /* The short TODAY: what is on now (or next), big, and the next six. What
        was missed and the rest of the day are a line each; pressing one shows those
        instead. A missed row never takes the top from what is still ahead. */
-    brief(body, items) {
-      const d = new Date(), clock = d.getHours() * 60 + d.getMinutes(), end = x => x.at + (x.dur || 0);
-      const tick = x => {
+    brief(body, cfg) {
+      const M = Cards.today(cfg, todayItems());
+      const tick = r => {
         const ck = el('button', 'chk', (typeof Icons !== 'undefined' && Icons.svg('done', { size: 14 })) || '');
-        ck.type = 'button'; ck.setAttribute('aria-label', 'Tick off ' + x.name); ck.onclick = x.tick;
+        ck.type = 'button'; ck.setAttribute('aria-label', 'Tick off ' + r.name); ck.onclick = r.x.tick;
         return ck;
       };
-      const words = x => { const h = linkIn(x); return h ? UI.linkHTML(h, esc(x.name), 'rlink') : esc(x.name); };
-      const open = items.filter(x => !x.done && (x.tick || (x.at != null && x.at > clock)));
-      const missed = open.filter(x => x.tick && x.at != null && x.at <= clock && end(x) <= clock);
-      const ahead = open.filter(x => missed.indexOf(x) < 0);
-      const run = ahead.filter(x => x.tick && x.at != null && x.at <= clock)[0];
-      const top = run || ahead.filter(x => x.at != null)[0] || ahead[0];
-      if (top) {
+      const words = r => r.link ? UI.linkHTML(r.link, esc(r.name), 'rlink') : esc(r.name);
+      if (M.top) {
         const h = el('div', 'qtop'), w = el('div', 'qtopw');
-        w.appendChild(el('div', 'qtopl', run ? 'Now, ' + inWords(end(top) - clock) + ' left' : top.at != null ? 'Next, in ' + inWords(top.at - clock) : 'Next'));
-        w.appendChild(el('div', 'qtopn', words(top)));
-        if (top.tick) h.appendChild(tick(top));
+        w.appendChild(el('div', 'qtopl', M.top.say));
+        w.appendChild(el('div', 'qtopn', words(M.top)));
+        if (M.top.act) h.appendChild(tick(M.top));
         h.appendChild(w);
         body.appendChild(h);
-      } else body.appendChild(el('div', 'empty', !items.length ? 'Nothing on today' : missed.length ? 'Nothing more ahead today' : 'Everything on today is ticked'));
-      const rest = ahead.filter(x => x !== top), view = SHOWN.today;
-      const part = view === 'missed' && missed.length ? missed : view === 'later' && rest.length > 6 ? rest.slice(6) : rest.slice(0, 6);
+      } else body.appendChild(el('div', 'empty', M.none));
       const list = el('div', 'rowlist ruled');
-      const anyAt = part.some(x => x.at != null);
-      part.forEach(x => {
+      M.rows.forEach(x => {
         const r = el('div', 'row wraps');
         r.dataset.grp = x.name;
-        if (x.tick) r.appendChild(tick(x));
+        if (x.act) r.appendChild(tick(x));
         else r.appendChild(el('span', 'kmark', typeof Journal !== 'undefined' ? Journal.markHTML(x.kind) : ''));
         r.appendChild(el('div', 'n', words(x)));
-        if (anyAt) r.appendChild(el('div', 'd', x.at == null ? '' : MIN2(x.at)));
+        if (M.times) r.appendChild(el('div', 'd', x.at));
         list.appendChild(r);
       });
       list.dataset.cutOrder = 'more';
       const more = el('div', 'empty sz-cut'); more.dataset.more = '1'; list.appendChild(more);
-      const foot = el('div', 'qfoot'), to = v => () => { SHOWN.today = SHOWN.today === v ? '' : v; };
-      if (rest.length > 6) foot.appendChild(foldLine((rest.length - 6) + ' more', view === 'later', to('later')));
-      if (missed.length) foot.appendChild(foldLine(missed.length + ' missed', view === 'missed', to('missed')));
-      if (part.length) body.appendChild(list);
+      const foot = el('div', 'qfoot');
+      M.foot.forEach(f => foot.appendChild(foldLine(f.text, f.open, () => Cards.act(f.act))));
+      if (M.rows.length) body.appendChild(list);
       if (foot.children.length) { body.appendChild(foot); body.classList.add('qhas'); }
     },
     draw(body, cfg) {
       cfg = cfg || {};
+      if (isShort(cfg)) return WIDGETS.today.brief(body, cfg);
       const items = WIDGETS.today.items(cfg);
-      if (isShort(cfg)) return WIDGETS.today.brief(body, items);
       const tasks = items.filter(x => x.tick);
       const blocks = items.filter(x => x.kind === 'block');
       const done = tasks.filter(x => x.done).length;
@@ -3614,13 +3451,7 @@ const WIDGETS = {
      made anywhere shows here at once. */
   drinks: {
     nm: 'DRINKS', w: 4, h: 3, app: 'mix', fit: 1, to: ['over', 'mix'],
-    plan() {
-      const p = Rec.setting('mix', 'plan');
-      if (!p || p.date !== LifeOS.day() || !Array.isArray(p.drinks)) return null;
-      const took = {};
-      Rec.all('dose', { date: p.date }).forEach(r => { took[r.key] = 1; });
-      return p.drinks.map(d => Object.assign({}, d, { done: d.doses.every(x => took[x.id]) }));
-    },
+    plan: () => Cards.drinks(),
     sub: () => {
       const p = WIDGETS.drinks.plan();
       if (!p) return 'no plan today';
@@ -3629,7 +3460,6 @@ const WIDGETS = {
     },
     parts: [['sub', 'Details'], ['doses', 'Amounts']],
     draw(body, cfg) {
-      mixFeed();
       const p = WIDGETS.drinks.plan();
       const list = el('div', 'rowlist');
       const openIt = () => openOver('mix');
@@ -3663,13 +3493,10 @@ const WIDGETS = {
      its grams in a box he can change, and a tick that writes what he took.
      NIGHT is what ELEMENT works out is left once the food and the AM doses
      are in, so it moves as he logs, and it ticks the same way.
-     The grams are still ELEMENT's (`mix.plan`); this card does no sums.
-     ELEMENT runs unseen beside the board (`mixFeed`), so the plan is today's
-     without opening it: until 1.0.104 it was written only when ELEMENT was
-     opened, and his last one was 25 Oct. A tick writes the `dose` row the
-     way ELEMENT's `tickCard` does, with the grams in the box and their mg
-     at the plan's own strength, then `mixToStatus`, a copy of ELEMENT's
-     `toStatus`. Change ELEMENT's and these together. */
+     The grams are ELEMENT's (`shared/element.js`); this card does no sums. A
+     tick writes the `dose` row the way ELEMENT's `tickCard` does, with the
+     grams in the box and their mg at the plan's own strength, and tells
+     STATUS the same way (Cards.doseWrite). */
   toweigh: {
     nm: 'ELEMENT DOSES', w: 4, h: 4, app: 'mix', fit: 1, to: ['over', 'mix'],
     plan: () => WIDGETS.drinks.plan(),
@@ -3683,51 +3510,26 @@ const WIDGETS = {
     parts: [['done', 'Taken today'], ['sub', 'Details']],
     /* grams typed but not yet ticked, by day and dose; a tick takes them */
     ed: {},
-    took() {
-      const t = {};
-      Rec.all('dose', { date: LifeOS.day() }).forEach(r => { if (r.payload) t[r.key] = r.payload; });
-      return t;
-    },
-    /* mg in a gram of each powder, ELEMENT's default strengths, for a dose
-       the plan gives no mg for */
-    per: { na: 393, k: 362, zn: 280, mg: 110 },
-    write(s, x, g, on) {
-      const d = LifeOS.day();
-      if (on) {
-        const per = x.g > 0 && x.mg > 0 ? x.mg / x.g : WIDGETS.toweigh.per[x.nut] || 0;
-        Rec.set('dose', d, x.id, { nut: x.nut, mg: Math.round(g * per), g: +g.toFixed(3), slot: s.id, t: Date.now() });
-      } else Rec.del('dose', d, x.id);
-      mixToStatus(d);
-    },
-    /* The short DOSES: the first drink with something left, its doses one
-       under the other; every other drink is a line that opens it. */
-    brief(body, p, took, row, short) {
-      const left = s => s.doses.filter(x => !took[x.id]).length, todo = p.filter(left);
-      if (!todo.length) { body.appendChild(el('div', 'empty', 'All taken today.')); return; }
-      const now = p.filter(s => s.id === SHOWN.dose && (left(s) || SHOWN.doseGone))[0] || todo[0];
-      const list = el('div', 'rowlist mixw mixq');
-      const gone = p.filter(s => !left(s) && s !== now);
-      p.forEach(s => {
-        if (gone.indexOf(s) > -1 && !SHOWN.doseGone) return;
-        if (s !== now) {
-          const n = left(s), f = foldLine('', false, () => { SHOWN.dose = s.id; });
-          f.firstChild.innerHTML = short(s);
-          f.insertBefore(el('i', null, n ? n + ' left' : 'taken'), f.lastChild);
-          f.dataset.grp = s.nm;
+    took: () => Cards.dosesTaken(),
+    write(s, x, g, on) { Cards.doseWrite(s.id, x, g, on); },
+    /* The short DOSES (Cards.doses): the first drink with something left,
+       its doses one under the other; every other drink is a line that opens it. */
+    brief(body, cfg, row, short) {
+      const M = Cards.doses(cfg), list = el('div', 'rowlist mixw mixq');
+      if (M.none) { body.appendChild(el('div', 'empty', M.none)); return; }
+      M.rows.forEach(x => {
+        if (x.k === 'fold') {
+          const f = foldLine(x.text, x.open, () => Cards.act(x.act));
+          if (x.grp) { f.firstChild.innerHTML = short(x); f.insertBefore(el('i', null, x.tail), f.lastChild); f.dataset.grp = x.grp; }
           list.appendChild(f);
-          return;
-        }
-        list.appendChild(el('div', 'mixlab on', short(s)));
-        s.doses.forEach(x => { const r = row(s, x); r.classList.remove('mb-plate'); r.dataset.grp = s.nm; list.appendChild(r); });
+        } else if (x.k === 'drink') list.appendChild(el('div', 'mixlab on', short(x)));
+        else { const r = row({ id: x.slot }, x.x); r.classList.remove('mb-plate'); r.dataset.grp = x.grp; list.appendChild(r); }
       });
-      /* a drink already taken steps out of the way, and can be had back */
-      if (gone.length) list.appendChild(foldLine(gone.length + ' taken', !!SHOWN.doseGone, () => { SHOWN.doseGone = !SHOWN.doseGone; }));
       list.dataset.cutOrder = '1';
       const more = el('div', 'mixmore sz-cut'); more.dataset.more = '1'; list.appendChild(more);
       body.appendChild(list);
     },
     draw(body, cfg) {
-      mixFeed();
       const W = WIDGETS.toweigh, p = W.plan();
       if (!p) {
         body.appendChild(el('div', 'empty', 'No plan for today yet.'));
@@ -3770,7 +3572,7 @@ const WIDGETS = {
         /* Tom, 2026-12-02: "show me how much actual element I'm getting".
            The mg of the mineral itself under the powder's name, at the plan's
            own strength, and it follows the box as he types. */
-        const per = x.g > 0 && x.mg > 0 ? x.mg / x.g : W.per[x.nut] || 0;
+        const per = Cards.mgPer(x);
         /* Tom, 2026-12-03: "make them fit on that size". Each dose is a tile
            named by its mineral (the powder's name is the tooltip), so a
            drink's doses sit side by side on one line. */
@@ -3790,23 +3592,16 @@ const WIDGETS = {
       };
       /* one line per drink: a short name and its time on the left, the
          doses beside it. AM and NIGHT headings went: the names say it. */
-      const short = s => {
-        const m = /^pitcher(\d+)$/.exec(s.id);
-        const nm = m ? 'PITCHER ' + m[1] : ({ pre: 'PRE-WORKOUT', bottle: 'BOTTLE', meal: 'WITH FOOD', night: 'NIGHT' })[s.id] || s.nm;
-        const at = /(\d{1,2}:\d{2} [AP]M)/.exec(s.sub || '');
-        const when = !partOn(cfg, 'sub') ? '' : / PRE-WORKOUT/.test(s.nm) ? 'PRE ' + (at ? at[1] : '')
-          : s.id === 'pre' || s.id === 'night' || s.id === 'bottle' ? (at ? at[1] : '') : '';
-        return esc(nm) + (when ? '<small>' + esc(when) + '</small>' : '');
-      };
+      const short = n => esc(n.text) + (n.when ? '<small>' + esc(n.when) + '</small>' : '');
       /* off the whole plan, so ticking one never moves the columns */
-      if (isShort(cfg)) return W.brief(body, p, took, row, short);
+      if (isShort(cfg)) return W.brief(body, cfg, row, short);
       list.style.setProperty('--cols', Math.max.apply(null, p.map(s => s.doses.length)));
       p.forEach(s => {
         const rows = s.doses.filter(x => !took[x.id] || partOn(cfg, 'done'));
         if (!rows.length) return;
         const line = el('div', 'mixline');
         line.dataset.grp = s.nm;
-        const lab = el('div', 'mixlab', short(s));
+        const nm = Cards.drinkName(s, cfg), lab = el('div', 'mixlab', short({ text: nm.nm, when: nm.when }));
         if (s.sub) lab.title = s.sub;
         line.appendChild(lab);
         const ds = el('div', 'mixdoses');
@@ -3842,87 +3637,19 @@ const WIDGETS = {
        it at two time frames) */
     nm: 'WORK DONE', w: 6, h: 6, fit: 1, min: { w: 4, h: 6 },
     periods: PERIODS.map(p => p[0]),
-    periodsDef() {
-      const first = firstDay(), today = LifeOS.day();
-      const back = first ? Math.round((new Date(today + 'T12:00:00') - new Date(first + 'T12:00:00')) / 864e5) + 1 : 0;
-      return [7, 30, 90, 180].filter(n => n <= 30 || back >= n).map(n => 'd' + n);
-    },
     parts: [['trained', 'Times trained'], ['meals', 'Meals tracked'], ['logged', 'Days logged'], ['bullets', 'Bullets written'],
       ['sleep', 'Sleep'], ['weight', 'Weight'], ['mood', 'Mood'], ['energy', 'Energy'], ['kcal', 'Calories'], ['p', 'Protein'], ['steps', 'Steps']],
-    cols: cfg => ((cfg && cfg.cols) || WIDGETS.workdone.periodsDef()).map(id => periodOf(id)).filter(Boolean),
+    periodsDef: () => Cards.periodsDef(),
+    cols: cfg => Cards.workCols(cfg),
     /* "last 3, 7, 30 days": said in full three times it wrapped the title */
     sub: cfg => { const c = WIDGETS.workdone.cols(cfg); return c.every(p => /^d\d/.test(p.id)) ? 'last ' + c.map(p => p.n).join(', ') + ' days' : c.map(p => p.label.toLowerCase()).join(', '); },
     draw(body, cfg) {
-      const today = LifeOS.day(), cols = WIDGETS.workdone.cols(cfg);
-      const from = cols.reduce((a, p) => p.from < a ? p.from : a, today);
-      const inSpan = (d, P) => d && d >= P.from && d <= P.to;
-      const days = [];
-      for (let d = today; d >= from; d = LifeOS.shift(d, -1)) days.push(d);
-
-      /* ── counts ── */
-      /* times trained and meals counted the way LOCKED IN counts them: a
-         day TRAIN counts, and a sitting rather than each food in it. A line
-         an app wrote for him (a bill, a review, the brief) is not one he wrote. */
-      const logged = {}, mealsBy = {}, bullets = [], S = {};
-      cols.forEach(P => { S[P.id] = WIDGETS.lockedin.sums(P.n, P.to); });
-      Rec.all('set').forEach(r => { if (r.date >= from) logged[r.date] = 1; });
-      Rec.all('meal').forEach(r => { if (r.date >= from) { (mealsBy[r.date] = mealsBy[r.date] || []).push(r.payload); logged[r.date] = 1; } });
-      Rec.all('note').forEach(r => { const s = r.payload && r.payload.src; if (r.date >= from && s !== 'wealth' && s !== 'arc' && s !== 'brief') { bullets.push(r.date); logged[r.date] = 1; } });
-      Rec.all('ev').forEach(r => { if (r.date >= from) logged[r.date] = 1; });
-      const count = (map, P) => Object.keys(map).filter(d => inSpan(d, P)).length;
-      const work = [
-        ['trained', 'Times trained', P => S[P.id].sessions],
-        ['meals', 'Meals tracked', P => S[P.id].meals],
-        ['logged', 'Days logged', P => count(logged, P)],
-        ['bullets', 'Bullets written', P => bullets.filter(d => inSpan(d, P)).length],
-      ].filter(w => partOn(cfg, w[0]));
-
-      /* ── averages ── one number per day, then the mean of the days that have one */
-      const perDay = {};
-      const fields = Rec.map('field') || {};
-      const measure = (id, label, dp) => {
-        if (!fields[id] || !partOn(cfg, id)) return;
-        const v = {}, est = {};
-        /* a day with no weigh-in is estimated between the ones either side */
-        if (id === 'weight') weightDays(days.length, today).forEach(x => { v[x.d] = x.v; if (x.est) est[x.d] = 1; });
-        else days.forEach(d => { const x = evValue(d, id); if (x != null && isFinite(x)) v[d] = Number(x); });
-        perDay[label] = { v: v, est: est, dp: dp };
-      };
-      measure('sleep', 'Sleep, hrs', 1);
-      measure('weight', 'Weight, ' + ((fields.weight && fields.weight.unit) || 'kg'), 1);
-      measure('mood', 'Mood', 1);
-      measure('energy', 'Energy', 1);
-      ['kcal', 'p'].forEach(k => {
-        if (!partOn(cfg, k)) return;
-        const v = {};
-        /* today is half eaten, so it is left out of the averages */
-        Object.keys(mealsBy).forEach(d => { if (d >= today) return; v[d] = mealsBy[d].reduce((a, m) => a + (Number(m[k]) || 0), 0); });
-        perDay[k === 'kcal' ? 'Calories' : 'Protein, g'] = { v: v, dp: 0 };
-      });
-      measure('steps', 'Steps', 0);
-
-      const t = el('table', 'wd'), sh = isShort(cfg);
-      const head = '<tr><th></th>' + cols.map(P => '<th title="' + P.from + ' to ' + P.to + '">' + P.head + '</th>').join('') + '</tr>';
-      let rows = work.length && !sh ? '<tr class="grp"><td colspan="' + (cols.length + 1) + '">COUNTS</td></tr>' : '';
-      work.forEach(w => { rows += '<tr><td>' + w[1] + '</td>' + cols.map(P => '<td>' + w[2](P).toLocaleString() + '</td>').join('') + '</tr>'; });
-      let avg = '';
-      Object.keys(perDay).forEach(label => {
-        const f = perDay[label];
-        const cells = cols.map(P => {
-          const got = Object.keys(f.v).filter(d => inSpan(d, P));
-          if (!got.length) return '<td class="nil">—</td>';
-          const m = got.reduce((a, d) => a + f.v[d], 0) / got.length;
-          const est = f.est ? got.filter(d => f.est[d]).length : 0, real = got.length - est;
-          /* short, a figure resting on under half its days is grey and says so on hover */
-          return '<td' + (sh && real * 2 < P.n ? ' class="few"' : '') + ' title="' + real + ' of ' + P.n + ' days had a reading' + (est ? ', ' + est + ' estimated between weigh-ins' : '') + '">' +
-            (real < P.n && !sh ? '<small>' + (real ? real + 'd' : 'est') + '</small>' : '') +
-            m.toLocaleString(undefined, { maximumFractionDigits: f.dp, minimumFractionDigits: f.dp }) + '</td>';
-        });
-        if (cells.every(c => c.indexOf('nil') > -1)) return;
-        avg += '<tr><td>' + label + '</td>' + cells.join('') + '</tr>';
-      });
-      if (avg) rows += (sh ? '' : '<tr class="grp"><td colspan="' + (cols.length + 1) + '">AVERAGES</td></tr>') + avg;
-      t.innerHTML = '<thead>' + head + '</thead><tbody>' + rows + '</tbody>';
+      const M = Cards.workdone(cfg), sh = isShort(cfg), t = el('table', 'wd'), grp = s => '<tr class="grp"><td colspan="' + (M.heads.length + 1) + '">' + s + '</td></tr>';
+      const line = (r, f) => '<tr><td>' + r.label + '</td>' + r.cells.map(f).join('') + '</tr>';
+      t.innerHTML = '<thead><tr><th></th>' + M.heads.map(h => '<th title="' + h.say + '">' + h.text + '</th>').join('') + '</tr></thead><tbody>' +
+        (M.counts.length && !sh ? grp('COUNTS') : '') + M.counts.map(r => line(r, c => '<td>' + c + '</td>')).join('') +
+        (M.means.length && !sh ? grp('AVERAGES') : '') + M.means.map(r => line(r, c => !c ? '<td class="nil">—</td>' :
+          '<td' + (sh && c.few ? ' class="few"' : '') + ' title="' + c.say + '">' + (c.real < c.n && !sh ? '<small>' + (c.real ? c.real + 'd' : 'est') + '</small>' : '') + c.v + '</td>')).join('') + '</tbody>';
       body.appendChild(t);
     },
   },
@@ -3951,39 +3678,7 @@ const WIDGETS = {
       ['change', 'Change against before']],
     sub: cfg => (WIDGETS.lockedin.days.filter(d => d[0] === ((cfg && cfg.days) || 7))[0] || [0, ((cfg && cfg.days) || 7) + ' days'])[1],
     /* the four averages over the n days ending on `to` */
-    sums(n, to) {
-      const from = LifeOS.shift(to, -(n - 1)), inP = d => d && d >= from && d <= to;
-      const trained = {};
-      Rec.all('set').forEach(r => { if (inP(r.date) && !setIsWarm(r.payload || {}) && setCounts(r.payload || {}, r.date, LifeOS.day())) trained[r.date] = 1; });
-      /* a meal is a sitting, not a food: STATUS logs each food as its own row, so
-         foods logged within 45 minutes of the one before are one meal. A food
-         with no time is a meal of its own. */
-      const kcal = {}, at = {}; let meals = 0;
-      Rec.all('meal').forEach(r => { if (!inP(r.date)) return; kcal[r.date] = (kcal[r.date] || 0) + (Number(r.payload.kcal) || 0);
-        if (r.payload.t) (at[r.date] = at[r.date] || []).push(+r.payload.t); else meals++; });
-      Object.keys(at).forEach(d => at[d].sort((x, z) => x - z).forEach((t, i, A) => { if (!i || t - A[i - 1] > 45 * 60000) meals++; }));
-      /* Tom, 2026-11-09: "tracked Vs untracked meals". Meals eaten and not
-         logged are STATUS's count on the day row (`unmeals`, its Food tab);
-         a day flagged not fully tracked before the count existed is 1. */
-      let unmeals = 0;
-      Rec.all('day').forEach(r => { if (!inP(r.date) || r.deleted) return; const p = r.payload || {};
-        unmeals += p.unmeals != null ? Math.max(0, Math.round(Number(p.unmeals) || 0)) : (p.untracked ? 1 : 0); });
-      const st = Rec.setting('status', 'tdeeState'), tdee = st && Number(st.v) > 0 ? Number(st.v) : 0;
-      const tgt = Number(statusTargets().kcal) || 0, base = tdee || tgt;
-      const fd = Object.keys(kcal);
-      const steps = [];
-      const sday = {};
-      for (let i = 0; i < n; i++) { const dd = LifeOS.shift(to, -i), v = evValue(dd, 'steps'); if (v != null && isFinite(v)) { steps.push(Number(v)); sday[dd] = Number(v); } }
-      return {
-        n: n, sessions: Object.keys(trained).length, meals: meals, unmeals: unmeals, foodDays: fd.length,
-        base: base, vs: tdee ? 'maintenance' : 'target',
-        diff: base && fd.length ? fd.reduce((a, d) => a + kcal[d] - base, 0) / fd.length : null,
-        eat: fd.length ? fd.reduce((a, d) => a + kcal[d], 0) / fd.length : null, tgt: tgt, tdee: tdee,
-        stepGoal: Number((((Rec.map('field') || {}).steps) || {}).target) || 0,
-        from: from, tday: trained, kday: kcal, sday: sday,
-        stepDays: steps.length, steps: steps.length ? steps.reduce((a, v) => a + v, 0) / steps.length : null,
-      };
-    },
+    sums: (n, to) => Cards.sums(n, to),
     draw(body, cfg) {
       const n = (cfg && cfg.days) || 7, y = LifeOS.shift(LifeOS.day(), -1);
       const W = WIDGETS.lockedin, a = W.sums(n, y), b = W.sums(n, LifeOS.shift(y, -n));
@@ -4085,31 +3780,8 @@ const WIDGETS = {
       return { list: nextOrder(shown), hidden: all.length - shown.length };
     },
     menu: (cfg, redraw) => [partToggle(cfg, 'qf', 'Follow the QUESTS filter', redraw)],
-    /* tasks passed over with Swap, by day, until the page is opened again */
-    skip: {},
-    /* one day's three. The filter hides an offer, never a task he picked;
-       a task picked for today is not offered for tomorrow as well */
-    three(day, cfg) {
-      const F = partOn(cfg, 'qf') ? Journal.todayFilter() : {}, no = Object.assign({}, WIDGETS.next.skip[day]);
-      noteRows().forEach(r => {
-        if (r.payload.kind !== 'todo' || r.payload.done) return;
-        if (!Journal.filterShows(r.payload, F) || (day !== LifeOS.day() && r.payload.pick === LifeOS.day())) no[r.key] = 1;
-      });
-      return Tasks.three(day, no);
-    },
-    /* today's daily quests, each in its place once done: a round ticked
-       today is a copy that says which quest it is `of` */
-    daily(cfg) {
-      const t = LifeOS.day(), F = partOn(cfg, 'qf') ? Journal.todayFilter() : {}, of = {};
-      noteRows().forEach(r => {
-        const p = r.payload;
-        if (p.kind === 'todo' && p.of && !p.cancelled && (p.done ? p.doneOn : r.date) === t && !(of[p.of] && of[p.of].payload.done)) of[p.of] = r;
-      });
-      return noteRows().filter(r => openTodo(r) && Journal.isDaily(r.payload.rep) && Journal.filterShows(r.payload, F))
-        .sort((a, b) => nextQ(a, b) || String(a.key).localeCompare(String(b.key)))
-        .map(r => of[r.key] || (dueOfRow(r) && dueOfRow(r) <= t ? r : null)).filter(Boolean);
-    },
-    evening: () => new Date().getHours() >= 18,
+    three: (day, cfg) => Cards.three(day, cfg),
+    evening: () => Cards.evening(),
     sub: cfg => {
       if (cfg && cfg.n === 1) return WIDGETS.next1.sub(cfg);
       const P = WIDGETS.next.three(LifeOS.day(), cfg).picked, h = WIDGETS.next.rows(cfg).hidden;
@@ -4118,66 +3790,28 @@ const WIDGETS = {
     draw(body, cfg) {
       /* a NEXT card from the day it took a count from its menu keeps it */
       if (cfg && cfg.n === 1) return WIDGETS.next1.draw(body, cfg);
-      const t = LifeOS.day(), A = WIDGETS.next.three(t, cfg), D = WIDGETS.next.daily(cfg);
-      const eve = WIDGETS.next.evening() || (A.picked.length >= 3 && A.picked.every(x => x.done));
+      const M = Cards.next(cfg, isShort(cfg));
+      if (M.none) { body.appendChild(el('div', 'empty', M.none)); return; }
       const wrap = el('div', 'rowlist ruled qrows n3');
       /* a card too short for all of it says how many it left off (cutInOrder) */
-      wrap.dataset.cutOrder = 'count';
-      const group = (label, tail) => { const h = el('div', 'rgrp', '<span>' + label + '</span>'); if (tail) h.appendChild(el('span', 'd', tail)); wrap.appendChild(h); };
-      /* a tick says so and can be taken back, like a pick */
-      const tick = x => {
-        const res = Journal.tick(x.date, x.key, { day: t, publish: false });
-        drawHome();
-        if (res) UI.undo((res.done ? 'Done: ' : 'Not done: ') + '<b>' + esc(x.payload.text) + '</b>', () => { res.undo(); drawHome(); });
-      };
-      const write = (x, f, said) => {
-        const was = Rec.get('note', x.date, x.key);
-        if (!was) return;
-        Rec.patch('note', x.date, x.key, f);
-        drawHome();
-        UI.undo('<b>' + esc(x.text) + '</b> ' + said, () => { Rec.set('note', x.date, x.key, was); drawHome(); });
-      };
-      const btn = (cls, label, x, html, fn) => {
-        const b = el('button', cls, html);
-        b.type = 'button'; b.title = label; b.setAttribute('aria-label', label + ': ' + x.text);
-        b.onclick = e => { e.stopPropagation(); fn(); };
-        return b;
-      };
-      const row = (r, grp) => { const n = bulletRow(r, r.date, () => tick(r)); n.classList.add('wraps'); n.dataset.key = r.key; n.dataset.grp = grp; wrap.appendChild(n); return n; };
-      const threeOf = (day, T, offers) => {
-        const nm = day === t ? 'today' : 'tomorrow';
-        T.picked.forEach(x => {
-          const n = row({ date: x.date, key: x.key, payload: x }, 'the three for ' + nm);
-          if (!x.done) n.appendChild(btn('n3x', 'Take off ' + nm, x, Icons.svg('close', { size: 14 }), () => write(x, { pick: '', due: '' }, 'is off ' + nm)));
+      wrap.dataset.cutOrder = M.cut;
+      /* every press can be taken back (Cards.act) */
+      const press = a => { const res = Cards.act(a); drawHome(); if (res) UI.undo(res.say.map((w, i) => i === 1 ? '<b>' + esc(w) + '</b>' : esc(w)).join(''), () => { res.undo(); drawHome(); }); };
+      M.rows.forEach(x => {
+        if (x.k === 'group') { const h = el('div', 'rgrp', '<span>' + x.text + '</span>'); if (x.tail) h.appendChild(el('span', 'd', x.tail)); wrap.appendChild(h); return; }
+        if (x.k === 'fold') { wrap.appendChild(foldLine(x.text, x.open, () => Cards.act(x.act))); return; }
+        const n = bulletRow(x.r, x.r.date, () => press(x.act));
+        n.classList.add('wraps'); n.dataset.key = x.r.key; n.dataset.grp = x.grp;
+        if (x.offer) n.classList.add('offer');
+        if (x.quest) n.classList.add('dq');
+        x.btns.forEach(v => {
+          const b = el('button', v.icon ? 'n3x' : 'tbtn go', v.icon ? Icons.svg(v.icon, { size: 14 }) : v.label);
+          b.type = 'button'; b.title = v.say; b.setAttribute('aria-label', v.say + ': ' + x.r.payload.text);
+          b.onclick = e => { e.stopPropagation(); press(v.act); };
+          n.appendChild(b);
         });
-        if (offers) T.offer.forEach(x => {
-          const n = row({ date: x.date, key: x.key, payload: x }, 'the three for ' + nm);
-          n.classList.add('offer');
-          if (T.more > T.offer.length) n.appendChild(btn('n3x', 'Offer a different task', x, Icons.svg('refresh', { size: 14 }), () => {
-            (WIDGETS.next.skip[day] = WIDGETS.next.skip[day] || {})[x.key] = 1; drawHome(); }));
-          n.appendChild(btn('tbtn go', 'Pick for ' + nm, x, 'PICK', () => write(x, Tasks.pickFor(x, day), 'picked for ' + nm)));
-        });
-      };
-      if (A.picked.length || (!eve && A.offer.length)) {
-        group(A.picked.length >= 3 || eve ? 'Your three for today' : 'Pick your three for today', A.picked.length + ' picked');
-        threeOf(t, A, !eve);
-      }
-      if (eve) {
-        const tm = Day.shift(t, 1), B = WIDGETS.next.three(tm, cfg);
-        if (B.picked.length || B.offer.length) {
-          group(B.picked.length >= 3 ? 'Your three for tomorrow' : 'Pick your three for tomorrow', B.picked.length + ' picked');
-          threeOf(tm, B, true);
-        }
-      }
-      if (D.length && isShort(cfg)) {
-        const left = D.filter(r => !r.payload.done), on = SHOWN.daily;
-        wrap.appendChild(foldLine('Daily quests, ' + (left.length ? left.length + ' left' : 'all done'), on, () => { SHOWN.daily = on ? 0 : 1; }));
-        if (on) left.forEach(r => row(r, 'daily quests'));
-      } else if (D.length) {
-        group('Daily quests', D.filter(r => r.payload.done).length + ' of ' + D.length + ' done');
-        D.forEach(r => row(r, 'daily quests').classList.add('dq'));
-      }
-      if (!wrap.children.length) { body.appendChild(el('div', 'empty', 'No tasks to pick.')); return; }
+        wrap.appendChild(n);
+      });
       const more = el('div', 'empty sz-cut'); more.dataset.more = '1'; wrap.appendChild(more);
       body.appendChild(wrap);
     },
@@ -4915,27 +4549,24 @@ const WIDGETS = {
     /* The short THIS WEEK: what needs work first, a line for each goal and
        where it stands and the one step after it. The weeks, the if-then and the calls are on the
        goal's own page, one press away. */
-    brief(body, A, L) {
-      const rank = { off: 0, adj: 1, on: 3 }, list = el('div', 'rowlist ruled qrows');
-      A.map(a => ({ a: a, h: Goals.health(a, L), nx: Goals.next(a, L) }))
-        .sort((x, y) => (x.h.v ? rank[x.h.v] : 2) - (y.h.v ? rank[y.h.v] : 2))
-        .forEach(x => {
-          const r = el('button', 'row qpick qgoal mb-press');
-          r.type = 'button';
-          const step = x.nx.kind === 'next' || x.nx.kind === 'sched' ? 'Next: ' + x.nx.x.text : x.h.line ? '' : 'No task yet';
-          r.innerHTML = '<span class="qgn"><b>' + esc(x.a.text) + '</b>' + [x.h.line, step].filter(Boolean).map(l => '<small>' + esc(l) + '</small>').join('') + '</span>' +
-            '<span class="qgc" style="--mk:' + (x.h.v ? Goals.MK[x.h.v] : 'var(--dim2)') + '">' + esc(x.h.v ? Goals.NAME[x.h.v] : 'New') + '</span>';
-          r.onclick = ev => { ev.stopPropagation(); goTo(['quest', 'goals']); };
-          r.dataset.grp = x.a.text;
-          list.appendChild(r);
-        });
-      list.dataset.cutOrder = 'more';
+    brief(body) {
+      const M = Cards.thisweek(), list = el('div', 'rowlist ruled qrows');
+      M.rows.forEach(x => {
+        const r = el('button', 'row qpick qgoal mb-press');
+        r.type = 'button';
+        r.innerHTML = '<span class="qgn"><b>' + esc(x.text) + '</b>' + x.small.map(l => '<small>' + esc(l) + '</small>').join('') + '</span>' +
+          '<span class="qgc" style="--mk:' + x.tint + '">' + esc(x.call) + '</span>';
+        r.onclick = ev => { ev.stopPropagation(); goTo(x.go); };
+        r.dataset.grp = x.grp;
+        list.appendChild(r);
+      });
+      list.dataset.cutOrder = M.cut;
       const more = el('div', 'empty sz-cut'); more.dataset.more = '1'; list.appendChild(more);
       body.appendChild(list);
     },
     draw(body, cfg) {
       const A = Goals.aims(), L = Goals.todos();
-      if (A.length && isShort(cfg)) return WIDGETS.thisweek.brief(body, A, L);
+      if (A.length && isShort(cfg)) return WIDGETS.thisweek.brief(body);
       const plan = el('button', 'mb-btn mb-press mb-tap twplan', 'PLAN THE WEEK');
       plan.type = 'button';
       plan.onclick = e => { e.stopPropagation(); goTo(['quest', 'week']); };
@@ -5747,51 +5378,16 @@ const WIDGETS = {
      Enter saves and leaves (Shift+Enter is a new line), as in LOG. */
   logweek: {
     nm: 'LOG WEEK', w: 4, h: 7, app: 'log', fit: 1, to: ['log'],
-    starts: [1, 8, 15, 22, 29],
-    weekOf(d) { const n = +d.slice(8); return d.slice(0, 8) + String(WIDGETS.logweek.starts.filter(s => s <= n).pop()).padStart(2, '0'); },
-    weekName(from) {
-      const L = WIDGETS.logweek, s = +from.slice(8), i = L.starts.indexOf(s);
-      const last = new Date(+from.slice(0, 4), +from.slice(5, 7), 0).getDate();
-      const e = i < L.starts.length - 1 ? Math.min(L.starts[i + 1] - 1, last) : last;
-      return 'Week ' + (i + 1) + ' · ' + s + (e === s ? '' : '–' + e) + ' ' + Day.label(from, { month: 'short' });
-    },
     /* 7 days of summaries, or 3 with every entry and event under its day
        (Tom, 2026-12-29: "I can see my log entries ... for the past 3 days") */
     days: [[3, Day.line ? '3 days, with entries' : '3 days'], [7, '7 days']], day0: 7,
     nmFor: cfg => cfg && cfg.days === 3 ? 'LOG 3 DAYS' : 'LOG WEEK',
-    week: n => [0, 1, 2, 3, 4, 5, 6].slice(0, n || 7).map(i => Day.shift(LifeOS.day(), -i)),
-    lines: d => Rec.all('note', { date: d }).filter(r => { const p = r.payload || {}; return (p.kind === 'entry' || p.kind === 'event') && !p.cancelled && !p.src && String(p.text || '').trim(); })
-      .map(r => ({ text: r.payload.text, at: WIDGETS.logweek.at(r) })).sort((a, b) => a.at - b.at),
-    /* minutes into its day: the time typed, else when it was written if that
-       was the same day; -1 when neither says */
-    at(r) {
-      const m = String(r.payload.at || '').match(/^(\d+):(\d+)/);
-      if (m) return +m[1] * 60 + +m[2];
-      const t = r.payload.t ? new Date(r.payload.t) : null;
-      return t && Day.calendar(t) === r.date ? t.getHours() * 60 + t.getMinutes() : -1;
-    },
-    note: d => Day.line ? ((Rec.get('day', d, '') || {}).note || '').trim() : '',
-    sub: cfg => { const d = WIDGETS.logweek.week(cfg && cfg.days), n = d.filter(x => Day.line ? WIDGETS.logweek.note(x) : WIDGETS.logweek.lines(x).length).length; return n + ' of ' + d.length + ' days written'; },
-    recap: from => Journal.weekText(Rec.get('recap', from, 'week')).trim(),
-    /* LOG's saveSummary and its week dialog's save, letter for letter */
-    save(kind, d, raw) {
-      const v = String(raw || '').trim();
-      if (kind === 'day') {
-        const cur = Rec.get('day', d, '') || {};
-        if ((cur.note || '') === v) return;
-        const next = Object.assign({}, cur, { note: v });
-        if (!v) delete next.note;
-        if (Object.keys(next).length) Rec.set('day', d, '', next);
-        else Rec.del('day', d, '');
-      } else {
-        const cur = Rec.get('recap', d, 'week');
-        if (Journal.weekText(cur).trim() === v) return;
-        if (v || (cur && cur.look)) Rec.set('recap', d, 'week', Object.assign({}, cur || {}, { text: v }));
-        else if (cur) Rec.del('recap', d, 'week');
-      }
-    },
+    week: n => Cards.lastDays(n),
+    note: d => Cards.dayNote(d),
+    sub: cfg => { const d = Cards.lastDays(cfg && cfg.days), n = d.filter(x => Day.line ? Cards.dayNote(x) : Cards.dayLines(x).length).length; return n + ' of ' + d.length + ' days written'; },
+    save: (kind, d, raw) => Cards.saveNote(kind, d, raw),
     draw(body, cfg) {
-      const L = WIDGETS.logweek, three = !!cfg && cfg.days === 3, today = LifeOS.day(), days = L.week(cfg && cfg.days);
+      const L = WIDGETS.logweek, M = Cards.logweek(cfg);
       const row = (cls, kind, d, lab, text, none) => {
         const r = el('div', cls);
         const b = el('button', 'lwlab mb-press', esc(lab));
@@ -5820,28 +5416,26 @@ const WIDGETS = {
         body.appendChild(r);
         requestAnimationFrame(fit);
       };
-      if (!three) [...new Set(days.map(L.weekOf))].forEach(from =>
-        row('lwweek', 'week', from, L.weekName(from), L.recap(from), 'No week summary yet'));
-      /* the day line hidden (`Day.line`): both sizes are what each day holds,
-         its entries and events beside its name */
-      if (!Day.line) return days.forEach(d => {
-        const r = el('div', 'lwday' + (d === today ? ' today' : '')), box = el('div', 'lwls'), L2 = L.lines(d);
-        const b = el('button', 'lwlab mb-press', esc(d === today ? 'Today' : Day.label(d, { weekday: 'short' }) + ' ' + +d.slice(8)));
+      const words = (box, d, x) => { const n = el('div', 'lwln', '<i>' + esc(x.at) + '</i><span>' + esc(x.text) + '</span>'); n.dataset.d = d; box.appendChild(n); };
+      M.weeks.forEach(w => row('lwweek', 'week', w.d, w.lab, w.text, 'No week summary yet'));
+      M.days.forEach(d => {
+        const m = el('small', 'lwmore sz-cut'); m.dataset.d = d.d;
+        if (M.line) {
+          row('lwday' + (d.today ? ' today' : ''), 'day', d.d, d.lab, d.text, 'Not written');
+          if (cfg && cfg.days === 3) { body.lastElementChild.querySelector('.lwlab').appendChild(m); d.lines.forEach(x => words(body, d.d, x)); }
+          return;
+        }
+        /* the day line hidden (`Day.line`): both sizes are what each day
+           holds, its entries and events beside its name */
+        const r = el('div', 'lwday' + (d.today ? ' today' : '')), box = el('div', 'lwls'), b = el('button', 'lwlab mb-press', esc(d.lab));
         b.type = 'button';
         b.title = 'Open in LOG';
-        b.onclick = () => goTo(['log', d]);
-        const m = el('small', 'lwmore sz-cut'); m.dataset.d = d; b.appendChild(m);
-        L2.forEach(x => { const n = el('div', 'lwln', '<i>' + (x.at < 0 ? '' : esc(MIN2(x.at))) + '</i><span>' + esc(x.text) + '</span>'); n.dataset.d = d; box.appendChild(n); });
-        if (!L2.length) box.appendChild(el('div', 'lwno', 'Nothing written'));
+        b.onclick = () => goTo(['log', d.d]);
+        b.appendChild(m);
+        d.lines.forEach(x => words(box, d.d, x));
+        if (!d.lines.length) box.appendChild(el('div', 'lwno', 'Nothing written'));
         r.appendChild(b); r.appendChild(box);
         body.appendChild(r);
-      });
-      days.forEach(d => {
-        row('lwday' + (d === today ? ' today' : ''), 'day', d,
-          d === today ? 'Today' : Day.label(d, { weekday: 'short' }) + ' ' + +d.slice(8), L.note(d), 'Not written');
-        if (!three) return;
-        const m = el('small', 'lwmore sz-cut'); m.dataset.d = d; body.lastElementChild.querySelector('.lwlab').appendChild(m);
-        L.lines(d).forEach(x => { const n = el('div', 'lwln', '<i>' + (x.at < 0 ? '' : esc(MIN2(x.at))) + '</i><span>' + esc(x.text) + '</span>'); n.dataset.d = d; body.appendChild(n); });
       });
     },
     /* All three days stay on the card (2026-12-29: two days of entries filled
@@ -5882,45 +5476,21 @@ const WIDGETS = {
   logcal: {
     nm: 'LOG CALENDAR', w: 8, h: 7, app: 'log', to: ['log'],
     parts: (Day.line ? [['sum', 'The day\u2019s line']] : []).concat([['cal', 'Bullets on the calendar'], ['p1', 'P1 bullets'], ['trn', 'What you trained'], ['spn', 'Contexts']]),
-    /* which day each line sits on: LOG's indexJournal, copied (change both).
-       Only the lines this card can show are looked at, so a redraw stays
-       cheap however long the journal is. */
-    byDay(from, to, cfg) {
-      const out = {}, view = Rec.setting('log', 'showv'), kinds = (view && view.mc) || Rec.setting('log', 'show');
-      const put = (d, x) => { if (d >= from && d <= to) (out[d] = out[d] || []).push(x); };
-      const cal = !cfg || partOn(cfg, 'cal'), p1 = !cfg || partOn(cfg, 'p1');
-      noteRows().forEach(r => {
-        const p = r.payload;
-        if (!p || !((cal && p.cal) || (p1 && +p.pri === 1))) return;
-        const kind = p.kind === 'para' ? 'entry' : p.kind;
-        if (Array.isArray(kinds) && kinds.indexOf(kind) < 0) return;
-        const open = kind === 'todo' && !p.done && !p.cancelled;
-        if (open && (p.due === '' || Journal.fed(p))) return;
-        const day = kind === 'todo' && p.done ? (p.doneOn || r.date) : open && p.due ? Journal.dueNow(p, r.date) : r.date;
-        if (!day) return;
-        put(day, { r, p, kind, open, day });
-      });
-      /* a time last and by the clock; before it what is open, P1s first */
-      const rank = x => +x.p.pri === 1 ? 0 : { event: 1, todo: 2, entry: 3, idea: 4 }[x.kind];
-      Object.keys(out).forEach(d => out[d].sort((a, b) => (a.p.at ? 1 : 0) - (b.p.at ? 1 : 0) ||
-        (a.p.at ? (a.p.at < b.p.at ? -1 : a.p.at > b.p.at ? 1 : 0) : (a.p.done ? 1 : 0) - (b.p.done ? 1 : 0) || rank(a) - rank(b)) || (a.p.t || 0) - (b.p.t || 0)));
-      return out;
-    },
+    byDay: (from, to, cfg) => Cards.calDays(from, to, cfg),
     /* one line, drawn as LOG's Calendar draws it (chipHTML) */
     line(x, edit, ticked) {
-      const p = x.p, pr = +p.pri, p1 = pr === 1 && !p.done;
-      const n = el('div', 'lcb lck-' + (p1 ? 'p1' : x.kind) + (p.at ? '' : ' fl') + (p1 || x.kind === 'event' ? ' solid' : '') + (p.done ? ' done' : '') + (p.cancelled ? ' cancelled' : ''));
-      const at = p.at ? Journal.clockLabel(p.at).replace(':00', '') : '';
-      if (x.kind === 'todo') {
+      const v = Cards.calLine(x), at = v.at, p = x.p;
+      const n = el('div', 'lcb lck-' + v.look + (v.flat ? ' fl' : '') + (v.solid ? ' solid' : '') + (v.done ? ' done' : '') + (v.cancelled ? ' cancelled' : ''));
+      if (v.act) {
         const k = el('button', 'k');
         k.type = 'button';
-        k.setAttribute('aria-label', p.done ? 'Untick' : 'Tick');
-        k.onclick = ev => { ev.stopPropagation(); Journal.tick(x.r.date, x.r.key, { day: LifeOS.day(), src: 'home' }); if (ticked) ticked(); };
+        k.setAttribute('aria-label', v.done ? 'Untick' : 'Tick');
+        k.onclick = ev => { ev.stopPropagation(); Cards.act(v.act); if (ticked) ticked(); };
         n.appendChild(k);
       } else if (at) n.appendChild(el('span', 'dt'));
       if (at) n.appendChild(el('span', 'h', esc(at)));
-      if (pr === 2 || pr === 3) n.appendChild(el('span', 'pr', 'P' + pr));
-      n.appendChild(el('span', 'tx', esc(p.text || '')));
+      if (v.pr) n.appendChild(el('span', 'pr', v.pr));
+      n.appendChild(el('span', 'tx', esc(v.text)));
       n.title = (at ? at + ' ' : '') + (p.text || '');
       n.onclick = ev => { ev.stopPropagation(); edit(x); };
       return n;
@@ -5933,13 +5503,7 @@ const WIDGETS = {
       if (!W.tr) { const by = Muscles.trained(Rec); if (!Rec.loaded('set')) return by; W.tr = by; }
       return W.tr;
     },
-    /* LOG's spans, as {key, name, from, to, slot}; one still going ends today */
-    spans() {
-      const t = LifeOS.day();
-      return Rec.all('period').filter(r => r.payload && /^\d{4}-\d\d-\d\d$/.test(r.payload.from || ''))
-        .map(r => { const p = r.payload, to = p.to || t; return { name: p.name || '', from: p.from, to: to < p.from ? p.from : to, slot: +p.slot >= 1 && +p.slot <= 5 ? +p.slot : 1 }; })
-        .sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : a.to > b.to ? -1 : 1);
-    },
+    spans: () => Cards.spans(),
     bar(p, css, cls) {
       const n = el('div', 'lcspan' + (cls || ''), '<span class="tx">' + esc(p.name) + '</span>');
       n.style.cssText = '--f:var(--gf-s' + p.slot + ');--i:var(--gi-s' + p.slot + ');' + css;
@@ -5951,13 +5515,7 @@ const WIDGETS = {
       const W = WIDGETS.logcal, s = toolOf(cfg, () => ({ off: 0 }));
       const render = () => {
         body.innerHTML = '';
-        const today = LifeOS.day();
-        const first = new Date(+today.slice(0, 4), +today.slice(5, 7) - 1 + s.off, 1, 12);
-        const m0 = first.getFullYear() + '-' + zpad(first.getMonth() + 1) + '-01';
-        const len = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-        const mon = Rec.setting('log', 'calFrom') === 'mon' ? 1 : 0, lead = (first.getDay() - mon + 7) % 7;
-        const n = Math.ceil((lead + len) / 7) * 7, a = Day.shift(m0, -lead), by = W.byDay(a, Day.shift(a, n - 1), cfg);
-        const spans = partOn(cfg, 'spn') ? W.spans() : [], trn = partOn(cfg, 'trn') ? W.trained() : {};
+        const M = Cards.month(s.off, cfg, partOn(cfg, 'trn') ? W.trained() : null);
         lcInks();
         const turn = k => { s.off += k; render(); W.cut(body); };
         const arrow = (icon, ch, say, k) => {
@@ -5967,7 +5525,7 @@ const WIDGETS = {
         };
         const head = el('div', 'calhead');
         head.appendChild(arrow('back', '\u2039', 'The month before', -1));
-        head.appendChild(el('b', null, esc(first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }).toUpperCase())));
+        head.appendChild(el('b', null, esc(M.title)));
         if (s.off) head.appendChild(tbtn('TODAY', () => turn(-s.off)));
         head.appendChild(arrow('next', '\u203a', 'The month after', 1));
         body.appendChild(head);
@@ -5975,43 +5533,31 @@ const WIDGETS = {
         g.dataset.ownCut = '1';
         const grid = el('div', 'lcg');
         const wk0 = el('div', 'lcwk dws');
-        ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].forEach((x, i, w) => wk0.appendChild(el('span', 'dw', w[(i + mon) % 7])));
+        M.heads.forEach(h => wk0.appendChild(el('span', 'dw', h)));
         grid.appendChild(wk0);
-        for (let w = 0; w < n; w += 7) {
-          const from = Day.shift(a, w), to = Day.shift(from, 6), row = el('div', 'lcwk'), lanes = [], deep = [0, 0, 0, 0, 0, 0, 0], bars = [];
-          spans.forEach(p => {
-            if (p.from > to || p.to < from) return;
-            const i = Math.max(0, Day.diff(p.from, from)), j = Math.min(6, Day.diff(p.to, from));
-            let l = lanes.findIndex(e => e < i);
-            if (l < 0) l = lanes.length;
-            lanes[l] = j;
-            for (let k = i; k <= j; k++) deep[k] = Math.max(deep[k], l + 1);
-            bars.push(W.bar(p, '--a:' + i + ';--n:' + (j - i + 1) + ';--l:' + l, (p.from < from ? ' cl' : '') + (p.to > to ? ' cr' : '')));
-          });
-          for (let i = 0; i < 7; i++) {
-            const d = Day.shift(from, i);
-            const c = el('div', 'lcd live' + (d.slice(0, 7) !== m0.slice(0, 7) ? ' out' : '') + (d === today ? ' now' : ''));
+        M.weeks.forEach(wk => {
+          const row = el('div', 'lcwk');
+          wk.days.forEach(x => {
+            const d = x.d, c = el('div', 'lcd live' + (x.out ? ' out' : '') + (x.now ? ' now' : ''));
             c.dataset.d = d;
-            const top = el('div', 'lct'), num = el('button', 'lcn', String(+d.slice(8)));
+            const top = el('div', 'lct'), num = el('button', 'lcn', String(x.n));
             num.type = 'button';
-            num.setAttribute('aria-label', 'Open ' + Day.label(d) + (d > today ? '' : ' in LOG'));
+            num.setAttribute('aria-label', 'Open ' + Day.label(d) + (x.ahead ? '' : ' in LOG'));
             /* too narrow for words, or a day to come, the square opens the day here */
-            num.onclick = ev => { if (W.slim(g) || d > today) return; ev.stopPropagation(); goTo(['log', d]); };
+            num.onclick = ev => { if (W.slim(g) || x.ahead) return; ev.stopPropagation(); goTo(['log', d]); };
             top.appendChild(num);
             c.appendChild(top);
             c.onclick = () => logDaySheet(d);
-            if (deep[i]) { const pd = el('div', 'lcpad'); pd.style.setProperty('--l', deep[i]); c.appendChild(pd); }
-            const note = Day.line && partOn(cfg, 'sum') ? ((Rec.get('day', d, '') || {}).note || '').trim() : '';
-            if (note) { const t = el('div', 'lcs', esc(note)); t.title = note; t.onclick = ev => { ev.stopPropagation(); logDaySheet(d, 'sum'); }; c.appendChild(t); }
-            (by[d] || []).forEach(x => c.appendChild(W.line(x, y => W.slim(g) ? logDaySheet(d) : logLineSheet(y))));
+            if (x.deep) { const pd = el('div', 'lcpad'); pd.style.setProperty('--l', x.deep); c.appendChild(pd); }
+            if (x.note) { const t = el('div', 'lcs', esc(x.note)); t.title = x.note; t.onclick = ev => { ev.stopPropagation(); logDaySheet(d, 'sum'); }; c.appendChild(t); }
+            x.lines.forEach(v => c.appendChild(W.line(v, y => W.slim(g) ? logDaySheet(d) : logLineSheet(y))));
             /* last, so on a full day it gives way before a bullet does */
-            const tr = trn[d];
-            if (tr) { const t = el('div', 'lcs lctr', (typeof Icons !== 'undefined' && Icons.svg('train', { size: 12 }) || '') + '<span>' + esc(tr.parts.map(x => x.name).join(', ')) + '</span>'); t.title = 'Trained: ' + tr.lifts.map(x => x.name + ' ' + x.n).join(', '); c.appendChild(t); }
+            if (x.trained) { const t = el('div', 'lcs lctr', (typeof Icons !== 'undefined' && Icons.svg('train', { size: 12 }) || '') + '<span>' + esc(x.trained.text) + '</span>'); t.title = x.trained.say; c.appendChild(t); }
             row.appendChild(c);
-          }
-          bars.forEach(b => row.appendChild(b));
+          });
+          wk.bars.forEach(b => row.appendChild(W.bar(b.p, '--a:' + b.a + ';--n:' + b.n + ';--l:' + b.l, (b.more[0] ? ' cl' : '') + (b.more[1] ? ' cr' : ''))));
           grid.appendChild(row);
-        }
+        });
         g.appendChild(grid);
         body.appendChild(g);
       };
@@ -6927,37 +6473,6 @@ const fieldNum = (f, v) => {
 };
 const fieldUnit = f => f.unit ? ' ' + f.unit : '';
 
-/* ── a food, logged ──
-   STATUS's logMeal, copied: every figure frozen in for the serving, the
-   row keyed with a counter so two taps in one millisecond are two meals,
-   and the food's use count up by one. A patch, not a rebuilt row, so a
-   figure FOODDÉX added and STATUS never showed survives it. */
-const MEAL_NUTS = ['p', 'c', 'f', 'kcal', 'na', 'k', 'ca', 'caff'];
-let mealSeq = 0;
-function foodServe(fd) {
-  const b = fd.base || {}, out = [];
-  const amt = parseFloat(b.amt);
-  out.push({ label: '1 serving (' + (isFinite(amt) ? Math.round(amt * 10) / 10 : 1) + ' ' + (b.unit || '') + ')', mult: 1 });
-  const u = String(b.unit || '').toLowerCase();
-  if ((u === 'g' || u === 'ml') && amt > 0) out.push({ label: '100 ' + u, mult: 100 / amt });
-  (fd.serves || []).forEach(s => out.push(s));
-  const i = Math.min(fd.lastServe != null ? fd.lastServe : (fd.dflt || 0), out.length - 1);
-  return out[Math.max(0, i)];
-}
-function logFood(fd) {
-  const today = LifeOS.day(), s = foodServe(fd), mult = parseFloat(s.mult) || 1, b = fd.base || {};
-  const n = k => (parseFloat(b[k]) || 0) * mult;
-  const row = { fid: fd.id, name: fd.name, serve: String(s.label || ''), unit: b.unit, t: Date.now() };
-  MEAL_NUTS.forEach(k => { row[k] = n(k); });
-  row.price = n('price'); row.amt = n('amt'); row.mult = mult;
-  row.err = 0; row.acct = '';
-  const key = Rec.USER + '-' + Date.now().toString(36) + '-' + (mealSeq++).toString(36) + Math.random().toString(36).slice(2, 5);
-  Rec.set('meal', today, key, row);
-  const uses = fd.uses || 0, last = fd.last;
-  Rec.patch('food', null, fd.id, { uses: uses + 1, last: today });
-  return () => { Rec.del('meal', today, key); Rec.patch('food', null, fd.id, { uses: uses, last: last }); };
-}
-
 /* ── an app, in a card ──
    The app's own page in a frame, so it is the app and not a copy of it.
    The frames live OUTSIDE the grid, in #cardframes, and sit over their
@@ -7120,20 +6635,7 @@ Object.assign(WIDGETS, {
   foods: {
     nm: 'FOODS', w: 4, h: 4, app: 'status', to: ['status', 'food'],
     about: 'Your foods, most logged first. One tap logs a serving of it to today.',
-    /* The order is taken once per open and kept: a tap raises the food's
-       count, and re-sorting then slid a different food under the finger, so
-       a second quick tap logged something else. A food saved since goes to
-       the end; the next open sorts afresh. */
-    rank: null,
-    list() {
-      const m = Rec.map('food') || {}, W = WIDGETS.foods;
-      const all = Object.keys(m).map(id => Object.assign({}, m[id], { id: id }))
-        .filter(fd => fd.name && fd.base)
-        .sort((a, b) => (b.uses || 0) - (a.uses || 0) || String(a.name).localeCompare(String(b.name)));
-      if (!W.rank) { W.rank = {}; all.forEach((fd, i) => { W.rank[fd.id] = i; }); }
-      const at = fd => (fd.id in W.rank ? W.rank[fd.id] : 1e6);
-      return all.map((fd, i) => [fd, i]).sort((x, y) => at(x[0]) - at(y[0]) || x[1] - y[1]).map(x => x[0]);
-    },
+    list: () => Cards.foods(),
     sub: () => {
       const k = Rec.all('meal', { date: LifeOS.day() }).reduce((a, r) => a + ((r.payload && parseFloat(r.payload.kcal)) || 0), 0);
       return k ? Math.round(k).toLocaleString() + ' kcal today' : 'nothing logged today';
@@ -7170,59 +6672,29 @@ Object.assign(WIDGETS, {
     nm: 'EAT', w: 4, h: 5, app: 'status', to: ['status', 'food'],
     about: 'Calories and protein left today, what KITCHEN has planned, and your foods that still fit. One tap logs one.',
     parts: [['plan', 'Planned in KITCHEN'], ['fits', 'Foods that fit']],
-    left() {
-      const t = statusTargets(), o = {}, of = Number(t.kcal) || 0, ofP = Number(t.p) || 0;
-      const kcal = macroToday('kcal', o), p = macroToday('p');
-      return { of: of, kcal: of - kcal, ate: kcal, ofP: ofP, p: ofP - p, miss: o.all - o.known };
-    },
-    plan() {
-      const day = LifeOS.day(), F = Rec.map('food') || {};
-      return Rec.all('kplan', { date: day }).filter(r => r.payload && F[r.payload.food] && !Rec.has('meal', day, 'kitchen-' + r.key))
-        .sort((a, b) => 'blds'.indexOf(a.payload.slot) - 'blds'.indexOf(b.payload.slot) || (a.payload.ord || 0) - (b.payload.ord || 0))
-        .map(r => { const f = F[r.payload.food], m = parseFloat(r.payload.mult) || 1, b = f.base || {};
-          return { name: f.name, slot: r.payload.slot, kcal: (parseFloat(b.kcal) || 0) * m, p: (parseFloat(b.p) || 0) * m }; });
-    },
-    /* one serving of a food he has logged, with the protein to be worth
-       offering; a food with no calories on it cannot be said to fit, and a
-       serving past half the day's calories is a pack, not a meal */
-    fits() {
-      const L = WIDGETS.eat.left();
-      return WIDGETS.foods.list().filter(f => f.uses).map(f => {
-        const s = foodServe(f), m = parseFloat(s.mult) || 1, b = f.base || {};
-        return { f: f, s: s, kcal: (parseFloat(b.kcal) || 0) * m, p: (parseFloat(b.p) || 0) * m };
-      }).filter(x => x.kcal > 0 && x.p >= 10 && (!L.of || x.kcal <= Math.min(L.kcal, L.of / 2))).sort((a, b) => b.p / b.kcal - a.p / a.kcal);
-    },
-    sub: () => { const L = WIDGETS.eat.left(); return Math.round(L.ate).toLocaleString() + ' kcal eaten'; },
+    sub: () => { const L = Cards.eatLeft(); return Math.round(L.ate).toLocaleString() + ' kcal eaten'; },
     draw(body, cfg) {
-      const E = WIDGETS.eat, L = E.left(), n = v => Math.round(Math.abs(v)).toLocaleString();
-      body.appendChild(Chart.header({ size: isShort(cfg) ? '' : 'sm', value: n(L.of ? L.kcal : L.ate), unit: L.of ? (L.kcal < 0 ? 'kcal over' : 'kcal left') : 'kcal eaten',
-        sub: [L.ofP ? (L.p > 0 ? n(L.p) + 'g protein left' : 'protein done') : '', L.miss ? L.miss + ' logged with no calories' : ''].filter(Boolean).join(', ') }).el);
-      const sh = isShort(cfg), list = el('div', 'rowlist' + (sh ? ' ruled qrows' : '')), fig = x => n(x.kcal) + ' kcal' + (sh ? '' : ' · ' + n(x.p) + 'g P');
-      const P = partOn(cfg, 'plan') ? E.plan() : [], NM = { b: 'Breakfast', l: 'Lunch', d: 'Dinner', s: 'Snack' };
-      if (P.length && !sh) list.appendChild(el('div', 'mb-group', 'PLANNED'));
-      (sh ? P.slice(0, 6) : P).forEach(x => {
-        const r = el('button', 'row qpick mb-press');
-        r.type = 'button';
-        r.innerHTML = '<span class="n">' + esc(x.name) + '</span><span class="d">' + esc(NM[x.slot] || '') + '</span><span class="d">' + fig(x) + '</span>';
-        r.onclick = ev => { ev.stopPropagation(); goTo(['kitchen']); };
-        list.appendChild(r);
-      });
-      const F = partOn(cfg, 'fits') ? E.fits().slice(0, sh ? Math.max(0, 6 - P.length) : 12) : [];
-      if (F.length && !sh) list.appendChild(el('div', 'mb-group', L.of ? 'FITS WHAT IS LEFT' : 'MOST PROTEIN'));
-      F.forEach(x => {
-        const r = el('button', 'row qpick mb-press');
-        r.type = 'button';
-        r.innerHTML = '<span class="n">' + esc(x.f.name) + '</span><span class="d">' + fig(x) + '</span>';
-        r.title = x.s.label;
-        r.setAttribute('aria-label', 'Log ' + x.f.name + ', ' + x.s.label);
-        r.onclick = ev => {
-          ev.stopPropagation();
-          const undo = logFood(x.f);
-          UI.undo('<b>' + esc(x.f.name) + '</b> logged, ' + esc(x.s.label), undo);
-        };
-        list.appendChild(r);
-      });
-      if (!P.length && !F.length) list.appendChild(el('div', 'empty', L.of && L.kcal <= 0 ? 'Calories are used up' : 'No logged food fits'));
+      const sh = isShort(cfg), M = Cards.eat(cfg, sh), list = el('div', 'rowlist' + (sh ? ' ruled qrows' : ''));
+      body.appendChild(Chart.header({ size: sh ? '' : 'sm', value: M.value, unit: M.unit, sub: M.sub }).el);
+      const group = (nm, L) => {
+        if (L.length && !sh) list.appendChild(el('div', 'mb-group', nm));
+        L.forEach(x => {
+          const r = el('button', 'row qpick mb-press');
+          r.type = 'button';
+          r.innerHTML = '<span class="n">' + esc(x.text) + '</span>' + x.tail.map(t => '<span class="d">' + esc(t) + '</span>').join('');
+          if (x.say) { r.title = x.say.replace(/^Log /, ''); r.setAttribute('aria-label', 'Log ' + x.text + ', ' + r.title); }
+          r.onclick = ev => {
+            ev.stopPropagation();
+            if (x.go) { goTo(x.go); return; }
+            const res = Cards.act(x.act);
+            if (res) UI.undo('<b>' + esc(res.say[1]) + '</b>' + esc(res.say[2]), res.undo);
+          };
+          list.appendChild(r);
+        });
+      };
+      group('PLANNED', M.planned);
+      group(M.fitsNm, M.fits);
+      if (M.none) list.appendChild(el('div', 'empty', M.none));
       body.appendChild(list);
     },
   },
@@ -8079,14 +7551,6 @@ function bodyShare(id, ex, cats, memo) {
   });
   return (memo[id] = { parts: parts, off: off, top: top });
 }
-/* the same test as TRAIN.noteWarm in train/index.html: change both */
-const setIsWarm = p => p.warm === 1 || p.warm === true ||
-  (p.warm !== 0 && p.warm !== false && !!p.note && /\bwarm[ -]?ups?\b|\bwu\b/i.test(p.note));
-/* the same test as TRAIN.counts in train/index.html: change both. A set
-   counts unless it is a plan still waiting; saving a set no longer ticks it,
-   so "done" alone missed every set of today's session. */
-/* TRAIN.counts since TRAIN 1.0.78: a plan counts once ticked or updated, never by its day passing */
-const setCounts = (p, date, today) => !p.plan || !!p.done;
 function bodyHeat(from, to) {
   const exs = Rec.map('exercise'), cats = Rec.map('excat'), today = LifeOS.day();
   const v = {}, offN = {}, memo = {};

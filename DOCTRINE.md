@@ -511,7 +511,8 @@ block for one client or for sale.
 **Good looks like:** BLOCK's furniture. A day is a lane, an exercise is a
 plate in its muscle group's colour, and the bin down the left is TRAIN's own
 vocabulary, so an exercise is dragged from the bin into a day. Week one is
-typed once; every later week inherits it and says only what it changes. A
+typed once; every later week inherits it and says only what it changes. SHEET,
+the view it opens in, is as tight as the Google Sheet he used before. A
 deload is a few numbers in one week. LIBRARY holds the programs to sell;
 each client has a tab of their own programs, and SEND there goes to them.
 

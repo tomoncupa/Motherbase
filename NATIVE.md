@@ -162,7 +162,7 @@ Store.exe refuses anything on them but a `patch` with no `drop`.
 
 These load and answer with no page, no document and no storage, unedited:
 `day records e1rm muscles muscle-key chapter measure nutrients dose grade
-journal tasks goals flow strip today`. `journal.js` and `flow.js` also hold drawing code;
+journal tasks goals flow strip today element cards`. `journal.js` and `flow.js` also hold drawing code;
 only their rules are usable.
 
 **[TESTED]** in a C# program with Jint, a JavaScript interpreter that is one
@@ -186,7 +186,11 @@ rule asked about "ever" (records, streaks) needs its own answer kept.
 `index.html`, `WIDGETS`, reading and drawing mixed. A card drawn natively needs
 its reading half moved to `shared/` first, with HOME reading the same file.
 Moved so far: TODAY (`shared/today.js`, 2026-12-30: `Today.items`, `nowNext`,
-`tick`), which ROOM native draws (OUTER HEAVEN `room-native/Today.cs`).
+`tick`), which ROOM native draws (OUTER HEAVEN `room-native/Today.cs`); and the
+eight cards of the 1920 board (`shared/cards.js`, 2026-12-30: `Cards.today`,
+`next`, `thisweek`, `eat`, `doses`, `workdone`, `logweek`, `month`), which answer
+with plain data and hand every press to `Cards.act`. A program holding only some
+of the rows sets `Cards.first` to the first day there is.
 
 ## Building a window
 
