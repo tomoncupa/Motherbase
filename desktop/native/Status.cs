@@ -110,7 +110,7 @@ function _ssave(j){
             stat = true;
             foreach (string f in new[] { "strip.js", "grade.js", "food.js", "nutrients.js", "status.js" }) rules.Run(File.ReadAllText(System.IO.Path.Combine(Native.Shared, f), Encoding.UTF8));
             rules.Run(STATS); rules.Run(Units());
-            Ask(null, q, "ev", "date >= ?", Ago(62)); Ask(null, q, "spend", "date >= ?", from); Ask(null, q, "acct", "");
+            Ask(null, q, "ev", "date >= ?", Ago(62)); Ask(null, q, "spend", "date >= ?", Month()); Ask(null, q, "acct", "");
             Ask(null, q, "note", "date >= ? and row like '%\"mood\":%'", Ago(181));
         }
         if (!wide && rules.Ask("_sfar()").ToString() != "") { wide = true; foreach (string x in new[] { "ev", "meal", "day" }) Ask(null, q, x, ""); }
@@ -121,15 +121,17 @@ function _ssave(j){
         }
         if (q.Count > 0) rules.Feed(rows, q);
     }
+    /* spending is said for the last 30 days, however little of the rest is held */
+    string Month() { string m = Ago(31); return from != "" && string.CompareOrdinal(from, m) < 0 ? from : m; }
     bool StatAgain(HashSet<string> t, string late)
     {
         if (!stat) return false;
         var q = new List<string[]>();
         foreach (string x in OF_DAY) if (x != "note") Ask(t, q, x, "date < ? and updated_at >= ?", from, late);
-        Ask(t, q, "spend", "date >= ?", from); Ask(t, q, "acct", "");
+        Ask(t, q, "spend", "date >= ?", Month()); Ask(t, q, "acct", "");
         return q.Count > 0 && rules.Feed(rows, q);
     }
-    public string TabView(string tab, string day) { return tab == "food" ? FoodView(day) : StatView(day); }
+    public string TabView(string tab, string day) { return tab == "food" ? FoodView(day) : tab == "money" ? MoneyView(day) : StatView(day); }
     public string StatView(string day) { Stat(day); return rules.Call("_stat", day).ToString(); }
     public string StatCall(string fn, params object[] a) { Stat(""); return rules.Call(fn, a).ToString(); }
     public string StatDo(string fn, string day, string json) { Stat(day); return Run(fn, json); }
@@ -232,7 +234,7 @@ partial class Board
     {
         if (s == sSaid) return;
         if (sTab == "food") { Bag f = Bag.Read(s); if (!f.B("food")) return; sSaid = s; sNow = fNow = f; sToday = f.S("today"); sDay = f.S("day"); if (fDay != sDay) { fNew.Clear(); fDay = sDay; } StatDraw(); return; }
-        if (s.StartsWith("{\"food\"")) return;
+        if (s.StartsWith("{\"food\"") || s.StartsWith("{\"money\"") != (sTab == "money")) return;
         if (tileUp) { sHeld = true; return; }           /* not while a tile is being carried */
         sSaid = s; sNow = Bag.Read(s); sToday = sNow.S("today"); sDay = sNow.S("day"); StatDraw();
     }
@@ -247,6 +249,7 @@ partial class Board
         sFore.IsEnabled = ago > 0; sFore.Opacity = ago > 0 ? 1 : .35;
         if (sTab == "food") { FoodDraw(() => Sides(FoodSum(), FoodLog(), narrow, false, w, left)); if (sWas > 0) sScroll.ScrollToVerticalOffset(sWas); return; }
         if (sBody.IsKeyboardFocusWithin) Focus();
+        if (sTab == "money") { Sides(MoneySum(), MoneyLog(), narrow, false, w, left); sBody.UpdateLayout(); if (sWas > 0) sScroll.ScrollToVerticalOffset(sWas); return; }
         bool j = sNow.S("first") == "journal"; Sides(Isle(narrow ? w : left), Notes(), narrow, j, w, left);
         sBody.UpdateLayout(); if (sWas > 0) sScroll.ScrollToVerticalOffset(sWas);
     }
@@ -297,7 +300,7 @@ partial class Board
         var fb = new Button { Style = (Style)Resources["round"], Content = fab, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, -30) }; AutomationProperties.SetName(fb, "Add"); fb.Click += (o, e) => { e.Handled = true; QuickBox(); }; box.Children.Add(fb);
         return box;
     }
-    void StatGo(string go, string id) { if (go == "" || go == "food") { Status(go); return; } if (go != "field") { Open("[\"status\",\"" + go + "\"]"); return; } FieldBox(id); }
+    void StatGo(string go, string id) { if (go == "" || go == "food" || go == "money") { Status(go); return; } if (go != "field") { Open("[\"status\",\"" + go + "\"]"); return; } FieldBox(id); }
     FrameworkElement TileOf(Bag x)
     {
         bool main = x.B("pillar"), todo = x.B("todo"); string val = x.S("val"), unit = x.S("unit"); int n = val.Length + unit.Length;

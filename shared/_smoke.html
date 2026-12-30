@@ -1554,6 +1554,14 @@ async function run() {
     const got = Rec.get('food', null, id); Rec.del('food', null, id);
     return !!no.error && !!r.row && got.own === 7 && got.base.zzz === 4 && got.base.p === 12 && !('c' in got.base);
   })());
+  ok('status: a spend of nothing is refused, an edit keeps what its box never shows, and an undo puts it back', (() => {
+    const d = Day.today(), k = 'smoke-sp', S = StatusBook, last = S.S.get('lastAcct');
+    Rec.set('spend', d, k, { amt: 100, acct: 'Cash', note: 'a', t: Date.now(), viaMeal: 'm1' });
+    const no = S.saveSpend(d, k, { amt: '0' }), r = S.saveSpend(d, k, { amt: '120', acct: 'Cash', note: 'b', at: '09:30' });
+    const got = Rec.get('spend', d, k); r.undo(); const back = Rec.get('spend', d, k); const undo = S.dropSpend(d, k), gone = Rec.get('spend', d, k);
+    undo(); const again = Rec.get('spend', d, k); Rec.del('spend', d, k); if (last) S.S.set('lastAcct', last);
+    return !!no.error && got.amt === 120 && got.viaMeal === 'm1' && new Date(got.t).getHours() === 9 && back.amt === 100 && !gone && again.amt === 100;
+  })());
   ok('tasks: loaded', !!window.Tasks && typeof Tasks.run === 'function');
   ok('tasks: a daily todo missed for weeks is due today, not late, and monthly rent stays late', taskRun((t, rows, todo) => {
     const a = Day.shift(t, -25), b = Day.shift(t, -10);

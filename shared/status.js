@@ -2214,6 +2214,56 @@ function dropFood(id) {
   return () => { Rec.set('food', null, id, row); };
 }
 
+/* ── MONEY ──
+   What the Money tab says about a day and the last month, and what a spend
+   saves. A spend changed keeps what its box never shows (the meal it paid for,
+   the receipt it came from). */
+function moneyDay(d) {
+  const sp = spends(d), sum = n => Day.last(n).reduce((a, x) => a + dayMoney(x), 0), by = {}, month = sum(30);
+  Day.last(30).forEach(x => spends(x).forEach(s => { by[s.acct] = (by[s.acct] || 0) + (num(s.amt, 0) || 0); }));
+  return {
+    total: dayMoney(d), rows: sp.slice().reverse(), food: dayTotals(d).price,
+    paid: sp.reduce((a, x) => a + (x.viaMeal ? (num(x.amt, 0) || 0) : 0), 0),
+    week: sum(7), month: month, avg: month / 30,
+    accts: Object.keys(by).sort((a, z) => by[z] - by[a]).map(k => [k, by[k]]),
+  };
+}
+/** saves a spend, new when `key` is empty. `o` is { amt, acct, note, at, shot },
+    `at` the time as HH:MM. Nothing is saved without an amount. */
+function saveSpend(d, key, o) {
+  const v = num(o.amt), was = key ? Rec.get('spend', d, key) : null;
+  if (v == null || v <= 0) return { error: 'How much?' };
+  const dt = new Date(was ? was.t : Date.now()), hm = String(o.at || '').split(':');
+  if (hm.length === 2) dt.setHours(num(hm[0], 0) || 0, num(hm[1], 0) || 0, 0, 0);
+  const k = key || uid();
+  Rec.set('spend', d, k, Object.assign({}, was, { amt: v, acct: o.acct, note: String(o.note || '').trim(), t: dt.getTime(), shot: o.shot || null }));
+  S.set('lastAcct', o.acct);
+  return { key: k, undo: () => { if (was) Rec.set('spend', d, k, was); else Rec.del('spend', d, k); } };
+}
+/** takes a spend away, and hands back what puts it back */
+function dropSpend(d, key) {
+  const was = Rec.get('spend', d, key);
+  if (!was) return null;
+  Rec.del('spend', d, key);
+  return () => { Rec.set('spend', d, key, was); };
+}
+/** the same spend again, today and now */
+function againSpend(d, key) {
+  const s = Rec.get('spend', d, key);
+  if (!s) return null;
+  const t = Day.today(), k = uid();
+  Rec.set('spend', t, k, { amt: s.amt, acct: s.acct, note: s.note, t: Date.now() });
+  return () => { Rec.del('spend', t, k); };
+}
+/** a meal's payment dropped, the meal kept */
+function unpaidMeal(d, key) {
+  const s = Rec.get('spend', d, key), m = s && s.viaMeal ? Rec.get('meal', d, s.viaMeal) : null;
+  if (!s) return null;
+  if (m) Rec.patch('meal', d, s.viaMeal, { acct: '' });
+  Rec.del('spend', d, key);
+  return () => { if (m) Rec.set('meal', d, s.viaMeal, m); Rec.set('spend', d, key, s); };
+}
+
 /* ── how much of it ──
    Servings, grams, or "however much hits 50g protein". Grams (ml for a drink)
    only on a food whose grams are known. To hit takes protein, carbs, fat or
@@ -2389,6 +2439,7 @@ g.StatusBook = {
   S, num, r1, fields, field, WHENS, whenLabel, whenRank, CATS, catOf, catLabel, catHas,
   groupedFields, fieldColor, liveFields, evList, realW, notReal, evDrop, entries, fromElsewhere,
   value, trainField, setsOn, trainLogged, logged, meals, dayTotals, TARGETS, calTarget, spends,
+  moneyDay, saveSpend, dropSpend, againSpend, unpaidMeal,
   spendTotal, dayMoney, accts, dayUnlogged, dayTracked, dayUntracked, untrackedFlag,
   setDayUnlogged, setDayTracked, setDayUntracked, dayKcal, dayKerr, TD, WM, QUIET, quiet,
   VIEWSET, KEPT, tdWipe, tdHeard, freshFrom, chapterFrom, countWhy, countFrom, NOT_YOU, touched,

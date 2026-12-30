@@ -285,10 +285,10 @@ partial class Board
     }
 
     /* ── a photo of food: shrunk until live sync can carry it, then guessed ── */
+    string PickPhoto(string says) { var f = new Microsoft.Win32.OpenFileDialog { Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp;*.webp;*.heic", Title = says }; return f.ShowDialog(Window.GetWindow(this)) == true ? f.FileName : null; }
     void FoodPhoto()
     {
-        var f = new Microsoft.Win32.OpenFileDialog { Filter = "Pictures|*.jpg;*.jpeg;*.png;*.bmp;*.webp;*.heic", Title = "Photo of food" }; if (f.ShowDialog(Window.GetWindow(this)) != true) return;
-        string file = f.FileName, d = sDay;
+        string file = PickPhoto("Photo of food"), d = sDay; if (file == null) return;
         brain.Do(() => { string s = null; try { s = Shrunk(file); } catch (Exception x) { Native.Log("photo: " + x.Message); } Dispatcher.BeginInvoke(new Action(() => { if (s == null) Undo(new List<string> { "That photo could not be read" }, false); else FAct(null, "photo", d, s); })); });
     }
     static string Shrunk(string file)

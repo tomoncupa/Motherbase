@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.152, 2026-12-30">
+<meta name="mb-version" content="1.0.153, 2026-12-30">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2827,16 +2827,11 @@ function spendSheet(existing, kept) {
     }, id => { shotId = id; if (sheetH && sheetH.place) sheetH.place.a = [existing || null, { shot: id }]; });
 
     body.appendChild(saveBar(existing ? 'Update' : 'Save', () => {
-      const v = num(amt.input.value);
-      if (v == null || v <= 0) return UI.toast('How much?', { bad: true });
       /* tmVal, not tm.value: on a PC the box holds what you TYPED ("9pm") and
          tmVal holds what that resolved to. */
-      const parts = String(tmVal).split(':');
-      const dt = new Date(when);
-      if (parts.length === 2) dt.setHours(num(parts[0], 0) || 0, num(parts[1], 0) || 0, 0, 0);
-      const row = { amt: v, acct: acct, note: note.value.trim(), t: dt.getTime(), shot: shotId };
-      Rec.set('spend', existing ? existing.date : vd(), existing ? existing.key : uid(), row);
-      S.set('lastAcct', acct);
+      const r = StatusBook.saveSpend(existing ? existing.date : vd(), existing ? existing.key : '',
+        { amt: amt.input.value, acct: acct, note: note.value, at: tmVal, shot: shotId });
+      if (r.error) return UI.toast(r.error, { bad: true });
       Mobile.feedback('tick');
       closeSheet(); draw();
     }));
@@ -4751,13 +4746,18 @@ function foodSumCard(d) {
    control you have to look for. */
 function drawMoney(m) {
   const d = vd();
-  const sp = spends(d), food = dayTotals(d).price;
+  const M = StatusBook.moneyDay(d), food = M.food;
   const c = card('Spending', Day.label(d));
-  const hero = el('div', 'hero', money(dayMoney(d)));
+  const hero = el('div', 'hero', money(M.total));
   hero.style.marginBottom = 'var(--s-4)';
   c.appendChild(hero);
-  if (!sp.length) c.appendChild(el('div', 'empty', 'Nothing yet.'));
-  sp.slice().reverse().forEach(s => {
+  if (!M.rows.length) c.appendChild(el('div', 'empty', 'Nothing yet.'));
+  const drop = s => {
+    const back = StatusBook.dropSpend(d, s.key);
+    draw();
+    UI.undo('removed <b>' + esc(s.note || money(s.amt)) + '</b>', () => { if (back) back(); draw(); });
+  };
+  M.rows.forEach(s => {
     const shot = s.shot ? Rec.get('shot', d, s.shot) : null;
     const r = el('div', 'row tap');
     r.innerHTML = (shot ? '<img class="thumb" src="' + shot.img + '">' : '') +
@@ -4770,30 +4770,17 @@ function drawMoney(m) {
     Mobile.hold(r, e => UI.menu(e.clientX, e.clientY, [
       { label: 'Edit', icon: '✎', fn: () => spendSheet(Object.assign({ date: d }, s)) },
       s.viaMeal ? { label: 'Not paid for today', note: 'Keeps the meal, drops the payment', icon: '⊘', fn: () => {
-        const m = Rec.get('meal', d, s.viaMeal);
-        if (m) Rec.set('meal', d, s.viaMeal, Object.assign({}, m, { acct: '' }));
-        Rec.del('spend', d, s.key); Mobile.feedback('untick'); draw();
+        StatusBook.unpaidMeal(d, s.key); Mobile.feedback('untick'); draw();
       } } : null,
       { label: 'Same again today', note: money(s.amt) + ' · ' + esc(s.acct), icon: '⧉', fn: () => {
-        Rec.set('spend', Day.today(), uid(), { amt: s.amt, acct: s.acct, note: s.note, t: Date.now() });
+        StatusBook.againSpend(d, s.key);
         Mobile.feedback('success'); draw();
       } },
       '-',
-      { label: 'Delete', kind: 'bad', icon: '⌫', fn: () => {
-        const keep = { amt: s.amt, acct: s.acct, note: s.note, t: s.t, shot: s.shot }, key = s.key;
-        Rec.del('spend', d, key); Mobile.haptic('warn'); draw();
-        UI.undo('removed <b>' + esc(s.note || money(s.amt)) + '</b>',
-          () => { Rec.set('spend', d, key, keep); draw(); });
-      } },
+      { label: 'Delete', kind: 'bad', icon: '⌫', fn: () => { Mobile.haptic('warn'); drop(s); } },
     ], { title: s.note || money(s.amt) }), { skip: '.x', dots: true, dotsLabel: 'More for this spend' });
     const del = el('button', 'x', '✕');
-    del.onclick = ev => {
-      ev.stopPropagation();
-      const keep = { amt: s.amt, acct: s.acct, note: s.note, t: s.t, shot: s.shot }, key = s.key;
-      Rec.del('spend', d, key); Mobile.feedback('untick'); draw();
-      UI.undo('removed <b>' + esc(s.note || money(s.amt)) + '</b>',
-        () => { Rec.set('spend', d, key, keep); draw(); });
-    };
+    del.onclick = ev => { ev.stopPropagation(); Mobile.feedback('untick'); drop(s); };
     r.appendChild(del);
     c.appendChild(r);
   });
@@ -4804,7 +4791,7 @@ function drawMoney(m) {
   if (food) {
     /* what you ate, and how much of it you have already paid for today — the
        rest was bought on some other day and is not today's spending */
-    const paid = sp.reduce((a, x) => a + (x.viaMeal ? (num(x.amt, 0) || 0) : 0), 0);
+    const paid = M.paid;
     c.appendChild(el('div', 'note', money(food) + ' eaten' + (paid ? ' · ' + money(paid) + ' of it paid today' : '')));
   }
   m.appendChild(c);
@@ -4812,14 +4799,8 @@ function drawMoney(m) {
   seamButton(m);
 
   const c2 = card('Recent');
-  const sum = n => Day.last(n).reduce((a, x) => a + dayMoney(x), 0);
-  c2.innerHTML += '<div class="row"><span class="nm">Last 7 days</span><span class="fig">' + money(sum(7)) + '</span></div>' +
-    '<div class="row"><span class="nm">Last 30 days</span><span class="fig">' + money(sum(30)) + '</span></div>' +
-    '<div class="row"><span class="nm">Daily average</span><span class="fig">' + money(sum(30) / 30) + '</span></div>';
-  const byAcct = {};
-  Day.last(30).forEach(dd => spends(dd).forEach(s => { byAcct[s.acct] = (byAcct[s.acct] || 0) + (num(s.amt, 0) || 0); }));
-  Object.keys(byAcct).sort((a, b) => byAcct[b] - byAcct[a]).forEach(a => {
-    c2.innerHTML += '<div class="row"><span class="nm">' + esc(a) + '</span><span class="fig">' + money(byAcct[a]) + '</span></div>';
+  [['Last 7 days', M.week], ['Last 30 days', M.month], ['Daily average', M.avg]].concat(M.accts).forEach(x => {
+    c2.innerHTML += '<div class="row"><span class="nm">' + esc(x[0]) + '</span><span class="fig">' + money(x[1]) + '</span></div>';
   });
   m.appendChild(c2);
 }
