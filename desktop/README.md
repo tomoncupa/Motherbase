@@ -96,7 +96,7 @@ minutes after that the browser is let go.
 
 What a card says is `shared/cards.js`, in both. The page is still the board when:
 the window is under 1440 or 2880 and wider, a card on the 1920 board has no
-native drawing (anything but those eight kept short), the day line is off, or
+native drawing (anything but those eight kept short, and FLOW), the day line is off, or
 there is no `rows.db`. `menu-app.log` says which. A client's copy is always the
 page. **Off by default** until a real drag is proved on Tom's PC:
 `use-native-menu.txt` beside the program turns it on, and a `--dir` test copy

@@ -1770,6 +1770,15 @@ async function run() {
       ts: Flow.addArrow(f, b.teeth, b.salt, { gap: 0 }), sc: Flow.addArrow(f, b.salt, b.caf, { gap: 75 }), bg: Flow.addArrow(f, b.bad, b.games) };
     return { f: f, b: b, a: a };
   };
+/* what HOME's card and the native Main Menu both draw */
+  try {
+    const f = Flow.make('Face'), a = Flow.addBox(f, { name: 'One', kind: 't' }), b = Flow.addBox(f, { name: 'Two', kind: 'g' }), w = Flow.addArrow(f, a, b, {});
+    Flow.patchFlow(f, { start: a });
+    const F0 = Flow.face(f); Flow.reach(f, a, null); const F1 = Flow.face(f); Flow.reach(f, b, w); const F2 = Flow.face(f);
+    ok('flow: the card says where he is and every way out', !F0.top && F0.ways.length === 1 && F0.ways[0].name === 'One' && F1.top.name === 'One' && F1.ways[0].b === b && F1.ways[0].id === w && !F2.top && F2.ways[0].name === 'One',
+      JSON.stringify([F0, F1, F2]).slice(0, 300));
+    const d = Day.today(); Flow.walk(f, d).forEach(s => s.j && Rec.del('note', s.jd, s.j)); Rec.del('fwalk', d, f); Rec.del('tick', d, 'two'); Flow.delFlow(f);
+  } catch (e) { ok('flow: the card says where he is and every way out', false, String(e)); }
   ok('flow: loaded', !!window.Flow && typeof Flow.reach === 'function' && Flow.TYPES.join() === 'flow,fbox,farrow,fwalk');
   ok('flow: a pick moves him on, ticks a green box, writes a STATUS entry, and undo takes all three back', flowRun(rows => {
     const x = flowMake(), t0 = Date.now() - 60e3, day = Day.of(t0);

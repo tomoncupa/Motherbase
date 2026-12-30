@@ -655,6 +655,10 @@ function act(a) {
     return fd ? { say: ['', fd.name, ' logged, ' + foodServe(fd).label], undo: logFood(Object.assign({}, fd, { id: a[1] })) } : null;
   }
   if (k === 'dose') { doseWrite(a[1], a[2], a[3], a[4]); return null; }
+  if (k === 'flow') {
+    const un = g.Flow && g.Flow.reach(a[1], a[2], a[3]), b = un && g.Flow.box(a[1], a[2]);
+    return un ? { say: ['At ', b ? b.name : '', ''], undo: un } : null;
+  }
   if (k === 'note') { saveNote(a[1], a[2], a[3]); return null; }
   return null;
 }
