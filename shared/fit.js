@@ -1,0 +1,250 @@
+/* The day fitted to when he got up and to what is already planned, `Fit`,
+   since 2026-12-30. Tom: "can it also detect the time I say i'm up and adjust
+   my day corresponsingly from there? Can it also detect plans make sure things
+   don't overlap?"
+
+   One set of rules, two callers. BLOCK draws the day with `Fit.day`; HOME,
+   QUESTS, STATUS and ELEMENT read BLOCK's published plan through `Fit.plan`,
+   which works the times out again, so "Up" typed on the phone moves the day
+   on every screen with BLOCK closed. Nothing is written here: the routines
+   keep their usual times and the fitted ones are worked out on every read.
+
+   The rules:
+   - Up is the first journal entry of the day that starts with it ("Up",
+     "Woke up at 10", "Starting day"). A time in the words wins, then the
+     line's own time, then when it was written.
+   - The first routine starts when he got up, earlier too, by at most 3 hours.
+   - Every other routine keeps its usual time unless the one before it is
+     still running, so free time soaks up a late start.
+   - Plans and fixed routines never move. Blocks that would run into one go
+     after it, in their usual order. A block is never split.
+   - A routine that would leave him waiting over 15 minutes for the plan (at
+     the gym with nothing that fits before it) starts after the plan instead.
+
+   No drawing and no document. Needs records.js, day.js and journal.js. */
+(function (g) {
+'use strict';
+if (g.Fit) return;
+
+const EARLY = 180;            /* a first routine is pulled this much earlier at most */
+const WAIT = 15;              /* the longest wait for a plan inside a routine */
+const PLAN_LEN = 60;          /* a plan with no length typed, PLAN's own default */
+const mins = s => { const h = String(s).split(':'); return +h[0] * 60 + (+h[1] || 0); };
+const isHM = s => /^\d\d?:\d\d$/.test(s || '');
+const clock = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+const dayOf = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
+const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/* ── when he got up ── */
+const LEAD = "(?:(?:ok|okay|and|just|finally|good morning|gm|i'?m|i am|i|got|now)[\\s,.!]+)*";
+const UP_RE = new RegExp('^' + LEAD + "(?:woke(?:\\s+up)?|awake|up(?=\\s*(?:$|[.,!;:(-]|(?:at|since|by|around|early|late|now|already|finally|\\d)\\b|\\d))|start(?:ing|ed)\\s+(?:my\\s+|the\\s+)?day)\\b", 'i');
+const AT_RE = /^[\s,]*(?:at|since|by|around|about|@)?\s*(\d{1,2})(?::(\d\d))?\s*(am|pm|nn)?(?:\s*-?ish)?\b(?!\s*(?:hours?|hrs?|h|m|mins?|minutes?|days?|times?|x|%|lbs?|kgs?|kilos?|pounds?)\b)/i;
+/** minutes past midnight a line says he got up at, or null when it is not one */
+function wakeOf(p) {
+  if (!p || p.kind !== 'entry' || p.cancelled) return null;
+  const text = String(p.text || '').replace(/[\u2018\u2019]/g, "'").trim(), m = UP_RE.exec(text);
+  if (!m) return null;
+  const rest = text.slice(m[0].length), wrote = p.t ? clock(p.t) : null;
+  let k = AT_RE.exec(rest);
+  /* a bare number is a time only when nothing follows it: "Up 6", never "up, 2 eggs" */
+  if (k && !/at|since|by|around|about|@|:|am|pm|nn|ish/i.test(k[0]) && !/^\s*(?:$|[.,;!])/.test(rest.slice(k[0].length))) k = null;
+  if (!k && /^\s*\d/.test(rest)) return null;
+  if (k && +k[1] <= 23 && +(k[2] || 0) < 60) {
+    let h = +k[1]; const mi = +(k[2] || 0), ap = (k[3] || '').toLowerCase();
+    if (ap === 'am') h = h % 12; else if (ap) h = h % 12 + 12;
+    else if (h <= 12) {
+      /* "at 12", "10ish": the last time the clock said so before he wrote it */
+      const ref = isHM(p.at) ? mins(p.at) : wrote, a = (h % 12) * 60 + mi, b = a + 720;
+      return ref != null && b <= ref ? b : a;
+    }
+    return h * 60 + mi;
+  }
+  return isHM(p.at) ? mins(p.at) : wrote;
+}
+/** the day's first Up. `acts` are the plan's tick ids: a block ticked before
+    it means he was up already, so a nap's "Woke up" never moves the day */
+function wake(day, acts) {
+  let w = null;
+  g.Rec.all('note', { date: day }).forEach(r => {
+    const p = r.payload;
+    if (!p || (p.t && !isHM(p.at) && dayOf(p.t) !== day)) return;
+    const m = wakeOf(p);
+    if (m != null && m >= 180 && (w == null || m < w)) w = m;
+  });
+  if (w == null || !acts || !acts.length) return w;
+  const mine = {}; acts.forEach(a => { mine[a] = 1; });
+  let first = null;
+  g.Rec.all('tick', { date: day }).forEach(r => {
+    if (!mine[r.key] || !r.updated_at) return;
+    const t = new Date(r.updated_at).getTime();
+    if (!t || dayOf(t) !== day) return;
+    const m = clock(t);
+    if (m >= 180 && (first == null || m < first)) first = m;
+  });
+  if (first != null && first < w) return w - first > 90 ? null : first;
+  return w;
+}
+
+/* every line with a time on it, kept until a row moves: a fortnight of plans
+   asks for this fourteen times over */
+let timed = null, heard = false;
+function timedNotes() {
+  if (!heard && g.Rec.on) { heard = true; g.Rec.on(() => { timed = null; }); }
+  if (!heard) timed = null;
+  return timed || (timed = g.Rec.all('note').filter(r => r.payload && !r.payload.cancelled && isHM(r.payload.at)));
+}
+
+/* ── what is already planned ──
+   Events, timed quests with a length, and a line written ahead of its time
+   ("Marc Coaching 1pm"). A line logged after it began is a record, not a
+   plan. Anything named like a block or a routine of the day is that block. */
+function plans(day, names) {
+  const own = {}; (names || []).forEach(n => { own[slug(n)] = 1; });
+  const out = [], J = g.Journal;
+  timedNotes().forEach(r => {
+    const p = r.payload;
+    if ((p.src === 'plan' && !p.dur) || own[slug(p.text)]) return;
+    if (p.kind === 'todo' ? !(J && J.onDay(r, day)) : r.date !== day) return;
+    const s = mins(p.at);
+    let len = +p.dur || 0;
+    if (p.kind === 'todo') {
+      const end = p.done ? p.byWas : (p.byAuto ? null : p.by);
+      if (isHM(end)) { len = mins(end) - s; if (len < 0) len += 1440; if (len > 720) len = 0; }
+      if (!len) return;
+    } else if (p.kind === 'event') len = len || PLAN_LEN;
+    else if (p.kind === 'entry') {
+      const at = new Date(day + 'T00:00:00').getTime() + s * 60000;
+      if (!p.t || p.t > at - 5 * 60000 || wakeOf(p) != null) return;
+      len = len || PLAN_LEN;
+    } else return;
+    out.push({ s: s, e: s + len, t: p.text });
+  });
+  return out;
+}
+
+/** everything a day is fitted to. `o`: names, acts, busy (Google's, read by
+    BLOCK), off (usual times that day), up ("HH:MM" he set by hand) */
+function ctx(day, o) {
+  o = o || {};
+  if (o.off) return { off: 1, wake: null, busy: [] };
+  return { wake: isHM(o.up) ? mins(o.up) : wake(day, o.acts), busy: plans(day, o.names).concat(o.busy || []) };
+}
+
+/* ── one routine, laid out ──
+   items: {id, dur, at, pin (put at `at` by hand that date), ongoing, timeless,
+   hidden, skip (not needed that date, so it takes no time)}. `busy` null is a
+   routine nothing moves: an anchor holds even when the block above overruns
+   (that is its clash flag). Otherwise blocks step past what is busy, and an
+   anchor he is already late for gives way. */
+function lane(items, start, gap, busy) {
+  let cur = start;
+  const step = (s, dur) => {
+    if (!busy) return s;
+    const e = Math.max(1, dur);
+    for (let i = 0, moved = true; moved && i < 50; i++) {
+      moved = false;
+      busy.forEach(b => { if (s < b.e && s + e > b.s) { s = b.e; moved = true; } });
+    }
+    return s;
+  };
+  return items.map((it, i) => {
+    if (it.hidden) return { id: it.id, s: cur, e: cur, gap: 0, clash: 0, hidden: true };
+    if (it.skip) return { id: it.id, s: cur, e: cur, gap: 0, clash: 0, skip: true };
+    if (i) cur += gap || 0;
+    if (it.timeless) return { id: it.id, s: null, e: null, gap: 0, clash: 0, timeless: true };
+    if (it.ongoing) {
+      const os = it.at ? mins(it.at) : cur;
+      cur = os;
+      return { id: it.id, s: os, e: os + it.dur, gap: 0, clash: 0, ongoing: true };
+    }
+    let s = cur, hole = 0, clash = 0;
+    if (it.at) {
+      const a = mins(it.at) + (cur > mins(it.at) + 720 ? 1440 : 0);
+      if (busy && !it.pin) s = Math.max(a, cur);
+      else { s = a; if (i && a < cur) clash = cur - a; }
+    }
+    if (!it.pin) s = step(s, it.dur);
+    if (i && s > cur) hole = s - cur;
+    cur = s + it.dur;
+    return { id: it.id, s: s, e: s + it.dur, gap: hole, clash: clash };
+  });
+}
+
+/* minutes of a stretch that plans take up, overlapping ones counted once */
+function taken(busy, a, b) {
+  let n = 0, at = a;
+  busy.filter(x => x.e > a && x.s < b).sort((x, y) => x.s - y.s).forEach(x => {
+    const s = Math.max(at, x.s), e = Math.min(b, x.e);
+    if (e > s) { n += e - s; at = e; }
+  });
+  return n;
+}
+
+/* a routine named like something other people are waiting on keeps its time
+   until its own menu says otherwise */
+const FIXED = /\b(coach|coaching|clients?|class|meeting|appointment|call|school|church)\b/i;
+const isFixed = L => L.fix == null ? FIXED.test(L.name || '') : !!L.fix;
+
+/* ── the whole day ──
+   lanes: {id, name, start (minutes, null untimed), fix, moved (put there by
+   hand that date), runs (any block runs that day), items}. Returns, for every
+   timed routine that runs, where it starts and what is busy round it. */
+function day(lanes, c, gap) {
+  const out = {};
+  if (!c || c.off) return out;
+  const timed = lanes.filter(L => L.start != null).sort((a, b) => a.start - b.start);
+  const on = timed.filter(L => L.runs !== false && L.items.some(it => !it.hidden && !it.skip && !it.timeless));
+  const first = timed.filter(L => L.runs !== false)[0];
+  const busy = c.busy.slice();
+  const span = rows => {
+    const t = rows.filter(r => r.s != null && !r.hidden && !r.skip && !r.ongoing);
+    return t.length ? { s: t[0].s, e: Math.max.apply(null, t.map(r => r.e)) } : null;
+  };
+  const still = L => L.moved || isFixed(L);
+  on.filter(still).forEach(L => {
+    const sp = span(lane(L.items, L.start, gap, null));
+    out[L.id] = { start: L.start, busy: null, fix: 1 };
+    if (sp) busy.push(sp);
+  });
+  let cur = -1;
+  on.filter(L => !still(L)).forEach(L => {
+    let st = L.start;
+    if (c.wake != null) {
+      if (c.wake > st || (L === first && st - c.wake <= EARLY)) st = c.wake;
+    }
+    if (st < cur) st = cur;
+    let rows = lane(L.items, st, gap, busy);
+    for (let i = 0; i < 20; i++) {
+      const j = rows.findIndex((x, n) => x.gap > 0 && !L.items[n].at && x.gap - taken(busy, x.s - x.gap, x.s) > WAIT);
+      if (j < 0) break;
+      rows = lane(L.items, rows[j].s, gap, busy);
+    }
+    const sp = span(rows);
+    out[L.id] = { start: sp ? sp.s : st, busy: busy };
+    if (sp) cur = Math.max(cur, sp.e);
+  });
+  return out;
+}
+
+/** BLOCK's published plan for a day with its times fitted. A plan published
+    before this carries no `fit` and comes back as it is */
+function plan(date) {
+  const p = g.Rec.get('plan', date, 'routine');
+  if (!p || !p.fit || !p.fit.l) return p;
+  const f = p.fit;
+  const c = ctx(date, { off: f.off, up: f.up, busy: f.busy || [],
+    acts: (p.blocks || []).map(b => b.actId), names: f.l.map(L => L.name).concat((p.blocks || []).map(b => b.name)) });
+  if (c.off) return p;
+  const at = {}, d = day(f.l, c, f.gap);
+  f.l.forEach(L => {
+    if (L.start == null) return;
+    const w = d[L.id];
+    lane(L.items, w ? w.start : L.start, f.gap, w ? w.busy : null).forEach(r => { at[L.id + '|' + r.id] = r.s; });
+  });
+  const blocks = (p.blocks || []).map(b => { const s = at[b.lid + '|' + b.id]; return s == null ? b : Object.assign({}, b, { s: s }); });
+  blocks.sort((a, b) => (a.s == null ? 1e6 : a.s) - (b.s == null ? 1e6 : b.s));
+  return Object.assign({}, p, { blocks: blocks });
+}
+
+g.Fit = { wakeOf: wakeOf, wake: wake, plans: plans, ctx: ctx, lane: lane, day: day, isFixed: isFixed, plan: plan };
+})(typeof window !== 'undefined' ? window : this);

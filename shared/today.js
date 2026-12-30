@@ -20,7 +20,9 @@ const toMin = s => +String(s).split(':')[0] * 60 + +String(s).split(':')[1];
    nothing written since, TODAY drew yesterday's plan as missing. */
 function plan(day) {
   day = day || D().today();
-  const p = R().get('plan', day, 'routine');
+  /* the times fitted to when he got up and his plans (fit.js, 2026-12-30);
+     a page without that file reads the plan as published */
+  const p = g.Fit ? g.Fit.plan(day) : R().get('plan', day, 'routine');
   return p && p.date === day ? p : null;
 }
 

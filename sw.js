@@ -85,6 +85,7 @@ const PRECACHE = [
   'shared/check.js',
   'shared/food.js',
   'shared/today.js',
+  'shared/fit.js',
   'shared/element.js',
   'shared/cards.js',
   'shared/skins.js',
