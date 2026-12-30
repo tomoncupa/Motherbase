@@ -82,7 +82,8 @@ off.
 Downloads whose names match a pattern it sends, and gets their bytes back.
 Top level of Downloads only, statement kinds of file only (pdf, xlsx, xls,
 csv, tsv, txt), 25 MB at most, five per pattern at most, suite pages only.
-Tom's copy only, like Claude. WEALTH's From Downloads uses it.
+Tom's copy only, like Claude. WEALTH's From Downloads uses it. The search itself
+is `native/Found.cs`, which the native WEALTH asks with no page.
 
 ## The Main Menu's board is native
 
@@ -135,6 +136,11 @@ day's SHARE PICTURE and reading a label or a receipt off a photo. It is
 read in on the first press of STATUS (62 days of readings, half a year of rated lines),
 and an older day a month at a time. Report's first press reads every weigh-in, meal and line
 there is, and one set for each training day.
+
+Fourteen more apps open there with no browser (`PAPER` in `native/Page.cs`): their own
+`index.html` is run and drawn by the engine in `native/`, so nothing about them is written
+twice. `NATIVE.md`, Paper, says what it can and cannot do. FORM, TRAIN, BULLET and FLOW
+are web pages.
 
 What a card says is `shared/cards.js`, in both. The page is still the board when:
 the window is under 1440 or 2880 and wider, a card on the 1920 board has no

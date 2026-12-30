@@ -122,6 +122,15 @@ the nightly backup's format from `rows.db`, any time, and exits 0; 1 means the
 first copy is not finished. It is what a program that starts Backup.exe only
 to get a fresh copy should call instead. Rows over 64 KB are not in it.
 
+**Big rows** (`Heavy` in `Store.cs`, since 2026-12-31). The cloud never holds a
+row over 64KB, so once a day Store.exe reads them out of the newest nightly
+backup in `Documents\Backups\Motherbase nightly` into `rows.db`: check-in
+photos, mind map pictures, labels, never SPEAK's recordings. The newer copy
+wins and nothing is sent. One made in a native window (`cphoto`, `cref`,
+`node`, `map`, `shot`, `food`) goes the other way as `big-*.json` in
+`Documents\Motherbase inbox`, and Backup.exe puts it in the browser's store
+with its own time. So a photo taken today in a browser is seen here tomorrow.
+
 **A new build puts itself in place.** The running program is a copy in `bin\`
 beside `rows.db`; when `desktop/Store.exe` changes, after a pull say, it is
 started within half a minute and takes over. Nobody installs an update.
@@ -151,7 +160,7 @@ it to `<milliseconds>-<anything>.json`, so it is never read half written:
   row confirm it. The file going away is the receipt.
 - All of a file goes in or none of it. One refused goes to `writes\refused\`
   with the reason in `store.log`: no key, a date that is not `YYYY-MM-DD`, a
-  row over 64KB, or the COACH rule below.
+  row over 64KB of a type not named under Big rows, or the COACH rule below.
 - Store.exe closed, or no internet: nothing is lost. The file waits, keeps the
   time in `t`, and goes in when Store.exe is next up. A row the cloud has not
   been heard to hold stays in the table `outbox` and is sent again.
@@ -268,8 +277,41 @@ built by `desktop/build-native.ps1`.
   container: Ubuntu's `wine64`, Wine Mono 9.4 (its WPF is Microsoft's), and a
   SQLite `.dll` named `winsqlite3.dll` in system32. Start `wine64` with
   `env -i`: an inherited environment crashed it.
+- **Sounds** are `Tones.cs`: `shared/sound.js` runs as it is, against a stand-in
+  for Web Audio that writes the notes down, and they are worked out as samples
+  and handed to Windows. `Tones.Cue('done')` from a window. Nothing is open
+  between sounds. Checked against Chromium's own rendering of seven cues.
 - Which theme an app wears is still only in the browser's storage, so a native
   window is in Block until that is a row.
+
+## An app's own page, with no browser: Paper
+
+Fourteen apps (`PAPER` in `Page.cs`) are not drawn again by hand. Main Menu.exe
+reads the app's own `index.html`, runs its scripts in Jint and draws it itself,
+so a change to the page is a change to the native app and nothing is written
+twice. It is not a browser and holds only what these apps use.
+
+| File | What it is |
+|---|---|
+| `Dom.cs`, `Css.cs` | the page's tree, and the stylesheet: which rule wins, `var()`, `calc()`, media |
+| `Lay.cs` | where everything goes: blocks, flex, grid, tables, columns, counters |
+| `Sheet.cs`, `Paint.cs` | SVG paths and canvases kept as lines, and the pictures Windows draws |
+| `Site.cs` | running the page's scripts: timers, `localStorage`, files, the web |
+| `Hand.cs`, `View.cs` | the mouse, keys and dragging told to the page; the window, its caret, scrolling, printing |
+| `Page.cs` | the board's side: rows in from `rows.db`, writes out through `writes\`, where a press leads |
+
+- `window.mbNative` is 1 in it, for the few words that differ.
+- `prefers-reduced-motion` answers reduce, so nothing moves by itself and an
+  open app costs no CPU at rest.
+- **Printing** lays the page out again for paper with the `print` rules and its
+  page breaks, and Windows' own print window does the rest. Names offered under
+  a box (`datalist`) are drawn in the page.
+- **The camera and the microphone** are not in it. Asking for one opens that
+  app's web page in the same window and lets the native copy go.
+- **It does not do:** video (so FORM stays a web page), copying words off a page,
+  bold and lists while writing (ARC), number boxes answering the arrow keys.
+- When a page looks wrong here, compare it with Chromium at the same size
+  before changing the page.
 
 ## Settling two copies of a row
 
