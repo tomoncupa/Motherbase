@@ -526,3 +526,12 @@ client, and Tom's own `set`, `exercise` and `tick` counts did not move.
 - **Jay and Marc count from their first session** (1.0.44; Tom: "pays every multiple of 15", "Just Jay and Mark. Count them that way"): a day reads "Session 102" and the line above says which session the next payment falls on, from `client.before` and `payEvery` (`wealth/CLAUDE.md`). Everyone else counts as above.
 - `pack` is on `MB_READS` and in `reads` for it. Numbers wait for `coming()`, since half the rows count wrong.
 - Watched on the demo in headless Chromium against WEALTH's own `packState`, `packBlocks` and `seshDues` on the same rows: two packages, a double day, more delivered than bought, every 15, monthly; 390, 1200 and 1928 wide.
+
+## Sends take themselves in (1.0.48, 2026-12-30)
+
+Tom: "can we somehow automate this?" `takeKnown` takes a send in without a
+press when the card it names is tied to the account it came from. Anything
+else waits under Sends. It never changes the client on screen. COACH looks on
+open, on coming back after 5 minutes, and every 10 minutes while on screen.
+RECENT SESSIONS shows the session's start, end and length from `csession`;
+pointing at a lift shows when each set was done.
