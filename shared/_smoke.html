@@ -4790,7 +4790,8 @@ async function run() {
     const SELF = { addEventListener: (t, f) => { on[t] = f; }, registration: { scope: SCOPE }, location: new URL(SCOPE + 'sw.js'),
       skipWaiting: () => Promise.resolve(), clients: { claim: () => Promise.resolve() } };
     let ran = false;
-    try { new Function('self', 'caches', 'fetch', src)(SELF, C, net); ran = !!(on.fetch && on.message); } catch (e) { ran = false; }
+    const asks = { n: 0 };
+    try { new Function('self', 'caches', 'fetch', src.replace(/LATER_MS = \d+/, 'LATER_MS = 80'))(SELF, C, (...a) => { asks.n++; return net(...a); }); ran = !!(on.fetch && on.message); } catch (e) { ran = false; }
     ok('catch-up: sw.js runs in a stand-in worker', ran);
     if (ran) {
       const open = (path, nav) => {
@@ -4815,8 +4816,11 @@ async function run() {
       o = open('shared/day.js'); await o.resp; await o.done;
       server['train/index.html'] = page('1.0.68'); stamp.n++;
       const t0 = Date.now() - 1;
+      const asked0 = asks.n;
       o = open('train/', true);
       const got = await o.resp;
+      /* one level under a slow open: thirty of these at once, while the page draws */
+      ok('catch-up: a kept file is handed over before the network is asked about it', asks.n === asked0, ' — asked ' + (asks.n - asked0));
       await o.done;
       const now = await kept('train/');
       ok('catch-up: an open is handed the phone copy at once, marked no-cache',

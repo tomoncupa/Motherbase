@@ -155,7 +155,17 @@
       if (t.drawn) {
         var o = ch['open.' + where], old = ((was.open || {})[where] || {}).log;
         o.d = sec(t.drawn);
-        o.log = (Array.isArray(old) ? old : []).concat([o.at.slice(0, 10), v, o.d, o.r].join(' ')).slice(-10);
+        /* 2026-12-30: then when its code had all arrived, the first paint, and
+           `reload` when this was a reload (catching up, mobile.js), so a slow
+           open says which part of it was slow. */
+        var P = g.performance, code = 0, kind = '';
+        try {
+          code = Math.max.apply(null, [0].concat(P.getEntriesByType('resource').filter(function (e) {
+            return e.initiatorType === 'script' && e.responseEnd <= t.drawn;
+          }).map(function (e) { return e.responseEnd; })));
+          kind = (P.getEntriesByType('navigation')[0] || {}).type || '';
+        } catch (e) {}
+        o.log = (Array.isArray(old) ? old : []).concat([o.at.slice(0, 10), v, o.d, o.r, sec(code), o.p].concat(kind === 'reload' ? 'reload' : []).join(' ')).slice(-10);
       }
       opened = true;
     }
