@@ -5391,6 +5391,58 @@ async function run() {
     KEYS.forEach((q, i) => { if (was[i] == null) Rec.del('setting', null, 'status.' + q); else set(q, was[i]); });
   }
 
+  /* ── what COACH says and does (coach.js, 2026-12-31) ──
+     Run on a store of its own, made here: a client's rows are the ones that
+     must never be lost, so no check goes near the real ones. */
+  {
+    const src = await fetch('coach.js', { cache: 'no-store' }).then(r => r.ok ? r.text() : '', () => '');
+    const R = {}, id = (t, d, k) => t + '|' + (d || '') + '|' + k, copy = x => JSON.parse(JSON.stringify(x));
+    let tick = Date.parse('2026-01-01T00:00:00Z');
+    const now = () => new Date(tick += 1000).toISOString();
+    const put = (t, d, k, p) => { R[id(t, d, k)] = { id: id(t, d, k), type: t, date: d || null, key: k, payload: p == null ? null : copy(p), updated_at: now(), deleted: p == null ? 1 : 0 }; };
+    const live = r => r && !r.deleted;
+    const F = { USER: 'x', hydrated: true, answered: true, idOf: id,
+      row: (t, d, k) => R[id(t, d, k)] || null, tombstone: (t, d, k) => { const r = R[id(t, d, k)]; return r && r.deleted ? r : null; },
+      get: (t, d, k) => { const r = R[id(t, d, k)]; return live(r) ? copy(r.payload) : null; }, set: put, del: (t, d, k) => put(t, d, k, null),
+      patch: (t, d, k, c) => { const r = R[id(t, d, k)]; if (live(r)) put(t, d, k, Object.assign({}, r.payload, c)); },
+      setting: (a, k, v) => { if (v === undefined) return (F.get('setting', null, a + '.' + k) || {}).v; put('setting', null, a + '.' + k, { v: v }); },
+      all: (t, o) => Object.values(R).filter(r => live(r) && r.type === t && (!o || !o.date || r.date === o.date)).map(copy),
+      map: t => { const m = {}; F.all(t).forEach(r => { m[r.key] = r.payload; }); return m; },
+      merge: L => L.reduce((n, r) => { const h = R[r.id]; if (h && h.updated_at >= r.updated_at) return n; R[r.id] = copy(r); return n + 1; }, 0) };
+    const g = { Rec: F, Day: Day, E1RM: E1RM, Creatures: { keys: () => ['pikachu', 'eevee'], name: k => k } };
+    try {
+      new Function('window', 'Creatures', src)(g, g.Creatures);
+      const C = g.CoachBook, t0 = Day.today(), mon = C.weekStartOf(t0), at = '2026-06-01T00:00:00.000Z';
+      const bag = { kind: 'motherbase-train', pid: 'zz', name: 'Zed <i>', rows: [
+        { type: 'exercise', key: 'e', payload: { name: 'Squat' }, updated_at: at },
+        { type: 'set', date: mon, key: 'a', payload: { ex: 'e', kg: 100, r: '<b>5', ord: 1 }, updated_at: at },
+        { type: 'set', date: mon, key: 'b', payload: { ex: 'e', kg: 100, r: 5, ord: 2, note: 'last <one>' }, updated_at: at },
+        { type: 'set', date: mon, key: 'c', payload: { ex: 'e', kg: 40, r: 5, ord: 0, note: 'warmup' }, updated_at: at }] };
+      const one = C.takeFile(bag, 'online'), two = C.takeFile(bag, 'online'), z = F.get('cperson', null, 'zz') || {};
+      ok('coach: a client\'s file lands under them, made plain, and the same file twice adds nothing',
+        one.fresh === 4 && two.fresh === 0 && z.box === 'online' && z.name.indexOf('<') < 0 && F.get('cset', mon, 'zz|a').r === 0 && F.get('cset', mon, 'zz|b').r === 5,
+        ' — ' + JSON.stringify([one, two, z]));
+      C.link(); C.link();
+      ok('coach: a client gets one WEALTH twin at no price, and linking twice makes no second',
+        F.all('client').length === 1 && F.map('client')['c-zz'].rate === 0 && F.get('cperson', null, 'zz').wc === 'c-zz', ' — ' + JSON.stringify(F.all('client')));
+      C.box = 'online'; C.sel = 'zz';
+      const B = C.boxSay(), W = C.weekSay('zz'), S = C.recentSay('zz').list[0], L = S && S.lifts[0];
+      ok('coach: the box, the week and the sessions say what was lifted, warmups out',
+        B.slots.length === C.SLOTS && B.slots[0].pid === 'zz' && B.slots[0].on && B.count === '1 of 30' && W.days[0].n === 2 && W.vol === '500' && W.n === 1 &&
+        L && L.sets.length === 2 && L.sets[1].t === '100×5' && L.said.length === 1, ' — ' + JSON.stringify([B.count, W, S]).slice(0, 500));
+      C.whole(); C.keepAll();
+      F.del('cperson', null, 'zz'); F.del('cex', null, 'zz|e');
+      const k = C.keepAll();
+      ok('coach: a client and a lift deleted on another device come back', !!k && k.clients.length === 1 && k.lifts === 1 &&
+        (F.get('cperson', null, 'zz') || {}).box === 'online' && (F.get('cex', null, 'zz|e') || {}).name === 'Squat', ' — ' + JSON.stringify(k));
+      C.saveProg('c-zz', [{ name: 'Day 1', ex: [{ name: '', sets: [] }] }], 'P');
+      C.setEx('c-zz', 0, 0, 'name', 'Row'); C.setEx('c-zz', 0, 0, 'kg', '42.5'); C.setEx('c-zz', 0, 0, 'r', '8'); C.addEx('c-zz', 0);
+      const P = C.fileOf('c-zz').days;
+      ok('coach: a program keeps what was typed and leaves an empty line out of what is sent', P.length === 1 && P[0].ex.length === 1 && P[0].ex[0].name === 'Row' &&
+        P[0].ex[0].sets[0].kg === 42.5 && P[0].ex[0].sets[0].r === 8, ' — ' + JSON.stringify(P));
+    } catch (e) { ok('coach: its rules run with no page', false, ' — ' + (e && e.stack)); }
+  }
+
   /* every promised check settles before anything is counted */
   await Promise.all(PENDING);
 
