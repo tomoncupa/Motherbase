@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.15, 2026-12-30">
+<meta name="mb-version" content="1.0.16, 2026-12-30">
 <title>FORGE</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -192,6 +192,9 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
 .srow.foot b{color:var(--text-1)}
 .srow.time{border-top:1px solid var(--border)}
 .srow.time b{display:flex;align-items:center;padding-right:var(--s-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* a superset: A1, A2 before the names, and no line between its rows */
+.pn .ssl{display:inline-block;margin-right:var(--s-2);color:var(--accent);font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold);font-style:normal}
+.plate.srow.ssin{border-bottom-color:transparent}
 /* a note is a mark in the corner of the name, as a sheet marks a comment */
 .srow.noted .phead::after{content:'';position:absolute;right:0;top:0;border:calc(var(--s-1) * .75) solid;border-color:var(--accent) var(--accent) transparent transparent}
 #lanes.sheet .ladd{margin:0;border-bottom:1px solid var(--border)}
@@ -295,7 +298,7 @@ table.wt td.v:hover{background:var(--surface-2)}
      fex     one exercise    key prog|slot id        {day, name, cat, ord,
                                                       n, r, kg, rir, rest,
                                                       note, wk, slot, pat,
-                                                      mus}
+                                                      mus, ss}
      ftag    one exercise's  key its name, lowercase {name, pat, mus}
              pattern and muscles
    Rows, never a blob: moving one exercise writes one row. A day belongs to
@@ -806,6 +809,43 @@ function publishAll() {
   clearTimeout(pubT); pubT = null;
   Object.keys(pubQ).forEach(pid => { delete pubQ[pid]; publish(pid); });
 }
+/* ── supersets (1.0.16, 2026-12-30) ──
+   Tom: "build super set functionality". Exercises done as one round carry the
+   same `ss` on their `fex` rows. Only neighbours are a superset: two or more
+   in a row with the same `ss`, so moving one away or removing it undoes it
+   with nothing to tidy. Out it goes as a letter a day (`ss: 'A'`), and TRAIN
+   makes its own superset of them when the day is logged. */
+function ssRuns(list) {
+  const out = {}; let n = 0;
+  for (let i = 0; i < list.length;) {
+    let j = i + 1; const id = list[i].v.ss;
+    while (id && j < list.length && list[j].v.ss === id) j++;
+    if (j - i > 1) {
+      const letter = String.fromCharCode(65 + n++ % 26), keys = list.slice(i, j).map(e => e.key);
+      keys.forEach((k, q) => { out[k] = { letter: letter, label: letter + (q + 1), at: q, keys: keys }; });
+    }
+    i = j;
+  }
+  return out;
+}
+/* two neighbours into one superset, each bringing any superset it is in */
+function ssJoin(laneId, a, b) {
+  const pid = laneId.split('|')[0], runs = ssRuns(exByDay(pid)[laneId] || []), id = newId();
+  [a, b].forEach(k => (runs[k] ? runs[k].keys : [k]).forEach(q => Rec.patch('fex', null, q, { ss: id })));
+  touch(pid); draw();
+}
+/* one out: it steps past the end of the superset, so the rest stay one */
+function ssLeave(laneId, key) {
+  const pid = laneId.split('|')[0], list = exByDay(pid)[laneId] || [], run = ssRuns(list)[key];
+  if (!run) return;
+  if (run.keys.length < 3) run.keys.forEach(k => Rec.patch('fex', null, k, { ss: undefined }));
+  else {
+    const last = list.findIndex(e => e.key === run.keys[run.keys.length - 1]);
+    Rec.patch('fex', null, key, { ss: undefined });
+    if (run.at > 0 && run.at < run.keys.length - 1) place(key, laneId, last);
+  }
+  touch(pid); draw();
+}
 function flatten(pid) {
   const p = progs()[pid];
   if (!p) return null;
@@ -818,7 +858,7 @@ function flatten(pid) {
     days.forEach(d => lanesOf(d).forEach(id => {
       const dn = laneName(pid, id, d.v.name);
       out.push({ name: weeks > 1 ? 'W' + w + ' · ' + dn : dn, day: dn, wk: w,
-        ex: (EX[id] || []).filter(e => e.v.name || e.v.slot).map(e => {
+        ex: (EX[id] || []).filter(e => e.v.name || e.v.slot).map((e, i, l) => {
           const x = e.v, kg = val(x, 'kg', w), r = val(x, 'r', w), n = val(x, 'n', w), rir = rirOf(x, w);
           /* set one's load only: its reps are what the client did last time,
              because the range is a target and never a number to hit */
@@ -834,6 +874,7 @@ function flatten(pid) {
           if (rir != null) o.rir = String(rir);
           if (x.rest != null) o.rest = x.rest;
           if (x.note) o.note = x.note;
+          const run = ssRuns(l)[e.key]; if (run) o.ss = run.letter;
           return o;
         }) });
     }));
@@ -910,10 +951,18 @@ function place(key, dayKey, at) {
   const pid = dayKey.split('|')[0];
   const list = (exByDay(pid)[dayKey] || []).map(e => e.key).filter(k => k !== key);
   list.splice(Math.max(0, Math.min(at, list.length)), 0, key);
+  /* put between two of one superset it joins them; carried away from its own
+     it leaves (a copied day has the same ids, so another lane is away) */
+  const ssAt = i => { const x = list[i] && Rec.get('fex', null, list[i]); return x ? x.ss : undefined; };
   list.forEach((k, i) => {
     const x = Rec.get('fex', null, k);
     if (!x) return;
     const ch = {};
+    if (k === key) {
+      const up = ssAt(i - 1), dn = ssAt(i + 1), here = x.day === laneDay(dayKey) && !!x.alt === laneAlt(dayKey);
+      const ss = up && up === dn ? up : here && x.ss && (x.ss === up || x.ss === dn) ? x.ss : undefined;
+      if (ss !== x.ss) ch.ss = ss;
+    }
     if ((x.ord | 0) !== i) ch.ord = i;
     if (k === key && x.day !== laneDay(dayKey)) ch.day = laneDay(dayKey);
     if (k === key && !!x.alt !== laneAlt(dayKey)) ch.alt = laneAlt(dayKey) ? 1 : undefined;
@@ -1295,9 +1344,10 @@ function printIt(pid) {
       ].filter(c => list.some(e => { const v = c[1](e.v); return v != null && v !== ''; }));
       h += '<h3>' + esc(laneName(pid, id, d.v.name)) + '</h3><table>' +
         (cols.length ? '<tr><th>EXERCISE</th>' + cols.map(c => '<th>' + c[0] + '</th>').join('') + '</tr>' : '');
+      const runs = ssRuns(list);
       list.forEach(e => {
         const x = e.v;
-        h += '<tr><td>' + esc(plateName(x)) + (x.note ? '<div class="cue">' + esc(x.note) + '</div>' : '') + '</td>' +
+        h += '<tr><td>' + (runs[e.key] ? runs[e.key].label + ' · ' : '') + esc(plateName(x)) + (x.note ? '<div class="cue">' + esc(x.note) + '</div>' : '') + '</td>' +
           cols.map(c => '<td class="n">' + esc(c[1](x) ?? '') + '</td>').join('') + '</tr>';
       });
       h += '</table>';
@@ -1739,13 +1789,13 @@ function sheetKeys(inp, f) {
     if (to) { to.focus(); to.select(); }
   });
 }
-function plate(e, dayKey, pid, cols) {
+function plate(e, dayKey, pid, cols, run) {
   const x = e.v, key = e.key;
   const el = document.createElement('div'); el.className = 'plate mb-plate' + (x.slot ? ' slot' : ''); el.dataset.key = key;
   el.style.setProperty('--c', plateColor(x));
   const hd = document.createElement('div'); hd.className = 'phead'; hd.draggable = true;
   const bd = bands(val(x, 'r', wk), nLo(val(x, 'n', wk)));
-  hd.innerHTML = '<span class="pn">' + esc(plateName(x)) + '</span>' + (bd ? '<span class="tag">' + esc(bd) + '</span>' : '');
+  hd.innerHTML = '<span class="pn">' + (run ? '<span class="ssl">' + run.label + '</span>' : '') + esc(plateName(x)) + '</span>' + (bd ? '<span class="tag">' + esc(bd) + '</span>' : '');
   hd.title = plateName(x) + ' · drag to move';
   hd.addEventListener('dragstart', ev => { drag = { kind: 'ex', key: key }; ev.dataTransfer.setData('text/plain', x.name); ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setDragImage(el, 20, 20); } catch (er) {} });
   const more = document.createElement('button'); more.type = 'button'; more.className = 'ico mb-press mb-tap';
@@ -1754,17 +1804,20 @@ function plate(e, dayKey, pid, cols) {
     const alt = altOf(pid);
     const days = [].concat(...daysOf(pid).map(d => (alt ? [d.key, d.key + SH] : [d.key]).map(id => ({ key: id, v: { name: laneName(pid, id, d.v.name) } }))))
       .filter(d => d.key !== dayKey);
-    const list = (exByDay(pid)[dayKey] || []).map(z => z.key), at = list.indexOf(key);
+    const full = exByDay(pid)[dayKey] || [], list = full.map(z => z.key), at = list.indexOf(key), runs = ssRuns(full), mine = runs[key];
+    const withIt = i => full[i] && !(mine && mine.keys.indexOf(list[i]) > -1) ? { label: 'Superset With ' + plateName(full[i].v), fn: () => ssJoin(dayKey, key, list[i]) } : null;
     UI.menu(ev.clientX, ev.clientY, [
       x.slot ? { label: 'Fill With An Exercise…', fn: () => fillOne(key) } : { label: 'Pattern & Muscles…', fn: () => tagDialog(x.name, x.cat) },
       !x.slot ? { label: 'Make It An Open Slot', sub: [patOf(x.name).id ? { label: 'Any ' + patName(patOf(x.name).id), fn: () => toSlot(key, 'pat', patOf(x.name).id) } : null]
         .concat(musOf(x).map(m => ({ label: 'Any ' + m, fn: () => toSlot(key, 'mus', m) }))).filter(Boolean) } : null,
       { label: x.note ? 'Edit Note…' : 'Note…', fn: () => noteDialog(key) },
+      withIt(at + 1), withIt(at - 1),
+      mine ? { label: 'Take Out Of Superset', fn: () => ssLeave(dayKey, key) } : null,
       colsItem(),
       at > 0 ? { label: 'Move Up', fn: () => { place(key, dayKey, at - 1); draw(); } } : null,
       at < list.length - 1 ? { label: 'Move Down', fn: () => { place(key, dayKey, at + 1); draw(); } } : null,
       days.length ? { label: 'Move To', sub: days.map(d => ({ label: d.v.name || 'Day', fn: () => { place(key, d.key, 999); draw(); } })) } : null,
-      { label: 'Duplicate', fn: () => { const k = pid + '|' + newId(); Rec.set('fex', null, k, Object.assign({}, x)); place(k, dayKey, at + 1); draw(); } },
+      { label: 'Duplicate', fn: () => { const k = pid + '|' + newId(); Rec.set('fex', null, k, Object.assign({}, x, { ss: undefined })); place(k, dayKey, mine ? list.indexOf(mine.keys[mine.keys.length - 1]) + 1 : at + 1); draw(); } },
       weekHasOwn(x, wk) ? { label: 'Follow Week ' + (wk - 1) + ' Here', fn: () => clearWeek(pid, wk, key) } : null,
       '-',
       { label: 'Remove', kind: 'bad', fn: () => removeEx(key) },
@@ -1776,7 +1829,7 @@ function plate(e, dayKey, pid, cols) {
   el.appendChild(hd);
   if (view === 'names') { el.classList.add('min'); return el; }
   if (view === 'sheet') {
-    el.className = 'plate srow' + (x.slot ? ' slot' : '') + (x.note ? ' noted' : '');
+    el.className = 'plate srow' + (x.slot ? ' slot' : '') + (x.note ? ' noted' : '') + (run && run.at < run.keys.length - 1 ? ' ssin' : '');
     more.classList.remove('mb-tap');
     const tag = hd.querySelector('.tag'); if (tag) tag.remove();
     /* what the DAYS card prints under the name is in the tooltip here */
@@ -1937,7 +1990,8 @@ function lane(d, i, pid, EX, days, id) {
     el.appendChild(cols);
   }
   const box = document.createElement('div'); box.className = 'plates';
-  list.forEach(e => box.appendChild(plate(e, id, pid, cols)));
+  const runs = ssRuns(list);
+  list.forEach(e => box.appendChild(plate(e, id, pid, cols, runs[e.key])));
   el.appendChild(box);
   /* an empty short version, one step from the long one */
   if (short && !list.length && (EX[d.key] || []).length) {
@@ -2044,9 +2098,10 @@ function drawGrid(board) {
     let hr = '<tr><th>EXERCISE</th>';
     for (let w = 1; w <= weeks; w++) hr += '<th class="w' + (w === wk ? ' on' : '') + '" data-w="' + w + '">WEEK ' + w + '</th>';
     t.innerHTML = hr + '<th>REST</th></tr>';
+    const runs = ssRuns(list);
     list.forEach(e => {
       const tr = document.createElement('tr');
-      tr.innerHTML = '<td class="x" style="--c:' + plateColor(e.v) + '">' + esc(plateName(e.v)) + '</td>';
+      tr.innerHTML = '<td class="x" style="--c:' + plateColor(e.v) + '">' + (runs[e.key] ? runs[e.key].label + ' · ' : '') + esc(plateName(e.v)) + '</td>';
       for (let w = 1; w <= weeks; w++) {
         const td = document.createElement('td');
         td.className = 'v' + (w === 1 || weekHasOwn(e.v, w) ? ' own' : '');
