@@ -150,7 +150,7 @@ class Menu : Form
         Updater.Start(Log);
         if (CanDraw()) try { home = MakeHome(); } catch (Exception x) { Log("the native board: " + x); home = null; }
         if (home == null) Browse();
-        else Resize += (s, e) => Fits();
+        else { Resize += (s, e) => Fits(); Shown += (s, e) => Fits(); }
     }
 
     /* ── the board is Windows' own ── */
