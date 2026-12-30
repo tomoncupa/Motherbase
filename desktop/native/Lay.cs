@@ -239,7 +239,7 @@ static class Lay
         switch (b.Mode) { case 'f': got = Flex(b, iw, ih, ch); break; case 'g': got = new Grid(b, iw, ih).Lay(); break; case 't': got = Table(b, iw); break; default: got = Stack(b, iw, ih, ch); break; }
         b.H = !double.IsNaN(H) ? H : LimitH(b, double.IsNaN(h) ? got + b.SideH : h, ch);
         if (double.IsNaN(H) && b.Mode == 'f' && b.H != (double.IsNaN(h) ? got + b.SideH : h)) { Flex(b, iw, Math.Max(0, b.H - b.SideH), ch); } if (double.IsNaN(H) && b.Mode == 'g' && double.IsNaN(h) && b.H > got + b.SideH + .01) new Grid(b, iw, b.H - b.SideH).Lay();
-        if (b.S.Display == "table-cell") { } if (b.Abs != null) foreach (Box a in b.Abs) Absolute(b, a); Scrolling(b);
+        if (b.Mode == 'b' && b.N != null && b.N.Tag == "button") { double free = (b.H - b.SideH - got) / 2; if (free > 0) foreach (Box k in b.Kids) k.Y += free; } if (b.Abs != null) foreach (Box a in b.Abs) Absolute(b, a); Scrolling(b);
     }
     static double Ratio(Box b) { if (b.S.Aspect > 0) return b.S.Aspect; if (b.N.Tag == "svg") { string v = b.N.Get("viewBox"); if (v == null) return 0; var p = v.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries); double a, c; return p.Length == 4 && Css.IsNum(p[2], out a) && Css.IsNum(p[3], out c) && c > 0 && b.N.Get("height") == null ? a / c : 0; } if (b.N.Tag == "canvas" || b.N.Tag == "img") { var d = Solid(b, double.NaN); return d[1] > 0 ? (d[0] - b.SideW) / Math.Max(1, d[1] - b.SideH) : 0; } return 0; }
 

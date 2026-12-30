@@ -29,7 +29,7 @@ class Node : ObjectInstance
     public Node Up; public readonly List<Node> Kids = new List<Node>();
     public Dictionary<string, string> At; public List<Ear> Ears; public string[] Classes = none; static readonly string[] none = new string[0];
     public List<KeyValuePair<string, string>> Inline; internal string inlineOf;
-    public Style S, Before, After, Hint; public Box B; public double ScrollX, ScrollY, MaxX, MaxY; public bool Scrolls;
+    public Style S, Before, After, Hint; public Box B; public double ScrollX, ScrollY, MaxX, MaxY; public int ScrollV; /* goes up when the page itself moves it */ public bool Scrolls;
     public string Val, Set0; public bool Checked, Dirty; public int SelA, SelB; public Sheet Canvas;
     internal ObjectInstance style, data, classes;
     public Node(Dom d, string tag, ObjectInstance proto) : base(d.E) { D = d; Tag = tag; Prototype = proto; }
@@ -89,7 +89,7 @@ class Part : ObjectInstance
 
 class Dom
 {
-    public readonly Engine E; public readonly Node Doc; public Node Root, Head, Body, Focus, Hot, Down; public bool Dirty = true, Keys; public Style Top; public Css.Book TopBook; public string TopSize;
+    public readonly Engine E; public readonly Node Doc; public Node Root, Head, Body, Focus, Hot, Down; public bool Dirty = true, Drawn = true, Keys; public Style Top; public Css.Book TopBook; public string TopSize;
     public readonly Dictionary<string, Node> Ids = new Dictionary<string, Node>(StringComparer.Ordinal);
     public ObjectInstance Element, NodeProto, StyleProto, ListProto, EventProto; public ObjectInstance Window; public List<Ear> WinEars = new List<Ear>();
     public Action Settle = () => { }; public Action<Node> Placed, Moved; public Action<Node, string> Watch; public Func<Node, bool, bool> Look; public Action<string> Miss = s => { };
@@ -195,7 +195,7 @@ class Dom
         Fn(EventProto, "composedPath", (t, a) => { var l = new List<JsValue>(); for (Node n = ((ObjectInstance)t).Get("target") as Node; n != null; n = n.Up) l.Add(n); return new JsArray(E, l.ToArray()); });
     }
     string InkOf(Node n, string k) { if (k == "cssText") return n.Get("style") ?? ""; if (k == "setProperty" || k == "removeProperty" || k == "getPropertyValue" || k == "length") return null; return n.Inked(Kebab(k)); }
-    public int SelN; public Node Held;
+    public int SelN; public Node Held; public Func<Sheet, int, int, int, int, byte[]> Pixels; /* what a canvas holds, as RGBA */
     static string OptionValue(Node o) { return o.Get("value") ?? o.Words.Trim(); }
     public static string Value(Node n)
     {

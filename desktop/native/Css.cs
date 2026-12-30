@@ -252,6 +252,7 @@ static class Css
     static double Big(string v, Style up) { switch (v) { case "smaller": return up.Size / 1.2; case "larger": return up.Size * 1.2; case "small": return 13; case "medium": return 16; case "large": return 18; case "x-large": return 24; } Len l = Length(v, up); return l.Px(up.Size); }
     static void High(Style s, string v) { double d; if (v == "normal") { s.LineK = s.LinePx = double.NaN; } else if (IsNum(v, out d)) { s.LineK = d; s.LinePx = double.NaN; } else { Len l = Length(v, s); s.LinePx = l.Px(s.Size); s.LineK = double.NaN; } }
 
+    public static void Put(Style s, string k, string v) { Apply(s, s, k, v); }
     static void Apply(Style s, Style up, string k, string raw)
     {
         string v = raw.IndexOf("var(", StringComparison.Ordinal) >= 0 ? Fill(raw, s.Vars, s.Vars, null, 0) : raw; if (v == null) return; v = v.Trim(); if (v == "") return; double d;
