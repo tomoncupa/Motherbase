@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.13, 2026-12-29">
+<meta name="mb-version" content="1.0.14, 2026-12-30">
 <title>REVIEW</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#080B10">
@@ -68,6 +68,24 @@ button { font: inherit; }
 .dot.t { background: transparent; box-shadow: inset 0 0 0 var(--border-width) var(--text-muted); }
 .dot { display: inline-block; width: var(--s-2); height: var(--s-2); border-radius: var(--radius-full); margin-right: var(--s-1); vertical-align: middle; }
 .legend { display: flex; flex-wrap: wrap; gap: var(--s-4); font-size: var(--f-2); margin-bottom: var(--s-2); }
+
+/* the point of a claim and its caveats, one plain paragraph */
+.plainp { font-size: var(--f-4); line-height: var(--lh-loose); margin: 0 0 var(--s-4); max-width: calc(var(--s-10) * 9); }
+
+/* the studies behind the bar, a column a side; a press opens one in place */
+.sides { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-5); align-items: start; margin: var(--s-4) 0; }
+.sideh { font-weight: var(--w-bold); padding-bottom: var(--s-2); border-bottom: var(--border-width) solid var(--text-1); }
+.sideh span { font-weight: var(--w-body); color: var(--text-muted); font-size: var(--f-2); }
+.sd { display: block; width: 100%; min-height: var(--tap); padding: var(--s-2) 0; text-align: left; border: 0; border-bottom: var(--border-width) solid var(--border);
+  background: none; color: var(--text-1); cursor: pointer; line-height: var(--lh-tight); }
+.sd:hover { background: var(--surface-2); }
+.sd .k { font-size: var(--f-2); color: var(--text-muted); }
+.sd .y { display: block; margin-top: var(--s-1); font-size: var(--f-2); color: var(--text-2); }
+.sd[aria-expanded=true] { border-bottom-color: transparent; }
+.sdb { padding: 0 0 var(--s-3) var(--s-3); border-bottom: var(--border-width) solid var(--border); font-size: var(--f-2); display: flex; flex-direction: column; gap: var(--s-2); }
+.sdb[hidden] { display: none; }
+.sdb p { margin: 0; }
+.sdb a { color: inherit; }
 
 /* a section of the review: a rule and a numbered heading, no box */
 .card { border-top: var(--border-width) solid var(--border); padding: var(--s-4) 0 var(--s-2); }
@@ -327,6 +345,7 @@ a.mb-btn { display: inline-flex; align-items: center; justify-content: center; t
   #main { padding: var(--s-4) var(--s-3) calc(var(--s-6) + var(--safe-b)); overflow: visible; }
   .desk { display: none !important; }
   .two { grid-template-columns: 1fr; gap: var(--s-3); }
+  .sides { grid-template-columns: minmax(0, 1fr); }
   .claim { font-size: var(--f-5); }
   .fr { grid-template-columns: minmax(0, 1fr) calc(var(--s-10) * 1.25); gap: var(--s-1) var(--s-2); }
   .fr .lab { grid-column: 1 / -1; }
@@ -414,6 +433,9 @@ function layer(type) {
   Object.keys(seed).forEach(k => { if (!Rec.tombstone(type, null, k)) out[k] = Object.assign({}, seed[k]); });
   const rows = Rec.map(type);
   Object.keys(rows).forEach(k => { out[k] = Object.assign({}, rows[k]); });
+  /* a claim saved before the bank had its plain paragraph still shows it,
+     unless its wording is now his own */
+  if (type === 'belief') Object.keys(rows).forEach(k => { if (seed[k] && !out[k].plain && out[k].claim === seed[k].claim) out[k].plain = seed[k].plain; });
   return out;
 }
 let D = { belief: {}, paper: {}, evid: {} };
@@ -797,7 +819,7 @@ function editCommon(bk) {
       if (!g.said) { F[1][2].focus(); return false; }
       const key = bk || ('common-' + slug(g.t) + '-' + Date.now().toString(36)), was = bk ? D.belief[bk] : null;
       put('belief', key, { common: Object.assign({}, l, { t: g.t, said: g.said, found: g.found }), claim: g.claim || g.said, area: g.area.toLowerCase(), q: g.q || slug(g.t).replace(/-/g, ' '),
-        made: b.made || Day.today(), ord: b.ord || (commonKeys().length + 1) });
+        made: b.made || Day.today(), ord: b.ord || (commonKeys().length + 1), plain: (g.claim || g.said) === b.claim ? b.plain : undefined });
       sel = key; draw();
       if (was) UI.undo('saved', () => restore('belief', key, was)); else UI.toast('added. Press <b>FIND STUDIES</b> next.');
     } }] });
@@ -855,16 +877,17 @@ function drawView() {
       return '<button class="kidrow mb-press" data-go="' + esc(k) + '"><span>' + esc(kb.claim) + (kb.cert && CERT[kb.cert.c] ? ' <span class="muted">· ' + CERT[kb.cert.c].toLowerCase() + ' certainty</span>' : '') + '</span>' + barHTML(ks) + '</button>';
     }).join('') + '</div>' : '');
 
-  h += '<div class="card"><h3 class="sec">Direction of evidence</h3><div class="two"><div>' +
+  h += '<div class="card"><h3 class="sec">Direction of evidence</h3>' + plainHTML(b) + '<div class="two"><div>' +
     (s.total ? legendHTML(s) + barHTML(s, true) : '<p class="muted">No study judged yet.</p>') +
     '<p class="muted">Weighted by design: meta-analysis 4, RCT 3, other trial or cohort 2, review 1. Half for indirect evidence, a high risk of bias or an expression of concern. A retracted study, or one that does not test the claim, counts nothing.' +
     (s.inside ? ' ' + s.inside + (s.inside === 1 ? ' trial is' : ' trials are') + ' counted once, inside the meta-analysis that pooled ' + (s.inside === 1 ? 'it' : 'them') + '.' : '') + '</p>' +
-    robSumHTML(s) + (() => { const j = list.filter(x => judged(x.e)), n = j.filter(x => isFull(x.p)).length; return j.length ? '<p class="muted">' + n + ' of ' + j.length + ' graded from the full paper, the rest from the abstract.' + (n < j.length ? ' <button class="linkb desk" id="needB">See which</button>' : '') + '</p>' : ''; })() + rwLine(s) + '</div>' +
+    '</div>' +
     '<div class="conf' + (conf ? '' : ' unset') + '"><div class="cap">Your confidence in the claim</div>' +
     '<div><b id="confV">' + (conf ? b.conf + '%' : 'Not set') + '</b></div>' +
     '<input type="range" min="0" max="100" step="5" id="confR" value="' + (conf ? b.conf : 50) + '" aria-label="Your confidence in the claim">' +
     (conf && s.total && Math.abs(b.conf - s.pf) >= 25 ? '<p class="muted">' + (b.conf > s.pf ? 'You are surer than the studies.' : 'The studies are surer than you.') + '</p>' : '') +
-    '</div></div></div>';
+    '</div></div>' + sidesHTML(list, s) +
+    robSumHTML(s) + (() => { const j = list.filter(x => judged(x.e)), n = j.filter(x => isFull(x.p)).length; return j.length ? '<p class="muted">' + n + ' of ' + j.length + ' graded from the full paper, the rest from the abstract.' + (n < j.length ? ' <button class="linkb desk" id="needB">See which</button>' : '') + '</p>' : ''; })() + rwLine(s) + '</div>';
 
   h += certHTML(b);
   if (b.sum) h += '<div class="card read"><h3 class="sec">Synthesis</h3><p>' + esc(b.sum) + '</p>' +
@@ -891,6 +914,41 @@ function drawView() {
   if (window.Icons) Icons.paint(v);
   wireView(b, list);
   watch(sel);
+}
+
+/* ══════════ the point, and the studies behind the bar ══════════
+   `plain: {point, cav, by, at}` on the belief: what the evidence comes to
+   and its caveats, in words anyone can follow (Tom, 2026-12-30). */
+function plainHTML(b) {
+  const l = b.plain;
+  if (!l || !l.point) return '';
+  return '<p class="plainp">' + esc(l.point) + (l.cav ? ' <b>Caveats:</b> ' + esc(l.cav) : '') + '</p>';
+}
+/* A column for each side of the bar, heaviest study first. The ones that
+   weigh nothing (inside a meta-analysis, or retracted) come last and say so.
+   The same press opens a study here without moving the page. */
+const openSide = new Set(), allSide = new Set();
+const SIDEN = 5;
+function sidesHTML(list, s) {
+  const j = list.filter(x => judged(x.e) && !x.e.off);
+  if (!j.length) return '';
+  return '<div class="sides">' + [['f', 'For', s.pf], ['m', 'Mixed', s.pm], ['a', 'Against', s.pa]].map(g => {
+    const all = j.filter(x => DIRC[String(x.e.dir)] === g[0]), k = sel + '|' + g[0], open = allSide.has(k);
+    const few = open || all.length <= SIDEN + 1 ? all : all.slice(0, SIDEN);
+    return '<div><div class="sideh"><i class="dot ' + g[0] + '"></i>' + g[1] + ' ' + g[2] + '% <span>· ' + (all.length ? nStudies(all.length) + (s['n' + g[0]] < all.length ? ', ' + s['n' + g[0]] + ' counted' : '') : 'no studies') + '</span></div>' + few.map(sideRow).join('') +
+      (all.length > SIDEN + 1 ? '<button class="linkb" data-all="' + esc(k) + '">' + (open ? 'Show fewer' : 'Show all ' + all.length) + '</button>' : '') + '</div>';
+  }).join('') + '</div>';
+}
+function sideRow(x) {
+  const p = x.p, l = p.lay || {}, open = openSide.has(x.key), gone = x.r && x.r.s === 'retracted';
+  const cav = (l.cav || []).length ? l.cav : p.limits || [];
+  return '<button class="sd" data-sd="' + esc(x.key) + '" aria-expanded="' + open + '"><b>' + esc(short(p)) + '</b> <span class="k">' + (KINDT[p.kind] || 'Study') +
+      (gone ? ' · ' + (sure(x.r) ? '' : 'possibly ') + 'retracted' : x.inside ? ' · counted inside ' + esc(x.in.join(', ')) : '') + '</span>' +
+      '<span class="y">' + esc(x.e.why || p.find || p.title) + '</span></button>' +
+    '<div class="sdb"' + (open ? '' : ' hidden') + '>' +
+      (l.did ? '<p>' + esc(l.did) + '</p>' : '') + (l.found || p.find ? '<p>' + esc(l.found || p.find) + '</p>' : '') +
+      (cav.length ? '<p><b>Caveats:</b> ' + cav.map(c => esc(noDot(c))).join('. ') + '.</p>' : '') +
+      (isURL(p.url) ? '<p><a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.title) + '</a></p>' : '<p>' + esc(p.title) + '</p>') + '</div>';
 }
 
 /* ══════════ GRADE: how certain the whole body of evidence is ══════════
@@ -1115,6 +1173,16 @@ function wireView(b, list) {
     r.oninput = () => { lab.textContent = r.value + '%'; r.parentNode.classList.remove('unset'); };
     r.onchange = () => { put('belief', sel, { conf: +r.value }); Mobile.feedback('success'); };
   }
+  v.querySelectorAll('[data-sd]').forEach(r => r.onclick = () => {
+    const k = r.dataset.sd, on = !openSide.has(k);
+    if (on) openSide.add(k); else openSide.delete(k);
+    r.setAttribute('aria-expanded', on); r.nextElementSibling.hidden = !on;
+  });
+  v.querySelectorAll('[data-all]').forEach(x => x.onclick = () => {
+    const k = x.dataset.all, mn = document.getElementById('main'), top = mn.scrollTop, ap = document.getElementById('app'), at = ap.scrollTop;
+    if (allSide.has(k)) allSide.delete(k); else allSide.add(k);
+    drawView(); mn.scrollTop = top; ap.scrollTop = at;
+  });
   v.querySelectorAll('[data-st]').forEach(r => r.onclick = () => {
     const k = r.dataset.st, on = !openSt.has(k);
     if (on) openSt.add(k); else openSt.delete(k);
@@ -1238,7 +1306,8 @@ function editBelief(bk, of) {
       const key = bk || (slug(claim) + '-' + Date.now().toString(36));
       const was = bk ? D.belief[bk] : null;
       put('belief', key, { claim: claim, area: a.value.trim().toLowerCase(), q: q.value.trim() || slug(claim).replace(/-/g, ' '),
-        made: b.made || Day.today(), ord: b.ord || (ordered().length + 1), of: b.of || undefined });
+        made: b.made || Day.today(), ord: b.ord || (ordered().length + 1), of: b.of || undefined,
+        plain: claim === b.claim ? b.plain : undefined });   /* a reworded claim needs a new paragraph */
       sel = key; draw();
       if (was) UI.undo('saved', () => restore('belief', key, was));
       else UI.toast('added. Press <b>FIND STUDIES</b> next.');
@@ -1937,7 +2006,7 @@ function index() {
     docs.push({ type: type, key: key, raw: raw, f: f });
   };
   Object.keys(D.belief).forEach(k => { const b = D.belief[k], c = b.common || {}, s = b.case || {};
-    add('belief', k, { name: c.t, claim: b.claim, said: c.said, found: c.found, terms: (b.q || '') + ' ' + (b.area || ''), sum: b.sum, pos: cites(s.pos),
+    add('belief', k, { name: c.t, claim: b.claim, said: c.said, found: c.found, terms: (b.q || '') + ' ' + (b.area || ''), sum: [(b.plain || {}).point, (b.plain || {}).cav, b.sum].filter(Boolean).join(' '), pos: cites(s.pos),
       pts: (s.pts || []).concat((s.ctr || []).map(x => x.q + ' ' + x.a)).map(x => cites(x)).join(' '), say: s.say }); });
   Object.keys(D.paper).forEach(k => { const p = D.paper[k], l = p.lay || {};
     add('paper', k, { title: p.title, authors: p.authors, year: String(p.year || ''), find: p.find, lay: [l.did, l.found, l.means].concat(l.cav || []).filter(Boolean).join(' '), pop: p.pop, limits: (p.limits || []).join('. '),
@@ -2407,6 +2476,7 @@ function prompt(bk, part, only) {
     (part === 'studies' ? '\nSTUDIES\n' : (part === 'whole' ? 'Reply with these lines, in this order, and nothing else:\n' : 'Then these lines, in this order:\n') +
     'SUMMARY :: what the evidence as a whole says about the belief, three or four sentences, naming the strongest study each way :: strong or moderate or mixed or weak or against\n' +
     (b.common ? 'KEYFINDING :: the key finding on it, one sentence of at most 22 words, with its best number\n' : '') +
+    'SIMPLE :: the point of the evidence for a gym-goer, two to four short plain sentences, no jargon, no study names :: its caveats, two or three short plain sentences\n' +
     'CERTAINTY :: High or Moderate or Low or Very low (GRADE) :: start High or Low (High if the body is randomised trials, Low if observational) :: risk of bias: not serious or serious or very serious: why :: inconsistency: …: why :: indirectness: …: why :: imprecision: …: why :: publication bias: …: why\n' +
     'POSITION :: the position Tom can defend in front of a hostile expert, one or two sentences, going no further than the evidence\n' +
     'POINT :: a reason that carries it, citing studies as [[KEY]] (two to four POINT lines)\n' +
@@ -2478,6 +2548,7 @@ function parseVerdicts(text, bk) {
     if (/^SUMMARY$/i.test(head)) { out.sum = { text: bits[1], grade: (bits[2] || '').toLowerCase().replace(/[^a-z]/g, '') }; return; }
     if (/^PLAIN$/i.test(head)) { const x = parsePlain(bits); if (x) out.plain.push(x); else out.bad++; return; }
     if (/^KEYFINDING$/i.test(head)) { out.found = bits.slice(1).join(' :: '); return; }
+    if (/^SIMPLE$/i.test(head)) { if (bits[1]) out.simple = { point: bits[1], cav: bits.slice(2).join(' ').replace(/^caveats?:\s*/i, '') }; return; }
     if (/^MISSING$/i.test(head)) { out.missing.push(bits.slice(1).join(' · ')); return; }
     if (/^CERTAINTY$/i.test(head)) { out.cert = parseCert(bits.slice(1)); return; }
     if (/^POSITION$/i.test(head)) { out.cs.pos = bits.slice(1).join(' :: '); return; }
@@ -2520,7 +2591,7 @@ function parseCert(bits) {
 /* everything a reply holds, written at once, with one Undo */
 function applyVerdicts(text, bk) {
   const r = parseVerdicts(text, bk);
-  if (!r.rows.length && !r.sum && !r.cert && !r.cs.pos && !r.es.length && !r.found && !r.plain.length) return 0;
+  if (!r.rows.length && !r.sum && !r.cert && !r.cs.pos && !r.es.length && !r.found && !r.simple && !r.plain.length) return 0;
   const was = [];
   r.rows.forEach(x => {
     was.push(['evid', x.k, D.evid[x.k]], ['paper', x.pk, D.paper[x.pk]]);
@@ -2539,6 +2610,7 @@ function applyVerdicts(text, bk) {
   if (r.sum && r.sum.text) Object.assign(bc, { sum: r.sum.text, grade: GRADE[r.sum.grade] ? r.sum.grade : D.belief[bk].grade, sumAt: Day.today() });
   if (r.cert) bc.cert = Object.assign(r.cert, { by: 'claude', at: Day.today() });
   if (r.cs.pos) bc.case = { pos: r.cs.pos, pts: r.cs.pts, ctr: r.cs.ctr, say: r.cs.say || '', by: 'claude', at: Day.today() };
+  if (r.simple) bc.plain = Object.assign(r.simple, { by: 'claude', at: Day.today() });
   if (r.found && D.belief[bk].common) bc.common = Object.assign({}, D.belief[bk].common, { found: r.found });
   if (Object.keys(bc).length) { was.push(['belief', bk, D.belief[bk]]); put('belief', bk, bc); }
   draw();
