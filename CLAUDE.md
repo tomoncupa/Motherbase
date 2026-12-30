@@ -1216,8 +1216,8 @@ own brief since 2026-09-22.
 | `sheet/` | CHARACTER SHEET. Feats from TRAIN and STATUS as NOTICE windows, with a history; the pixel character is paused. Held out of the client build for now. Brief: `sheet/CLAUDE.md`. |
 | `kitchen/` | KITCHEN, the shelf, groceries and receipts, the week of meals and targets and gaps. Client build. Brief: `kitchen/CLAUDE.md`. |
 | `calcount/` | CALCOUNT, a Filipino calorie tracker sold to strangers. A guest here, not a Motherbase app: loads nothing from `shared/`, shares no data. Brief: `calcount/CLAUDE.md`. |
-| `codex/` | CODEX, Tom's Skool bracket database as a game. Tom only, a guest like CALCOUNT. Brief: `codex/CLAUDE.md`. |
-| `reckon/` | RECKON, mental arithmetic up a ladder. Tom only, a guest like CALCOUNT. Brief: `reckon/CLAUDE.md`. |
+| `codex/` | CODEX, Tom's Skool bracket database as a game. Belongs to his SKOOL project, not Main Menu. Tom only, a guest like CALCOUNT. Brief: `codex/CLAUDE.md`. |
+| `mathgames/` | MATH GAMES (RECKON until 2026-12-30), mental arithmetic up a ladder. Tom only, a guest like CALCOUNT. Brief: `mathgames/CLAUDE.md`. |
 | `library/` | Not an app: Tom's exercise library as data, built by a script and never edited by hand. Brief: `library/CLAUDE.md`. |
 | `_template/` | The starter app, and the reference for how a phone-native app in this suite is built. |
 | `shared/` | The foundation. `_smoke.html` must pass at desktop and phone width. Every app loads it. |
