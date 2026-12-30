@@ -244,7 +244,7 @@ the example.
 |---|---|
 | The touch layer, sheets, swipes, keyboard, back stack, haptics | `shared/mobile.js` |
 | Screens, rows, tick boxes and failures that move | `shared/motion.js` |
-| Snackbars, settings, switches, segmented controls, menus | `shared/ui.js` |
+| Snackbars, settings, switches, segmented controls, menus, the mini calendar on a date box | `shared/ui.js` |
 | Every colour, every size, every shadow, every duration | `shared/skins.js` |
 | The checks that prove it still works | `shared/_smoke.html` |
 

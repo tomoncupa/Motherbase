@@ -1,11 +1,15 @@
-# RECKON
+# MATH GAMES
+
+Called RECKON until 2026-12-30 (Tom: "rename reckon to math games"). The folder
+moved with it, `reckon/index.html` only sends old links here, and the storage
+keys still start `rk.` so nothing he has done is lost: never rename them.
 
 **Mental arithmetic, worked up a ladder.** Nineteen levels in four belts, from
 pairs that make ten to sequences and solving for x. Each one teaches a method
 first, then drills it, and only opens the next when you are both accurate and
 fast at it.
 
-Governs `reckon/` only.
+Governs `mathgames/` only.
 
 ## It is not a Motherbase app
 
@@ -17,7 +21,7 @@ commits, GitHub Pages and the handoff between sessions already work. It is a
 guest here, not a member, and the terms are CALCOUNT's:
 
 - **It loads nothing from `../shared`.** No store, no themes, no icons, no
-  sounds. Every line it needs is inside `reckon/index.html`, so the folder can
+  sounds. Every line it needs is inside `mathgames/index.html`, so the folder can
   be lifted into its own repo on the day it needs one with nothing to
   untangle.
 - **It shares no data with the suite.** Its rows are its own, under keys that
