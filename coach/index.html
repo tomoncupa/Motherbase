@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.47, 2026-12-30">
+<meta name="mb-version" content="1.0.48, 2026-12-30">
 <title>COACH</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -253,6 +253,7 @@ table.lifts td.n{text-align:right;font-variant-numeric:tabular-nums}
 .sesh .cms li{display:flex;gap:var(--s-2);padding:var(--s-1) 0;overflow-wrap:anywhere}
 .sesh .cms b{flex:none;font-weight:inherit;color:var(--text-muted);font-variant-numeric:tabular-nums}
 .sesh .cms span{min-width:0;max-width:75ch}
+.sesh .swhen{margin-bottom:var(--s-2);font-size:var(--f-1);color:var(--text-muted);font-variant-numeric:tabular-nums}
 .sesh .dayn{margin-bottom:var(--s-2);font-size:var(--f-2);color:var(--text-2);white-space:pre-line;overflow-wrap:anywhere;max-width:75ch}
 
 /* check-ins */
@@ -1267,6 +1268,11 @@ function drawBox(col) {
    comment, and a stored 0 beats the comment (1.0.20). */
 const warmSet = s => s.warm === 1 || s.warm === true ? true : s.warm === 0 || s.warm === false ? false
   : !!s.note && /\bwarm[ -]?ups?\b|\bwu\b/i.test(s.note);
+const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function lasted(a, b) {
+  const m = Math.max(0, Math.floor((new Date(b) - new Date(a)) / 60000)), h = Math.floor(m / 60);
+  return (h ? h + 'h ' : '') + (m % 60) + 'm';
+}
 function sessionsOf(pid) {
   const ex = exOf(pid), by = {}, bwL = bwList(pid);
   setsOf(pid).forEach(r => {
@@ -1294,6 +1300,7 @@ function sessionsOf(pid) {
     d.lifts.forEach(L => { L.sets.sort((a, b) => a.ord - b.ord || (a.k < b.k ? -1 : a.k > b.k ? 1 : 0)); });
     const sess = Rec.get('csession', d.date, pid + '|') || {};
     d.note = String(sess.note || '').trim();
+    d.when = sess.start ? clock(sess.start) + (sess.end ? ' to ' + clock(sess.end) + ', ' + lasted(sess.start, sess.end) : '') : '';
     const set = Array.isArray(sess.order) ? sess.order : null;
     const at = L => { const i = set ? set.indexOf(L.id) : -1; return i < 0 ? 9e9 : i; };
     d.lifts.sort((a, b) => at(a) - at(b) || (a.sets[0].k < b.sets[0].k ? -1 : a.sets[0].k > b.sets[0].k ? 1 : 0));
@@ -1668,8 +1675,8 @@ function drawRecent(col, pid, ss) {
     const vol = Math.round(unit() === 'lb' ? s.vol * KG_LB : s.vol).toLocaleString();
     box.innerHTML = '<div class="sh"><b>' + esc(String(Day.label(s.date)).toUpperCase()) + '</b>' +
       (nums && nums.of(s.date) ? '<em>' + esc(nums.of(s.date)) + '</em>' : '') +
-      '<span>' + s.lifts.length + (s.lifts.length === 1 ? ' exercise · ' : ' exercises · ') + s.sets + ' sets</span>' +
-      '<i>' + vol + ' ' + unit() + '</i></div>' + (s.note ? '<p class="dayn">' + esc(s.note) + '</p>' : '');
+      '<span>' + s.lifts.length + (s.lifts.length === 1 ? ' exercise · ' : ' exercises · ') + s.sets + ' sets' + '</span>' +
+      '<i>' + vol + ' ' + unit() + '</i></div>' + (s.when ? '<p class="swhen">' + esc(s.when) + '</p>' : '') + (s.note ? '<p class="dayn">' + esc(s.note) + '</p>' : '');
     s.lifts.forEach(L => {
       const shown = L.sets.slice(0, 8);
       const txt = shown.map(x => (x.s.pr ? '<em>' : '') + esc(setText(x.s)) + (x.s.pr ? '</em>' : '')).join(' · ') +
@@ -1681,6 +1688,9 @@ function drawRecent(col, pid, ss) {
       row.classList.add('mb-press');
       row.tabIndex = 0; row.setAttribute('role', 'button');
       row.setAttribute('aria-label', 'Edit ' + L.name + ', ' + Day.label(s.date));
+      /* when each set was done, from TRAIN 1.0.119 on */
+      const at = L.sets.map((x, i) => (x.s.at || x.s.in) ? 'Set ' + (i + 1) + ' ' + clock(x.s.at || x.s.in) : '').filter(Boolean);
+      if (at.length) row.title = at.join(', ');
       row.onclick = () => openTrain(pid, { date: s.date, ex: L.id, sn: L.sets[0].s.sn });
       row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.click(); } };
       box.appendChild(row);
@@ -2796,7 +2806,7 @@ function lookShelf(loud) {
     const want = list.filter(p => here || !isPhoto(p)), left = list.length - want.length;
     /* on a phone, photos waiting for the PC are not something to press for */
     shelfSay(sendsIn(want), left ? left + (left === 1 ? ' photo waits' : ' photos wait') + ' for COACH on the PC' : '');
-    if (!loud) return;
+    if (!loud) return takeKnown(want, left);
     if (!want.length) { UI.toast(left ? left + (left === 1 ? ' photo waits' : ' photos wait') + ' for COACH on the PC' : 'Nothing waiting'); return; }
     return takeShelf(want, left);
   }, e => {
@@ -2804,6 +2814,37 @@ function lookShelf(loud) {
     shelfSay(0, m);
     if (loud) UI.toast(esc(m), { bad: true });
   });
+}
+
+/* A send from a client COACH already knows goes in by itself (1.0.48). Tom,
+   2026-12-30: "can we somehow automate this?" Known means the parcel names a
+   card and came from the account tied to that card; anything else waits
+   under Sends for a press, since taking it could make a card or tie an
+   account. One that will not read is tried once and left there too. Nothing
+   on screen moves but the client's own numbers. */
+const tried = {};
+let taking = false;
+function takeKnown(want, left) {
+  const uids = {}; Object.values(people()).forEach(p => { if (p.uid) uids[p.uid] = 1; });
+  const id = p => p.from + '|' + p.id + '|' + (p.at || '');
+  const mine = want.filter(p => !p.legacy && uids[p.from] && !tried[id(p)]);
+  if (taking || !mine.length) return;
+  taking = true;
+  const names = {};
+  return Rec.whole().then(() => mine.reduce((q, n) => q.then(() => Cloud.fetch(n.from, n.id)).then(p => {
+    if (!p) return;
+    tried[id(n)] = 1;
+    const who = p.body && people()[String(p.body.pid)];
+    if (!who || who.uid !== p.from) return;
+    const r = takeFile(p.body, who.box);
+    if (r.fresh) names[who.name || 'Client'] = 1;
+    return Cloud.took(p.from, p.id);
+  }).catch(() => { tried[id(n)] = 1; }), Promise.resolve())).then(() => {
+    taking = false;
+    const who = Object.keys(names);
+    if (who.length) { UI.toast('New from <b>' + who.map(esc).join(', ') + '</b>'); draw(); }
+    return lookShelf(false);
+  }, () => { taking = false; });
 }
 
 /* Whose account sent it. A client's programs go back to their account's
@@ -3029,6 +3070,8 @@ shelfSoon(0);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && shelfAt && Date.now() - shelfAt > 300000) { shelfAt = Date.now(); lookShelf(false); }
 });
+/* and every ten minutes while it is on screen: names only, one small read */
+setInterval(() => { if (!document.hidden && shelfAt && Date.now() - shelfAt > 590000) { shelfAt = Date.now(); lookShelf(false); } }, 600000);
 </script>
 </body>
 </html>

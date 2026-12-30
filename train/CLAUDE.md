@@ -38,7 +38,7 @@ see the root brief on many writers. Every edit merges into the row as it is
 |---|---|---|
 | `excat` | category id, the slug of its name | `{name, slot, ord}` — a muscle group. `slot` is a theme colour slot, never a hex, and there are only twelve |
 | `exercise` | exercise id | `{name, cat, kind, inc, rest, unit, fav, note, graph, also, gdef, setup, bar, wu, assist}` |
-| `set` | timestamp id, or `fn<id>` from FitNotes | `{ex, kg, r, u, done, plan, pr, prf, dist, dur, note, ord, warm, su, sn}` — **one row per set**; `sn: 2` puts it in the day's second session, none is session 1 |
+| `set` | timestamp id, or `fn<id>` from FitNotes | `{ex, kg, r, u, done, plan, pr, prf, dist, dur, note, ord, warm, su, sn, at, in}` — **one row per set**; `sn: 2` puts it in the day's second session, none is session 1 |
 | `session` | `''`, or `'2'` for the day's second session (same fields; `start`/`end` and the block read session 1 only) | `{start, end, note, from, order, name, vs, tags, energy, pump, quality, pday}` — the day's timer, comment, the day it was copied from, the exercise order he set, the session's name, a day he picked to compare it with, how it went (context tags, three 1 to 5 ratings), and the routine day it was started from |
 | `phase` | phase id | `{name, start, end, program}` — a training block. `end` is optional; `program` is the routine or FORGE program its days come from (1.0.71) |
 | `sgroup` | group id, dated | `{name, slot, ex:[ids], jump, resthold}` — a superset |
@@ -568,7 +568,18 @@ and Profile fit 390px without sideways scroll. (HISTORY.md: Testing (the brief's
 
 ## Sends
 
-- **Send To Coach always sends the whole log, only on a press**, through the
+- **When a set was done** (1.0.119, Tom 2026-12-30): `at` is the first tick,
+  `in` the first SAVE, ms, written once in `TRAIN.stampTime`; off and on again
+  keeps the first; none is written within 2 minutes of the last set of the
+  same lift. Read with `TRAIN.setTime`. A session starts at its first set and
+  ends on END SESSION (`TRAIN.endSession`); a later set opens it again; one
+  forgotten 90 minutes ends at its last set (`closeForgotten`). Times are only
+  written on a day being trained (`TRAIN.liveDay`).
+- **After each session, by itself, once the client says yes** (1.0.119):
+  `autoSend` 1 or 0, asked at the first end, only at the client address
+  (`TRAIN.hasCoach`). `sendQuiet` posts the same whole log; `sentAt` lets the
+  next open send what ended while TRAIN was closed.
+- **Send To Coach always sends the whole log**, through the
   outbox (`Cloud.post`, `train@1`, `train@2`, `TRAIN.coachParts`); signed
   out it offers SIGN IN TO SEND beside SAVE A FILE, and the file stays the
   fall-back (hard constraint 4). (HISTORY.md: Send To Coach, over the shelf (the brief's version, 2026-10-21))

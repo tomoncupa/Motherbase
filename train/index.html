@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.118, 2026-12-30">
+<meta name="mb-version" content="1.0.119, 2026-12-30">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -239,12 +239,14 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
 
 /* The workout's start and end, the card FitNotes puts above the first
    exercise. Shown only when there is a time recorded. */
-.timecard{display:flex;align-items:center;gap:var(--s-3);
+.timecard{display:flex;align-items:center;gap:var(--s-3);width:100%;min-height:44px;
+  border:0;font:inherit;text-align:left;cursor:pointer;
   padding:var(--s-3) var(--s-4);border-radius:var(--radius-md);
   background:var(--surface-1);box-shadow:var(--e-1),var(--rim);
   font-variant-numeric:tabular-nums;color:var(--text-2)}
 .timecard .rng{flex:1;font-size:var(--f-4)}
 .timecard .len{color:var(--text-muted)}
+.timecard small{display:block;font-size:var(--f-1);color:var(--text-muted)}
 
 .daynote{color:var(--text-2);line-height:var(--lh-body);font-size:var(--f-2)}
 
@@ -1210,7 +1212,7 @@ TRAIN.reindex = function () {
        index. `warm` was exactly that on the day it was added. */
     var rec = { key: r.key, date: r.date, ex: p.ex, kg: p.kg, r: p.r, u: p.u,
                 done: p.done, pr: p.pr, prf: p.prf, dist: p.dist, dur: p.dur,
-                note: p.note, ord: p.ord, su: p.su, plan: p.plan, sn: p.sn === 2 ? 2 : undefined,
+                note: p.note, ord: p.ord, su: p.su, plan: p.plan, sn: p.sn === 2 ? 2 : undefined, at: p.at, 'in': p['in'],
                 /* Read off the comment, and a mark made by hand wins either
                    way. See "what a comment says". */
                 warm: p.warm === 1 || p.warm === true ||
@@ -3904,16 +3906,10 @@ function drawWorkout(m) {
   if (!groups.length && !two) { drawEmptyDay(m); return; }
   m.appendChild(sessionHead(date, two ? 1 : 0, two && act === 1));
 
-  /* The workout's start and end, above the first exercise, only when there is
-     one recorded. */
-  var sess = Rec.get('session', date, '') || {};
-  if (sess.start) {
-    var t = UI.el('div', 'timecard');
-    t.innerHTML = '<span class="rng">' + UI.esc(clockOf(sess.start)) +
-      (sess.end ? ' – ' + UI.esc(clockOf(sess.end)) : '') + '</span>' +
-      (sess.end ? '<span class="len">' + fmtLen(sess.start, sess.end) + '</span>' : '');
-    m.appendChild(t);
-  }
+  /* The session's start and end, above its first exercise, only when there
+     is one recorded. */
+  var sess = Rec.get('session', date, '') || {}, tc = timeCard(date, 1);
+  if (tc) m.appendChild(tc);
   /* The comment lives in the session strip since 1.0.72 (Tom: "This is
      where I want to put set notes and context"); its own card here is kept
      behind this switch, off, in case it is wanted back. */
@@ -4011,11 +4007,14 @@ function drawWorkout(m) {
     exlist.appendChild(block);
   });
   };
-  if (!two) section(0, groups);
+  var closing = function (sn) { var eb = endButton(date, sn); if (eb) m.appendChild(eb); };
+  if (!two) { section(0, groups); closing(1); }
   else {
-    section(1, TRAIN.dayGroups(date, 1));
+    section(1, TRAIN.dayGroups(date, 1)); closing(1);
     m.appendChild(sessionHead(date, 2, act === 2));
-    section(2, TRAIN.dayGroups(date, 2));
+    var tc2 = timeCard(date, 2);
+    if (tc2) m.appendChild(tc2);
+    section(2, TRAIN.dayGroups(date, 2)); closing(2);
   }
 
   /* The end of the session adds itself up, in a card made to be shared. */
@@ -4141,10 +4140,45 @@ TRAIN.addSet = function (exId, date, fields) {
   if (fields.su) p.su = fields.su;
   TRAIN.stampSn(p, date);
   var key = TRAIN.newId();
+  TRAIN.stampTime(p, date, key, 'in');
   Rec.set('set', date, key, p);
   TRAIN.reindex();
   TRAIN.assertTick(date);
   return key;
+};
+
+/* ── when each set was done (1.0.119) ──
+   Tom, 2026-12-30: "start tracking what time we begin the workout and what
+   time we enter each set. In case a set accidentally gets toggled or
+   untoggled: untoggle to retoggle, just count the first time. Accidentally
+   finishing a set, don't track if it happened within 2 minutes of the last
+   set in the same movement".
+   `at` is the first tick, `in` the first SAVE (or UPDATE of a planned set),
+   both in ms, each written once and never moved. The tick is the better of
+   the two, so `setTime` reads it first. A time inside the two minutes is not
+   written, and a later tick of the same set may still write one. Only a day
+   being trained now gets times: filling in an old day is not training it. */
+TRAIN.NEAR = 2 * 60000;
+TRAIN.setTime = function (s) { return +(s && (s.at || s['in'])) || 0; };
+TRAIN.lastTime = function (date, sn) {
+  return TRAIN.setsOn(date).reduce(function (m, s) {
+    return TRAIN.counts(s) && (!sn || TRAIN.snOf(s) === +sn) ? Math.max(m, TRAIN.setTime(s)) : m;
+  }, 0);
+};
+/* Today, or yesterday for a session that runs past midnight. */
+TRAIN.liveDay = function (date) {
+  if (date === Day.today()) return true;
+  if (date !== Day.shift(Day.today(), -1)) return false;
+  return Date.now() - TRAIN.lastTime(date) < 3 * 3600000;
+};
+TRAIN.stampTime = function (p, date, key, field) {
+  if (p[field] || !TRAIN.liveDay(date)) return;
+  var now = Date.now(), near = TRAIN.setsOn(date).some(function (s) {
+    if (s.key === key || s.ex !== p.ex || !TRAIN.counts(s)) return false;
+    var t = field === 'at' ? +s.at || 0 : TRAIN.setTime(s);
+    return t && Math.abs(now - t) < TRAIN.NEAR;
+  });
+  if (!near) { p[field] = now; TRAIN.stamped = now; }
 };
 
 TRAIN.patchSet = function (key, date, patch) {
@@ -4153,6 +4187,8 @@ TRAIN.patchSet = function (key, date, patch) {
   var next = {}, k;
   for (k in cur) next[k] = cur[k];
   for (k in patch) next[k] = patch[k];
+  if (patch.done && !cur.done) TRAIN.stampTime(next, date, key, 'at');
+  else if (patch.plan === 0 && cur.plan && !cur.done) TRAIN.stampTime(next, date, key, 'in');
   Rec.set('set', date, key, next);
   TRAIN.reindex();
   /* taking a suggestion (tick or UPDATE) makes it training */
@@ -5219,9 +5255,6 @@ function commitSet(inputs) {
     /* A record at the moment it was lifted: all-time, or only in this
        training block, which starts its records again. */
     recordCheer(exId, date, key, fields.kg);
-    if (Rec.setting(APP.id, 'workoutTimerAuto') !== 0 && TRAIN.setsOn(date).length === 1) {
-      TRAIN.workoutStart(date);
-    }
     afterSave(exId, date);
   }
   /* A buzz where there is a motor, and no sound: the sound is kept for a
@@ -5267,9 +5300,10 @@ function afterSave(exId, date, byTick) {
     var ex = TRAIN.exercises()[exId] || {};
     TRAIN.restStart(ex.rest || 0);
   }
-  if (Rec.setting(APP.id, 'workoutTimerStop') === 1 &&
+  TRAIN.sessionGoing(date);
+  if (Rec.setting(APP.id, 'workoutTimerStop') === 1 && TRAIN.liveDay(date) &&
       !TRAIN.setsOn(date).some(TRAIN.pending)) {
-    TRAIN.workoutStop(date);
+    TRAIN.endSession(date, TRAIN.activeSn(date));
   }
   if (grp && grp.g.jump && members.length > 1) {
     var next = members[(members.indexOf(exId) + 1) % members.length];
@@ -5435,13 +5469,14 @@ function setMenu(s, date, e) {
       /* the comment comes too (Tom, 2026-12-05: "copy set ... with that
          sets comment as well") */
       p.done = 0; p.plan = 1; p.pr = 0; p.prf = 0; p.ord = (p.ord || 0) + 0.5;
+      delete p.at; delete p['in'];
       Rec.set('set', date, TRAIN.newId(), p);
       TRAIN.reindex();
       draw();
       UI.toast('Set copied');
     } },
     { label: 'Delete Set', kind: 'bad', fn: function () { TRAIN.removeSet(s.key, date); draw(); } },
-  ], 'SET');
+  ], TRAIN.setTime(s) ? 'SET · ' + clockOf(TRAIN.setTime(s)) : 'SET');
 }
 
 /* What a set is measured against and what the coach asked for: under SAVE
@@ -7283,20 +7318,60 @@ function drawRestBar() {
 
 /* ═════════════════ THE WORKOUT TIMER ═════════════════
    The start and end of the session, stored on the day's `session` row. */
-TRAIN.workoutStart = function (date) {
-  var s = Rec.get('session', date, '') || {};
-  if (s.start) return s;
-  return TRAIN.patchSession(date, { start: new Date().toISOString() });
+/* The session begins at its first set, however that set went in: a tick, a
+   SAVE or an UPDATE. A set done after END SESSION opens it again, so the end
+   is always after the last set. */
+TRAIN.sessionGoing = function (date) {
+  if (!TRAIN.liveDay(date)) return;
+  var sn = TRAIN.activeSn(date), s = Rec.get('session', date, TRAIN.snKey(sn)) || {};
+  if (!s.start && Rec.setting(APP.id, 'workoutTimerAuto') !== 0) {
+    var first = TRAIN.firstTime(date, sn);
+    if (first) TRAIN.patchSession(date, { start: new Date(first).toISOString(), end: null }, sn);
+  } else if (s.end && TRAIN.stamped > Date.parse(s.end)) TRAIN.patchSession(date, { end: null }, sn);
 };
-TRAIN.workoutStop = function (date) {
-  var s = Rec.get('session', date, '') || {};
-  if (!s.start) return null;
-  return TRAIN.patchSession(date, { end: new Date().toISOString() });
+/* When its first set was done; 0 when a set with no time could be earlier. */
+TRAIN.firstTime = function (date, sn) {
+  var list = TRAIN.setsOn(date).filter(function (s) { return TRAIN.counts(s) && TRAIN.snOf(s) === (+sn || 1); });
+  var ts = list.map(TRAIN.setTime).filter(Boolean), first = ts.length ? Math.min.apply(null, ts) : 0;
+  return first && !list.some(function (s) { return !TRAIN.setTime(s) && TRAIN.setStamp(s) < first - TRAIN.NEAR && s.plan == null; }) ? first : 0;
 };
-TRAIN.timeWorkoutPanel = function () {
-  var date = TRAIN.date;
-  var s = Rec.get('session', date, '') || {};
-  UI.dialog({
+/* Forgotten this long after the last set, a session ends at that set. */
+TRAIN.FORGOT = 90 * 60000;
+TRAIN.endSession = function (date, sn) {
+  sn = +sn || TRAIN.activeSn(date);
+  var s = Rec.get('session', date, TRAIN.snKey(sn)) || {}, last = TRAIN.lastTime(date, sn), now = Date.now();
+  if (s.end) return;
+  var end = last && now - last > TRAIN.FORGOT ? last : now, ch = { end: new Date(end).toISOString() };
+  if (!s.start) { var f = TRAIN.firstTime(date, sn); if (f) ch.start = new Date(f).toISOString(); }
+  TRAIN.patchSession(date, ch, sn);
+  TRAIN.restStop();
+  Mobile.feedback('success');
+  draw();
+  var from = ch.start || s.start;
+  /* the question rises where the message sits, so it speaks alone */
+  if (!TRAIN.hasCoach() || Rec.setting(APP.id, 'autoSend') != null) UI.toast('Session ended' + (from ? ' · ' + fmtLen(from, ch.end) : ''));
+  TRAIN.afterSession(true);
+};
+/* The last week's sessions nobody ended: each ends at its last set. Reads
+   only days whose sets carry times, so nothing from before 1.0.119 moves. */
+TRAIN.closeForgotten = function () {
+  if (CLIENT) return 0;
+  var n = 0;
+  for (var i = 0; i < 7; i++) ['', '2'].forEach(function (k) {
+    var d = Day.shift(Day.today(), -i), s = Rec.get('session', d, k);
+    if (!s || !s.start) return;
+    var last = TRAIN.lastTime(d, k ? 2 : 1);
+    if (!last || Date.now() - last < TRAIN.FORGOT || last <= (s.end ? Date.parse(s.end) : 0)) return;
+    if (last < Date.parse(s.start)) return;
+    TRAIN.patchSession(d, { end: new Date(last).toISOString() }, k ? 2 : 1); n++;
+  });
+  return n;
+};
+TRAIN.timeWorkoutPanel = function (date, sn) {
+  date = date || TRAIN.date; sn = +sn || TRAIN.activeSn(date);
+  var s = Rec.get('session', date, TRAIN.snKey(sn)) || {}, h = null;
+  var put = function (ch, say) { TRAIN.patchSession(date, ch, sn); if (h) h.close(); draw(); UI.toast(say); };
+  h = UI.dialog({
     title: 'TIME SESSION', width: 420,
     body: function (b) {
       var info = UI.el('div', 'empty');
@@ -7308,36 +7383,43 @@ TRAIN.timeWorkoutPanel = function () {
 
       var row = UI.el('div');
       row.style.cssText = 'display:flex;gap:var(--s-3);margin-top:var(--s-4)';
-      var startBtn = UI.el('button', 'mb-btn mb-press mb-tap');
-      startBtn.style.flex = '1';
-      startBtn.textContent = s.start ? 'RESTART' : 'START';
-      startBtn.onclick = function () {
-        TRAIN.patchSession(date, { start: new Date().toISOString(), end: null });
-        UI.closeMenus(); draw(); UI.toast('Session timer started');
+      var add = function (label, fn) {
+        var x = UI.el('button', 'mb-btn mb-press mb-tap');
+        x.style.flex = '1'; x.textContent = label; x.onclick = fn;
+        row.appendChild(x);
       };
-      row.appendChild(startBtn);
-      if (s.start && !s.end) {
-        var stopBtn = UI.el('button', 'mb-btn mb-press mb-tap');
-        stopBtn.style.flex = '1';
-        stopBtn.textContent = 'STOP';
-        stopBtn.onclick = function () { TRAIN.workoutStop(date); draw(); UI.toast('Session timer stopped'); };
-        row.appendChild(stopBtn);
-      }
-      if (s.start) {
-        var clr = UI.el('button', 'mb-btn mb-press mb-tap');
-        clr.style.flex = '1';
-        clr.textContent = 'DELETE';
-        clr.onclick = function () {
-          TRAIN.patchSession(date, { start: null, end: null });
-          draw(); UI.toast('Session time deleted');
-        };
-        row.appendChild(clr);
-      }
+      add(s.start ? 'RESTART' : 'START', function () { put({ start: new Date().toISOString(), end: null }, 'Session timer started'); });
+      if (s.start && !s.end) add('END', function () { if (h) h.close(); TRAIN.endSession(date, sn); });
+      if (s.start && s.end) add('RESUME', function () { put({ end: null }, 'Session going again'); });
+      if (s.start) add('DELETE', function () { put({ start: null, end: null }, 'Session time deleted'); });
       b.appendChild(row);
     },
     actions: [{ label: 'DONE', kind: 'go' }],
   });
 };
+/* The start and end above a session's lifts. A tap changes them. */
+function timeCard(date, sn) {
+  var s = Rec.get('session', date, TRAIN.snKey(sn)) || {};
+  if (!s.start) return null;
+  var t = UI.el('button', 'timecard mb-press');
+  var sent = Rec.setting(APP.id, 'sentAt'), said = s.end && sent >= Date.parse(s.end) && TRAIN.autoOn();
+  t.innerHTML = '<span class="rng">' + (s.end ? '' : 'Started ') + UI.esc(clockOf(s.start)) + (s.end ? ' – ' + UI.esc(clockOf(s.end)) : '') +
+    (said ? '<small>Sent to your coach</small>' : '') + '</span>' +
+    (s.end ? '<span class="len">' + fmtLen(s.start, s.end) + '</span>' : '');
+  t.setAttribute('aria-label', 'Change session time');
+  t.onclick = function () { TRAIN.timeWorkoutPanel(date, sn); };
+  return t;
+}
+/* END SESSION, under the lifts of a session being trained now. */
+function endButton(date, sn) {
+  var s = Rec.get('session', date, TRAIN.snKey(sn)) || {};
+  if (s.end || !TRAIN.liveDay(date) || !TRAIN.setsOn(date).some(function (x) { return TRAIN.counts(x) && TRAIN.snOf(x) === sn; })) return null;
+  var b = UI.el('button', 'mb-btn go mb-press mb-tap');
+  b.style.width = '100%';
+  b.textContent = TRAIN.twoSess(date) ? 'END SESSION ' + sn : 'END SESSION';
+  b.onclick = function () { TRAIN.endSession(date, sn); };
+  return b;
+}
 
 /* ═════════════════ COMMENT, COPY, MOVE, SHARE ═════════════════ */
 TRAIN.commentWorkout = function () {
@@ -10559,6 +10641,78 @@ TRAIN.coachFile = function (name) {
   return { kind: 'motherbase-train', v: 1, pid: me.pid, name: name, animal: me.animal,
     unit: TRAIN.unit(), at: new Date().toISOString(), rows: Rec.export(COACH_TYPES) };
 };
+/* ── sending by itself (1.0.119) ──
+   Tom, 2026-12-30: "can we somehow automate this?", and picked the client
+   saying yes once. `autoSend` is 1 or 0 once they have answered; until then
+   ending a session asks. A yes sends after every session, whole log as
+   always, through the same outbox. `sentAt` is when a send last left or was
+   handed to the outbox, so a session ended with TRAIN closed goes on the
+   next open. Only in the copy clients use: Tom has no coach to send to. */
+TRAIN.hasCoach = function () { return !CLIENT && !window.MB_DEMO && /\/mainmenu-client\//i.test(location.pathname); };
+TRAIN.autoOn = function () { return TRAIN.hasCoach() && Rec.setting(APP.id, 'autoSend') === 1; };
+TRAIN.sentNow = function () { Rec.setting(APP.id, 'sentAt', Date.now()); draw(); };
+TRAIN.askAuto = function () {
+  if (TRAIN._asking) return;
+  TRAIN._asking = 1;
+  UI.dialog({
+    title: 'SEND TO YOUR COACH?', width: 400, onClose: function () { TRAIN._asking = 0; },
+    body: function (b) {
+      var p = UI.el('p', 'empty');
+      p.textContent = 'Your training log goes to your coach when a session ends, comments and times included. Turn it off any time in Settings.';
+      b.appendChild(p);
+    },
+    actions: [
+      { label: 'NO', fn: function () { Rec.setting(APP.id, 'autoSend', 0); } },
+      { label: 'YES', kind: 'go', fn: function () { Rec.setting(APP.id, 'autoSend', 1); setTimeout(function () { TRAIN.sendToCoach(); }, 50); } },
+    ],
+  });
+};
+/* A session has ended: `pressed` just now, or found ended on open. */
+TRAIN.afterSession = function (pressed) {
+  if (!TRAIN.hasCoach()) return;
+  var v = Rec.setting(APP.id, 'autoSend');
+  if (v === 0) return;
+  if (v !== 1) { TRAIN.askAuto(); return; }
+  if (!pressed) {
+    var sent = +Rec.setting(APP.id, 'sentAt') || 0, due = false;
+    for (var i = 0; i < 7; i++) ['', '2'].forEach(function (k) {
+      var s = Rec.get('session', Day.shift(Day.today(), -i), k);
+      if (s && s.end && Date.parse(s.end) > sent && TRAIN.lastTime(Day.shift(Day.today(), -i), k ? 2 : 1)) due = true;
+    });
+    if (!due) return;
+  }
+  TRAIN.sendQuiet();
+};
+TRAIN.sendQuiet = function () {
+  var me = TRAIN.whoAmI();
+  if (!me.name) return TRAIN.sendToCoach();
+  if (!window.Cloud || !Cloud.post || TRAIN._sending) return;
+  TRAIN._sending = 1;
+  var done = function () { TRAIN._sending = 0; };
+  (Rec.whole ? Rec.whole() : Promise.resolve()).then(function () {
+    return Cloud.post(TRAIN.coachParts(TRAIN.coachFile(me.name)).map(function (b, i) {
+      return { to: 'coach', id: 'train@' + (i + 1), kind: 'train', bag: b, say: 'to your coach' };
+    }));
+  }).then(function (r) {
+    done();
+    if (!r.left) return TRAIN.sentNow();
+    if (r.why === 'offline') return UI.toast('No signal. Sends to your coach by itself when it is back.');
+    if (r.why === 'signin') return UI.toast('Not sent yet. Sign in with Send To Coach.', { bad: true });
+    if (r.why !== 'refused') Cloud.unpost(r.keys);
+    UI.toast('Not sent. It tries again next time TRAIN opens.', { bad: true });
+  }, function () { done(); UI.toast('Not sent. Try Send To Coach.', { bad: true }); });
+};
+/* On open and on coming back: end what was forgotten, send what has not gone. */
+TRAIN.tidySessions = function () {
+  if (CLIENT || TRAIN._tidyAt && Date.now() - TRAIN._tidyAt < 300000) return;
+  TRAIN._tidyAt = Date.now();
+  TRAIN.whenWhole(function () {
+    TRAIN.reindex();
+    var n = TRAIN.closeForgotten();
+    if (n) draw();
+    if (n || TRAIN.autoOn()) TRAIN.afterSession(false);
+  });
+};
 TRAIN.sendToCoach = function () {
   var me = TRAIN.whoAmI();
   var ask = me.name ? Promise.resolve(me.name) : new Promise(function (res) {
@@ -10623,7 +10777,7 @@ TRAIN.sendToCoach = function () {
     Cloud.post(TRAIN.coachParts(bag).map(function (b, i) {
       return { to: 'coach', id: 'train@' + (i + 1), kind: 'train', bag: b, say: 'to your coach' };
     })).then(function (r) {
-      if (!r.left) return UI.toast('Sent to your coach. <b>' + bag.rows.length + '</b> rows.');
+      if (!r.left) { TRAIN.sentNow(); return UI.toast('Sent to your coach. <b>' + bag.rows.length + '</b> rows.'); }
       if (r.why === 'offline') return UI.toast('No signal. Sends by itself when the signal is back.');
       if (r.why === 'refused') return UI.toast('Not sent. Your coach’s inbox refused it. It tries again next time an app opens.', { bad: true });
       if (r.why === 'signin') return TRAIN.signInToSend(r.keys, function () { toFile(''); });
@@ -10662,6 +10816,7 @@ TRAIN.signInToSend = function (keys, fallback) {
       { label: 'SAVE A FILE', fn: function () { Cloud.unpost(keys); fallback(); } },
       { label: 'SIGN IN', kind: 'go', fn: function () {
         Cloud.signIn().then(function () { return Cloud.flush(); }).then(function (r) {
+          if (!r.left) TRAIN.sentNow();
           UI.toast(r.left ? 'Signed in. Sends by itself when the signal is back.' : 'Sent to your coach.');
         }, function (e) { UI.toast(UI.esc((e && e.message) || 'Could not sign in'), { bad: true }); });
       } },
@@ -10704,6 +10859,7 @@ TRAIN.sayGot = function (p) {
 };
 document.addEventListener('visibilitychange', function () {
   if (!document.hidden && Date.now() - (TRAIN._inboxAt || 0) > 300000) TRAIN.fromCoach();
+  if (!document.hidden) TRAIN.tidySessions();
 });
 TRAIN.openProgram = function () {
   var inp = document.createElement('input');
@@ -11750,9 +11906,11 @@ function sessionHead(date, sn, active) {
     (s.name ? '<b>' + UI.esc(s.name) + '</b>' : '<b class="none">' + (sn ? 'Name session ' + sn : 'Name this session') + '</b>') +
     (ph || which ? '<span>' + UI.esc([which, ph ? TRAIN.phaseLine(ph, date) : ''].filter(Boolean).join(' · ')) + '</span>' : '') + '</div>';
   var said = [String(s.note || '').trim(), TRAIN.describeLine(s)].filter(Boolean).join(' · ');
-  var sn = UI.el('span', 'sessnote' + (said ? '' : ' none'));
-  sn.textContent = said || 'Notes and context';
-  el.appendChild(sn);
+  /* its own name: as `sn` it replaced the session's number, and session 2's
+     strip opened session 1 (until 1.0.119) */
+  var words = UI.el('span', 'sessnote' + (said ? '' : ' none'));
+  words.textContent = said || 'Notes and context';
+  el.appendChild(words);
   el.onclick = function () {
     Mobile.feedback('open');
     if (sn) TRAIN.pickSn(date, sn);
@@ -11761,7 +11919,7 @@ function sessionHead(date, sn, active) {
   };
   withMenu(el, function (e) { sessionMenu(date, e, sn); });
   el.appendChild(rowMenuBtn('Session options', function (e) { sessionMenu(date, e, sn); }));
-  setTimeout(function () { fitLine(sn, 2); }, 0);
+  setTimeout(function () { fitLine(words, 2); }, 0);
   return el;
 }
 /* A small line that steps down until it fits `lines` lines, then wraps
@@ -13795,7 +13953,7 @@ document.getElementById('moreBtn').onclick = function (e) {
       { label: 'Copy This Session', fn: function () { TRAIN.copyThisWorkoutFlow(); } },
       { label: 'Move Session', fn: function () { TRAIN.moveWorkoutFlow(); } },
       { label: 'Comment Session', fn: function () { TRAIN.commentWorkout(); } },
-      { label: 'Time Session', fn: function () { TRAIN.timeWorkoutPanel(); } },
+      { label: 'Time Session', fn: function () { TRAIN.timeWorkoutPanel(TRAIN.date); } },
       { label: 'Supersets', fn: function () { TRAIN.supersetPanel(); } },
       { label: 'Share Picture', fn: function () { TRAIN.shareRecap(TRAIN.date); } },
       { label: 'Share As Text', fn: function () { TRAIN.shareWorkout(); } },
@@ -14003,6 +14161,11 @@ TRAIN.settingsPanel = function () {
       sw('Keep Screen On', TRAIN.canWake() ? 'While TRAIN is open' : 'Not supported by this browser', 'keepAwake', 0,
         function () { TRAIN.wake(); });
 
+      if (TRAIN.hasCoach()) {
+        group('YOUR COACH');
+        sw('Send After Each Session', 'Your log, comments and times', 'autoSend', 0);
+      }
+
       group('REST TIMER');
       num('Rest Time', 'Seconds', 'restSeconds', 120);
       sw('Auto Start', 'When a set is marked done', 'restAuto', 1);
@@ -14034,7 +14197,7 @@ TRAIN.settingsPanel = function () {
       pane.appendChild(UI.more('More', function (box) {
         group('SESSION TIMER', box);
         sw('Auto Start', 'On the first set of the day', 'workoutTimerAuto', 1, null, box);
-        sw('Auto Stop', 'When the final set is complete', 'workoutTimerStop', 0, null, box);
+        sw('Auto End', 'When the final set is complete', 'workoutTimerStop', 0, null, box);
 
         group('GRAPHS', box);
         sw('Graph Points', 'A dot for each session', 'graphPoints', 1, null, box);
@@ -14111,7 +14274,7 @@ function exportSheets() {
   var exs = TRAIN.exercises(), cats = TRAIN.cats(), unit = TRAIN.unit();
   var log = [['Date', 'Day', 'Category', 'Exercise', 'Set', 'Weight (' + unit + ')',
               'Weight (kg)', 'Reps', 'Volume (' + unit + ')', 'Distance', 'Seconds',
-              'Complete', 'PR', 'Warmup', 'Split', 'Setup', 'Comment']];
+              'Complete', 'PR', 'Warmup', 'Split', 'Setup', 'Comment', 'Time']];
   var dates = Object.keys(TRAIN.idx.byDate).sort();
   dates.forEach(function (d) {
     var groups = TRAIN.dayGroups(d);
@@ -14125,7 +14288,8 @@ function exportSheets() {
           s.r || 0,
           Math.round(TRAIN.toUnit(TRAIN.volS(s), unit) * 10) / 10,
           s.dist || '', s.dur || '', s.done ? 'yes' : '', s.pr ? 'PR' : '',
-          s.warm ? 'yes' : '', s.split ? s.split.text : '', setupText(s.su, s.ex), s.note || '']);
+          s.warm ? 'yes' : '', s.split ? s.split.text : '', setupText(s.su, s.ex), s.note || '',
+          TRAIN.setTime(s) ? clockOf(TRAIN.setTime(s)) : '']);
       });
     });
   });
@@ -14413,7 +14577,7 @@ function boot() {
      used to be the only one until the app went to the back for 5 minutes
      (1.0.106): look every 2 s until it is in, for a minute at most */
   (function look(n) {
-    setTimeout(function () { if (window.Cloud && Cloud.ready) TRAIN.fromCoach(); else if (n < 30) look(n + 1); }, n ? 2000 : 2500);
+    setTimeout(function () { if (window.Cloud && Cloud.ready) { TRAIN.fromCoach(); TRAIN.tidySessions(); } else if (n < 30) look(n + 1); else TRAIN.tidySessions(); }, n ? 2000 : 2500);
   })(0);
 }
 
