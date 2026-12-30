@@ -94,7 +94,7 @@ class Menu : Form
         if (args.Length > 1 && args[0] == "--setup" && (args[1] == "new" || args[1] == "existing")) setupMode = args[1];
         bool fresh;
         Native.Start(args);
-        only = new Mutex(true, "Motherbase.MainMenu.App" + (Hosted.Client ? ".client" : ""), out fresh);
+        only = new Mutex(true, "Motherbase.MainMenu.App" + (Hosted.Client ? ".client" : "") + (Native.Trial ? ".trial" : ""), out fresh);
         if (!fresh)
         {
             /* Opening it again brings the one he has, rather than a second. */
