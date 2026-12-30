@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.4, 2026-12-29">
+<meta name="mb-version" content="1.0.5, 2026-12-30">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -129,6 +129,7 @@ function build() {
     kind = v; paintExtras();
   }));
   ta = document.createElement('textarea');
+  ta.dataset.draft = 'line';
   ta.rows = 2;
   ta.placeholder = 'Bullet';
   ta.setAttribute('autocapitalize', 'sentences');
@@ -346,8 +347,15 @@ function openSettings() {
 /* Paint from what is on the device now, then again when the big half of
    the store lands, and whenever a row changes (a line synced in, a line
    written in another tab). */
+/* the line half written, its kind, times and mood, after the phone dropped the
+   page (Mobile.keepPlace); nothing written, nothing kept */
+const PLACE = Mobile.keepPlace({
+  id: APP.id,
+  get: () => (ta && ta.value.trim() ? { kind: kind, at: atVal, end: endVal, mood: moodVal, feel: feelVal } : {}),
+  put: s => { if (s.kind) { kind = s.kind; atVal = s.at || ''; endVal = s.end || ''; moodVal = s.mood == null ? null : s.mood; feelVal = s.feel || ''; } },
+});
 build();
-Rec.ready(() => { paintList(); paintExtras(); });
+Rec.ready(() => { paintList(); paintExtras(); PLACE.settle(); });
 let soonT = null;
 Rec.on(() => { clearTimeout(soonT); soonT = setTimeout(paintList, 120); });
 </script>

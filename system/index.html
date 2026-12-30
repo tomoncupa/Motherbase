@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
 <!-- this app's own version: bump it in the commit that changes the app (root CLAUDE.md, Commits) -->
-<meta name="mb-version" content="1.0.13, 2026-12-29">
+<meta name="mb-version" content="1.0.14, 2026-12-30">
 <title>NOTICE</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -742,6 +742,9 @@ ta.addEventListener('input', () => {
   render();
   clearTimeout(saveT); saveT = setTimeout(() => put('draft', S.text), 400);
 });
+/* a page going to the back may never reach that timer */
+document.addEventListener('visibilitychange', () => { if (document.hidden && get('draft', '') !== S.text) { clearTimeout(saveT); put('draft', S.text); } });
+const PLACE = Mobile.keepPlace({ id: APP.id });
 
 $('btnRoll').onclick = () => { S.seed = S.seed + 1; put('seed', S.seed); Mobile.feedback('select'); render(); };
 /* REWARDS on the main screen: one row per kind, what it rolled, a reroll for
@@ -927,6 +930,7 @@ Rec.ready(() => {
   /* the big half of the store may carry a newer draft than the fast half did */
   const d = get('draft', null);
   if (d != null && d !== S.text && !ta.value) { S.text = d; ta.value = d; render(); }
+  PLACE.settle();
 });
 </script>
 </body>

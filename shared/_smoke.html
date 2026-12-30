@@ -400,6 +400,23 @@ async function run() {
     Mobile.placeSet('smoke', null);
     return back && old && localStorage.getItem(k) === null;
   })());
+  ok('mobile: a full phone still keeps the place, in the tab\'s own storage', (() => {
+    const real = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k) {
+      if (this === localStorage && String(k).indexOf('mb.place.') === 0) throw new Error('full');
+      return real.apply(this, arguments);
+    };
+    try { Mobile.placeSet('smokefull', { a: 2 }); } finally { Storage.prototype.setItem = real; }
+    const back = (Mobile.placeGet('smokefull') || {}).a === 2;
+    Mobile.placeSet('smokefull', null);
+    return back && Mobile.placeGet('smokefull') === null;
+  })());
+  ok('mobile: a sheet remembers what opened it, and one handed a callback does not', (() => {
+    const open = Mobile.placed('smoke', (a, f) => Mobile.placing());
+    const got = open({ k: 1 });
+    return !!got && got.n === 'smoke' && got.a[0].k === 1 && open({ k: 1 }, () => {}) === null && Mobile.placing() === null;
+  })());
+  ok('rec: making room lets go of nothing it was not told IndexedDB holds', Rec.spare(0) === 0);
   ok('rec: a TRAIN set stays a whole row with no field times', !Rec.row('set', d, setKey).ft);
   Rec.del('set', d, setKey);
 

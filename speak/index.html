@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.60, 2026-12-30">
+<meta name="mb-version" content="1.0.61, 2026-12-30">
 <title>SPEAK</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -6027,9 +6027,21 @@ let soonT = null;
 const soon = () => { clearTimeout(soonT); soonT = setTimeout(draw, 30); };
 Rec.on(soon);
 Day.on(soon);
+/* where he was, after the phone dropped the page (Mobile.keepPlace); never
+   the PC's widget */
+const PLACE = Mobile.keepPlace({
+  id: APP.id,
+  off: W.on || /[?&]mini=1/.test(location.search),
+  get: () => ({ view: view, q: bankQ, all: storyAll }),
+  put: s => {
+    if (['today', 'path', 'bank', 'progress'].indexOf(s.view) >= 0) view = s.view;
+    bankQ = s.q || ''; storyAll = !!s.all;
+    document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('on', x.dataset.v === view));
+  },
+});
 /* paint what localStorage has, then again when the big half lands */
 draw();
-Rec.ready(draw);
+Rec.ready(() => { draw(); PLACE.settle(); });
 if (/[?&]mini=1/.test(location.search)) Rec.ready(() => openDrill(TT));
 if (W.on) widget();
 </script>

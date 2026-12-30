@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.4, 2026-12-29">
+<meta name="mb-version" content="1.0.5, 2026-12-30">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -149,6 +149,7 @@ function build() {
      act like a custom option"): what he typed is where he is now, off the
      flow, and the ways back are drawn under it */
   ta = document.createElement('input');
+  ta.dataset.draft = 'line';
   ta.type = 'text'; ta.className = 'mb-input'; ta.placeholder = 'Something else'; ta.setAttribute('aria-label', 'Something else');
   ta.setAttribute('autocapitalize', 'sentences');
   ta.setAttribute('enterkeyhint', 'done');
@@ -282,7 +283,9 @@ function openSettings() {
 }
 
 build();
-Rec.ready(() => { paintCard(); paintNote(); paintList(); });
+/* a line half typed, and the scroll, after the phone dropped the page */
+const PLACE = Mobile.keepPlace({ id: APP.id });
+Rec.ready(() => { paintCard(); paintNote(); paintList(); PLACE.settle(); });
 let soonT = null;
 Rec.on(() => { clearTimeout(soonT); soonT = setTimeout(() => { paintCard(); paintNote(); paintList(); }, 150); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { paintCard(); paintNote(); paintList(); } });
