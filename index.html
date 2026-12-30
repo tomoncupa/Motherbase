@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.168, 2026-12-30">
+<meta name="mb-version" content="1.0.169, 2026-12-30">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -49,6 +49,7 @@ html.wmode #cardframes, html.wmode #over:empty { display: none; }
 <script src="shared/day.js"></script>
 <script src="shared/records.js"></script>
 <script src="shared/journal.js"></script>
+<script src="shared/today.js"></script>
 <script src="shared/dose.js"></script>
 <script src="shared/grade.js"></script>
 <script src="shared/chapter.js"></script>
@@ -2054,79 +2055,18 @@ const daysBetween = (a, b) => {
   return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 86400000);
 };
 
-/** Everything on today, from both apps, in the order it happens.
-
-    A block carries `s`, the minute of the day it starts. A bullet carries
-    `at` as "HH:MM" if one was typed into it. Anything with neither sorts to
-    the end rather than being given a fake midnight, and open todos lead that
-    tail because a task with no time is still a task. */
-/* Today's plan, read for today's date every time. The kernel's doc holds
-   the plan for the day it was last built on, so after midnight, with
-   nothing written since, TODAY drew yesterday's plan as missing. */
-const todayPlan = () => Rec.get('plan', LifeOS.day(), 'routine');
+/* Everything on today, and its order, is shared/today.js since 2026-12-30:
+   ROOM's native wallpaper (OUTER HEAVEN) asks the same file, so the two
+   cannot disagree. The card adds the press: a block's tick through
+   LifeOS.done, a todo's through Journal.tick, both in Today.tick. */
+const todayPlan = () => Today.plan(LifeOS.day());
 function todayItems() {
   const today = LifeOS.day();
-  const out = [];
-
-  const plan = todayPlan();
-  if (plan && plan.date === today) {
-    (plan.blocks || []).forEach(b => {
-      const on = LifeOS.isDone(b.actId, today);
-      out.push({
-        kind: 'block', name: b.name, link: b.link || '', note: b.note || '', at: b.s == null ? null : b.s,
-        dur: b.dur || 0, tag: b.lane || '', colour: b.color || '', done: on,
-        tick: () => LifeOS.done(b.actId, today, !on, { src: 'home' }),
-      });
-    });
-  }
-
-  /* The same three rules STATUS uses, because a day that reads one way there
-     and another way here is two different days.
-       - written today
-       - a task from before today, still open, which follows you forward
-       - a task finished today, wherever it was written down
-     Nothing is copied and nothing moves: this is a view over the rows. */
-  Rec.all('note').forEach(r => {
-    const n = r.payload;
-    if (!n || n.cancelled) return;
-    const isTodo = n.kind === 'todo';
-    if (!noteOnDay(r, today)) return;
-    /* A line's clock is its start; a ticked todo with no start, when it was
-       ticked. The time order STATUS and LOG use (Tom, 2026-09-14). */
-    const clock = n.at || (isTodo && n.done ? n.doneAt : null) || null;
-    const toMin = s => +String(s).split(':')[0] * 60 + +String(s).split(':')[1];
-    const mins = clock ? toMin(clock) : null;
-    /* A todo typed as a range ("Train 8-11") keeps its end in `by` and no
-       length (journal.js, 2026-09-18), so its length is start to end; read
-       as no length, it was late from its first minute. A tick writes its own
-       `by` and keeps the typed one in `byWas`. */
-    const end = isTodo && n.at ? (n.done ? n.byWas : (n.byAuto ? null : n.by)) : null;
-    const span = end ? ((toMin(end) - toMin(n.at)) % 1440 + 1440) % 1440 : 0;
-    out.push({
-      kind: n.kind, name: n.text || '', link: n.link || '', at: mins,
-      dur: n.dur || span || 0, tag: '', colour: '', done: !!n.done, todo: isTodo,
-      /* Only a todo has something to tick. An entry is a record of a thing
-         that already happened and there is nothing to say about it. */
-      tick: !isTodo ? null : () => { tickTodo(r); drawHome(); },
-    });
-  });
-
-  return out.sort((a, b) => {
-    /* Done sinks to the bottom. This is a reversal: it used to stay where it
-       happened, because sinking is what breaks a strictly chronological read.
-       Tom, 2026-09-05, chose the other trade — what is LEFT is what he needs
-       to see, and a finished thing sitting in the middle of the list is just
-       something to read past. The history is not lost, it is underneath.
-
-       Nothing UNDONE is ever moved by this. That was the condition. */
-    const d = x => x.done ? 1 : 0;
-    if (d(a) !== d(b)) return d(a) - d(b);
-    const at = x => x.at == null ? 1e9 : x.at;
-    if (at(a) !== at(b)) return at(a) - at(b);
-    /* Both untimed: an open task outranks a note about the past. */
-    const rank = x => (x.todo && !x.done) ? 0 : 1;
-    return rank(a) - rank(b);
-  });
+  return Today.items(today).map(x => Object.assign(x, {
+    tick: !x.canTick ? null : x.kind === 'block'
+      ? () => LifeOS.done(x.act, today, !x.done, { src: 'home' })
+      : () => { tickTodo({ date: x.date, key: x.key }); drawHome(); },
+  }));
 }
 
 /* What a tick is called. BLOCK names its ticks `block.routine` and writes the
@@ -2204,27 +2144,7 @@ function linkIn(x) {
    It is checked second now, under RUNNING, so something actually happening
    still wins. That also bounds how long it can nag: the moment the next block's
    slot opens, RUNNING takes the band back. */
-function nowNext(items) {
-  const d = new Date(), now = d.getHours() * 60 + d.getMinutes();
-  const open = items.filter(x => !x.done);
-  if (!open.length) return items.length ? { state: 'done' } : null;
-
-  const timed = open.filter(x => x.at != null);
-  const running = timed.filter(x => x.at <= now && now < x.at + (x.dur || 0))[0];
-  if (running) return { state: 'running', it: running, mins: running.at + running.dur - now };
-
-  /* Its whole slot has passed and it is still open. Earliest first: the one
-     you dropped soonest is the one to pick back up. */
-  const behind = timed.filter(x => x.at + (x.dur || 0) <= now).sort((a, b) => a.at - b.at);
-  if (behind.length) return { state: 'loose', it: behind[0], missed: behind.length };
-
-  const next = timed.filter(x => x.at > now)[0];
-  if (next) return { state: 'next', it: next, mins: next.at - now };
-
-  /* Nothing timed is running, owed or ahead, so what is left has no clock. */
-  const loose = open.filter(x => x.at == null)[0] || open[0];
-  return { state: 'loose', it: loose, missed: 0 };
-}
+function nowNext(items) { return Today.nowNext(items); }
 
 /* "in 25m", "in 1h 10m", "for 40m" — short enough to read at a glance. */
 function inWords(m) {
