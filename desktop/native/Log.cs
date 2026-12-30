@@ -274,6 +274,7 @@ partial class Board
         string bar = b.Json("strip") + lView;
         if (bar != lBar)
         {
+            if (lStrip.IsKeyboardFocusWithin) Focus();      /* the button pressed is about to go, and the keys with it */
             lBar = bar; lStrip.Children.Clear();
             foreach (Bag v in b.L("strip"))
             {
@@ -642,7 +643,9 @@ partial class Board
             {
                 var w = now ? FontWeights.Bold : FontWeights.Medium; Brush l = Look.Brush(now ? "--accent" : "--text-muted"), r = Look.Brush(now ? "--accent" : nil ? "--text-muted" : "--text-2");
                 double wide = Math.Ceiling((lLeft + lRight) * ls / lb) + 8;
-                e = Pressable(LabelOf(p, ls, Look.Body, w, l, r, wide), "Open " + p.S("name"), () => LogTo("d1", day)); e.HorizontalAlignment = HorizontalAlignment.Left; ((Border)e).Padding = new Thickness(12, 0, 12, 0);
+                /* he may have dragged the column narrower than the date: smaller, never cut */
+                var fit = new Viewbox { Child = LabelOf(p, ls, Look.Body, w, l, r, wide), StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left };
+                e = Pressable(fit, "Open " + p.S("name"), () => LogTo("d1", day)); e.HorizontalAlignment = HorizontalAlignment.Left; ((Border)e).Padding = new Thickness(12, 0, 4, 0);
             }
             else if (c.S("kind") == "n") { e = Figure(x, ls); e.VerticalAlignment = VerticalAlignment.Center; e.Margin = new Thickness(0, 0, 12, 0); }
             else e = InPlace(day, k, c.S("name") + ", " + p.S("name"), x);

@@ -694,6 +694,7 @@ partial class Board : Grid
     /* ── the dock ── */
     void Docks(List<Bag> apps)
     {
+        if (dock.IsKeyboardFocusWithin) Focus();            /* the button pressed is about to go, and the keys with it */
         dock.Children.Clear(); keys.Clear(); names.Clear();
         bool mine = false;
         foreach (Bag a in apps)
