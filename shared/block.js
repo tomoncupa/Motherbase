@@ -474,6 +474,8 @@ function pullLog() {
   if (n) { trimLog(S.log); lastDays = logSnap(); }
   return n;
 }
+/* what is on the board now counts as already written */
+const seenLog = () => { lastDays = logSnap(); };
 function rowSnap(now) {
   const snap = {};
   ['lane', 'routine', 'item', 'rhythm', 'setting'].forEach(type => {
@@ -2524,6 +2526,183 @@ const laneCount = L => S.variants.reduce((n, x) => n + (x.items[L.id] || []).fil
 const shelfMenu = L => [{ head: L.name }, { label: 'Rename…', fn: () => ask('Routine name', L.name, v => { snap(); L.name = v.trim(); render(); }) }, { sep: 1 },
   { label: 'Delete everywhere', danger: 1, fn: () => dropLane(L) }];
 
+/* ══ what Week, Every, Habits, Month and Summary say ══
+   Plain lists, drawn by block/index.html and by Main Menu.exe. Words in a tip
+   may carry <b> and <br>, already escaped. */
+const offBlocks = (v, d) => withVariant(v.id, () => LANES(v.id).flatMap(l => items(l.id).map(it => ({ l, it }))).filter(({ l, it }) => !effDays(l, it)[d]).map(({ it }) => it));
+function turnOn(vid, d) { snap(); offBlocks(variant(vid), d).forEach(it => { if (!it.daysEx) { it.days = [1, 1, 1, 1, 1, 1, 1]; it.daysEx = true; } it.days[d] = 1; }); render(); }
+/** which day runs on a weekday. Blocks not set to that weekday would silently
+    never run, so it offers to turn them on. */
+function setWeekday(d, vid) {
+  snap(); S.week[d] = vid || null; const v = variant(S.week[d]), off = v ? offBlocks(v, d) : [];
+  render();
+  if (off.length) ui.sure(v.name + ' now runs on ' + DAYS[d] + ', but ' + off.length + ' of its blocks aren\'t set to run that day.\n\nTurn ' + DSHORT[d] + ' on for them?', () => turnOn(vid, d));
+}
+const weekStartMenu = () => [{ head: 'Week starts on' }, { label: 'Today', check: S.weekStart === 'today', fn: () => { S.weekStart = 'today'; render(); } }, { sep: 1 },
+  ...[0, 1, 6].map(k => ({ label: DAYS[k], check: S.weekStart === k, fn: () => { S.weekStart = k; render(); } }))];
+function weekSay() {
+  return { pri: S.weekMode === 'pri', keep: !!S.keepDone, starts: S.weekStart === 'today' ? 'today' : DSHORT[S.weekStart],
+    note: weekOrd().reduce((a, d) => a + (variant(S.week[d]) ? 1 : 0), 0) + '/7 weekdays assigned',
+    /* one-offs are not offered: they belong to a date, not to a weekday */
+    opts: templates().map(x => ({ id: x.id, name: x.name })), cols: weekCols().map(weekCol) };
+}
+function weekCol(col) {
+  /* what actually runs that day, which a one-off can take over */
+  const d = col.d, one = oneOffFor(col.key), vid = one ? one.id : S.week[d], v = variant(vid);
+  const o = { d, key: col.key, name: DSHORT[d], num: col.date.getDate(), today: col.isToday, past: col.isPast, future: col.isFuture, vid: v ? vid : '', day: v ? v.name : '', sel: 'Which day runs on ' + DAYS[d] + '?', meta: [], groups: [] };
+  if (!v) return o;
+  const rows = atDate(col.key, () => withVariant(v.id, () => LANES(v.id).map(L => ({ L, sc: schedule(L.id).filter(r => effDays(L, r.it)[d]) })).filter(x => x.sc.length)));
+  const sum = f => rows.reduce((a, x) => a + x.sc.reduce((b, r) => b + f(r), 0), 0), n = sum(() => 1), chk = checkRules(v.id), off = offBlocks(v, d);
+  o.meta.push({ text: n + (n === 1 ? ' block' : ' blocks') }, { text: dur2s(sum(r => r.it.dur)) }, { text: 'load ' + sum(r => loadOf(r.it)).toFixed(1), tip: 'Effort load for ' + DAYS[d] + '. One hour of medium effort is 1.0' });
+  if (chk.count) o.meta.push({ text: '⚠ ' + chk.count, bad: 1, tip: 'Rule breaks in this day' });
+  if (off.length) o.meta.push({ text: off.length + ' off', bad: 1, off: 1, tip: '<b>' + off.length + ' blocks</b> in this routine aren’t set to run on ' + DSHORT[d] + ', so they won’t fire or export.<br>Click to switch ' + DSHORT[d] + ' on for them.' });
+  /* priority mode: one flat list per day, P1 first, the routine as the small words */
+  const pri = S.weekMode === 'pri', groups = pri ? [1, 2, 3, 0].map(k => ({ L: { name: k ? 'P' + k : 'Unflagged', pri: k }, sc: rows.flatMap(x => x.sc.filter(r => (r.it.pri || 0) === k).map(r => Object.assign({ from: x.L }, r))) })).filter(g => g.sc.length) : rows;
+  groups.forEach(({ L, sc }) => {
+    const l = sc.filter(r => S.keepDone || !isDoneOn(r.it, col, r.from || L)).map(({ it, s, from }) => {
+      const on = isDoneOn(it, col, from || L);
+      return { id: it.id, lid: (from || L).id, name: it.name, color: it.color, on, pri: !pri && it.pri ? PRI[it.pri] : '', at: pri && from ? from.name : s == null ? '◷' : fmt(s),
+        ckTip: col.isToday ? (on ? 'Done today. Click to untick.' : 'Tick it off') : col.isPast ? 'Backfill <b>' + DSHORT[d] + ' ' + col.date.getDate() + '</b>. Ticks belong to that date, not to the block.' : 'Not yet. You can tick this on the day.',
+        tip: '<b>' + esc(it.name) + '</b>: ' + dur2s(it.dur) + ', ' + ENAME[energyOf(it)] + ' effort' + (from ? '<br>' + esc(from.name) + (s == null ? '' : ' · ' + fmt(s)) : '') };
+    });
+    if (l.length) o.groups.push({ name: L.name, pri: L.pri || 0, rows: l });
+  });
+  if (!rows.length) o.none = 'nothing scheduled on ' + DSHORT[d];
+  return o;
+}
+/** one block ticked on one date of the week */
+function weekTick(key, vid, lid, id) {
+  const col = weekCols().filter(c => c.key === key)[0], f = col && findItemIn(vid, id), L = lane(lid); if (!f) return;
+  const names = atDate(key, () => withVariant(vid, () => LANES(vid).flatMap(l => schedule(l.id).filter(r => effDays(l, r.it)[col.d]).map(r => tickKey(r.it, l)))));
+  setDoneOn(f.arr[f.i], col, names, L);
+}
+function findItemIn(vid, id) {
+  return withVariant(vid, () => {
+    for (const l of S.lanes) { const a = items(l.id); const i = a.findIndex(x => x.id === id); if (i > -1) return { arr: a, i }; }
+    return null;
+  });
+}
+
+/** the blocks that come round, by what they ask: each row is {r, how, status, tone, done, cls} */
+function everySay() {
+  const log = rhLog(), today = todayKey(), list = rhythms('every').map(r => ({ r, s: everyState(r, log[rhTick(r)] || [], today, chFrom()) }));
+  const how = x => rhEvery(x.r) + (x.s.last ? ', last done ' + rhDate(x.s.last) : ', not done yet'), by = st => list.filter(x => x.s.st === st);
+  return { note: 'Comes round every few days, weeks or months. Missed, it stays owed until it is done.', none: list.length ? '' : 'Nothing here yet. Name one above and say how often it comes round.',
+    groups: [
+      { name: 'Owed', rows: by('owed').sort((a, b) => b.s.late - a.s.late).map(x => ({ r: x.r, how: how(x), tone: 'owed', status: 'owed since ' + rhDate(x.s.due) })) },
+      { name: 'Due today', rows: by('due').map(x => ({ r: x.r, how: how(x), tone: 'due', status: 'due today' })) },
+      { name: 'Done today', rows: by('done').map(x => ({ r: x.r, how: rhEvery(x.r), done: true, status: 'next ' + rhDate(x.s.next), cls: 'isdone' })) },
+      { name: 'Coming up', rows: by('later').sort((a, b) => (a.s.due < b.s.due ? -1 : 1)).map(x => ({ r: x.r, how: how(x), status: rhDate(x.s.due) + (x.s.late === -1 ? ', tomorrow' : ', in ' + (-x.s.late) + ' days') })) },
+    ].filter(g => g.rows.length) };
+}
+/** the habits: `dots` [ticked, asked for] while they can be counted at a glance, `grid` every week since it began */
+function habitsSay() {
+  const today = todayKey(), start = S.weekStart, from = rhWeekStart(today, start), ch = chFrom(), log = rhLog();
+  const list = rhythms('anytime').map(r => { const dates = log[rhTick(r)] || []; return { r, dates, s: anytimeState(r, dates, today, start, ch) }; });
+  const row = ({ r, dates, s }) => ({ r, how: rhTimes(r) + (r.floor ? ', Floor' : ''), done: s.today, status: s.n + ' of ' + s.of + ' this ' + s.per.one, cls: s.met ? 'met' : '',
+    dots: Math.max(s.of, s.n) > 14 ? null : [s.n, s.of], grid: gridSay(dates, s.made, today),
+    streak: s.streak ? s.streak + ' ' + (s.streak === 1 ? s.per.one : s.per.many) : '', streakTip: '<b>Streak</b>: ' + s.per.many + ' with the target met. A short ' + s.per.one + ' with any tick keeps it going, and one empty ' + s.per.one + ' is forgiven.' });
+  return { note: 'Done on any day, at no set time, as often as you say. ' + (start === 'today' ? 'A week is the last seven days.' : 'This week is ' + rhDate(from) + ' to ' + rhDate(Day.shift(from, 6)) + '.') + (ch ? ' Streaks count since ' + rhDate(ch) + '.' : ''),
+    none: list.length ? '' : 'Nothing here yet. Name one above and say how often.',
+    groups: [{ name: 'Still to do', rows: list.filter(x => !x.s.met).map(row) }, { name: 'Target met', rows: list.filter(x => x.s.met).map(row) }].filter(g => g.rows.length) };
+}
+/** a column a week, a row a weekday; a day outside the habit's life is null */
+function gridSay(dates, made, today) {
+  const s0 = S.weekStart === 'today' ? 1 : (S.weekStart == null ? 1 : S.weekStart), done = {}, cols = []; dates.forEach(d => { done[d] = 1; });
+  const last = rhWeekStart(today, s0);
+  for (let c = rhWeekStart(made, s0), first = true; c <= last; c = Day.shift(c, 7), first = false) {
+    let mon = '';
+    const days = [0, 1, 2, 3, 4, 5, 6].map(i => { const d = Day.shift(c, i); if (d.slice(8) === '01') mon = RH_MON[+d.slice(5, 7) - 1]; return d < made || d > today ? null : { d, on: done[d] ? 1 : 0, now: d === today ? 1 : 0 }; });
+    if (first && !mon) mon = RH_MON[+made.slice(5, 7) - 1];
+    cols.push({ mon, days });
+  }
+  return { head: [0, 1, 2, 3, 4, 5, 6].map(i => DLET[(s0 + i) % 7]), cols };
+}
+/** a new Every block (a: how many, b: the unit, c: first due) or habit (a: times, b: per) */
+function rhAddNew(kind, name, a, b, c) {
+  const nm = String(name || '').trim();
+  if (!nm) { toast('give it a name first'); return false; }
+  /* the ticks are filed by name, so two with one name would share them */
+  if ((S.rhythms || []).some(x => x.name.toLowerCase() === nm.toLowerCase())) { toast('<b>' + esc(nm) + '</b> is already on Every or Habits'); return false; }
+  const r = { id: uid(), kind, name: nm, color: PAL[Math.floor(Math.random() * PAL.length)] };
+  if (kind === 'every') { r.n = Math.max(1, Math.round(+a || 1)); r.unit = b; r.from = c || todayKey(); }
+  else { r.per = b; r.times = clamp(Math.round(+a || 1), 1, RH_PER[b].max); r.made = todayKey(); }
+  snap(); rhythms(kind); S.rhythms.push(r); render(); return true;
+}
+function rhSetOften(r, a, b) {
+  snap();
+  if (r.kind === 'every') { r.n = Math.max(1, Math.round(+a || 1)); r.unit = b; } else { r.per = b; r.times = clamp(Math.round(+a || 1), 1, RH_PER[b].max); }
+  render();
+}
+/** every habit on one month: `days` along the top, a cell a day: 1 done, 0 not, null outside the habit, -1 still to come */
+function monthSay(ym) {
+  const today = todayKey(), cur = today.slice(0, 7); if (!ym || ym > cur) ym = cur;
+  const first = ym + '-01', last = Day.shift(rhAdd(first, 1, 'month'), -1), n = +last.slice(8), end = last < today ? last : today, log = rhLog(), next = rhAdd(first, 1, 'month').slice(0, 7);
+  const list = rhythms('anytime').map(r => { const dates = log[rhTick(r)] || [], done = {}; dates.forEach(d => { done[d] = 1; }); return { r, done, made: rhMade(r, dates, today) }; });
+  const floors = list.filter(x => x.r.floor), rest = list.filter(x => !x.r.floor), fd = floors.length ? floorDays(floors, first, end, today) : null, held = new Set(fd ? fd.held : []);
+  const at = i => first.slice(0, 8) + pad(i + 1), days = Array.from({ length: n }, (_, i) => ({ d: at(i), n: i + 1, held: held.has(at(i)) ? 1 : 0, now: at(i) === today ? 1 : 0 }));
+  return { ym, label: RH_MON[+first.slice(5, 7) - 1] + ' ' + first.slice(0, 4), prev: rhAdd(first, -1, 'month').slice(0, 7), next: next > cur ? '' : next, days, split: floors.length && rest.length ? floors.length : 0,
+    none: list.length ? '' : 'Add a habit above and it gets a row here.',
+    rows: floors.concat(rest).map(x => {
+      let did = 0, of = 0;
+      const cells = days.map(({ d }) => { if (d < x.made) return null; if (d > today) return -1; const on = x.done[d] ? 1 : 0; if (on) did++; if (d < today || on) of++; return on; });
+      return { r: x.r, how: rhTimes(x.r) + (x.r.floor ? ', Floor' : ''), cells, count: of ? did + '/' + of : '', tip: of ? 'Done on ' + did + ' of the ' + of + ' days so far this month' + (x.made > first ? ', since it began' : '') : '' };
+    }),
+    foot: fd ? (fd.counted.length ? 'Floor held ' + fd.held.length + ' of ' + fd.counted.length + ' days.' : 'The Floor starts counting tomorrow.')
+      : 'Make up to ' + FLOOR_MAX + ' habits the Floor from their menu, and a day is underlined when all of them are done.' };
+}
+/** how many Every blocks are owed or due today, the number on the Week tab. A
+    count of habits not yet met would read as a debt every Monday morning. */
+function dueCount() { const log = rhLog(), today = todayKey(); return rhythms('every').filter(r => { const s = everyState(r, log[rhTick(r)] || [], today, chFrom()).st; return s === 'owed' || s === 'due'; }).length; }
+
+/* ── what the record says ── */
+function sumSay() {
+  const stats = blockStats(), log = S.log || {}, days = Object.keys(log).sort(), st = streak(), since = statsFrom(), today = todayKey();
+  const spark = Array.from({ length: 14 }, (_, i) => { const k = Day.shift(today, i - 13), e = log[k], r = e && e.t.length ? e.d.length / e.t.length : null; return { k, r, tip: k + (r == null ? ' — nothing recorded' : ' — ' + Math.round(r * 100) + '% finished') }; });
+  /* the bars still draw every day; the average only takes days since the line,
+     and today only once it is finished, because an open day is not a miss */
+  const avg = spark.filter((x, i) => x.r != null && !(since && x.k < since) && (i < 13 || x.r >= 1)).map(x => x.r);
+  const o = { note: days.length ? days.length + ' days recorded' : 'no history yet — tick some blocks off', since: S.streakFrom || '', max: today, spark, advice: [], chapter: '',
+    cards: [
+      { big: st + (st === 1 ? ' day' : ' days'), label: 'current streak', tip: 'Days in a row where everything scheduled got ticked, or the floor of a flow was reached' + (since ? ' — counting from ' + rhDate(since) : '') },
+      { big: avg.length ? Math.round(avg.reduce((a, b) => a + b, 0) / avg.length * 100) + '%' : '—', label: 'finished, last 14 days' },
+      { big: String(stats.filter(s => s.rate >= .8 && s.seen >= 3).length), label: 'blocks you reliably do', tip: 'Done 80%+ of the times they came up' }] };
+  /* a chapter later than his own line wins; said once, beside the line */
+  const ch = chFrom(); if (ch && since === ch && ch !== S.streakFrom) { const c = g.Chapter && g.Chapter.current(); o.chapter = (c && c.name ? c.name : 'New chapter') + ', since ' + rhDate(ch); }
+  /* Only days since the line, and never more than three at once: thirty-seven
+     cards is not feedback, it is an inventory of failure. */
+  const chronic = stats.filter(s => s.seen >= 4 && s.rate < .5).slice(0, 3), solid = stats.filter(s => s.seen >= 3 && s.rate >= .8), n = since ? days.filter(k => k >= since).length : days.length, best = solid[solid.length - 1];
+  /* four days is the floor for calling anything a pattern */
+  if (since && n < 4) o.advice.push({ html: 'Counting from <b>' + rhDate(since) + '</b>. ' + (n ? n + (n === 1 ? ' day' : ' days') + ' in.' : 'Starts today.'), dim: 'Nothing to say yet.' });
+  else if (!days.length) o.advice.push({ html: 'No ticks yet.' });
+  else if (!chronic.length) o.advice.push({ tone: 'good', html: '<b>No block under 50%.</b>', dim: best ? esc(best.n) + ' at ' + Math.round(best.rate * 100) + '%.' : '' });
+  else o.advice.push({ tone: 'note', html: '<b>' + chronic.length + (chronic.length > 1 ? ' blocks' : ' block') + ' under 50%.</b>' });
+  chronic.forEach(s => {
+    const f = S.variants.flatMap(v => withVariant(v.id, () => LANES(v.id).flatMap(l => items(l.id).filter(i => i.name === s.n && (!s.where || l.name === s.where)).map(i => ({ v, l, i })))))[0];
+    const anchor = f ? withVariant(f.v.id, () => {
+      const sc = schedule(f.l.id).filter(r => !r.hidden), i = sc.findIndex(r => r.it.id === f.i.id), prev = i > 0 ? sc[i - 1].it : null, was = prev ? stats.find(x => x.n === prev.name && (!x.where || x.where === f.l.name)) : null;
+      return was && was.rate >= .8 ? was : null;
+    }) : null;
+    o.advice.push({ html: '<b>' + esc(s.n) + '</b> — done <b>' + Math.round(s.rate * 100) + '%</b> of the ' + s.seen + ' times it came up' + (f ? ' · ' + esc(f.l.name) + ' · ' + esc(f.v.name) : ''), own: 1,
+      dim: f && f.i.dur >= 45 ? 'It is ' + dur2s(f.i.dur) + '. Try ' + dur2s(Math.round(f.i.dur / 2)) + '.' : f && f.i.at ? 'Fixed at ' + f.i.at + '. Unanchor it to let it move.'
+        : anchor ? 'Comes after <b>' + esc(anchor.n) + '</b>, done ' + Math.round(anchor.rate * 100) + '% of the time. Try a shorter one.'
+        : 'Nothing done regularly comes right before it.' + (best ? ' Move it after <b>' + esc(best.n) + '</b>.' : ''),
+      vid: f ? f.v.id : '', id: f ? f.i.id : '' });
+  });
+  o.history = days.reverse().slice(0, 60).map(k => {
+    const e = log[k], dt = Day.parse ? Day.parse(k) : new Date(k + 'T00:00:00'), nm = l => l.map(x => { const p = String(x).split('|'); return p.length > 1 ? p[0] : x; }).join(', ');
+    return { k, say: DSHORT[dt.getDay()] + ' ' + dt.getDate() + ' ' + RH_MON[dt.getMonth()], rate: e.t.length ? e.d.length / e.t.length : 0, n: e.d.length + '/' + e.t.length,
+      tip: e.t.length ? '<b>Done:</b> ' + (e.d.length ? esc(nm(e.d)) : '—') + '<br><b>Missed:</b> ' + (esc(nm(e.t.filter(x => !e.d.includes(x)))) || '—') : 'nothing scheduled' };
+  });
+  return o;
+}
+/** what the advice offers for one block: halve it, or cut it */
+function sumHalve(vid, id) { const f = findItemIn(vid, id); if (!f) return; const it = f.arr[f.i]; snap(); it.dur = Math.max(1, Math.round(it.dur / 2)); syncKin(it, { dur: it.dur }); render(); toast('<b>' + esc(it.name) + '</b> → ' + dur2s(it.dur)); }
+function sumCut(vid, id) { const f = findItemIn(vid, id); if (!f) return; const nm = f.arr[f.i].name; ui.sure('Remove "' + nm + '" from ' + ((S.lanes.find(l => (variant(vid).items[l.id] || []).indexOf(f.arr[f.i]) > -1) || {}).name || 'its routine') + '?', () => { snap(); const z = findItemIn(vid, id); if (z) z.arr.splice(z.i, 1); render(); }); }
+/** where the record starts counting. Nothing before it is deleted. */
+function countFrom(d) { const was = S.streakFrom || null; S.streakFrom = d || null; save(); render(); ui.undo(d ? 'Counting from ' + d : 'Counting all of it', () => { S.streakFrom = was; save(); render(); }); }
+function wipeLog() { ui.sure('Delete the completion history? Your routines stay.', () => { snap(); S.log = {}; render(); }); }
+
 g.BlockBook = {
   ui, LifeOS,
   /** the live board and the few flags that go with it, as plain names on `to` */
@@ -2572,6 +2751,8 @@ g.BlockBook = {
   stepDur, stepMin, streak, syncKin, tabSay, tally, targetMenu, templates, tickKey,
   todayIdx, todayKey, todaysBlocks, todaysPairs, toggleDone, toggleSkip, topWay, trackBlock, tuckedSay,
   twinBlock, twinsOf, uid, undo, untuck, useLib, variant, viewCol, viewKey,
+  countFrom, dayPage, dueCount, seenLog, everySay, findItemIn, gridSay, habitsSay, monthSay, offBlocks, rhAddNew, rhSetOften,
+  setWeekday, sumCut, sumHalve, sumSay, turnOn, weekSay, weekStartMenu, weekTick, wipeLog,
   weekCols, weekOrd, whatFits, when, withVariant, writeLog, writeRows,
 };
 g.BlockBook.share(g.BlockBook);

@@ -236,8 +236,10 @@ What the board holds, a date's times, every right-click menu, Every and
 Habits, the published plan and the words the Day says are `BlockBook`,
 because Main Menu.exe is to draw BLOCK too. This page only draws. A rule
 changes there; a look changes here. The page hands it `BlockBook.ui` (draw,
-ask, sound, Google's events) and reads its names straight off it. Plan, Flow,
-Week, Month and Summary still hold their own drawing and sums here.
+ask, sound, Google's events) and reads its names straight off it. What Week,
+Month and Summary say (`weekSay`, `everySay`, `habitsSay`, `gridSay`,
+`monthSay`, `sumSay`) and every press on them are there too. Plan and Flow
+still hold their own drawing and sums here.
 
 The one thing that behaves differently: adding a blank block from a routine's
 menu also makes that routine the one the bin adds to.

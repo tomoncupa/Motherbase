@@ -319,7 +319,7 @@ partial class Board
         var g = new UniformGrid { Rows = 1, Background = Look.Brush("--surface-1"), Margin = new Thickness(0, 0, 0, 12) };
         foreach (string[] x in l) { string v = x[0]; bool on = v == cur; var k = Press(Paint.Say(x[1], 14, Look.Brush(on ? "--accent" : "--text-2"), null, FontWeights.Medium), x[1], () => pick(v)); k.ToolTip = null; k.Height = 44; if (on) k.Background = Look.Brush("--surface-3"); g.Children.Add(k); } return g;
     }
-    TextBox Small(string text, string says) { var t = OneLine(text, says); t.FontFamily = Paint.Mono; t.GotKeyboardFocus += (o, e) => t.SelectAll(); return t; }
+    TextBox Small(string text, string says) { var t = OneLine(text, says); t.FontFamily = Paint.Mono; t.GotKeyboardFocus += (o, e) => t.SelectAll(); t.PreviewMouseLeftButtonDown += (o, e) => { if (!t.IsKeyboardFocusWithin) { e.Handled = true; t.Focus(); } }; return t; }
 
     /* Log food: type a name, then a food he has, once only, or a new food */
     void PickBox()

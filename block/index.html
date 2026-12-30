@@ -3683,7 +3683,7 @@ function editDur(node, it) {
 }
 /* ---------- week view ---------- */
 function renderWeek() {
-  const w = $('#week'); w.innerHTML = '';
+  const w = $('#week'), m = BlockBook.weekSay(); w.innerHTML = '';
   const bar = el('div', 'weekbar');
   /* the week can be read two ways: as a timetable, or as what matters most */
   const seg = el('div', 'seg');
@@ -3694,122 +3694,63 @@ function renderWeek() {
     seg.appendChild(b2);
   });
   bar.appendChild(seg);
-  const kd = el('button', 'btn sm' + (S.keepDone ? ' acc' : ''), S.keepDone ? '✓ showing done' : '⊘ hiding done');
+  const kd = el('button', 'btn sm' + (m.keep ? ' acc' : ''), m.keep ? '✓ showing done' : '⊘ hiding done');
   kd.dataset.tip = 'Keep finished blocks visible in the week, or clear them out as you go';
   kd.onclick = () => { S.keepDone = !S.keepDone; render(); };
   bar.appendChild(kd);
-  const ws = el('button', 'btn sm', 'starts ' + (S.weekStart === 'today' ? 'today' : DSHORT[S.weekStart]));
+  const ws = el('button', 'btn sm', 'starts ' + m.starts);
   ws.dataset.tip = 'Match your calendar, or put <b>today</b> on the left and read forward';
-  ws.onclick = ev => openMenu(ev.clientX, ev.clientY, [{ head: 'Week starts on' },
-    { label: 'Today', check: S.weekStart === 'today', fn: () => { S.weekStart = 'today'; render(); } },
-    { sep: 1 },
-    ...[0, 1, 6].map(k => ({ label: DAYS[k], check: S.weekStart === k, fn: () => { S.weekStart = k; render(); } }))]);
+  ws.onclick = ev => openMenu(ev.clientX, ev.clientY, BlockBook.weekStartMenu());
   bar.appendChild(ws);
-  const done = weekOrd().reduce((a, d) => a + (variant(S.week[d]) ? 1 : 0), 0);
-  bar.appendChild(el('span', 'wbnote', done + '/7 weekdays assigned'));
+  bar.appendChild(el('span', 'wbnote', m.note));
   w.appendChild(bar);
-  weekCols().forEach(col => {
-    const d = col.d;
-    /* what actually runs that day, which a one-off can take over */
-    const one = oneOffFor(col.key);
-    const vid = one ? one.id : S.week[d];
-    const v = variant(vid);
-    const colEl = el('div', 'day' + (col.isToday ? ' today' : '') + (col.isPast ? ' wpast' : ''));
-
+  m.cols.forEach(c => {
+    const colEl = el('div', 'day' + (c.today ? ' today' : '') + (c.past ? ' wpast' : ''));
     const head = el('div', 'day-head');
-    head.appendChild(el('h3', null, DSHORT[d] + ' <span class="dnum">' + col.date.getDate() + '</span>' + (col.isToday ? ' <em>today</em>' : '')));
+    head.appendChild(el('h3', null, c.name + ' <span class="dnum">' + c.num + '</span>' + (c.today ? ' <em>today</em>' : '')));
     const sel = el('select');
-    sel.dataset.tip = 'Which day runs on ' + DAYS[d] + '?';
-    /* It reads as an option in a list of day names, so calling it "rest day"
-       made it look like a day he had built and named. It is the absence of
-       one. */
+    sel.dataset.tip = c.sel;
+    /* "rest day" in a list of day names looked like a day he had built and
+       named. It is the absence of one. */
     sel.appendChild(el('option', null, 'None')).value = '';
-    /* One-offs are not on the menu: they belong to a date, not to a weekday,
-       and offering one here would ask you to run Tuesday's shoot every week. */
-    templates().forEach(x => { const o = el('option', null, esc(x.name)); o.value = x.id; if (x.id === vid) o.selected = true; sel.appendChild(o); });
-    sel.onchange = () => {
-      snap(); S.week[d] = sel.value || null;
-      /* a routine put on Saturday whose blocks are all set to weekdays would silently vanish — offer the fix up front */
-      const nv = variant(S.week[d]);
-      if (nv) {
-        const off = withVariant(nv.id, () => LANES(nv.id).flatMap(l => items(l.id).map(it => ({ l, it }))).filter(({ l, it }) => !effDays(l, it)[d]).map(({ it }) => it));
-        if (off.length && confirm(nv.name + ' now runs on ' + DAYS[d] + ', but ' + off.length + ' of its blocks aren\'t set to run that day.\n\nTurn ' + DSHORT[d] + ' on for them?')) {
-          off.forEach(it => { if (!it.daysEx) { it.days = [1,1,1,1,1,1,1]; it.daysEx = true; } it.days[d] = 1; });
-        }
-      }
-      render();
-    };
+    m.opts.forEach(x => { const o = el('option', null, esc(x.name)); o.value = x.id; if (x.id === c.vid) o.selected = true; sel.appendChild(o); });
+    sel.onchange = () => BlockBook.setWeekday(c.d, sel.value);
     head.appendChild(sel);
-
     const meta = el('div', 'day-meta');
-    if (v) {
-      const rows = atDate(col.key, () => withVariant(v.id, () => LANES(v.id).map(L => ({ L, sc: schedule(L.id).filter(r => effDays(L, r.it)[d]) })).filter(x => x.sc.length)));
-      const mins = rows.reduce((a, x) => a + x.sc.reduce((b, r) => b + r.it.dur, 0), 0);
-      const load = rows.reduce((a, x) => a + x.sc.reduce((b, r) => b + loadOf(r.it), 0), 0);
-      const nblocks = rows.reduce((a, x) => a + x.sc.length, 0);
-      const chk = checkRules(v.id);
-      meta.appendChild(el('span', null, nblocks + (nblocks === 1 ? ' block' : ' blocks')));
-      meta.appendChild(el('span', null, dur2s(mins)));
-      const ld = el('span', null, 'load ' + load.toFixed(1));
-      ld.dataset.tip = 'Effort load for ' + DAYS[d] + '. One hour of medium effort is 1.0';
-      meta.appendChild(ld);
-      if (chk.count) { const b = el('span', 'bad', '⚠ ' + chk.count); b.dataset.tip = 'Rule breaks in this day'; meta.appendChild(b); }
-      const off = withVariant(v.id, () => LANES(v.id).flatMap(l => items(l.id).map(it => ({ l, it }))).filter(({ l, it }) => !effDays(l, it)[d]).map(({ it }) => it));
-      if (off.length) {
-        const b = el('span', 'bad', off.length + ' off');
-        b.dataset.tip = '<b>' + off.length + ' blocks</b> in this routine aren’t set to run on ' + DSHORT[d] + ', so they won’t fire or export.<br>Click to switch ' + DSHORT[d] + ' on for them.';
-        b.style.cursor = 'pointer';
-        b.onclick = () => { snap(); off.forEach(it => { if (!it.daysEx) { it.days = [1,1,1,1,1,1,1]; it.daysEx = true; } it.days[d] = 1; }); render(); };
-        meta.appendChild(b);
-      }
-      head.appendChild(meta);
-      colEl.appendChild(head);
-
+    c.meta.forEach(x => {
+      const b = el('span', x.bad ? 'bad' : null, x.text);
+      if (x.tip) b.dataset.tip = x.tip;
+      if (x.off) { b.style.cursor = 'pointer'; b.onclick = () => BlockBook.turnOn(c.vid, c.d); }
+      meta.appendChild(b);
+    });
+    head.appendChild(meta);
+    colEl.appendChild(head);
+    if (c.vid) {
       const body = el('div', 'day-body');
-      const names = rows.flatMap(x => x.sc.map(r => tickKey(r.it, x.L)));
-      /* priority mode: one flat list per day, P1 first, routine shown as the subtitle */
-      const groups = S.weekMode === 'pri'
-        ? [1, 2, 3, 0].map(k => ({
-            L: { name: k ? 'P' + k : 'Unflagged', pri: k },
-            sc: rows.flatMap(x => x.sc.filter(r => (r.it.pri || 0) === k).map(r => Object.assign({ from: x.L }, r))),
-          })).filter(g => g.sc.length)
-        : rows;
-      groups.forEach(({ L, sc }) => {
-        const shown = sc.filter(r => S.keepDone || !isDoneOn(r.it, col, r.from || L));
-        if (!shown.length) return;
-        body.appendChild(el('div', 'day-lane' + (L.pri ? ' p' + L.pri : ''), esc(L.name)));
-        shown.forEach(({ it, s, from }) => {
-          const on = isDoneOn(it, col, from || L);
-          const r = el('div', 'day-b' + (on ? ' isdone' : '')); r.style.setProperty('--c', it.color);
+      c.groups.forEach(g => {
+        body.appendChild(el('div', 'day-lane' + (g.pri ? ' p' + g.pri : ''), esc(g.name)));
+        g.rows.forEach(x => {
+          const r = el('div', 'day-b' + (x.on ? ' isdone' : '')); r.style.setProperty('--c', x.color);
           r.appendChild(el('i'));
-          const ck = el('button', 'day-ck' + (on ? ' on' : '') + (col.isFuture ? ' fut' : ''), on ? '✓' : '');
-          ck.dataset.tip = col.isToday ? (on ? 'Done today. Click to untick.' : 'Tick it off')
-            : col.isPast ? 'Backfill <b>' + DSHORT[d] + ' ' + col.date.getDate() + '</b>. Ticks belong to that date, not to the block.'
-            : 'Not yet. You can tick this on the day.';
-          ck.onclick = ev => { ev.stopPropagation(); setDoneOn(it, col, names, from || L); };
+          const ck = el('button', 'day-ck' + (x.on ? ' on' : '') + (c.future ? ' fut' : ''), x.on ? '✓' : '');
+          ck.dataset.tip = x.ckTip;
+          ck.onclick = ev => { ev.stopPropagation(); BlockBook.weekTick(c.key, c.vid, x.lid, x.id); };
           r.appendChild(ck);
-          r.appendChild(el('span', null, (S.weekMode !== 'pri' && it.pri ? '<b style="color:#ff8a9c">' + PRI[it.pri] + '</b> ' : '') + esc(it.name)));
-          r.appendChild(el('em', null, S.weekMode === 'pri' && from ? esc(from.name) : (s == null ? '◷' : fmt(s))));
-          r.dataset.tip = '<b>' + esc(it.name) + '</b>: ' + dur2s(it.dur) + ', ' + ENAME[energyOf(it)] + ' effort' +
-            (from ? '<br>' + esc(from.name) + (s == null ? '' : ' · ' + fmt(s)) : '');
+          r.appendChild(el('span', null, (x.pri ? '<b style="color:#ff8a9c">' + x.pri + '</b> ' : '') + esc(x.name)));
+          r.appendChild(el('em', null, esc(x.at)));
+          r.dataset.tip = x.tip;
           body.appendChild(r);
         });
       });
-      if (!rows.length) body.appendChild(el('div', 'day-rest', 'nothing scheduled on ' + DSHORT[d]));
+      if (c.none) body.appendChild(el('div', 'day-rest', c.none));
       colEl.appendChild(body);
-      const ed = el('button', 'day-edit', '✎ edit ' + esc(v.name));
-      ed.onclick = () => { S.current = v.id; S.view = 'day'; render(); };
+      const ed = el('button', 'day-edit', '✎ edit ' + esc(c.day));
+      ed.onclick = () => { S.current = c.vid; S.view = 'day'; render(); };
       colEl.appendChild(ed);
-    } else {
-      head.appendChild(meta);
-      colEl.appendChild(head);
-      colEl.classList.add('wempty');
-    }
+    } else colEl.classList.add('wempty');
     w.appendChild(colEl);
   });
 }
-
-
 
 function rhGroup(p, title, rows) {
   if (!rows.length) return;
@@ -3859,33 +3800,26 @@ function rhPerSelect(v) {
    the habit began and after today are drawn as nothing. Scrolled to today;
    a redraw keeps the place you scrolled to, counted from the right. */
 const rhScroll = {};
-function rhGrid(r, dates, made, today) {
-  const s0 = S.weekStart === 'today' ? 1 : (S.weekStart == null ? 1 : S.weekStart);
-  const done = {}; dates.forEach(d => { done[d] = 1; });
+function rhGrid(r, m) {
   const wrap = el('div', 'rhgrid'); wrap.dataset.rh = r.id;
   const g = el('div', 'rhcells');
   const lab = el('div', 'rhcol rhlab');
   lab.appendChild(el('span', 'rhmon'));
-  for (let i = 0; i < 7; i++) lab.appendChild(el('span', 'rhwd', DLET[(s0 + i) % 7]));
+  m.head.forEach(x => lab.appendChild(el('span', 'rhwd', x)));
   g.appendChild(lab);
-  const last = rhWeekStart(today, s0);
-  for (let c = rhWeekStart(made, s0), first = true; c <= last; c = Day.shift(c, 7), first = false) {
+  m.cols.forEach(c => {
     const col = el('div', 'rhcol');
-    let mon = '';
-    for (let i = 0; i < 7; i++) if (Day.shift(c, i).slice(8) === '01') mon = RH_MON[+Day.shift(c, i).slice(5, 7) - 1];
-    if (first && !mon) mon = RH_MON[+made.slice(5, 7) - 1];
-    col.appendChild(el('span', 'rhmon', mon));
-    for (let i = 0; i < 7; i++) {
-      const d = Day.shift(c, i);
-      if (d < made || d > today) { col.appendChild(el('i', 'rhc off')); continue; }
-      const b = el('button', 'rhc' + (done[d] ? ' on' : '') + (d === today ? ' now' : ''));
-      b.type = 'button'; b.dataset.d = d;
-      b.dataset.tip = '<b>' + rhDate(d) + '</b> ' + (done[d] ? 'done. Click to untick.' : 'not done. Click to tick.');
-      b.setAttribute('aria-label', rhDate(d) + (done[d] ? ', done' : ', not done'));
+    col.appendChild(el('span', 'rhmon', c.mon));
+    c.days.forEach(x => {
+      if (!x) { col.appendChild(el('i', 'rhc off')); return; }
+      const b = el('button', 'rhc' + (x.on ? ' on' : '') + (x.now ? ' now' : ''));
+      b.type = 'button'; b.dataset.d = x.d;
+      b.dataset.tip = '<b>' + rhDate(x.d) + '</b> ' + (x.on ? 'done. Click to untick.' : 'not done. Click to tick.');
+      b.setAttribute('aria-label', rhDate(x.d) + (x.on ? ', done' : ', not done'));
       col.appendChild(b);
-    }
+    });
     g.appendChild(col);
-  }
+  });
   g.onclick = e => { const b = e.target.closest('.rhc[data-d]'); if (!b) return; e.stopPropagation(); rhToggle(r, b.dataset.d); };
   wrap.appendChild(g);
   wrap.onscroll = () => { rhScroll[r.id] = wrap.scrollWidth - wrap.clientWidth - wrap.scrollLeft; };
@@ -3916,14 +3850,8 @@ function rhAddBar(kind) {
   }
   const go = el('button', 'btn acc rhgo', 'Add');
   const add = () => {
-    const nm = name.value.trim();
-    if (!nm) { name.focus(); return toast('give it a name first'); }
-    /* the ticks are filed by name, so two with one name would share them */
-    if ((S.rhythms || []).some(x => x.name.toLowerCase() === nm.toLowerCase())) return toast('<b>' + esc(nm) + '</b> is already on Every or Habits');
-    const r = { id: uid(), kind: kind, name: nm, color: PAL[Math.floor(Math.random() * PAL.length)] };
-    if (kind === 'every') { r.n = Math.max(1, Math.round(+n.value || 1)); r.unit = unit.value; r.from = from.value || todayKey(); }
-    else { r.per = per.value; r.times = clamp(Math.round(+times.value || 1), 1, RH_PER[r.per].max); r.made = todayKey(); }
-    snap(); rhythms(kind); S.rhythms.push(r); render();
+    const ok = kind === 'every' ? BlockBook.rhAddNew(kind, name.value, n.value, unit.value, from.value) : BlockBook.rhAddNew(kind, name.value, times.value, per.value);
+    if (!ok) { if (!name.value.trim()) name.focus(); return; }
     const again = $('#' + kind + ' .rhname'); if (again) again.focus();
   };
   go.onclick = add;
@@ -3933,48 +3861,29 @@ function rhAddBar(kind) {
 }
 
 function renderEvery() {
-  const p = $('#every'); p.innerHTML = '';
+  const p = $('#every'), m = BlockBook.everySay(); p.innerHTML = '';
   const bar = el('div', 'weekbar');
-  bar.appendChild(el('span', 'wbnote', 'Comes round every few days, weeks or months. Missed, it stays owed until it is done.'));
+  bar.appendChild(el('span', 'wbnote', m.note));
   p.appendChild(bar);
   p.appendChild(rhAddBar('every'));
-  const log = rhLog(), today = todayKey();
-  const list = rhythms('every').map(r => ({ r: r, s: everyState(r, log[rhTick(r)] || [], today, chFrom()) }));
-  if (!list.length) { p.appendChild(el('div', 'hint', 'Nothing here yet. Name one above and say how often it comes round.')); return; }
-  const how = x => rhEvery(x.r) + (x.s.last ? ', last done ' + rhDate(x.s.last) : ', not done yet');
-  const by = st => list.filter(x => x.s.st === st);
-  rhGroup(p, 'Owed', by('owed').sort((a, b) => b.s.late - a.s.late)
-    .map(x => rhRow(x.r, { how: how(x), tone: 'owed' }, 'owed since ' + rhDate(x.s.due))));
-  rhGroup(p, 'Due today', by('due').map(x => rhRow(x.r, { how: how(x), tone: 'due' }, 'due today')));
-  rhGroup(p, 'Done today', by('done').map(x => rhRow(x.r, { how: rhEvery(x.r), done: true }, 'next ' + rhDate(x.s.next), 'isdone')));
-  rhGroup(p, 'Coming up', by('later').sort((a, b) => (a.s.due < b.s.due ? -1 : 1))
-    .map(x => rhRow(x.r, { how: how(x) }, rhDate(x.s.due) + (x.s.late === -1 ? ', tomorrow' : ', in ' + (-x.s.late) + ' days'))));
+  if (m.none) { p.appendChild(el('div', 'hint', m.none)); return; }
+  m.groups.forEach(g => rhGroup(p, g.name, g.rows.map(x => rhRow(x.r, x, x.status, x.cls))));
 }
 
 function renderAnytime() {
-  const p = $('#anytime'); p.innerHTML = '';
-  const today = todayKey(), start = S.weekStart, from = rhWeekStart(today, start), ch = chFrom();
+  const p = $('#anytime'), m = BlockBook.habitsSay(); p.innerHTML = '';
   const bar = el('div', 'weekbar');
-  bar.appendChild(el('span', 'wbnote', 'Done on any day, at no set time, as often as you say. ' +
-    (start === 'today' ? 'A week is the last seven days.' : 'This week is ' + rhDate(from) + ' to ' + rhDate(Day.shift(from, 6)) + '.') +
-    (ch ? ' Streaks count since ' + rhDate(ch) + '.' : '')));
+  bar.appendChild(el('span', 'wbnote', m.note));
   p.appendChild(bar);
   p.appendChild(rhAddBar('anytime'));
-  const log = rhLog();
-  const list = rhythms('anytime').map(r => { const dates = log[rhTick(r)] || []; return { r: r, dates: dates, s: anytimeState(r, dates, today, start, ch) }; });
-  if (!list.length) { p.appendChild(el('div', 'hint', 'Nothing here yet. Name one above and say how often.')); return; }
-  /* dots only while they can be counted at a glance; past that the words say it */
-  const dots = s => { const k = Math.max(s.of, s.n); if (k > 14) return null; const d = el('span', 'rhdots'); for (let i = 0; i < k; i++) d.appendChild(el('i', i < s.n ? 'on' : '')); return d; };
-  const streak = s => s.streak ? el('span', 'rhst', s.streak + ' ' + (s.streak === 1 ? s.per.one : s.per.many)) : null;
+  if (m.none) { p.appendChild(el('div', 'hint', m.none)); return; }
+  const dots = x => { if (!x.dots) return null; const d = el('span', 'rhdots'); for (let i = 0; i < Math.max(x.dots[0], x.dots[1]); i++) d.appendChild(el('i', i < x.dots[0] ? 'on' : '')); return d; };
   const row = x => {
-    const r = rhRow(x.r, { how: rhTimes(x.r) + (x.r.floor ? ', Floor' : ''), done: x.s.today, extra: dots(x.s), below: rhGrid(x.r, x.dates, x.s.made, today) },
-      x.s.n + ' of ' + x.s.of + ' this ' + x.s.per.one, x.s.met ? 'met' : '');
-    const st = streak(x.s);
-    if (st) { st.dataset.tip = '<b>Streak</b>: ' + x.s.per.many + ' with the target met. A short ' + x.s.per.one + ' with any tick keeps it going, and one empty ' + x.s.per.one + ' is forgiven.'; r.insertBefore(st, r.querySelector('.rhs')); }
+    const r = rhRow(x.r, { how: x.how, done: x.done, extra: dots(x), below: rhGrid(x.r, x.grid) }, x.status, x.cls);
+    if (x.streak) { const st = el('span', 'rhst', x.streak); st.dataset.tip = x.streakTip; r.insertBefore(st, r.querySelector('.rhs')); }
     return r;
   };
-  rhGroup(p, 'Still to do', list.filter(x => !x.s.met).map(row));
-  rhGroup(p, 'Target met', list.filter(x => x.s.met).map(row));
+  m.groups.forEach(g => rhGroup(p, g.name, g.rows.map(row)));
   p.querySelectorAll('.rhgrid').forEach(w => { w.scrollLeft = w.scrollWidth - w.clientWidth - (rhScroll[w.dataset.rh] || 0); });
 }
 
@@ -3990,87 +3899,61 @@ let rhMonthAt = null;
 function renderMonth() {
   const p = $('#month'); if (!p) return;
   p.innerHTML = '';
-  const today = todayKey(), cur = today.slice(0, 7);
-  if (!rhMonthAt || rhMonthAt > cur) rhMonthAt = cur;
-  const first = rhMonthAt + '-01', last = Day.shift(rhAdd(first, 1, 'month'), -1), n = +last.slice(8);
-  const end = last < today ? last : today;
-  const log = rhLog();
-  const list = rhythms('anytime').map(r => {
-    const dates = log[rhTick(r)] || [], done = {};
-    dates.forEach(d => { done[d] = 1; });
-    return { r: r, done: done, made: rhMade(r, dates, today) };
-  });
-  const floors = list.filter(x => x.r.floor), rest = list.filter(x => !x.r.floor);
-  const fd = floors.length ? floorDays(floors, first, end, today) : null;
-  const held = {}; if (fd) fd.held.forEach(d => { held[d] = 1; });
-
+  const m = BlockBook.monthSay(rhMonthAt); rhMonthAt = m.ym;
   const bar = el('div', 'weekbar mobar');
-  const nav = (dir, icon, tip) => {
+  const nav = (to, icon, tip) => {
     const b = el('button', 'btn monav'); b.dataset.icon = icon; b.setAttribute('aria-label', tip); b.dataset.tip = tip;
-    const to = rhAdd(first, dir, 'month').slice(0, 7);
-    if (dir > 0 && to > cur) b.disabled = true;
+    b.disabled = !to;
     b.onclick = () => { rhMonthAt = to; renderMonth(); if (window.Icons && Icons.paint) Icons.paint(p); };
     return b;
   };
-  bar.appendChild(nav(-1, 'prev', 'The month before'));
-  bar.appendChild(el('span', 'molab', RH_MON[+first.slice(5, 7) - 1] + ' ' + first.slice(0, 4)));
-  bar.appendChild(nav(1, 'next', 'The month after'));
+  bar.appendChild(nav(m.prev, 'prev', 'The month before'));
+  bar.appendChild(el('span', 'molab', m.label));
+  bar.appendChild(nav(m.next, 'next', 'The month after'));
   bar.appendChild(el('span', 'wbnote', 'Every habit on one page. Click a square to tick that day.'));
   p.appendChild(bar);
-  if (!list.length) { p.appendChild(el('div', 'hint', 'Add a habit above and it gets a row here.')); return; }
+  if (m.none) { p.appendChild(el('div', 'hint', m.none)); return; }
 
   const wrap = el('div', 'mowrap'), g = el('div', 'mogrid');
-  g.style.gridTemplateColumns = 'minmax(6em, 14em) repeat(' + n + ', var(--s-4)) auto';
+  g.style.gridTemplateColumns = 'minmax(6em, 14em) repeat(' + m.days.length + ', var(--s-4)) auto';
   g.appendChild(el('span', ''));
-  for (let i = 1; i <= n; i++) {
-    const d = first.slice(0, 8) + pad(i);
-    const c = el('span', 'mod' + (held[d] ? ' held' : '') + (d === today ? ' now' : ''), String(i));
-    if (held[d]) c.dataset.tip = '<b>' + rhDate(d) + '</b> the Floor held';
+  m.days.forEach(x => {
+    const c = el('span', 'mod' + (x.held ? ' held' : '') + (x.now ? ' now' : ''), String(x.n));
+    if (x.held) c.dataset.tip = '<b>' + rhDate(x.d) + '</b> the Floor held';
     g.appendChild(c);
-  }
+  });
   g.appendChild(el('span', ''));
-  const rows = floors.concat(rest);
-  rows.forEach((x, ri) => {
-    if (floors.length && ri === floors.length && rest.length) g.appendChild(el('i', 'mosep'));
+  m.rows.forEach((x, ri) => {
+    if (m.split && ri === m.split) g.appendChild(el('i', 'mosep'));
     const nm = el('span', 'mon', esc(x.r.name));
     nm.style.setProperty('--c', x.r.color || PAL[0]);
-    nm.dataset.tip = '<b>' + esc(x.r.name) + '</b> ' + rhTimes(x.r) + (x.r.floor ? ', Floor' : '') + '. Right click for more.';
+    nm.dataset.tip = '<b>' + esc(x.r.name) + '</b> ' + x.how + '. Right click for more.';
     nm.oncontextmenu = e => { e.preventDefault(); openMenu(e.clientX, e.clientY, BlockBook.rhMenu(x.r)); };
     g.appendChild(nm);
-    let did = 0, of = 0;
-    for (let i = 1; i <= n; i++) {
-      const d = first.slice(0, 8) + pad(i);
-      if (d < x.made) { g.appendChild(el('i', 'moc off')); continue; }
-      if (d > today) { g.appendChild(el('i', 'moc fut')); continue; }
-      const on = !!x.done[d];
-      if (on) did++;
-      if (d < today || on) of++;
-      const b = el('button', 'moc' + (on ? ' on' : '') + (d === today ? ' now' : ''));
+    x.cells.forEach((on, i) => {
+      if (on == null) { g.appendChild(el('i', 'moc off')); return; }
+      if (on < 0) { g.appendChild(el('i', 'moc fut')); return; }
+      const d = m.days[i].d, b = el('button', 'moc' + (on ? ' on' : '') + (m.days[i].now ? ' now' : ''));
       b.type = 'button'; b.dataset.d = d; b.dataset.r = ri;
       b.dataset.tip = '<b>' + esc(x.r.name) + '</b>, ' + rhDate(d) + (on ? ': done. Click to untick.' : ': not done. Click to tick.');
       b.setAttribute('aria-label', x.r.name + ', ' + rhDate(d) + (on ? ', done' : ', not done'));
       g.appendChild(b);
-    }
-    const ct = el('span', 'moct', of ? did + '/' + of : '');
-    if (of) ct.dataset.tip = 'Done on ' + did + ' of the ' + of + ' days so far this month' + (x.made > first ? ', since it began' : '');
+    });
+    const ct = el('span', 'moct', x.count);
+    if (x.tip) ct.dataset.tip = x.tip;
     g.appendChild(ct);
   });
-  g.onclick = e => { const b = e.target.closest('button.moc[data-d]'); if (!b) return; e.stopPropagation(); rhToggle(rows[+b.dataset.r].r, b.dataset.d); };
+  g.onclick = e => { const b = e.target.closest('button.moc[data-d]'); if (!b) return; e.stopPropagation(); rhToggle(m.rows[+b.dataset.r].r, b.dataset.d); };
   wrap.appendChild(g);
   p.appendChild(wrap);
-  const foot = el('div', 'wbnote mofoot');
-  foot.textContent = fd
-    ? (fd.counted.length ? 'Floor held ' + fd.held.length + ' of ' + fd.counted.length + ' days.' : 'The Floor starts counting tomorrow.')
-    : 'Make up to ' + FLOOR_MAX + ' habits the Floor from their menu, and a day is underlined when all of them are done.';
-  p.appendChild(foot);
+  p.appendChild(el('div', 'wbnote mofoot', m.foot));
 }
 
 /* Only Every carries a number on its tab: owed or due today. A count of
    Anytime habits not yet met would read as a debt every Monday morning. */
 function rhBadge() {
   const b = $('#vWeek'); if (!b) return;
-  const log = rhLog(), today = todayKey();
-  const n = rhythms('every').filter(r => { const s = everyState(r, log[rhTick(r)] || [], today, chFrom()).st; return s === 'owed' || s === 'due'; }).length;
+  const n = BlockBook.dueCount();
   b.innerHTML = 'Week' + (n ? '<span class="vbadge">' + n + '</span>' : '');
 }
 
@@ -4103,10 +3986,8 @@ function rhEdit(r) {
   const per = every ? null : rhPerSelect(rhPer(r));
   if (per) $('#rhPerAt').replaceWith(per);
   $('#rhOk').onclick = () => {
-    snap();
-    if (every) { r.n = Math.max(1, Math.round(+$('#rhN').value || 1)); r.unit = $('#rhU').value; }
-    else { r.per = per.value; r.times = clamp(Math.round(+$('#rhT').value || 1), 1, RH_PER[r.per].max); }
-    closeModal(); render();
+    const a = $(every ? '#rhN' : '#rhT').value, b = every ? $('#rhU').value : per.value;
+    closeModal(); BlockBook.rhSetOften(r, a, b);
   };
 }
 
@@ -4767,31 +4648,16 @@ document.addEventListener('keydown', e => {
 });
 
 function renderSum() {
-  const p = $('#sum'); p.innerHTML = '';
-  const stats = blockStats();
-  const days = Object.keys(S.log || {}).sort();
-  const st = streak();
-
+  const p = $('#sum'), m = BlockBook.sumSay(); p.innerHTML = '';
   const bar = el('div', 'weekbar');
-  bar.appendChild(el('span', 'wbnote', days.length ? days.length + ' days recorded' : 'no history yet — tick some blocks off'));
+  bar.appendChild(el('span', 'wbnote', m.note));
   const wipe = el('button', 'btn sm', 'Clear history');
-  wipe.onclick = () => { if (confirm('Delete the completion history? Your routines stay.')) { snap(); S.log = {}; render(); } };
+  wipe.onclick = () => BlockBook.wipeLog();
   bar.appendChild(wipe);
   p.appendChild(bar);
 
   const cards = el('div', 'sumcards');
-  const last14 = [];
-  for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); last14.push(d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())); }
-  const rates = last14.map(k => { const e = (S.log || {})[k]; return e && e.t.length ? e.d.length / e.t.length : null; });
-  /* the bars below still draw every day; the average only takes days since the
-     line, and today only once it is finished, because an open day is not a miss */
-  const avg = rates.filter((r, i) => r != null && !(statsFrom() && last14[i] < statsFrom()) && (i < 13 || r >= 1));
-  const card = (big, label, tip) => { const c = el('div', 'sumcard'); c.innerHTML = '<b>' + big + '</b><span>' + label + '</span>'; if (tip) c.dataset.tip = tip; return c; };
-  cards.appendChild(card(st + (st === 1 ? ' day' : ' days'), 'current streak',
-    'Days in a row where everything scheduled got ticked, or the floor of a flow was reached' +
-    (statsFrom() ? ' — counting from ' + rhDate(statsFrom()) : '')));
-  cards.appendChild(card(avg.length ? Math.round(avg.reduce((a, b) => a + b, 0) / avg.length * 100) + '%' : '—', 'finished, last 14 days'));
-  cards.appendChild(card(stats.length ? stats.filter(s => s.rate >= .8 && s.seen >= 3).length : 0, 'blocks you reliably do', 'Done 80%+ of the times they came up'));
+  m.cards.forEach(x => { const c = el('div', 'sumcard', '<b>' + x.big + '</b><span>' + x.label + '</span>'); if (x.tip) c.dataset.tip = x.tip; cards.appendChild(c); });
   p.appendChild(cards);
 
   /* ── where the record starts ──
@@ -4805,138 +4671,53 @@ function renderSum() {
   const fresh = el('div', 'freshrow');
   fresh.appendChild(el('span', 'freshlab', 'Counting since'));
   const fd = document.createElement('input');
-  fd.type = 'date';
-  fd.value = S.streakFrom || '';
-  fd.max = todayKey();
+  fd.type = 'date'; fd.value = m.since; fd.max = m.max;
   fd.dataset.tip = 'Days before this stay logged and stay on the chart. They stop counting toward the streak, and the notes below stop being about them.';
-  fd.onchange = () => {
-    const was = S.streakFrom || null;
-    S.streakFrom = fd.value || null;
-    save(); render();
-    if (window.UI && UI.undo) {
-      UI.undo(S.streakFrom ? 'Counting from ' + S.streakFrom : 'Counting from the first day you logged',
-        () => { S.streakFrom = was; save(); render(); });
-    }
-  };
+  fd.onchange = () => BlockBook.countFrom(fd.value);
   fresh.appendChild(fd);
-  if (S.streakFrom) {
+  if (m.since) {
     const clr = el('button', 'btn sm', 'All of it');
     clr.dataset.tip = 'Count from the first day you ever logged';
-    clr.onclick = () => {
-      const was = S.streakFrom;
-      S.streakFrom = null; save(); render();
-      if (window.UI && UI.undo) UI.undo('Counting all of it', () => { S.streakFrom = was; save(); render(); });
-    };
+    clr.onclick = () => BlockBook.countFrom('');
     fresh.appendChild(clr);
   }
-  /* A chapter later than his own line wins; said once, here, beside the line. */
-  const ch = chFrom();
-  if (ch && statsFrom() === ch && ch !== S.streakFrom) {
-    const c = window.Chapter && Chapter.current();
-    fresh.appendChild(el('span', 'freshlab', (c && c.name ? esc(c.name) : 'New chapter') + ', since ' + rhDate(ch)));
-  }
+  if (m.chapter) fresh.appendChild(el('span', 'freshlab', esc(m.chapter)));
   p.appendChild(fresh);
 
   const spark = el('div', 'spark');
-  last14.forEach((k, i) => {
-    const r = rates[i];
+  m.spark.forEach(({ r, tip }) => {
     const b = el('i'); b.style.height = (r == null ? 3 : Math.max(4, r * 46)) + 'px';
     b.style.background = r == null ? 'var(--surface-3)' : r >= 1 ? 'var(--good)' : r >= .5 ? 'var(--warn)' : 'var(--bad)';
-    b.dataset.tip = k + (r == null ? ' — nothing recorded' : ' — ' + Math.round(r * 100) + '% finished');
+    b.dataset.tip = tip;
     spark.appendChild(b);
   });
   p.appendChild(el('h4', 'sumh', 'Last 14 days'));
   p.appendChild(spark);
 
-  /* ── naming what keeps not happening ──
-     Only ever about days since the line, and never more than three at once.
-     Thirty-seven cards is not feedback, it is an inventory of failure, and
-     nobody acts on an inventory. Three is a thing you can do something about
-     this week. */
-  const chronic = stats.filter(s => s.seen >= 4 && s.rate < .5).slice(0, 3);
-  const solid = stats.filter(s => s.seen >= 3 && s.rate >= .8);
-  const sinceLine = statsFrom() ? days.filter(k => k >= statsFrom()).length : days.length;
   p.appendChild(el('h4', 'sumh', 'What the record says'));
   const advice = el('div', 'advice');
-  /* A restart means there is nothing to report yet, and saying so is the
-     point. Four days is the floor for calling anything a pattern. */
-  if (statsFrom() && sinceLine < 4) {
-    advice.appendChild(el('div', 'adv',
-      'Counting from <b>' + rhDate(statsFrom()) + '</b>. ' +
-      (sinceLine ? sinceLine + (sinceLine === 1 ? ' day' : ' days') + ' in.' : 'Starts today.') +
-      ' <span class="dim">Nothing to say yet.</span>'));
-  } else if (!days.length) {
-    advice.appendChild(el('div', 'adv', 'No ticks yet.'));
-  } else if (!chronic.length) {
-    /* competence + autonomy, not praise for its own sake: name the specific thing that worked */
-    const best = solid[solid.length - 1];
-    advice.appendChild(el('div', 'adv good',
-      '<b>No block under 50%.</b> <span class="dim">' +
-      (best ? esc(best.n) + ' at ' + Math.round(best.rate * 100) + '%.' : '') + '</span>'));
-  } else {
-    /* One line. The long version said the right things and said them four
-       times; he has read it. */
-    advice.appendChild(el('div', 'adv note',
-      '<b>' + chronic.length + (chronic.length > 1 ? ' blocks' : ' block') + ' under 50%.</b>'));
-  }
-  chronic.forEach(s => {
-    const pct = Math.round(s.rate * 100);
-    const found = S.variants.flatMap(v => withVariant(v.id, () => LANES(v.id).flatMap(l => items(l.id).filter(i => i.name === s.n && (!s.where || l.name === s.where)).map(i => ({ v, l, i })))))[0];
-    const anchor = found ? withVariant(found.v.id, () => {
-      const sc = schedule(found.l.id).filter(r => !r.hidden);
-      const i = sc.findIndex(r => r.it.id === found.i.id);
-      const prev = i > 0 ? sc[i - 1].it : null;
-      const st = prev ? stats.find(x => x.n === prev.name && (!x.where || x.where === found.l.name)) : null;
-      return (st && st.rate >= .8) ? prev.name : null;
-    }) : null;
-    const d = el('div', 'adv');
-    const why = found && found.i.dur >= 45
-      ? 'It is ' + dur2s(found.i.dur) + '. Try ' + dur2s(Math.round(found.i.dur / 2)) + '.'
-      : found && found.i.at
-        ? 'Fixed at ' + found.i.at + '. Unanchor it to let it move.'
-        : anchor
-          ? 'Comes after <b>' + esc(anchor) + '</b>, done ' + Math.round((stats.find(x => x.n === anchor) || { rate: 0 }).rate * 100) + '% of the time. Try a shorter one.'
-          : 'Nothing done regularly comes right before it.' + (solid.length ? ' Move it after <b>' + esc(solid[solid.length - 1].n) + '</b>.' : '');
-    d.innerHTML = '<b>' + esc(s.n) + '</b> — done <b>' + pct + '%</b> of the ' + s.seen + ' times it came up' +
-      (found ? ' · ' + esc(found.l.name) + ' · ' + esc(found.v.name) : '') +
-      '<br><span class="dim">' + why + '</span>';
-    if (found) {
+  m.advice.forEach(a => {
+    const d = el('div', 'adv' + (a.tone ? ' ' + a.tone : ''), a.html + (a.dim ? (a.own ? '<br>' : ' ') + '<span class="dim">' + a.dim + '</span>' : ''));
+    if (a.id) {
       const row = el('div', 'advbtns');
-      const go = el('button', 'btn sm', 'Show me'); go.onclick = () => { S.current = found.v.id; S.view = 'day'; render(); };
-      const half = el('button', 'btn sm', 'Halve it'); half.onclick = () => { snap(); found.i.dur = Math.max(1, Math.round(found.i.dur / 2)); syncKin(found.i, { dur: found.i.dur }); render(); toast('<b>' + esc(s.n) + '</b> → ' + dur2s(found.i.dur)); };
-      const cut = el('button', 'btn sm', 'Cut it'); cut.onclick = () => { if (confirm('Remove "' + s.n + '" from ' + found.l.name + '?')) { snap(); const f = findItemIn(found.v.id, found.i.id); if (f) f.arr.splice(f.i, 1); render(); } };
-      [go, half, cut].forEach(b => row.appendChild(b));
+      [['Show me', () => { S.current = a.vid; S.view = 'day'; render(); }], ['Halve it', () => BlockBook.sumHalve(a.vid, a.id)], ['Cut it', () => BlockBook.sumCut(a.vid, a.id)]]
+        .forEach(([t, fn]) => { const b = el('button', 'btn sm', t); b.onclick = fn; row.appendChild(b); });
       d.appendChild(row);
     }
     advice.appendChild(d);
   });
   p.appendChild(advice);
 
-  /* ---------- history log ---------- */
   p.appendChild(el('h4', 'sumh', 'History'));
   const log = el('div', 'histlog');
-  const keys = Object.keys(S.log || {}).sort().reverse();
-  if (!keys.length) log.appendChild(el('div', 'adv', 'Nothing logged yet.'));
-  keys.slice(0, 60).forEach(k => {
-    const e = S.log[k], rate = e.t.length ? e.d.length / e.t.length : 0;
-    const dt = new Date(k + 'T00:00:00');
-    const row = el('div', 'hrow' + (rate >= 1 ? ' full' : rate >= .5 ? ' half' : ' low'));
-    row.innerHTML =
-      '<span class="hd2">' + DSHORT[dt.getDay()] + ' ' + dt.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][dt.getMonth()] + '</span>' +
-      '<span class="hbar"><i style="width:' + Math.round(rate * 100) + '%"></i></span>' +
-      '<span class="hn">' + e.d.length + '/' + e.t.length + '</span>';
-    row.dataset.tip = e.t.length
-      ? '<b>Done:</b> ' + (e.d.length ? esc(e.d.join(', ')) : '—') + '<br><b>Missed:</b> ' + (esc(e.t.filter(n => !e.d.includes(n)).join(', ')) || '—')
-      : 'nothing scheduled';
+  if (!m.history.length) log.appendChild(el('div', 'adv', 'Nothing logged yet.'));
+  m.history.forEach(h => {
+    const row = el('div', 'hrow' + (h.rate >= 1 ? ' full' : h.rate >= .5 ? ' half' : ' low'),
+      '<span class="hd2">' + h.say + '</span><span class="hbar"><i style="width:' + Math.round(h.rate * 100) + '%"></i></span><span class="hn">' + h.n + '</span>');
+    row.dataset.tip = h.tip;
     log.appendChild(row);
   });
   p.appendChild(log);
-}
-function findItemIn(vid, id) {
-  return withVariant(vid, () => {
-    for (const l of S.lanes) { const a = items(l.id); const i = a.findIndex(x => x.id === id); if (i > -1) return { arr: a, i }; }
-    return null;
-  });
 }
 
 function renderFoot() {
@@ -6490,7 +6271,7 @@ $('#vAny').onclick = () => { S.view = 'anytime'; render(); };
    section's add box (EVERY & HABITS's ADD ONE). */
 window.addEventListener('message', e => {
   const m = e.data, sh = m && m.lifeos === 1 && m.show;
-  const v = { schedule: 'week', habits: 'anytime', every: 'every', flow: 'flow' }[sh];
+  const v = { schedule: 'week', habits: 'anytime', every: 'every', flow: 'flow', plan: 'plan', week: 'week', summary: 'sum', day: 'day' }[sh];
   if (!v) return;
   S.view = v; render();
   if (sh === 'flow') return;
