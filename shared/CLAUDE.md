@@ -973,7 +973,8 @@ to-dos."
 
 ## The mini calendar (2026-12-30, `ui.js`)
 
-Tom: "Of course I want the same mini calendar", of LOG's, for every app.
+Tom: "This seems like a basic UI element". It is a shared part like a menu or
+a switch; never call it one app's.
 **Every `<input type="date">` gets it from one listener in `ui.js`**, so an app
 writes a plain date box and never a calendar of its own for it. A press opens
 it, typing still works, a pick fires `input` then `change`. On a touch screen

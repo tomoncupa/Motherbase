@@ -980,9 +980,8 @@ document.addEventListener('focusin', e => {
 });
 
 /* ══════════════ THE MINI CALENDAR ══════════════
-   Tom, 2026-12-30: "This should open up a convenient mini calendar", and then,
-   of the other apps, "Of course I want the same mini calendar". Built in LOG,
-   moved here the same day.
+   A basic part of the suite, like a menu or a switch, and no app's own (Tom,
+   2026-12-30: "This seems like a basic UI element").
 
    Every `<input type="date">` in every app gets it from one listener, so an
    app writes a plain date box and calls nothing. A press anywhere on the box
