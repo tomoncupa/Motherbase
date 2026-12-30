@@ -90,6 +90,7 @@ const PRECACHE = [
   'shared/fit.js',
   'shared/element.js',
   'shared/cards.js',
+  'shared/body.js',
   'shared/skins.js',
   'shared/boot.js',
   'shared/skins.json',

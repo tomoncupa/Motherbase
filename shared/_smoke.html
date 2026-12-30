@@ -28,6 +28,7 @@
 <script src="muscle-key.js"></script>
 <script src="element.js"></script>
 <script src="cards.js"></script>
+<script src="body.js"></script>
 <script src="mobile.js"></script>
 <script src="motion.js"></script>
 <script src="sound.js"></script>
@@ -5217,6 +5218,19 @@ async function run() {
     ok('cards: the month is whole weeks holding every day once, today marked', days.length % 7 === 0 && days.filter(x => x.now).length === 1 && new Set(days.map(x => x.d)).size === days.length);
     ok('cards: an unticked dose plan has grams for every dose', ElementPlan.plan().drinks.every(s => s.doses.every(x => isFinite(x.g) && x.nut)));
     ok('cards: a closed drink says what is still to go in it, in grams', (C.doses({}).rows || []).filter(x => x.k === 'fold' && x.grp).every(x => Array.isArray(x.holds) && x.holds.every(h => / \d+\.\d{3} g$/.test(h))));
+  }
+
+  /* ---- the 3440 board's start, WEIGHT and the body map (shared/cards.js, shared/body.js, 2026-12-30) ---- */
+  {
+    const C = window.Cards, std = [{ t: 'today', x: 1, y: 1, w: 6, h: 13 }, { t: 'eat', x: 7, y: 1, w: 18, h: 13 }, { t: 'next', x: 1, y: 14, w: 24, h: 9 }], was = JSON.stringify(std);
+    const l = C.startUw(std, [{ t: 'weight', x: 9, y: 9, w: 4, h: 4 }, { t: 'eat', x: 1, y: 1, w: 4, h: 4 }, { t: 'app-arc', x: 2, y: 1, w: 4, h: 4 }], () => true);
+    const hit = l.some((a, i) => l.some((b, j) => j > i && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h));
+    ok('cards: the 1920 board opened out fills 43 by 30, nothing over another, his own spots untouched', !hit && Math.max(...l.map(c => c.x + c.w - 1)) === 43 && Math.max(...l.map(c => c.y + c.h - 1)) === 30 && JSON.stringify(std) === was, JSON.stringify(l));
+    ok('cards: beside it only what the 1920 board lacks, never an app', l.length === 4 && l[3].t === 'weight');
+    const plan = { from: '2024-01-01', to: '2024-01-11', goal: 80, start: 90 }, M = { pts: [{ d: '2024-01-01', v: 90 }, { d: '2024-01-06', v: 86 }], plan: plan };
+    ok('cards: a weigh-in says how far it moved and what the plan said', / 2024|Jan/.test(C.weightSub(M, ['2024-01-06', 86])) && /down 4\.0 in 5 days \u00b7 plan 85\.0$/.test(C.weightSub(M, ['2024-01-06', 86])), C.weightSub(M, ['2024-01-06', 86]));
+    ok('body: every pose is three figures, and a muscle says its sets', Object.keys(Body.BODY_POSES).every(p => { const f = Body.bodyFig({ CHEST: 4, chest: 4 }, {}, p); return f.panels.length === 3 && f.panels.every(x => x.g.some(g => g.k === 'm' && g.l.every(m => m.d && / sets/.test(m.tip)))); }));
+    ok('body: just hit is red, ready is green', Body.bodyBack({ left: 48, win: 48 }) === 0 && Body.bodyBack(null) === 1);
   }
 
   /* ---- a food's servings and the guess (shared/food.js, 2026-12-29) ---- on a day two years back ---- */

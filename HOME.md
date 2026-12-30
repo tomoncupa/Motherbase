@@ -971,6 +971,8 @@ Tom: "we could use a 3440 1440 mode cant we". Until now that screen wore the Wid
 - **Also fixed, every board:** a card dropped or resized onto others was saved before they were pushed aside, so a reload found two cards on one spot and could swap them. Saved again after the draw.
 [TESTED] headless Chromium at 3438 x 1353 on his boards from the backup: 15 of 15 (nothing written on open, no overlap, a real title drag kept over a reload, 1920 and Wide rows unchanged, the pick, Reset). [UNTESTED] a real 3440 x 1440 screen.
 
+**1.0.181:** `spread` and `startUw` are `Cards.startUw` in `shared/cards.js`, so the native Main Menu starts the board the same way.
+
 ## 1.0.170, 2026-12-30: a card moves by its name too
 
 Tom: "I seem unable to change the locations of widgets". The name in a card's title is a link to its app, and it refused every drag; only the empty part of the title moved a card. Now a press on the name opens the app and a drag from it moves the card (`startMove`, 4px of slop, `liftCard`), and a mouse no longer opens the card menu by holding the title or pulling it away fast (`Mobile.hold` there is a thumb's; right click is the mouse's).

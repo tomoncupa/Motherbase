@@ -1,5 +1,5 @@
 /* ══════════════ the Main Menu's board, native ══════════════
-   The home screen's 1920 board and its dock, drawn by Windows instead of a
+   The home screen's 1920 and 3440 boards and its dock, drawn by Windows instead of a
    web page (Tom, 2026-12-28: "running like an actual EXE program"). Compiled
    into Main Menu.exe, which shows a web page only for an app, or for what
    this file has no drawing of yet (MenuApp.cs).
@@ -63,7 +63,7 @@ class Bag
 /* ══ the rules, on a thread of their own ══ */
 partial class Brain
 {
-    static readonly string[] FILES = { "day.js", "records.js", "journal.js", "fit.js", "flow.js", "today.js", "dose.js", "chapter.js", "e1rm.js", "goals.js", "tasks.js", "quests.js", "measure.js", "muscles.js", "element.js", "cards.js", "log.js" };
+    static readonly string[] FILES = { "day.js", "records.js", "journal.js", "fit.js", "flow.js", "today.js", "dose.js", "chapter.js", "e1rm.js", "goals.js", "tasks.js", "quests.js", "measure.js", "muscles.js", "muscle-key.js", "element.js", "cards.js", "body.js", "chart.js", "log.js" };
 
     /* The home screen's list of apps and the order he put them in are read
        out of index.html itself, so an app added there is in this dock too.
@@ -71,12 +71,38 @@ partial class Brain
     const string GLUE = @"
 var CARD={today:['TODAY','','info',['block']],next:['NEXT 3 TASKS','quest','',['quest','today']],logcal:['LOG CALENDAR','log','',['log']],
   logweek:['LOG WEEK','log','',['log']],workdone:['WORK DONE','','done',null],eat:['EAT','status','',['status','food']],
-  toweigh:['ELEMENT DOSES','mix','',['over','mix']],thisweek:['THIS WEEK','quest','',['quest','goals']],flow:['FLOW','block','',['block','flow'],1]};
+  toweigh:['ELEMENT DOSES','mix','',['over','mix']],thisweek:['THIS WEEK','quest','',['quest','goals']],flow:['FLOW','block','',['block','flow'],1],
+  lockedin:['CONSISTENCY','','energy',null,0],bodyheat:['BODY HEATMAP','train','',['train'],3],weight:['WEIGHT','status','',['status','trends'],2]};
 var _tr=null,_undo=null,_undos=[];
-function _cards(){var s=Rec.setting('lifeos','board.std');return s&&typeof s=='object'&&Array.isArray(s.cards)?s.cards:null}
-function _why(){var l=_cards();if(!l)return 'no 1920 board of his own yet';if(!Day.line)return 'the day line is off';
-  var n=l.filter(function(c){return !(c&&CARD[c.t]&&(c.q||c.t=='flow')&&c.x&&!(c.t=='next'&&c.n===1))})[0];return n===undefined?'':'no native drawing of '+(n?n.t+(CARD[n.t]?' at full size':''):'a card')}
-function _from(){var t=Day.today(),f=Day.shift(t,-45);(_cards()||[]).forEach(function(c){if(c&&c.t=='workdone')Cards.workCols(c).forEach(function(p){if(p.from<f)f=p.from})});return f}
+/* which board: '' until the window has said, then std (1920) or uw (3440) */
+var _b='std',_px=[67,42],_charts={};
+function _on(b,u,r){var was=_b;_b=b;_px=[u,r];return was!=b?1:0}
+function _own(b){var s=Rec.setting('lifeos','board.'+b);return s&&typeof s=='object'&&Array.isArray(s.cards)?s.cards:null}
+function _cards(){var l=_own(_b);if(l||_b!='uw')return l;var s=_own('std');return s&&Cards.startUw(s,_own('wide'),function(){return true})}
+/* the cards that have no Keep it short, so are drawn at full size */
+var FULL={flow:1,lockedin:1,bodyheat:1,weight:1};
+function _why(){var l=_cards();if(!l)return 'no board of his own yet';if(!Day.line)return 'the day line is off';
+  var n=l.filter(function(c){return !(c&&CARD[c.t]&&(c.q||FULL[c.t])&&c.x&&!(c.t=='next'&&c.n===1))})[0];return n===undefined?'':'no native drawing of '+(n?n.t+(CARD[n.t]?' as it is set':''):'a card')}
+function _from(){var t=Day.today(),f=Day.shift(t,-45);(_cards()||[]).forEach(function(c){var g=function(d){if(d<f)f=d};if(c&&c.t=='workdone')Cards.workCols(c).forEach(function(p){g(p.from)});
+  /* the stretch before is what a change is against */
+  if(c&&c.t=='lockedin')g(Day.shift(t,-2*(c.days||7)-1));if(c&&c.t=='bodyheat')g(Day.shift(t,-(c.days||7)))});return f}
+/* how far back his log says how fast a muscle comes back (body.js, bodyLearn) */
+function _sets(){return (_cards()||[]).some(function(c){return c&&c.t=='bodyheat'})?Day.shift(Day.today(),-185):''}
+/* Room inside a card, as Board.cs, Card1 has it. The chart is drawn for that
+   size by shared/chart.js itself, on a page that only remembers the marks. */
+function _room(c){var z=c.zoom||1,s=c.q?16:12,t=c.q?40:38;return [Math.round((c.w*_px[0]+(c.w-1)*12-2)/z-2*s),Math.round((c.h*_px[1]-12-2-t)/z-s)]}
+function _paper(f){var node=function(n){return {n:n,a:{},k:[],setAttribute:function(k,v){this.a[k]=v},appendChild:function(x){this.k.push(x);return x},addEventListener:function(){},classList:{add:function(){}},style:{},
+    getContext:function(){return {measureText:function(s){return {width:s.length*6.6}}}}}};
+  document={head:{insertBefore:function(){}},getElementById:function(){return null},documentElement:{style:{getPropertyValue:function(){return ''}}},createElement:node,createElementNS:function(_,n){return node(n)}};try{return f()}finally{document=undefined}}
+function _weight(c){var n=Cards.zoomDays(c,c.days||90),M=Cards.weight(c,n),o={sub:M.sub,none:M.none,note:M.note};if(M.none)return o;
+  var r=_room(c),h=r[1]-(M.note?26:0),line;if(r[0]<60||h<40)return o;
+  var C=_paper(function(){var k=Chart.make({w:r[0],h:h});line=Cards.weightDraw(k,M);return k});_charts[c.y+'.'+c.x]={C:C,M:M,line:line};
+  o.w=r[0];o.h=h;o.k=c.y+'.'+c.x;o.top=C.P.t;o.end=C.H-C.P.b;o.left=C.P.l;o.right=C.W-C.P.r;
+  o.marks=C.el.k.map(function(x){return {n:x.n,c:x.a['class']||'',a:x.a,s:x.textContent||''}});
+  o.pts=line.map(function(p){return [Math.round(C.X(p[0])*10)/10,Math.round(C.Y(p[1])*10)/10]});return o}
+/* what a point says: in the tag beside it, and in the card's top line */
+function _point(k,n){var x=_charts[k],p=x&&x.line[n];if(!p)return '';var d=(String(x.C.step).split('.')[1]||'').length,m=p[0].split('-');
+  return JSON.stringify([String(Number(p[1].toFixed(Math.min(2,d+1))))+' \u00b7 '+Number(m[2])+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m[1]-1]+(x.C.x1>300?' '+m[0].slice(2):''),Cards.weightSub(x.M,p)])}
 /* what a goal counts from every day there is, so it is asked for by name */
 function _goals(){return JSON.stringify(Goals.aims().map(function(a){return a.src||null}).filter(Boolean).map(function(s){return [s.kind||'',s.ex||s.field||s.act||'']}))}
 function _line(r){var p=r.payload,m=Journal.timeText(p);return {kind:p.kind,text:p.text||'',at:m.s,wrote:m.wrote,done:!!p.done&&!p.movedAway,cancelled:!!p.cancelled,link:Cards.linkIn(p)||''}}
@@ -87,20 +113,22 @@ var DRAW={
   today:function(c){var M=Cards.today(c),f=function(r){return {name:r.name,link:r.link||'',kind:r.kind,at:r.at,act:r.act,say:r.say}};return {top:M.top?f(M.top):null,none:M.none,rows:M.rows.map(f),times:M.times,foot:M.foot}},
   next:function(c){var M=Cards.next(c,true);return {none:M.none,rows:M.rows.map(function(x){return x.k!='bullet'?x:{k:'bullet',grp:x.grp,act:x.act,offer:x.offer||0,line:_line(x.r),btns:x.btns}})}},
   flow:function(){var f=Flow.openFlow(),h=f&&Flow.here(f);return f?{fid:f,face:Flow.face(f),sub:h.box?'at '+h.box.name:h.free?'off the flow':'not started'}:{none:1,sub:'none set up'}},
+  lockedin:function(c){var M=Cards.consistency(c),n=c.days||7;M.sub={7:'1 week',14:'2 weeks',30:'1 month',90:'3 months',182:'6 months',365:'1 year'}[n]||n+' days';return M},
+  bodyheat:function(c){var M=Body.bodyCard(c);M.sub='working sets \u00b7 last '+(c.days||7)+' days';if(M.fig)M.body=Body.bodyFig(M.heat,M.rec,c.pose);return M},weight:_weight,
   thisweek:function(){return Cards.thisweek()},eat:function(c){return Cards.eat(c,true)},
   toweigh:function(c){return Cards.doses(c,function(x){return _typed[Day.today()+x.id]})},workdone:function(c){return Cards.workdone(c)},logweek:function(c){return Cards.logweek(c)},
   logcal:function(c,off){if(!_tr&&Cards.partOn(c,'trn'))_tr=Muscles.trained(Rec);var M=Cards.month(off,c,_tr);
     M.weeks.forEach(function(w){w.days.forEach(function(d){d.lines=d.lines.map(Cards.calLine)});w.bars=w.bars.map(function(b){return {name:b.p.name,slot:b.p.slot,from:b.p.from,say:b.p.name+', '+Day.short(b.p.from)+' to '+Day.short(b.p.to),a:b.a,n:b.n,l:b.l,cl:b.more[0],cr:b.more[1]}})});return M}};
 /* one card, or all of them: each as text, so a card that says what it said is not drawn again */
-function _one(i,off){var c=_cards()[i],m=CARD[c.t];return JSON.stringify({i:i,t:c.t,zoom:c.zoom||1,q:c.q||0,nm:c.t=='logweek'&&c.days===3?'LOG 3 DAYS':m[0],app:m[1],ic:m[2],to:m[3],tint:m[4]||1,slot:0,off:off,d:DRAW[c.t](c,off)})}
+function _one(i,off){var c=_cards()[i],m=CARD[c.t];return JSON.stringify({i:i,t:c.t,zoom:c.zoom||1,q:c.q||0,nm:c.t=='logweek'&&c.days===3?'LOG 3 DAYS':c.t=='weight'?Cards.weightName(Cards.zoomDays(c,c.days||90)):m[0],app:m[1],ic:m[2],to:m[3],tint:m[4]||'',slot:0,off:off,d:DRAW[c.t](c,off)})}
 function _board(off){var y=_why(),l=_cards()||[],r=Rec.setting('lifeos','boardReach2');
-  return JSON.stringify({why:y,reach:r&&r.std||0,spots:y?[]:l.map(function(c){return {t:c.t,x:c.x,y:c.y,w:c.w,h:c.h}}),cards:y?[]:l.map(function(c,i){return _one(i,off)}),
+  return JSON.stringify({why:y,reach:r&&r[_b]||0,b:_b,spots:y?[]:l.map(function(c){return {t:c.t,x:c.x,y:c.y,w:c.w,h:c.h}}),cards:y?[]:l.map(function(c,i){return _one(i,off)}),
     dock:typeof APPS=='undefined'?[]:dockOrder().map(function(id){return APPS.filter(function(a){return a.id==id})[0]}).filter(Boolean).map(function(a){return {id:a.id,nm:a.nm,ds:a.ds,mine:a.mine||0}})})}
 function _act(a){_undo=null;var r=Cards.act(JSON.parse(a));if(!r)return '';_undo=r.undo||null;return JSON.stringify({say:r.say})}
 /* every undo is kept, newest last, so Ctrl+Z goes back as far as the pages' does */
 function _kept(){if(_undo)_undos.push(_undo);if(_undos.length>50)_undos.shift();_undo=null}
 function _back(){var u=_undos.pop();if(u)u()}
-function _save(l){Rec.setting('lifeos','board.std',{cards:l,at:Date.now()})}
+function _save(l){Rec.setting('lifeos','board.'+_b,{cards:l,at:Date.now()})}
 function _put(i,x,y,w,h,cols){var l=_cards(),c=l[i];if(!c)return;c.x=x;c.y=y;c.w=w;if(h!=c.h){c.h=h;c.hs=1}Cards.settle(l,cols,i);_save(l)}
 function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1)[0];_save(l);_undo=function(){_save(was)};return JSON.stringify({say:['',CARD[g.t][0],' removed']})}
 ";
@@ -109,7 +137,10 @@ function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1
     readonly HashSet<string> heard = new HashSet<string>();
     bool all, waiting, open;
     Rules rules;
-    string from = "", month = "", asked = "";
+    string from = "", month = "", asked = "", far = "";
+    string on = "std"; double unitIs = 67, rowIs = 42;
+    /* which board, and how big a unit is: asked for from the window's thread, taken up by the next question */
+    public void Room(string board, double unit, double row) { on = board; unitIs = unit; rowIs = row; }
     public Action Changed;          /* called on this thread */
 
     public Brain()
@@ -185,13 +216,17 @@ function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1
         {
             string first = rows.One("select min(date) from rows where type in ('ev', 'meal', 'note', 'set') and deleted = 0 and date > '2000'");
             rules.Run("Cards.first=" + (first == "" ? "null" : Rules.Quote(first)));
-            string f = rules.Ask("_from()").ToString();
-            if (f != from) { from = f; t = null; }
+            string f = rules.Ask("_from()").ToString(), s = rules.Ask("_sets()").ToString();
+            /* further back than before only: what is held already stays */
+            if (from == "" || string.CompareOrdinal(f, from) < 0) { from = f; t = null; }
+            if (s != "" && (far == "" || string.CompareOrdinal(s, far) < 0)) { far = s; t = null; }
         }
         /* a line ticked just now is no longer open, so what is new is asked for by when it was written */
         string late = DateTime.UtcNow.AddDays(-3).ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
         q.Clear();
         foreach (string x in new[] { "note", "ev", "meal", "day", "set" }) Ask(t, q, x, "date >= ?", from);
+        if (far != "" && string.CompareOrdinal(far, from) < 0) Ask(t, q, "set", "date >= ? and date < ?", far, from);
+        if (far != "") { Ask(t, q, "session", "date >= ? and date < ?", far, Ago(45)); Ask(t, q, "ev", "key = 'weight' and date < ?", from); }
         foreach (string x in new[] { "tick", "session", "dose", "kplan", "plan", "wrun", "recap", "brief" }) Ask(t, q, x, "date >= ?", Ago(45));
         Ask(t, q, "note", "date < ? and deleted = 0 and row like '%\"kind\":\"todo\"%' and row not like '%\"done\":1,%' and row not like '%\"done\":1}%'", from);
         Ask(t, q, "note", "date < ? and updated_at >= ?", from, late);
@@ -217,7 +252,13 @@ function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1
         return some;
     }
     /* the board as text; the month asked for is fed first when it is an old one */
-    public string Board(int off) { Older(off); return rules.Call("_board", off).ToString(); }
+    public string Board(int off)
+    {
+        if (rules.Call("_on", on, unitIs, rowIs).ToString() == "1") Feed(new HashSet<string> { "setting" });        /* another board's cards may read further back */
+        Older(off); 
+        return rules.Call("_board", off).ToString();
+    }
+    public string Point(string k, int n) { return rules.Call("_point", k, n).ToString(); }
     public string One(int i, int off) { Older(off); return rules.Call("_one", i, off).ToString(); }
     void Older(int off)
     {
@@ -348,6 +389,10 @@ partial class Board : Grid
     bool stale = true, ready;
     string dockSaid = "", dayWas = "";
     List<Bag> dockApps = new List<Bag>();
+    Button sizeSays; StackPanel logo;
+    readonly Dictionary<string, string> lastOf = new Dictionary<string, string>();
+    string worn = "";                 /* the board on screen: std is 1920, uw 3440 */
+    double toldUnit = UNIT;
     public string Why = "";
 
     class Card { public string Said = ""; public string Size = ""; public Border Box; public bool Held; public Bag Data; }
@@ -355,7 +400,7 @@ partial class Board : Grid
     public Board()
     {
         string[] apps = Apps();
-        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat", "filter", "settings" };
+        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat", "filter", "settings", "rest", "energy" };
         foreach (string a in apps) roles.Add("svg:app." + a);
         Look.Load("block", roles.ToArray());
         Resources = Styles();
@@ -369,14 +414,14 @@ partial class Board : Grid
 
         /* the header */
         var bar = new DockPanel { LastChildFill = true, Margin = new Thickness(EDGE + 2, 0, EDGE + 2, 0) };
-        var logo = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        logo = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         logo.Children.Add(Look.Spaced("MAIN", 17, .08, Look.Brush("--text-1")));
         logo.Children.Add(Look.Spaced("MENU", 17, .08, Look.Brush("--accent")));
         var mark = new System.Windows.Shapes.Path { Data = Geometry.Parse("M6.5 0L13 6.5 6.5 13 0 6.5ZM6.5 1.4L1.4 6.5 6.5 11.6 11.6 6.5ZM6.5 3.4L9.6 6.5 6.5 9.6 3.4 6.5Z"), Fill = Look.Brush("--accent"), Width = 13, Height = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 9, 0) };
         Put(bar, mark, Dock.Left); Put(bar, logo, Dock.Left);
         var data = Boxed("DATA", "Backups, syncing and settings", () => Page("$('#btnData').click()"));
         var add = Boxed("+ WIDGET", "Add a widget", () => Page("$('#btnWidget').click()"));
-        var size = Press(Paint.Label("1920", 12, .08, Look.Brush("--text-2"), true), "Which board", null);
+        var size = Press(null, "Which board", null); sizeSays = size;
         size.Padding = new Thickness(12, 0, 12, 0); size.Height = 44; size.Margin = new Thickness(0, 0, 12, 0);
         size.Click += (o, e) => Drop(size, Item("Small board", () => Size("tab")), Item("1920 board", () => Size("std")), Item("3440 board", () => Size("uw")), Item("Wide board", () => Size("wide")));
         Put(bar, data, Dock.Right); Put(bar, add, Dock.Right); Put(bar, size, Dock.Right);
@@ -415,7 +460,7 @@ partial class Board : Grid
 
         minute.Tick += (o, e) => Clock();
         IsVisibleChanged += (o, e) => Wake();
-        SizeChanged += (o, e) => { if (ready) Lay(); };
+        SizeChanged += (o, e) => Sized();
         PreviewKeyDown += Keys;
         brain.Changed = () => Dispatcher.BeginInvoke(new Action(Refresh));
         Clock();
@@ -460,6 +505,28 @@ partial class Board : Grid
         Children.Add(glow(.8, -.1, 1200, 600, .6, .12));
     }
 
+    /* The window's width says which board it wears (index.html, autoBoard);
+       MenuApp.cs has already sent the sizes this does not draw to the page. */
+    void Sized()
+    {
+        string was = worn;
+        Wears(ActualWidth >= 2880 ? "uw" : "std");
+        string last;
+        if (ready && was != worn && lastOf.TryGetValue(worn, out last)) Show(last, false);      /* as it was, until the rules answer */
+        if (ready && was == worn) Lay();
+        if (ready && (was != worn || Math.Abs(unit - toldUnit) > .01)) Tell();
+    }
+    void Wears(string b)
+    {
+        if (b == worn) return;
+        worn = b;
+        sizeSays.Content = Paint.Label(b == "uw" ? "3440" : "1920", 12, .08, Look.Brush("--text-2"), true);
+        logo.Orientation = b == "uw" ? Orientation.Horizontal : Orientation.Vertical;
+        ((FrameworkElement)logo.Children[1]).Margin = new Thickness(b == "uw" ? 6 : 0, 0, 0, 0);
+        brain.Room(worn, unit, row);
+    }
+    void Tell() { toldUnit = unit; brain.Room(worn, unit, row); Refresh(); }
+
     /* ── when it draws ── */
     void Wake()
     {
@@ -480,7 +547,7 @@ partial class Board : Grid
         /* midnight turns every card; at 6pm NEXT 3 TASKS asks for tomorrow's */
         string d = n.ToString("yyyyMMdd") + (n.Hour >= 18 ? "pm" : "");
         if (d != dayWas) { dayWas = d; Refresh(); }
-        else for (int i = 0; i < spots.Count; i++) if (spots[i].S("t") == "today") One(i);    /* how long is left */
+        else for (int i = 0; i < spots.Count; i++) if (spots[i].S("t") == "today" || spots[i].S("t") == "bodyheat" && n.Minute % 10 == 0) One(i);    /* how long is left */
     }
     public void Refresh()
     {
@@ -532,6 +599,8 @@ partial class Board : Grid
     {
         Bag b = Bag.Read(s);
         Why = b.S("why");
+        if (worn == "") Wears(b.S("b") == "uw" ? "uw" : "std");
+        if (b.S("b") != worn) { if (fresh) Refresh(); return; }          /* the window went to the other board meanwhile */
         if (Why != "") { if (fresh) Fail(Why); return; }
         reach = (int)b.N("reach");
         spots = b.L("spots");
@@ -542,6 +611,8 @@ partial class Board : Grid
         Measures();
         for (int i = 0; i < said.Count; i++) Draw(i, said[i]);
         grid.Height = Tall();
+        if (off == 0) lastOf[worn] = s;
+        if (fresh && Math.Abs(unit - toldUnit) > .01) { Tell(); return; }
         if (fresh && off == 0) try { File.WriteAllText(Kept, s, new UTF8Encoding(false)); } catch (IOException) { }
         if (dayWas == "") dayWas = DateTime.Now.ToString("yyyyMMdd") + (DateTime.Now.Hour >= 18 ? "pm" : "");
     }
@@ -587,10 +658,11 @@ partial class Board : Grid
     {
         var g = new Grid { ClipToBounds = true, Background = Brushes.Transparent };
         g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(40) }); g.RowDefinitions.Add(new RowDefinition());
+        TextBlock sub = null;
         var head = new Grid { Background = Brushes.Transparent, Cursor = Cursors.SizeAll };
         var name = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(PAD, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         string app = b.S("app");
-        var ic = app != "" ? Look.Has("svg:app." + app) ? Paint.Art(Look.Svg("svg:app." + app), 16) : null : Look.Icon(b.S("ic"), 16, Look.Brush("--text-2"));
+        var ic = app != "" ? Look.Has("svg:app." + app) ? Paint.Art(Look.Svg("svg:app." + app), 16) : null : Look.Icon(b.S("ic"), 16, Look.Brush(b.B("q") ? "--text-2" : "--accent"));
         if (ic != null) { ic.Margin = new Thickness(0, 0, 8, 0); ic.VerticalAlignment = VerticalAlignment.Center; name.Children.Add(ic); }
         /* a card not kept short says its name brighter, with its app's colour down the side and a line at the right */
         bool full = !b.B("q");
@@ -602,8 +674,8 @@ partial class Board : Grid
         head.Children.Add(name);
         if (full)
         {
-            head.Children.Add(new Border { Width = 3, HorizontalAlignment = HorizontalAlignment.Left, Background = Look.Brush("--data-" + b.S("tint")) });
-            var sub = Paint.Trim(Paint.Say(b.O("d").S("sub"), 12, Look.Brush("--text-muted"), null, FontWeights.SemiBold));
+            head.Children.Add(new Border { Width = 3, HorizontalAlignment = HorizontalAlignment.Left, Background = Look.Brush(b.S("tint") == "" ? "--accent" : "--data-" + b.S("tint")) });
+            sub = Paint.Trim(Paint.Say(b.O("d").S("sub"), 12, Look.Brush("--text-muted"), null, FontWeights.SemiBold));
             sub.HorizontalAlignment = HorizontalAlignment.Right; sub.Margin = new Thickness(130, 4, 48, 0); head.Children.Add(sub);
         }
         var dots = Press(Look.Icon("more", 16, Look.Brush("--text-muted")), "Card menu", null);
@@ -616,7 +688,7 @@ partial class Board : Grid
         g.MouseRightButtonUp += (o, e) => { CardMenu(i, b, null); e.Handled = true; };
 
         double z = b.N("zoom") <= 0 ? 1 : b.N("zoom");
-        double iw = (w - 2 * side) / z, ih = (h - top) / z;
+        double iw = w / z - 2 * side, ih = (h - top) / z;       /* the edges grow with what is in it, as the page's zoom has them */
         FrameworkElement body;
         Bag d = b.O("d");
         switch (b.S("t"))
@@ -628,10 +700,13 @@ partial class Board : Grid
             case "toweigh": body = Doses(d, iw, ih - PAD); break;
             case "workdone": body = Work(d, iw, ih - PAD); break;
             case "flow": body = Travel(d, iw, ih - side); break;
+            case "lockedin": body = Tiles(d, iw, ih - side); break;
+            case "bodyheat": body = Muscles(i, d, iw, ih - side); break;
+            case "weight": body = Curve(d, iw, ih - side, sub); break;
             case "logweek": body = Days(i, d, iw, ih - PAD); break;
             default: body = Month(d, iw, ih - PAD); break;
         }
-        body.Width = iw; body.Margin = new Thickness(side, 0, side, 0); body.HorizontalAlignment = HorizontalAlignment.Left; body.VerticalAlignment = VerticalAlignment.Top;
+        body.Width = iw; body.Margin = new Thickness(side * z, 0, 0, 0); body.HorizontalAlignment = HorizontalAlignment.Left; body.VerticalAlignment = VerticalAlignment.Top;
         if (z != 1) body.LayoutTransform = new ScaleTransform(z, z);
         SetRow(body, 1); g.Children.Add(body);
         /* the corner that resizes it */
@@ -812,12 +887,12 @@ partial class Board : Grid
     /* ══ FLOW ══ where he is on top, one line down the left into every way out
        (shared/flow.js, Flow.face says it, Flow.card draws the page's) */
     static Color Over(string token, double share, Color under) { return Paint.Mix(under, Look.Colour(token), share / 100); }
-    static Border Plate(string token, UIElement what, double high)
+    static Border Plate(string token, UIElement what, double high, string round = "--radius-sm")
     {
         Color s = Look.Colour("--surface-1"), bg = Look.Colour("--bg");
         Func<string, double> n = k => Look.HasToken(k) ? Look.Px(k) : 0;
         Color a = Over(token, n("--plate-tint"), s), z = Over(token, n("--plate-tint-2"), s);
-        var r = new CornerRadius(Look.HasToken("--radius-sm") ? Look.Px("--radius-sm") : 4);
+        var r = new CornerRadius(Look.HasToken(round) ? Look.Px(round) : 4);
         var inside = new Border { Child = what, Background = new LinearGradientBrush(a, z, 90), CornerRadius = r, BorderThickness = new Thickness(1), MinHeight = high,
             BorderBrush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(0, 3), MappingMode = BrushMappingMode.Absolute, GradientStops = {
                 new GradientStop(Over(token, Math.Max(n("--plate-rim"), n("--plate-edge")), a), 0), new GradientStop(Over(token, Math.Max(n("--plate-rim"), n("--plate-edge")), a), .6), new GradientStop(Over(token, n("--plate-edge"), Look.Colour("--border")), .7) } } };
