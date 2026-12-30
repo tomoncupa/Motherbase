@@ -193,7 +193,7 @@ function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1
         q.Clear();
         foreach (string x in new[] { "note", "ev", "meal", "day", "set" }) Ask(t, q, x, "date >= ?", from);
         foreach (string x in new[] { "tick", "session", "dose", "kplan", "plan", "wrun", "recap", "brief" }) Ask(t, q, x, "date >= ?", Ago(45));
-        Ask(t, q, "note", "date < ? and deleted = 0 and row like '%\"kind\":\"todo\"%' and row not like '%\"done\":1%'", from);
+        Ask(t, q, "note", "date < ? and deleted = 0 and row like '%\"kind\":\"todo\"%' and row not like '%\"done\":1,%' and row not like '%\"done\":1}%'", from);
         Ask(t, q, "note", "date < ? and updated_at >= ?", from, late);
         Ask(t, q, "note", "date < ? and key like 'aimrev-%'", from);          /* a review asked once, deleted ones too, so it is not asked again */
         Ask(t, q, "fwalk", "date >= ?", Ago(62));          /* what he did after the same words before (flow.js, frees) */
