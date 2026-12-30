@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.172, 2026-12-30">
+<meta name="mb-version" content="1.0.173, 2026-12-30">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -950,7 +950,7 @@ body.dragging #cardframes{z-index:0}
 .qtop{display:flex;align-items:center;gap:var(--s-3);padding-bottom:var(--s-3)}
 .qtopw{flex:1;min-width:0}
 .qtopl{font-size:var(--f-2);color:var(--acc)}
-.qtopn{font-size:var(--f-5);line-height:var(--lh-tight,1.2);color:var(--txt);overflow-wrap:anywhere}
+.qtopn{font-size:var(--f-5);font-weight:var(--w-bold,700);line-height:var(--lh-tight,1.2);color:var(--txt);overflow-wrap:break-word}
 /* always at the card's foot, with its room kept, so a long list never
    pushes off the line that closes it (cutCards leaves it alone) */
 #grid > .w.short > .w-body.qhas{position:relative;padding-bottom:calc(var(--tap,44px) + var(--s-2))}
@@ -9475,6 +9475,27 @@ function sizeCards(nodes, cw, R, gap) {
    third of its size shows PROTEIN and CARBS, not four meters sliced
    through. A box holding a list (LOCKED IN's rows) is looked inside, so a
    whole row goes rather than the list. */
+/* The task on now, as big as the card has room for (Tom, 2026-12-30: "as big
+   as reasonable so it's eye catching"): the largest type, up to half again --f-8, that
+   keeps the name on two lines, breaks no word and still leaves every row
+   under it on the card. Never under --f-5, where it wraps as it needs to. */
+function bigTop(n) {
+  const e = n.querySelector(':scope > .w-body > .qtop .qtopn');
+  if (!e) return;
+  e.style.fontSize = '';
+  const low = parseFloat(getComputedStyle(e).fontSize), body = n.querySelector(':scope > .w-body');
+  e.style.fontSize = 'calc(var(--f-8) * 1.5)';
+  const high = parseFloat(getComputedStyle(e).fontSize);
+  const list = body.querySelector(':scope > .rowlist');
+  const fits = () => {
+    const cs = getComputedStyle(e), lines = e.offsetHeight / parseFloat(cs.lineHeight);
+    if (lines > 2.2 || e.scrollWidth > e.clientWidth + 1) return false;
+    const last = (list || e).getBoundingClientRect().bottom;
+    return last <= body.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(body).paddingBottom) || 0) + 1;
+  };
+  for (let s = Math.floor(high); s > low; s -= 2) { e.style.fontSize = s + 'px'; if (fits()) return; }
+  e.style.fontSize = '';
+}
 function cutCards(nodes) {
   nodes.forEach(n => {
     n.querySelectorAll('.sz-cut, .sz-wrap').forEach(e => e.classList.remove('sz-cut', 'sz-wrap'));
@@ -9485,6 +9506,7 @@ function cutCards(nodes) {
     if (NARROW()) return;
     const body = n.querySelector(':scope > .w-body');
     if (!body || body.classList.contains('appslot')) return;
+    bigTop(n);
     /* LOG CALENDAR leaves lines off square by square (`data-own-cut`) */
     if (n.dataset.w === 'logcal') WIDGETS.logcal.cut(body);
     if (n.dataset.w === 'logweek') WIDGETS.logweek.cut(body);
