@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.167, 2026-12-29">
+<meta name="mb-version" content="1.0.168, 2026-12-30">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -7704,10 +7704,19 @@ const WIDE_AT = 2880;
    size, cut to the window, and the grid packs them in reading order. A
    phone still stacks. */
 const TAB_BELOW = 1440;
+/* ── and a fourth, for a 3440 x 1440 screen (2026-12-30) ──
+   Tom: "we could use a 3440 1440 mode cant we". It is 400px narrower than
+   his 3840 x 1080 and nearly half as tall again, so the Wide board on it was
+   shrunk to fit and left the bottom of the screen empty. A window from 2880
+   to 3640px wide (half way to 3840) and 1150px tall or more wears it. Both
+   are asked: a window dragged a little narrower on the 3840 x 1080 screen is
+   short, and keeps the Wide board. Until he arranges it, it is made
+   from the boards he has (`startUw`). */
+const UW_TO = 3640, UW_TALL = 1150, UW_UNITS = { w: 43, h: 30 };
 const BOARD_LETTER = { wide: 'W', tab: 'T' };
 /* ── a board picked by hand (2026-11-30) ──
    Tom: "a small discrete button that would let me swap between my layout
-   sizes". The board button in the header picks Small, 1920 or Wide for
+   sizes". The board button in the header picks Small, 1920, 3440 or Wide for
    this device whatever the window, or Follow the window, the old rule. It
    is a fact about this screen, not his data: synced, picking Small on the
    laptop would put the Small board on the 3840 screen too, so it stays in
@@ -7716,8 +7725,8 @@ const BOARD_LETTER = { wide: 'W', tab: 'T' };
    ROOM's wallpaper frames one card at a time in a small frame, so a frame
    wears the board for the whole screen it sits on, never the frame's own
    width, or every wallpaper card would come off the Small board. */
-const BOARDS = ['tab', 'std', 'wide'];
-const BOARD_NAME = { tab: 'Small', std: '1920', wide: 'Wide' };
+const BOARDS = ['tab', 'std', 'uw', 'wide'];
+const BOARD_NAME = { tab: 'Small', std: '1920', uw: '3440', wide: 'Wide' };
 const PICK_KEY = 'lifeos_board_pick';
 let boardPick = '';
 try { boardPick = localStorage.getItem(PICK_KEY) || ''; } catch (e) {}
@@ -7726,7 +7735,8 @@ const PHONE = () => matchMedia('(max-width:820px)').matches;
 const FRAMED_CARD = !!new URLSearchParams(location.search).get('widget');
 const autoBoard = () => {
   const w = FRAMED_CARD ? (screen.width || innerWidth) : innerWidth;
-  return w >= WIDE_AT ? 'wide' : w < TAB_BELOW ? 'tab' : 'std';
+  const h = FRAMED_CARD ? (screen.height || innerHeight) : innerHeight;
+  return w >= WIDE_AT ? (w < UW_TO && h >= UW_TALL ? 'uw' : 'wide') : w < TAB_BELOW ? 'tab' : 'std';
 };
 const boardFor = () => FRAMED_CARD ? autoBoard() : PHONE() ? 'std' : boardPick || autoBoard();
 /* units across a window at full size: a unit is 67px and a 12px gap */
@@ -7739,6 +7749,58 @@ let BOARD = boardFor();
 /* `hs`: he set this fit card's height by hand, so it keeps it (1.0.72) */
 const spotOf = e => { const s = {}; ['x', 'y', 'w', 'h', 'hs'].forEach(k => { if (e[k] != null) s[k] = e[k]; }); return s; };
 const setSpot = (e, s) => { ['x', 'y', 'w', 'h', 'hs'].forEach(k => { delete e[k]; }); return Object.assign(e, s); };
+/* The 1920 board opened out to the 3440 screen: every edge moves by the same
+   share, so cards that touched still touch and nothing overlaps, and what is
+   in a card grows with it (its zoom), or each was half empty. A card with no
+   spot yet is left for the grid. `extra` is up to three cards for a column
+   down the right, their heights sharing the whole of it. */
+const UW_SIDE = 13;
+function spread(list, extra) {
+  /* spots that overlap are pushed down first, as the grid draws them */
+  const put = [];
+  const cards = list.map((c, i) => ({ c: Object.assign({}, c), i }));
+  cards.filter(k => k.c.x).sort((a, b) => a.c.y - b.c.y || a.c.x - b.c.x).forEach(({ c }) => {
+    const hits = () => put.find(o => c.x < o.x + o.w && o.x < c.x + c.w && c.y < o.y + o.h && o.y < c.y + c.h);
+    for (let o = hits(); o; o = hits()) c.y = o.y + o.h;
+    put.push(c);
+  });
+  if (!put.length) return cards.map(k => k.c);
+  extra = extra || [];
+  const wide = UW_UNITS.w - (extra.length ? UW_SIDE : 0);
+  const fx = Math.max(1, wide / Math.max(...put.map(c => c.x + c.w - 1))), fy = Math.max(1, UW_UNITS.h / Math.max(...put.map(c => c.y + c.h - 1)));
+  const at = (v, f) => Math.round((v - 1) * f) + 1, z = Math.floor(Math.min(fx, fy) * 20) / 20;
+  put.forEach(c => {
+    const x = at(c.x, fx), y = at(c.y, fy);
+    c.w = at(c.x + c.w, fx) - x; c.h = at(c.y + c.h, fy) - y; c.x = x; c.y = y;
+    /* a chart that reads its zoom as fewer days, and the body, fill the card */
+    if (z > 1 && ['weight', 'measure', 'sleep', 'trainvol', 'halflife', 'bodyheat'].indexOf(c.t) < 0) c.zoom = Math.min(3, Math.round((c.zoom || 1) * z * 100) / 100);
+  });
+  /* columns that ended a little apart end together */
+  put.forEach(c => {
+    const end = c.y + c.h, under = put.some(o => o.y >= end && o.x < c.x + c.w && c.x < o.x + o.w);
+    if (!under && end + 3 > UW_UNITS.h) c.h = Math.max(c.h, UW_UNITS.h + 1 - c.y);
+  });
+  const all = extra.reduce((a, c) => a + c.h, 0), left = Math.max(...put.map(c => c.x + c.w));
+  let sum = 0;
+  return cards.map(k => k.c).concat(extra.map(c => {
+    const y = Math.round(sum / all * UW_UNITS.h) + 1; sum += c.h;
+    return Object.assign({}, c, { x: left, y, w: UW_SIDE, h: Math.round(sum / all * UW_UNITS.h) + 1 - y });
+  }));
+}
+/* The 3440 board before he arranges it: the 1920 board's cards, and beside
+   them the first three widgets of a Wide board of his own that the 1920 one
+   does not have. Apps drawn as cards are left out; they are a screen each.
+   Tom, 2026-12-30: it is for "everyone", so somebody with no Wide board of
+   their own gets LOG CALENDAR and WORK DONE there: three columns alone came
+   out 1100px wide each, mostly empty. */
+const UW_ADD = [{ t: 'logcal', x: 1, y: 1, w: 13, h: 17 }, { t: 'workdone', x: 1, y: 18, w: 13, h: 13 }];
+function startUw() {
+  const std = loadBoard('std'), has = {};
+  std.forEach(c => { has[c.t] = 1; });
+  const extra = (readBoard('wide') || UW_ADD).filter(c => known(c) && c.x && !has[c.t] && c.t.indexOf('app-') !== 0)
+    .sort((a, b) => a.y - b.y || a.x - b.x).slice(0, 3);
+  return spread(std, extra);
+}
 /* The board before two boards was arranged on the 3840 screen, reaching
    past the 12 columns 1920 has. It becomes the wide board as it is, and
    the 1920 board starts as the same cards packed into 12 columns in the
@@ -7788,7 +7850,8 @@ function toWork(list, b) {
    after them. The cards themselves, and the other boards' spots riding in
    `S`, `W` and `T`, are left exactly as they were. */
 function resetBoard() {
-  const fac = toHalf(defaultLayout()), used = {};
+  /* the 3440 board's start is made from his own boards (`startUw`) */
+  const fac = BOARD === 'uw' ? startUw() : toHalf(defaultLayout()), used = {};
   const place = s => BOARD === 'tab' ? { w: shareRow(s.w), h: s.h } : s;
   layout.forEach(c => {
     const i = fac.findIndex((f, n) => !used[n] && f.t === c.t);
@@ -7798,6 +7861,7 @@ function resetBoard() {
     /* the small board has no factory spots: cards at their 1920 size, cut
        to the window and packed in order, as it starts before he arranges it */
     setSpot(c, place(s));
+    if (BOARD === 'uw' && i >= 0) { if (fac[i].zoom) c.zoom = fac[i].zoom; else delete c.zoom; }
   });
   /* each board has its own cards since 2026-11-30, so a starting widget
      taken off this board comes back on it, at its starting spot; widgets
@@ -7818,7 +7882,7 @@ function resetBoard() {
    window dragged narrower afterwards changes board the way it always did. */
 const HOST_SIZES = !!(window.chrome && chrome.webview && window.top === window);
 const APP_WINDOW = !HOST_SIZES && matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches;
-const WANT_W = { tab: 1280, std: 1920, wide: 3840 };
+const WANT_W = { tab: 1280, std: 1920, uw: 3440, wide: 3840 };
 let sizedBy = '';
 function sizeWindow(b) {
   if (HOST_SIZES) {
@@ -7849,7 +7913,7 @@ function drawBoardBtn() {
   n.title = (boardPick ? BOARD_NAME[BOARD] + ' board, picked by hand' : BOARD_NAME[BOARD] + ' board, following the window') + '. Press to pick another';
   n.setAttribute('aria-label', n.title);
 }
-/* the window crossed 1440 or 2880px, or a board was picked: take that board */
+/* the window crossed 1440, 2880 or 3640px, or a board was picked: take that board */
 function useBoard() {
   letPickGo();
   const b = boardFor();
@@ -7894,7 +7958,7 @@ const takeLayout = list => { const r = retire(list); layoutHeld = r.filter(c => 
    different widgets with their custom settings unique to each as well."
    Until then a card existed once, with its settings, and each board kept
    only where it sat (`W` and `T` above). Now each board is a row of its
-   own, `lifeos.board.tab`, `.std` and `.wide`: `{cards, at}`, every card
+   own, `lifeos.board.tab`, `.std`, `.uw` and `.wide`: `{cards, at}`, every card
    with its spot in x, y, w and h and its own settings, so a card added,
    removed or changed on one board is never seen on another. `at` is there
    so an emptied board still has a row: live sync keeps no empty list, and
@@ -7922,6 +7986,7 @@ const ownSpots = c => { const o = Object.assign({}, c); delete o.W; delete o.T; 
 function loadBoard(b) {
   const own = readBoard(b);
   if (own) return takeLayout(own.map(c => c && Object.assign({}, c)));
+  if (b === 'uw') return startUw();
   /* a copy, so nothing he changes here reaches the shared board in memory */
   return toWork(takeLayout(sharedLayout()), b).map(ownSpots);
 }
@@ -7932,7 +7997,7 @@ layout = loadBoard(BOARD);
    device. Watched 2026-09-25: the Main Menu program saved the factory board
    at 12:44pm. Spots worked out on open live in memory until he acts. */
 let layoutSeen = '';
-const seenKey = () => { const own = readBoard(BOARD); return JSON.stringify(own ? [BOARD, own] : [BOARD, readLayout(), chosenEmpty()]); };
+const seenKey = () => { const own = readBoard(BOARD) || (BOARD === 'uw' && [readBoard('std'), readBoard('wide'), readLayout()]); return JSON.stringify(own ? [BOARD, own] : [BOARD, readLayout(), chosenEmpty()]); };
 const saveLayout = () => { try {
   keepReach();
   const all = layout.concat(layoutHeld);
@@ -9704,8 +9769,12 @@ function endMove(ev) {
     pinned = moving.i;
     saveLayout();
   }
+  const put = !!moving.to;
   moving = null;
   drawHome();
+  /* the draw pushed the cards under it out of the way; saved again with
+     them, or a reload found two cards on one spot and could swap them */
+  if (put) saveLayout();
 }
 
 /* --- drag the corner to resize, snapped to grid columns and 84px rows --- */
@@ -9756,7 +9825,7 @@ function endResize() {
   window.removeEventListener('pointermove', onResize);
   document.body.classList.remove('dragging');
   pinned = sizing.i;
-  saveLayout(); sizing = null; drawHome();
+  saveLayout(); sizing = null; drawHome(); saveLayout();   /* and with what it pushed, as endMove */
 }
 
 /* --- add a widget --- */

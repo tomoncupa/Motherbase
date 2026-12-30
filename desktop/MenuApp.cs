@@ -234,7 +234,7 @@ class Menu : Form
     /* ── the board button sizes the window (2026-12-01) ──
        Tom, of the home screen's board button: "I expect this to actually
        resize the actual window". The page posts `mbsize:<board>:<css width>`
-       when he picks Small, 1920 or Wide; the window takes the width that
+       when he picks Small, 1920, 3440 or Wide; the window takes the width that
        board is drawn at, full height, on the screen it is on. Wide, and
        1920 on a screen no wider than a 1920 board, maximise. A board the
        screen cannot hold (Wide on a 1920 screen) leaves the window as it is
@@ -257,8 +257,8 @@ class Menu : Form
     void SizeFor(string board, int css)
     {
         if (css <= 0 || web.Width <= 0) return;
-        int want = board == "wide" ? 3840 : board == "std" ? 1920 : board == "tab" ? 1280 : 0;
-        int least = board == "wide" ? 2880 : board == "std" ? 1440 : 0;
+        int want = board == "wide" ? 3840 : board == "uw" ? 3440 : board == "std" ? 1920 : board == "tab" ? 1280 : 0;
+        int least = board == "wide" || board == "uw" ? 2880 : board == "std" ? 1440 : 0;
         if (want == 0) return;
         double k = web.Width / (double)css;
         var wa = Screen.FromControl(this).WorkingArea;
