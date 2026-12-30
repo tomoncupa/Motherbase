@@ -18,6 +18,7 @@
 <script src="tasks.js"></script>
 <script src="quests.js"></script>
 <script src="log.js"></script>
+<script src="block.js"></script>
 <script src="flow.js"></script>
 <script src="strip.js"></script>
 <script src="fit.js"></script>
@@ -1578,6 +1579,31 @@ async function run() {
     const m = StatusBook.monthReport(), r = StatusBook.rankReport();
     return m.rows.every(x => x.cells.length === 28 && +x.said.split('/')[1] === 28 - m.pre) && r.notes.concat([r.today]).every(n => n.every(x => typeof x === 'string'));
   })());
+  /* BLOCK's rules, on the starter board and nothing stored */
+  { const B = BlockBook, put = () => { B.S = B.seedState(); B.normalise(); B.S.fit = false; B.fitMemo = {}; B.fitCtx = {}; B.S.doneDate = Day.today(); return B.S; };
+    ok('block: a board taken apart and read as rows keeps every block, and a drag renumbers only what moved', (() => {
+      const S = put(), rows = B.blockRows(S), n = Object.keys(rows.item).length, L = S.lanes[0].id, was = B.items(L).map(x => rows.item[S.current + '|' + L + '|' + x.id].ord);
+      B.items(L).push(B.items(L).shift());
+      const now = B.items(L).map(x => B.blockRows(S).item[S.current + '|' + L + '|' + x.id].ord);
+      return n === 13 && now[0] === was[1] && now[1] === was[2] && now[2] > was[2];
+    })());
+    ok('block: times flow down a routine, a fixed block keeps its own, a block over it says clash', (() => {
+      const S = put(), L = S.lanes[0], a = B.items(L.id); a.forEach(x => { x.days = [1, 1, 1, 1, 1, 1, 1]; });
+      const flow = B.schedule(L.id).map(r => r.s).join(); a[1].at = '07:01'; const r = B.schedule(L.id)[1], m = B.blockSay(L.id, a[1], r);
+      return flow === '420,423,425' && r.s === 421 && m.fixed && m.s === '7:01am' && m.flags.some(f => /^⚠2m/.test(f.text));
+    })());
+    ok('block: a routine says its count, length, start and finish, and its share done', (() => {
+      const S = put(), L = S.lanes[0], a = B.items(L.id); a[0].done = true; const m = B.laneSay(L);
+      return m.read === '3 blocks · 10m' && m.from === '7:00am' && m.end === '7:10am' && Math.abs(m.share - 1 / 3) < 1e-9 && m.load.length === 3 && m.tags[0].text === '50m spare';
+    })());
+    ok('block: menus are lists with words, and one line of each pair ticked', (() => {
+      const S = put(), L = S.lanes[0], it = B.items(L.id)[0], list = B.blockMenu(L.id, it), hold = list.filter(x => /^(Cascades|Fixed)/.test(x.label || ''));
+      return hold.length === 2 && hold.filter(x => x.check).length === 1 && list.concat(B.laneMenu(L), B.dayMenu(S.variants[0]), B.addLaneMenu()).every(x => x.head || x.sep || x.label);
+    })());
+    ok('block: "Vitamins 1m" is a name and a length, and an end before the start runs past midnight', (() => {
+      const S = put(), it = B.items(S.lanes[0].id)[0]; B.renameBlock(it, 'Vitamins 1m'); const a = it.name === 'Vitamins' && it.dur === 1;
+      B.setEnd(it, 23 * 60, '00:30'); B.touched = false; clearTimeout(B.saveT); B.HIST.length = 0; return a && it.dur === 90;
+    })()); }
   ok('tasks: loaded', !!window.Tasks && typeof Tasks.run === 'function');
   ok('tasks: a daily todo missed for weeks is due today, not late, and monthly rent stays late', taskRun((t, rows, todo) => {
     const a = Day.shift(t, -25), b = Day.shift(t, -10);
