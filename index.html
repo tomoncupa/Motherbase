@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.169, 2026-12-30">
+<meta name="mb-version" content="1.0.170, 2026-12-30">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -9110,9 +9110,11 @@ function drawHome() {
     if (to) {
       const lk = head.querySelector('.wgo');
       lk.title = 'Open ' + (to[0] === 'over' ? app(to[1]).nm : app(to[0]).nm);
-      /* the name is a link, so pressing on it must not start a drag */
-      lk.addEventListener('pointerdown', ev => ev.stopPropagation());
-      lk.onclick = ev => { ev.stopPropagation(); goTo(to); };
+      /* a press on the name opens its app, a drag from it moves the card.
+         The name refused every drag until 2026-12-30, and it is the part a
+         hand goes for (Tom: "I seem unable to change the locations of
+         widgets") */
+      lk.onclick = ev => { ev.stopPropagation(); if (Date.now() - movedAt > 400) goTo(to); };
       lk.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); goTo(to); } };
     }
     /* In REARRANGE mode every card carries its own up, down and remove. That
@@ -9189,7 +9191,10 @@ function drawHome() {
     /* Right click with a mouse, hold with a thumb, same menu either way. */
     n.oncontextmenu = ev => { ev.preventDefault(); widgetMenu(+n.dataset.i, ev.clientX, ev.clientY); };
     if (typeof Mobile !== 'undefined' && Mobile.hold) {
-      Mobile.hold(head, () => widgetMenu(+n.dataset.i, 0, 0));
+      /* a thumb's, never a mouse's, which right-clicks: a title grabbed and
+         held half a second, or pulled away in one quick move, opened the menu
+         over the drag (2026-12-30) */
+      Mobile.hold(head, ev => { if (ev && ev.type === 'pointerdown' && ev.pointerType === 'mouse') return; widgetMenu(+n.dataset.i, 0, 0); });
     }
 
     if (FINE) {
@@ -9638,11 +9643,22 @@ addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => {
 /* --- drag to a spot: the card lands on the cells under it, and anything
    in the way moves down. Before 2026-09-22 it swapped with the card under
    the pointer, which could not leave a gap. --- */
-let moving = null;
+let moving = null, movedAt = 0;
 function startMove(ev, i) {
-  if (ev.target.closest('.x')) return;
+  if (ev.target.closest('.x') || ev.button) return;
   ev.preventDefault();
-  const node = ev.currentTarget.parentElement, r = node.getBoundingClientRect();
+  const node = ev.currentTarget.parentElement;
+  /* nothing is lifted until the pointer has gone a few pixels, so a press on
+     the name is still a press. The shared drag always ends once: a release
+     never heard (Alt+Tab, a touch the browser took back, Escape) drops
+     nothing and leaves no ghost, where it used to leave `moving` set and the
+     board refusing to redraw */
+  Mobile.drag(ev, { slop: 4, start: () => liftCard(ev, i, node), move: onMove, drop: endMove, cancel: cancelMove });
+}
+function liftCard(ev, i, node) {
+  /* the board may have been redrawn between the press and the first move */
+  if (!node.isConnected) node = $('#grid').querySelector(':scope > .w[data-i="' + i + '"]') || node;
+  const r = node.getBoundingClientRect();
   moving = { i: i, node: node, dx: ev.clientX - r.left, dy: ev.clientY - r.top };
   node.classList.add('drag');
   document.body.classList.add('dragging');
@@ -9652,13 +9668,10 @@ function startMove(ev, i) {
      WEIGHT is its range and not plain WEIGHT */
   const W = WIDGETS[layout[i].t];
   gh.innerHTML = '<div class="w-head">' + esc(W.nmFor ? W.nmFor(layout[i]) : W.nm) + '</div>';
-  /* the shared drag always ends once: a release never heard (Alt+Tab, a
-     touch the browser took back, Escape) drops nothing and leaves no ghost,
-     where it used to leave `moving` set and the board refusing to redraw */
-  Mobile.drag(ev, { slop: 0, move: onMove, drop: endMove, tap: endMove, cancel: cancelMove });
 }
 function cancelMove() {
   if (!moving) return;
+  movedAt = Date.now();
   window.removeEventListener('pointermove', onMove);
   document.body.classList.remove('dragging');
   $('#ghost').style.display = 'none';
@@ -9679,6 +9692,7 @@ function onMove(ev) {
 }
 function endMove(ev) {
   if (!moving) return;
+  movedAt = Date.now();
   window.removeEventListener('pointermove', onMove);
   document.body.classList.remove('dragging');
   $('#ghost').style.display = 'none';
