@@ -402,6 +402,30 @@ field of them a version (Stance, Seated, Isolateral), none a strap or a seat.
   one here offers that lift first (`TRAIN.verLifts`).
 - COACH and SHEET work out their own records and still read a lift as one.
 
+### One set, shown under two lifts (1.0.121)
+
+Tom, 2026-12-30: "I don't want a set taken away from my record that day. What
+about let a DB Bicep Curl Set with Cable in its set notes ALSO show up as a
+set under the cable curl movement?" and "we'll keep these entries seperated
+but now set comments would allow proper logging".
+
+- **The comment decides** (`TRAIN.alsoOf(exId, note)`): it names another lift
+  he already has, by swapping or adding a word of `TRAIN.ALSO` (dumbbell for
+  cable, seated for standing, one arm, close). A lift that does not exist is
+  never made. "not cable" and "close to failure" name nothing.
+- **The row never moves and nothing is copied.** The index marks it `as` the
+  other lift and lists a view of it there (`via`). `set.also` 0 turns it off
+  for one set, from the switch in its comment box.
+- **Which list to read:** `historyOf` is the lift's own rows, and anything
+  that writes, moves or deletes reads only that. `everyOf` adds the views
+  (HISTORY, set counts). `likeOf` / `likeOn` are for comparing: records, last
+  time, fills, goals and graphs read it, so 30 kg of cable is never a dumbbell
+  record. A day, a week and every total read `byDate` and count it once.
+- `set.pr` on such a row is the other lift's record. Counting records only
+  there is our choice, told to Tom.
+- COACH, SHEET and HOME do not know about it: they show the set where it was
+  logged.
+
 ### Two sessions in one day (1.0.103)
 
 Tom, 2026-12-05: "a provision to be able to have 2 distinct training
