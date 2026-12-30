@@ -171,12 +171,13 @@ class Menu : Form
         h.Cannot = why => { Log("the board is the page: " + why); ShowPage(); };
         return h;
     }
-    /* the native board is the 1920 one; a small or a very wide window has a
-       board of its own, which is still the page's */
+    /* the native boards are the 1920 one and the 3440 one (index.html,
+       autoBoard); a small or a wider window has one of its own, still the page's */
     bool Fits()
     {
         if (home == null || WindowState == FormWindowState.Minimized) return true;
-        bool ok = ClientSize.Width >= 1440 && ClientSize.Width < 2880;
+        int w = ClientSize.Width;
+        bool ok = w >= 1440 && w < 2880 || w >= 2880 && w < 3640 && home.Tall >= 1150;
         if (!ok && home.Visible) ShowPage();
         return ok;
     }

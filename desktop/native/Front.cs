@@ -35,6 +35,7 @@ class Front
         board.Focus();
     }
     public bool Visible { get { return shown; } }
+    public int Tall { get { return host.Height; } }          /* what a page here would call its height */
     public void Waiting(bool on) { board.Wait(on); }
     public void Hide() { if (!shown) return; shown = false; board.Commit(); board.Wait(false); host.Visible = false; }
     public void Show() { board.Home(); shown = true; host.Visible = true; board.Focus(); }

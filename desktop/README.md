@@ -87,12 +87,17 @@ Tom's copy only, like Claude. WEALTH's From Downloads uses it.
 ## The Main Menu's board is native
 
 Since 2026-12-30 Tom's Main Menu opens on `native/Board.cs`: the header, the dock
-and the eight cards of the 1920 board, drawn by Windows from the rows Store.exe
+and the cards of the 1920 and 3440 boards, drawn by Windows from the rows Store.exe
 keeps. No browser runs until something needs a page. An app, `+ WIDGET`, `DATA`,
 CLAUDE, a day's sheet or a card's settings opens the same page as before
 (`MenuApp.cs`), started when the pointer rests on the dock. The page's HOME, or
 closing the sheet it was opened for, brings the native board back, and ten
 minutes after that the browser is let go.
+
+CONSISTENCY, BODY HEATMAP and WEIGHT are `native/Cards.cs`. The chart's marks come
+from `shared/chart.js` itself, run without a page (`_paper` in Board.cs) at the size
+the card has. A window under 1440 wide, or 2880 and wider that is not 3440-shaped
+(under 3640 wide and 1150 or taller), still shows the page.
 
 QUESTS' lists are drawn in the same window by `native/Quests.cs`, which asks
 `shared/quests.js` what they say. `Go` there decides which presses stay native and

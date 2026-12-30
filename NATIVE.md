@@ -187,7 +187,7 @@ rule asked about "ever" (records, streaks) needs its own answer kept.
 its reading half moved to `shared/` first, with HOME reading the same file.
 Moved so far: TODAY (`shared/today.js`, 2026-12-30: `Today.items`, `nowNext`,
 `tick`), which ROOM native draws (OUTER HEAVEN `room-native/Today.cs`); and the
-eight cards of the 1920 board (`shared/cards.js`, 2026-12-30: `Cards.today`,
+cards of the 1920 and 3440 boards (`shared/cards.js`, 2026-12-30: `Cards.today`,
 `next`, `thisweek`, `eat`, `doses`, `workdone`, `logweek`, `month`), which answer
 with plain data and hand every press to `Cards.act`. A program holding only some
 of the rows sets `Cards.first` to the first day there is. Main Menu.exe draws them

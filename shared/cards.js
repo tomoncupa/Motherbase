@@ -390,6 +390,165 @@ const setIsWarm = p => p.warm === 1 || p.warm === true ||
    plan still waiting, and a plan counts once ticked or updated, never by its
    day passing */
 const setCounts = p => !p.plan || !!p.done;
+/* The weight widget's line: a reading, when, and how far it has moved since
+   the first reading on the chart. The widget's head shows it for today, and
+   dragging across the chart shows it for any day. */
+function weightSaid(pts, v, d) {
+  const n = D().diff(d, pts[0].d), m = v - pts[0].v;
+  const move = !n ? '' : ', ' + (Math.abs(m) < 0.05 ? 'no change' : (m < 0 ? 'down ' : 'up ') + Math.abs(m).toFixed(1)) + ' in ' + n + ' days';
+  const u = ((R().map('field') || {}).weight || {}).unit || '';
+  return v.toFixed(1) + (u ? ' ' + u : '') + ' ' + (d === today() ? 'today' : D().label(d)) + move;
+}
+/* The seven-day average at each weigh-in: the mean of the readings in the
+   seven days ending that day. Tom, 2026-10-06, asked for it as a switch on
+   WEIGHT ("an average weight right click option"); off, the chart is the
+   weigh-ins alone, as he asked on 2026-09-14. */
+function weightAvg7(pts) {
+  if (!pts.length) return [];
+  const at = {}, days = D().range(pts[0].d, pts[pts.length - 1].d);
+  pts.forEach(p => { at[p.d] = p.v; });
+  const w = wFill(days.map(d => at[d] == null ? null : at[d])), out = [];
+  days.forEach((d, i) => {
+    if (at[d] == null) return;
+    const got = w.slice(Math.max(0, i - 6), i + 1).filter(v => v != null);
+    out.push([d, got.reduce((a, v) => a + v, 0) / got.length]);
+  });
+  return out;
+}
+/* ── the cut's plan ──
+   {from, to, goal, start} in the setting lifeos.weightPlan. A blank start is
+   the weigh-in nearest the start day, within a fortnight either side, read
+   at draw time and never saved as though it had been typed (DOCTRINE, law 4). */
+function weightPlan() {
+  const p = R().setting('lifeos', 'weightPlan');
+  if (!p || !p.from || !p.to || !(Number(p.goal) > 0) || p.to <= p.from) return null;
+  let start = Number(p.start) > 0 ? Number(p.start) : null;
+  for (let i = 0; i <= 14 && start == null; i++) {
+    const before = measure(shift(p.from, -i), 'weight');
+    start = before != null ? before : (i ? measure(shift(p.from, i), 'weight') : null);
+  }
+  return start == null ? null : { from: p.from, to: p.to, goal: Number(p.goal), start: start };
+}
+const planAt = (p, d) => d <= p.from ? p.start : d >= p.to ? p.goal
+  : p.start + (p.goal - p.start) * D().diff(d, p.from) / D().diff(p.to, p.from);
+function planSaid(p) {
+  const t = today();
+  if (t < p.from) return ' · plan starts ' + D().short(p.from);
+  if (t > p.to) return ' · plan ended ' + D().short(p.to) + ' at ' + p.goal.toFixed(1);
+  return ' · plan ' + planAt(p, t).toFixed(1) + ' today, ' + p.goal.toFixed(1) + ' by ' + D().short(p.to);
+}
+/** every weight reading in the window, oldest first */
+function weightSeries(days) {
+  const out = [];
+  for (let i = days; i >= 0; i--) {
+    const d = shift(today(), -i);
+    const v = measure(d, 'weight');
+    if (v != null) out.push({ d: d, v: v });
+  }
+  return out;
+}
+
+/* A chart that reads its zoom as fewer days: zoomed in, it covers less.
+   Never under a week, unless the pick itself is under one (HALF-LIFE's 3
+   days): zooming in must never show more. */
+function zoomDays(cfg, n) {
+  if (cfg && cfg.dlock) return n;
+  const z = (cfg && cfg.zoom) || 1;
+  return n >= 3650 || z === 1 ? n : Math.max(Math.min(n, 7), Math.round(n / z));
+}
+function zoomDaysName(list, d) {
+  const hit = list.filter(x => x[0] === d)[0];
+  if (hit) return hit[1];
+  return d % 365 === 0 ? (d / 365) + ' years' : d + ' days';
+}
+/* WEIGHT, `days` of it: its points, the line at its top, the plan when it is
+   shown, and what is said under the chart. `none` when there is nothing. */
+function weight(cfg, days) {
+  cfg = cfg || {};
+  const t = today(), has = weightPlan(), plan = partOn(cfg, 'plan') ? has : null;
+  const near = weightSeries(days), pts = plan ? weightSeries(Math.max(days, D().diff(t, plan.from))) : near;
+  const last = pts[pts.length - 1], end = last ? last.d : t, l = near[near.length - 1];
+  const say = has ? planSaid(has).replace(/^ \u00b7 /, '') : (R().setting('lifeos', 'weightPlan') ? 'plan needs a starting weight' : '');
+  return { pts: pts, plan: plan, none: pts.length || plan ? '' : 'No weigh-ins in the last ' + days + ' days',
+    sub: l ? weightSaid(near, l.v, l.d) + (cfg.avg ? ' \u00b7 7-day avg ' + weightAvg7(near).pop()[1].toFixed(1) : '') : 'no weigh-ins',
+    from: plan ? (pts.length && pts[0].d < plan.from ? pts[0].d : plan.from) : pts.length ? pts[0].d : t, to: plan && plan.to > end ? plan.to : end,
+    avg: cfg.avg && pts.length > 1 ? weightAvg7(pts) : null, note: say && partOn(cfg, 'note') ? say.charAt(0).toUpperCase() + say.slice(1) : '' };
+}
+const WEIGHT_DAYS = [[30, '30 days'], [90, '90 days'], [180, '180 days'], [365, 'a year'], [3650, 'all of it']];
+const weightName = days => 'WEIGHT \u00b7 ' + String(zoomDaysName(WEIGHT_DAYS, days)).toUpperCase();
+/* what its top line says while a point `[day, kg]` is pointed at */
+const weightSub = (M, p) => weightSaid(M.pts, p[1], p[0]) + (M.plan && p[0] >= M.plan.from && p[0] <= M.plan.to ? ' \u00b7 plan ' + planAt(M.plan, p[0]).toFixed(1) : '');
+/* the drawing, handed to Chart.make (shared/chart.js) */
+function weightDraw(c, M) {
+  const pts = M.pts, plan = M.plan, line = pts.map(p => [p.d, p.v]), last = line[line.length - 1];
+  c.xTime(M.from, M.to);
+  /* half a kilo under the goal, so the goal's label is never on the floor line */
+  c.yFit(pts.map(p => p.v).concat(plan ? [plan.start, plan.goal] : []), plan ? { include: plan.goal - 0.5 } : undefined);
+  c.grid();
+  c.timeAxis();
+  if (plan) {
+    c.line([[plan.from, plan.start], [plan.to, plan.goal]], 'mb-rule');
+    const gl = c.add('text', { x: c.X(plan.to) - 4, y: c.Y(plan.goal) + 16, 'text-anchor': 'end' }, 'mb-lab');
+    gl.textContent = plan.goal.toFixed(1);
+  }
+  if (line.length > 1) { c.area(line); c.line(line); } else if (last) c.dots(line);
+  if (M.avg) c.line(M.avg, 'mb-line w-avg');
+  if (last) c.end(last, last[1].toFixed(1));
+  return line;
+}
+/* ── the 3440 board's start ── */
+/* The 1920 board opened out to the 3440 screen: every edge moves by the same
+   share, so cards that touched still touch and nothing overlaps, and what is
+   in a card grows with it (its zoom), or each was half empty. A card with no
+   spot yet is left for the grid. `extra` is up to three cards for a column
+   down the right, their heights sharing the whole of it. */
+const UW_SIDE = 13, UW_UNITS = { w: 43, h: 30 };
+function spread(list, extra) {
+  /* spots that overlap are pushed down first, as the grid draws them */
+  const put = [];
+  const cards = list.map((c, i) => ({ c: Object.assign({}, c), i }));
+  cards.filter(k => k.c.x).sort((a, b) => a.c.y - b.c.y || a.c.x - b.c.x).forEach(({ c }) => {
+    const hits = () => put.find(o => c.x < o.x + o.w && o.x < c.x + c.w && c.y < o.y + o.h && o.y < c.y + c.h);
+    for (let o = hits(); o; o = hits()) c.y = o.y + o.h;
+    put.push(c);
+  });
+  if (!put.length) return cards.map(k => k.c);
+  extra = extra || [];
+  const wide = UW_UNITS.w - (extra.length ? UW_SIDE : 0);
+  const fx = Math.max(1, wide / Math.max(...put.map(c => c.x + c.w - 1))), fy = Math.max(1, UW_UNITS.h / Math.max(...put.map(c => c.y + c.h - 1)));
+  const at = (v, f) => Math.round((v - 1) * f) + 1, z = Math.floor(Math.min(fx, fy) * 20) / 20;
+  put.forEach(c => {
+    const x = at(c.x, fx), y = at(c.y, fy);
+    c.w = at(c.x + c.w, fx) - x; c.h = at(c.y + c.h, fy) - y; c.x = x; c.y = y;
+    /* a chart that reads its zoom as fewer days, and the body, fill the card */
+    if (z > 1 && ['weight', 'measure', 'sleep', 'trainvol', 'halflife', 'bodyheat'].indexOf(c.t) < 0) c.zoom = Math.min(3, Math.round((c.zoom || 1) * z * 100) / 100);
+  });
+  /* columns that ended a little apart end together */
+  put.forEach(c => {
+    const end = c.y + c.h, under = put.some(o => o.y >= end && o.x < c.x + c.w && c.x < o.x + o.w);
+    if (!under && end + 3 > UW_UNITS.h) c.h = Math.max(c.h, UW_UNITS.h + 1 - c.y);
+  });
+  const all = extra.reduce((a, c) => a + c.h, 0), left = Math.max(...put.map(c => c.x + c.w));
+  let sum = 0;
+  return cards.map(k => k.c).concat(extra.map(c => {
+    const y = Math.round(sum / all * UW_UNITS.h) + 1; sum += c.h;
+    return Object.assign({}, c, { x: left, y, w: UW_SIDE, h: Math.round(sum / all * UW_UNITS.h) + 1 - y });
+  }));
+}
+/* The 3440 board before he arranges it: the 1920 board's cards, and beside
+   them the first three widgets of a Wide board of his own that the 1920 one
+   does not have. Apps drawn as cards are left out; they are a screen each.
+   Tom, 2026-12-30: it is for "everyone", so somebody with no Wide board of
+   their own gets LOG CALENDAR and WORK DONE there: three columns alone came
+   out 1100px wide each, mostly empty. */
+const UW_ADD = [{ t: 'logcal', x: 1, y: 1, w: 13, h: 17 }, { t: 'workdone', x: 1, y: 18, w: 13, h: 13 }];
+function startUw(std, wide, known) {
+  const has = {};
+  std.forEach(c => { has[c.t] = 1; });
+  const extra = (wide || UW_ADD).filter(c => c && known(c) && c.x && !has[c.t] && c.t.indexOf('app-') !== 0)
+    .sort((a, b) => a.y - b.y || a.x - b.x).slice(0, 3);
+  return spread(std, extra);
+}
 /* CONSISTENCY's and WORK DONE's sums over the n days ending on `to` */
 function sums(n, to) {
   const from = shift(to, -(n - 1)), inP = d => d && d >= from && d <= to;
@@ -423,6 +582,46 @@ function sums(n, to) {
     from: from, tday: trained, kday: kcal, sday: sday,
     stepDays: steps.length, steps: steps.length ? steps.reduce((a, v) => a + v, 0) / steps.length : null,
   };
+}
+/* CONSISTENCY's tiles: the four averages over the days picked, each beside
+   the stretch before. `tone` 1 colours a change by which way it went (more
+   training, meals, steps); 0 keeps it neutral, since a smaller deficit is not
+   better or worse on its own. `ch` is null, or {same}, or {up, n, tone}, any
+   of them with `lead`, the words in front. */
+function consistency(cfg) {
+  const n = (cfg && cfg.days) || 7, y = shift(today(), -1), a = sums(n, y), b = sums(n, shift(y, -n)), out = [];
+  const num = (v, dp) => { const p = Math.abs(v).toFixed(dp).split('.'); return (v < 0 && +Math.abs(v).toFixed(dp) ? '-' : '') + p[0].replace(/\B(?=(\d{3})+$)/g, ',') + (p[1] ? '.' + p[1] : ''); };
+  const signed = v => (v > 0 ? '+' : v < 0 ? '\u2212' : '') + num(Math.abs(Math.round(v)), 0);
+  const perWk = s => s.sessions / s.n * 7, perDay = s => s.meals / s.n;
+  const tile = (id, label, val, unit, now, was, dp, tone, wasSaid, lead) => {
+    if (!partOn(cfg, id)) return;
+    let ch = null;
+    if (partOn(cfg, 'change') && now != null && was != null) {
+      const dd = Math.round((now - was) * Math.pow(10, dp)) / Math.pow(10, dp);
+      ch = !dd ? { same: 1 } : { up: dd > 0 ? 1 : 0, tone: tone, n: num(Math.abs(dd), dp) + (lead ? '%' : '') };
+      if (lead) ch.lead = lead;
+    } else if (lead) ch = { lead: lead };
+    out.push({ id: id, label: label, val: val, unit: unit, ch: ch, was: wasSaid ? 'The ' + n + ' days before: ' + wasSaid : '' });
+  };
+  /* a week shows the sessions themselves; longer, the average a week */
+  if (!R().all('set').length) tile('train', 'TRAINED', '\u2014', 'nothing in TRAIN', null, null, 0, 1);
+  else if (n === 7) tile('train', 'TRAINED', num(a.sessions, 0), a.sessions === 1 ? 'session' : 'sessions', a.sessions, b.sessions, 0, 1, b.sessions + ' sessions');
+  else tile('train', 'TRAINED', num(perWk(a), 1), 'a week', perWk(a), perWk(b), 1, 1, num(perWk(b), 1) + ' a week');
+  /* tracked of all eaten, a day; the change is the share tracked */
+  const allDay = s => (s.meals + s.unmeals) / s.n, share = s => s.meals + s.unmeals ? Math.round(s.meals / (s.meals + s.unmeals) * 100) : null;
+  if (!a.foodDays && !a.unmeals) tile('meals', 'MEALS TRACKED', '\u2014', 'no food logged', null, null, 1, 1);
+  else {
+    const was = share(b);
+    tile('meals', 'MEALS TRACKED', num(perDay(a), 1), 'of ' + num(allDay(a), 1) + ' a day', share(a), was, 0, 1,
+      was == null ? '' : num(perDay(b), 1) + ' of ' + num(allDay(b), 1) + ' a day, ' + was + '% tracked', share(a) + '% tracked');
+  }
+  /* calories as the gap a day to maintenance, else to the target */
+  if (a.eat == null) tile('kcal', 'CALORIES', '\u2014', 'no food logged', null, null, 0, 0);
+  else if (a.diff == null) tile('kcal', 'CALORIES', num(Math.round(a.eat), 0), 'a day', a.eat, b.eat, 0, 0, b.eat == null ? '' : num(Math.round(b.eat), 0) + ' a day');
+  else tile('kcal', 'CALORIES', signed(a.diff), 'a day vs ' + a.vs, a.diff, b.diff, 0, 0, b.diff == null ? '' : signed(b.diff) + ' a day');
+  if (a.steps == null) tile('steps', 'STEPS', '\u2014', 'no steps logged', null, null, 0, 1);
+  else tile('steps', 'STEPS', num(Math.round(a.steps), 0), 'a day', Math.round(a.steps), b.steps == null ? null : Math.round(b.steps), 0, 1, b.steps == null ? '' : num(Math.round(b.steps), 0) + ' a day');
+  return { tiles: out };
 }
 /* The table: a row of counts, then averages over the days that HAVE a
    reading, each cell saying how many that was. */
@@ -668,7 +867,8 @@ g.Cards = {
   today: todayCard, next, three, daily, evening, nextQ, dueOfRow, openTodo, atMins, thisweek,
   targets, macroToday, foodServe, logFood, foods, eat, eatLeft,
   drinks, dosesTaken, drinkName, dose, doses, mgPer, doseWrite,
-  PERIODS, firstDay, periodOf, periodsDef, workCols, weightDays, wFill, setIsWarm, setCounts, sums, workdone,
+  PERIODS, firstDay, periodOf, periodsDef, workCols, weightDays, wFill, setIsWarm, setCounts, sums, consistency, workdone, startUw,
+  weightSaid, weightAvg7, weightPlan, planAt, planSaid, weightSeries, zoomDays, zoomDaysName, weight, weightDraw, weightSub, weightName, WEIGHT_DAYS,
   lastDays, dayLines, dayNote, weekNote, saveNote, logweek,
   calDays, calLine, spans, month, settle,
 };
