@@ -389,6 +389,10 @@ field of them a version (Stance, Seated, Isolateral), none a strap or a seat.
 - **Stored where setup was**: a field on `exercise.setup` (`kind: 'pick'`,
   `v: 1`, `def`) and a word in `set.su`. A field he made by hand with a
   version's name counts as one (`TRAIN.verGroup`); `v: 0` never does.
+- **Type** (`v-kind`, 1.0.122) is a version with his own words (Rings, Rack):
+  machines and bars he joined on the clean-up page. Shown only on a lift that
+  has it. `tools/backup.html` `joinOwn` made them, and `train.liftMoves` moves
+  sets that sync late onto the kept lift.
 - **An unmarked set reads as** the field's `def` ("Count as", asked in the
   sheet), else what the lift's name says, else "Not marked", a version of its
   own. Never guessed, never written onto an old set.
