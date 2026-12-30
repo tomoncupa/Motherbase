@@ -981,3 +981,15 @@ Tom: "I should be able to pick if it's a bullet or a summary for that day". The 
 ## 1.0.174, 2026-12-30: ELEMENT DOSES says it in words
 
 Tom, of the short card's "K 453 mg" over a column of "2 left": "This is unclear to me". `brief` names the powder in full with the mineral's mg under it, and a closed drink lists what is still to go in it, in grams (a typed amount not yet ticked counts, a zero is left out). The full card keeps its symbols and tiles.
+
+## 1.0.176, 2026-12-30: a card moves from anywhere on it
+
+Tom, third time that day: "I still seem unable to move widgets around", his screenshot a drag selecting words, no remove button on the card under the mouse. Both follow from `FINE` being false: the media query was read once at load and believed for good, so no card got a drag, a corner or a remove button. Read off the picture, never in his window. Also true whatever it said: only the title strip moved a card, and letting go over empty board opened + WIDGET.
+- `startMove` is on the whole card for a mouse or a pen, never a finger. `NOT_GRIP` is what keeps its own press: controls, boxes, charts he runs the pointer along. A drag may start on a closed line (`.qfold`); a press still opens it.
+- `FINE` and `html.mouse` turn on at the first mouse move. New mouse-only CSS on a card goes under `:where(html.mouse)`, not the media query.
+- `dropClick` swallows the click that ends a drag. `fitBoard` rounds edges: rounding a place and a size apart made cards overlap, and THIS WEEK was pushed under the board.
+[TESTED] headless Chromium at his window size (1718 x 1360) and his seven cards, with the query true and forced false: 27 of 27 drags each, from the name, the head, a row and the foot; no words selected, nothing opened.
+
+## 1.0.175, 2026-12-30: LOG CALENDAR's dates at the left
+
+Tom: "Why are the numbers middle aligned". Google centres them over bars that fill the square; these lines start at the left, so the date and weekday do too. Dots, in a narrow card, stay centred.

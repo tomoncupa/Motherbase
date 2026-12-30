@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.175, 2026-12-30">
+<meta name="mb-version" content="1.0.176, 2026-12-30">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -324,10 +324,10 @@ nav button.dropinto{box-shadow:inset 2px 0 0 var(--acc)}
 /* Only a mouse can drag by the title. On a touch screen that gesture and the
    page scroll are the same gesture, so the card is rearranged from the
    REARRANGE mode instead, with buttons that cannot be mistaken for a scroll. */
-@media (hover:hover) and (pointer:fine){
-  .w-head{cursor:grab}
-  .w-head:active{cursor:grabbing}
-}
+/* `html.mouse` is a mouse the page has seen, not only one Windows says is
+   there (FINE, in the script) */
+:where(html.mouse) .w-head{cursor:grab}
+:where(html.mouse) .w-head:active{cursor:grabbing}
 /* Telling cards apart on a wide board (Tom, 2026-10-18, picked D): the
    title is bright and a step bigger, the card's colour is on its icon and a
    strip down the title's left edge (a chart colour is never a word colour:
@@ -367,10 +367,8 @@ body.editing .w-head .sub{display:none}
 body.editing .w-head button:first-of-type{margin-left:auto}
 body.editing .w-head .x{color:var(--bad)}
 body.editing .w{box-shadow:var(--e-3),0 0 0 1px var(--acc)}
-@media (hover:hover) and (pointer:fine){
-  .w:hover .w-head .x{display:block;opacity:.6}
-  .w-head .x:hover{opacity:1;color:var(--bad)}
-}
+:where(html.mouse) .w:hover .w-head .x{display:block;opacity:.6}
+:where(html.mouse) .w-head .x:hover{opacity:1;color:var(--bad)}
 /* A scrolling box inside a scrolling page means two scrolls arguing over one
    finger, and the inner one always wins by accident. On a phone the card is
    as tall as its contents instead, so there is only ever one thing to scroll.
@@ -461,13 +459,13 @@ body.editing .w{box-shadow:var(--e-3),0 0 0 1px var(--acc)}
 /* Resize is a mouse affordance and nothing else — a phone card is as wide as
    the screen and as tall as its contents, so there is nothing to resize. */
 .w-size{display:none}
-@media (hover:hover) and (pointer:fine){
-  .w-size{
+:where(html.mouse) .w-size{
     display:block;position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;opacity:0;
     background:linear-gradient(135deg,transparent 46%,var(--line2) 46%,var(--line2) 54%,transparent 54%,transparent 70%,var(--line2) 70%,var(--line2) 78%,transparent 78%);
-  }
-  .w:hover .w-size{opacity:1}
 }
+:where(html.mouse) .w:hover .w-size{opacity:1}
+/* a card on the move takes no words with it */
+body.dragging{-webkit-user-select:none;user-select:none}
 .w-size:hover{background:linear-gradient(135deg,transparent 46%,var(--acc) 46%,var(--acc) 54%,transparent 54%,transparent 70%,var(--acc) 70%,var(--acc) 78%,transparent 78%)}
 /* an app in a card: its frame sits over the card's body, in a layer of its
    own outside the grid (placeCards), with the card's edge left showing round
@@ -937,10 +935,8 @@ body.dragging #cardframes{z-index:0}
 #grid > .w.short > .w-head .wdots{margin-left:auto}
 /* the remove button beside the menu, as on every other card: with the line
    at the right gone it landed on the name, and no drag started there */
-@media (hover:hover) and (pointer:fine){
-  #grid > .w.short:hover > .w-head .x{margin-left:auto}
-  #grid > .w.short:hover > .w-head .wdots{margin-left:0}
-}
+:where(html.mouse) #grid > .w.short:hover > .w-head .x{margin-left:auto}
+:where(html.mouse) #grid > .w.short:hover > .w-head .wdots{margin-left:0}
 #grid > .w.short:before{display:none}
 #grid > .w.short > .w-body{padding:0 var(--s-4) var(--s-4)}
 .w.short .row{padding-left:0;padding-right:0}
@@ -8008,9 +8004,24 @@ function onBoard(b, fn) {
   if (BOARD === b && boardFor() !== b) { BOARD = boardFor(); layout = loadBoard(BOARD); layoutSeen = seenKey(); drawHome(); }
 }
 
-/* Is there a real pointer? Everything that can only be done by dragging with
-   a mouse is gated on this. */
-const FINE = matchMedia('(hover:hover) and (pointer:fine)').matches;
+/* Is there a real pointer? Windows' own answer, or the first thing a mouse
+   does here. The answer alone was read once at load and believed for good:
+   when it said no, no card could be moved, sized or removed until the program
+   was opened again, with the mouse in his hand (Tom, 2026-12-30: "Still no
+   dragging", a drag selecting words). So nothing is built or left out by it:
+   every card listens, a drag asks what pressed it, and what a mouse alone
+   shows follows `html.mouse`. */
+let FINE = matchMedia('(hover:hover) and (pointer:fine)').matches;
+(function () {
+  const seen = () => { FINE = true; document.documentElement.classList.add('mouse'); };
+  if (FINE) { seen(); return; }
+  const on = ev => {
+    if (ev.pointerType !== 'mouse') return;
+    ['pointermove', 'pointerdown'].forEach(t => window.removeEventListener(t, on, true));
+    seen();
+  };
+  ['pointermove', 'pointerdown'].forEach(t => window.addEventListener(t, on, true));
+})();
 let editing = false;
 function move(i, d) {
   /* With spots, up and down mean the card before or after it in the order
@@ -8768,7 +8779,11 @@ function hint(m, x, y, w, h, land) {
     hint(t.m, t.b.x, t.b.y, t.b.w, t.b.h);
   });
   g.addEventListener('mouseleave', () => { if (!moving && !sizing) hint(); });
+  /* a press that began on a card and ended out here is not a press here */
+  let began = null;
+  window.addEventListener('pointerdown', ev => { began = ev.target; }, true);
   g.addEventListener('click', ev => {
+    if (began && began !== g && began.isConnected) return;
     const t = target(ev);
     if (t && t.gap) { hint(); widgetPicker({ x: t.b.x, y: t.b.y, w: 0, h: 0, room: t.b.room }); }
   });
@@ -9226,9 +9241,9 @@ function drawHome() {
       widgetMenu(i, r.left, r.bottom);
     };
     head.appendChild(dots);
-    /* Dragging by the title only exists where there is a pointer that can
-       hover. On a touch screen this gesture IS the scroll gesture. */
-    if (FINE) head.addEventListener('pointerdown', ev => startMove(ev, i));
+    /* A mouse moves a card from anywhere on it that is not a control. On a
+       touch screen this gesture IS the scroll gesture. */
+    n.addEventListener('pointerdown', ev => startMove(ev, i));
     n.appendChild(head);
 
     const body = el('div', 'w-body');
@@ -9260,12 +9275,10 @@ function drawHome() {
       Mobile.hold(head, ev => { if (ev && ev.type === 'pointerdown' && ev.pointerType === 'mouse') return; widgetMenu(+n.dataset.i, 0, 0); });
     }
 
-    if (FINE) {
-      const size = el('div', 'w-size');
-      size.title = 'drag to resize';
-      size.addEventListener('pointerdown', ev => startResize(ev, i, n));
-      n.appendChild(size);
-    }
+    const size = el('div', 'w-size');
+    size.title = 'drag to resize';
+    size.addEventListener('pointerdown', ev => startResize(ev, i, n));
+    n.appendChild(size);
 
     g.appendChild(n);
   });
@@ -9352,8 +9365,10 @@ function fitBoard() {
   const f = SCALE, was = layout.map(c => Object.assign({}, c)), wasReach = boardReach();
   layout.forEach(c => {
     if (!c.x) return;
-    c.x = Math.round((c.x - 1) * f) + 1; c.y = Math.round((c.y - 1) * f) + 1;
-    c.w = Math.max(1, Math.round(c.w * f)); c.h = Math.max(1, Math.round(c.h * f));
+    /* the edges, never the sizes: a place and a size each rounded put WORK
+       DONE one column into THIS WEEK, which was pushed under the board */
+    const at = v => Math.round((v - 1) * f) + 1, x = at(c.x), y = at(c.y);
+    c.w = Math.max(1, at(c.x + c.w) - x); c.h = Math.max(1, at(c.y + c.h) - y); c.x = x; c.y = y;
   });
   const r = boardReach(); r[BOARD] = 0; Rec.setting('lifeos', 'boardReach2', r);
   drawnReach = 0; saveLayout(); drawHome(); saveLayout();
@@ -9729,10 +9744,26 @@ addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => {
    in the way moves down. Before 2026-09-22 it swapped with the card under
    the pointer, which could not leave a gap. --- */
 let moving = null, movedAt = 0;
+/* The release that ends a drag is also a click, on whatever is under it: the
+   row it began on opened, or the empty board offered a new widget. */
+let dropClick = false;
+window.addEventListener('pointerdown', () => { dropClick = false; }, true);
+window.addEventListener('click', ev => {
+  if (dropClick) { dropClick = false; ev.stopPropagation(); ev.preventDefault(); }
+}, true);
+/* what a press on a card belongs to before the card: a control, a box to
+   type in, a chart he runs the pointer along. A closed line (`qfold`) is most
+   of some cards, so a drag may start on one and a press still opens it. */
+const NOT_GRIP = 'input,textarea,select,option,label,a[href],[contenteditable],[draggable="true"],.w-size,.mb-scrubs,.w-body button:not(.qfold),.w-head .mv';
 function startMove(ev, i) {
-  if (ev.button) return;
-  ev.preventDefault();
-  const node = ev.currentTarget.parentElement;
+  if (ev.button || ev.pointerType === 'touch' || NARROW() || WMODE) return;
+  const node = ev.currentTarget, t = ev.target;
+  if (t.closest && t.closest(NOT_GRIP)) return;
+  /* a list's own scroll bar */
+  for (let e = t; e && e !== node; e = e.parentElement) {
+    if (e.scrollHeight > e.clientHeight + 1 && e.offsetWidth - e.clientWidth > 4 && ev.clientX > e.getBoundingClientRect().right - (e.offsetWidth - e.clientWidth)) return;
+  }
+  if (t.closest && t.closest('.w-head')) ev.preventDefault();
   /* nothing is lifted until the pointer has gone a few pixels, so a press on
      the name is still a press. The shared drag always ends once: a release
      never heard (Alt+Tab, a touch the browser took back, Escape) drops
@@ -9747,6 +9778,7 @@ function liftCard(ev, i, node) {
   moving = { i: i, node: node, dx: ev.clientX - r.left, dy: ev.clientY - r.top };
   node.classList.add('drag');
   document.body.classList.add('dragging');
+  try { getSelection().removeAllRanges(); } catch (e) {}
   const gh = $('#ghost');
   gh.style.cssText = 'display:block;width:' + r.width + 'px;height:' + Math.min(r.height, 160) + 'px;left:' + r.left + 'px;top:' + r.top + 'px';
   /* the card's own header, by the name it goes by on the board, so a second
@@ -9777,7 +9809,7 @@ function onMove(ev) {
 }
 function endMove(ev) {
   if (!moving) return;
-  movedAt = Date.now();
+  movedAt = Date.now(); dropClick = true;
   window.removeEventListener('pointermove', onMove);
   document.body.classList.remove('dragging');
   $('#ghost').style.display = 'none';
