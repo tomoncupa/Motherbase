@@ -19,13 +19,13 @@
    in, no global hotkey, no tray. Keeping them apart is cheaper than one file
    that is two programs wearing a switch.
 
-   Since 2026-12-30 Tom's own copy opens on native/Board.cs, the home board
+   Since 2026-12-30 Tom's own copy can open on native/Board.cs, the home board
    drawn by Windows, and there is no browser until something needs a page: an
    app, the board at another size, a card the board cannot draw. The page is
    the same Main Menu page as before. Its HOME brings the native board back,
    and ten minutes after that the browser is let go. A client's copy, and a PC
-   with no Store.exe rows, is the page alone, as it always was. A file named
-   use-web-menu.txt beside the program does that here too.                   */
+   with no Store.exe rows, is the page alone, as it always was. It is OFF until a file named
+   use-native-menu.txt is beside the program; a --dir test copy has it on.   */
 
 using System;
 using System.Collections.Generic;
@@ -157,7 +157,7 @@ class Menu : Form
     bool CanDraw()
     {
         return !Hosted.Client && setupMode == "" && !UseFolder() && File.Exists(Path.Combine(Native.Dir, "rows.db")) && Directory.Exists(Native.Shared)
-            && !File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "use-web-menu.txt"));
+            && (Native.Trial || File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "use-native-menu.txt")));
     }
     /* apart, so a copy that draws no board never loads what draws it */
     [MethodImpl(MethodImplOptions.NoInlining)]

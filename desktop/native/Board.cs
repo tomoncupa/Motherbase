@@ -62,7 +62,7 @@ class Bag
 /* ══ the rules, on a thread of their own ══ */
 class Brain
 {
-    static readonly string[] FILES = { "day.js", "records.js", "journal.js", "today.js", "dose.js", "chapter.js", "e1rm.js", "goals.js", "tasks.js", "measure.js", "muscles.js", "element.js", "cards.js" };
+    static readonly string[] FILES = { "day.js", "records.js", "journal.js", "fit.js", "today.js", "dose.js", "chapter.js", "e1rm.js", "goals.js", "tasks.js", "measure.js", "muscles.js", "element.js", "cards.js" };
 
     /* The home screen's list of apps and the order he put them in are read
        out of index.html itself, so an app added there is in this dock too.
