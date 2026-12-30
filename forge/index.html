@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.13, 2026-12-30">
+<meta name="mb-version" content="1.0.14, 2026-12-30">
 <title>FORGE</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -157,6 +157,44 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
 .pgrid input.own{color:var(--accent);font-weight:var(--w-bold)}
 .pnote{margin-top:var(--s-2);font-size:var(--f-1);color:var(--text-2);line-height:var(--lh-body);cursor:text}
 .ladd{margin-top:var(--s-2)}
+/* SHEET (Tom, 2026-12-30: "compare how space consuming forge is vs what I
+   used to do in sheets"): one 24px row an exercise, as his Google Sheet had
+   it. A day is as wide as its longest name, so no name is cut until it is
+   very long; a column nobody filled is not drawn; the sets are totalled at
+   the foot. On a touch screen every row is 44 again. */
+#lanes.sheet{--row:var(--s-5)}
+@media (pointer:coarse){#lanes.sheet{--row:var(--tap)}}
+#lanes.sheet .lane{flex:0 0 auto;width:max-content;min-width:calc(var(--s-10) * 1.75);padding:var(--s-1)}
+#lanes.sheet.alt{grid-auto-columns:max-content}
+#lanes.sheet.alt .lane{width:auto}
+#lanes.sheet.alt .addday{min-width:var(--s-10)}
+#lanes.sheet .lhead{margin-bottom:0}
+#lanes.sheet .lhead .dname{min-height:max(var(--row),var(--s-6));font-size:var(--f-2);padding:0 var(--s-1)}
+#lanes.sheet .lhead .ico{width:var(--s-6);height:var(--s-6)}
+#lanes.sheet .plates{gap:0;min-height:var(--row)}
+#lanes.sheet .drop{margin:-1px 0}
+.srow{display:flex;align-items:stretch;min-height:var(--row);padding:0;border-bottom:1px solid var(--border);font-size:var(--f-2)}
+.plate.srow{border-radius:0;box-shadow:inset 2px 0 0 var(--c, var(--accent))}
+.plate.srow:hover{background:var(--surface-2)}
+.srow .phead{flex:1 1 auto;min-width:0;min-height:0;position:relative;padding:0 var(--s-3) 0 var(--s-2)}
+.srow .pn{flex:1 1 auto;max-width:calc(var(--s-10) * 2.35);font-size:var(--f-2);font-weight:var(--w-body)}
+.srow .phead .ico{position:absolute;right:0;top:0;width:var(--row);height:100%;background:var(--surface-2);opacity:0}
+.srow:hover .phead .ico,.srow .phead .ico:focus-visible{opacity:1}
+.srow .c{flex:0 0 var(--s-7);min-width:0;display:flex;align-items:center;justify-content:center;border-left:1px solid var(--border);font-variant-numeric:tabular-nums}
+.srow .c.rir{flex-basis:calc(var(--s-6) + var(--s-1))}
+.srow input{width:100%;height:100%;min-width:0;border:0;border-radius:0;background:none;text-align:center;padding:0;font-size:var(--f-2);font-variant-numeric:tabular-nums}
+.srow input:focus{outline:2px solid var(--accent);outline-offset:-2px}
+.srow input::placeholder{color:var(--text-muted);opacity:1}
+.srow input.own{color:var(--accent);font-weight:var(--w-bold)}
+.srow.heads{font-size:var(--f-1);color:var(--text-muted);letter-spacing:var(--track-cap)}
+.srow.foot{border-bottom:0;color:var(--text-2)}
+.srow .l{flex:1 1 auto;display:flex;align-items:center;padding:0 var(--s-3) 0 var(--s-2)}
+.srow.foot b{color:var(--text-1)}
+/* a note is a mark in the corner of the name, as a sheet marks a comment */
+.srow.noted .phead::after{content:'';position:absolute;right:0;top:0;border:calc(var(--s-1) * .75) solid;border-color:var(--accent) var(--accent) transparent transparent}
+#lanes.sheet .ladd{margin:0;border-bottom:1px solid var(--border)}
+#lanes.sheet .ladd input{min-height:var(--row);height:var(--row);border:0;background:none;padding:0 var(--s-2);border-radius:0}
+#lanes.sheet .ladd input:focus{outline:2px solid var(--accent);outline-offset:-2px}
 .ladd input{font-size:var(--f-2)}
 .addday{flex:0 0 calc(var(--s-10) * 1.5);min-height:calc(var(--tap) * 2);border:1px dashed var(--border-strong);border-radius:var(--radius-lg);
   background:none;color:var(--text-muted);cursor:pointer;font-family:var(--font-display);letter-spacing:var(--track-cap)}
@@ -609,7 +647,9 @@ const plateColor = x => catColor(x.slot === 'pat' ? slotLabel(x) : x.slot === 'm
 /* ── state ── */
 let cur = opt('cur', '');
 let wk = 1;
-let view = opt('view', 'board');
+let view = opt('view', 'sheet');
+/* which of the day views a week opened from WEEKS goes back to */
+let dayView = view === 'board' ? 'board' : 'sheet';
 let act = '';                      /* the day a click in the bin adds to */
 let q = '';
 { const m = /[?&]p=([^&#]+)/.exec(location.search); if (m) cur = decodeURIComponent(m[1]); }
@@ -1583,7 +1623,7 @@ function drawHead() {
 /* NAMES is DAYS with each card cut to its name (Tom, 2026-12-19: "a
    compressed view where its just the movement names"): the same board, so
    drag, the menus and the + exercise box all still work */
-const seg = UI.segmented([{ id: 'board', name: 'DAYS' }, { id: 'names', name: 'NAMES' }, { id: 'grid', name: 'WEEKS' }], view, v => { view = v; Rec.setting(APP.id, 'view', v); draw(); });
+const seg = UI.segmented([{ id: 'sheet', name: 'SHEET' }, { id: 'board', name: 'DAYS' }, { id: 'names', name: 'NAMES' }, { id: 'grid', name: 'WEEKS' }], view, v => { view = v; if (v === 'sheet' || v === 'board') dayView = v; Rec.setting(APP.id, 'view', v); draw(); });
 document.getElementById('viewSeg').appendChild(seg);
 document.getElementById('sendBtn').onclick = () => { if (!cur) UI.toast('Make a program first', { bad: true }); else if (tab) sendTo(cur, tab); else send(cur); };
 document.getElementById('printBtn').onclick = () => { if (cur) printIt(cur); else UI.toast('Make a program first', { bad: true }); };
@@ -1664,7 +1704,35 @@ function numBox(x, key, f, w, parse, fmt, label) {
   };
   return i;
 }
-function plate(e, dayKey, pid) {
+/* ── SHEET's columns ──
+   Sets and reps always; load, RIR and rest only where the day has one
+   (a blank is skipped, Tom, 2026-12-28), or everywhere once he asks for them
+   from a day's or an exercise's menu, to type the first one. */
+const SCOLS = [
+  { f: 'n', head: 'SETS', label: 'Sets', parse: readSets, fmt: String },
+  { f: 'r', head: 'REPS', label: 'Rep range', parse: readReps, fmt: String },
+  { f: 'kg', label: 'First set load', parse: toKg, fmt: show },
+  { f: 'rir', head: 'RIR', label: 'Reps in reserve', parse: readRir, fmt: String },
+  { f: 'rest', head: 'REST', label: 'Rest', parse: readRest, fmt: restText },
+];
+const colVal = (x, f) => f === 'rest' ? x.rest : val(x, f, wk);
+const sheetCols = list => SCOLS.filter((c, i) => i < 2 || opt('allCols', 0) || list.some(e => colVal(e.v, c.f) != null));
+const colsItem = () => view !== 'sheet' ? null : { label: opt('allCols', 0) ? 'Hide Empty Columns' : 'Show ' + unit().toUpperCase() + ', RIR And Rest',
+  fn: () => { Rec.setting(APP.id, 'allCols', opt('allCols', 0) ? 0 : 1); draw(); } };
+/* Enter and the arrows move down a column, as in a sheet; Tab already goes
+   across. Below the last row is the box that adds an exercise. */
+function sheetKeys(inp, f) {
+  inp.dataset.f = f;
+  inp.addEventListener('keydown', ev => {
+    const d = ev.key === 'Enter' || ev.key === 'ArrowDown' ? 1 : ev.key === 'ArrowUp' ? -1 : 0;
+    if (!d) return;
+    ev.preventDefault();
+    const ln = inp.closest('.lane'), all = [...ln.querySelectorAll('.plate input[data-f="' + f + '"]')];
+    const to = all[all.indexOf(inp) + d] || (d > 0 ? ln.querySelector('.ladd input') : null);
+    if (to) { to.focus(); to.select(); }
+  });
+}
+function plate(e, dayKey, pid, cols) {
   const x = e.v, key = e.key;
   const el = document.createElement('div'); el.className = 'plate mb-plate' + (x.slot ? ' slot' : ''); el.dataset.key = key;
   el.style.setProperty('--c', plateColor(x));
@@ -1685,6 +1753,7 @@ function plate(e, dayKey, pid) {
       !x.slot ? { label: 'Make It An Open Slot', sub: [patOf(x.name).id ? { label: 'Any ' + patName(patOf(x.name).id), fn: () => toSlot(key, 'pat', patOf(x.name).id) } : null]
         .concat(musOf(x).map(m => ({ label: 'Any ' + m, fn: () => toSlot(key, 'mus', m) }))).filter(Boolean) } : null,
       { label: x.note ? 'Edit Note…' : 'Note…', fn: () => noteDialog(key) },
+      colsItem(),
       at > 0 ? { label: 'Move Up', fn: () => { place(key, dayKey, at - 1); draw(); } } : null,
       at < list.length - 1 ? { label: 'Move Down', fn: () => { place(key, dayKey, at + 1); draw(); } } : null,
       days.length ? { label: 'Move To', sub: days.map(d => ({ label: d.v.name || 'Day', fn: () => { place(key, d.key, 999); draw(); } })) } : null,
@@ -1699,6 +1768,23 @@ function plate(e, dayKey, pid) {
   hd.appendChild(more);
   el.appendChild(hd);
   if (view === 'names') { el.classList.add('min'); return el; }
+  if (view === 'sheet') {
+    el.className = 'plate srow' + (x.slot ? ' slot' : '') + (x.note ? ' noted' : '');
+    more.classList.remove('mb-tap');
+    const tag = hd.querySelector('.tag'); if (tag) tag.remove();
+    /* what the DAYS card prints under the name is in the tooltip here */
+    const pg = x.slot ? null : patOf(x.name);
+    hd.title = [plateName(x), x.slot ? 'Open, picked per client when sent' : [pg.id ? patName(pg.id) + (pg.guess ? '?' : '') : '', musOf(x).join(', ')].filter(Boolean).join(' · '),
+      bd, x.note].filter(Boolean).join('\n');
+    cols.forEach(c => {
+      const w = document.createElement('div'); w.className = 'c ' + c.f;
+      const inp = numBox(x, key, c.f, c.f === 'rest' ? 1 : wk, c.parse, c.fmt, c.label + ', ' + plateName(x));
+      if (colVal(x, c.f) == null) inp.placeholder = '';
+      sheetKeys(inp, c.f);
+      w.appendChild(inp); el.appendChild(w);
+    });
+    return el;
+  }
   /* what it is: an open slot says so; an exercise says its pattern (a "?"
      when that is only a guess) and the muscles it works */
   const meta = document.createElement('div'); meta.className = 'pmeta';
@@ -1806,10 +1892,13 @@ function lane(d, i, pid, EX, days, id) {
   nm.onclick = rename;
   nm.onkeydown = ev => { if (ev.key === 'Enter') rename(); };
   hd.appendChild(nm);
-  const sLo = list.reduce((a, e) => a + (nLo(val(e.v, 'n', wk)) || 0), 0), sHi = list.reduce((a, e) => a + (nHi(val(e.v, 'n', wk)) || 0), 0);
+  const setsOf = l => nSum(l.reduce((a, e) => a + (nLo(val(e.v, 'n', wk)) || 0), 0), l.reduce((a, e) => a + (nHi(val(e.v, 'n', wk)) || 0), 0));
+  const sheet = view === 'sheet', 
+    /* a long day and its short one keep the same columns, so they line up */
+    cols = sheet ? sheetCols((EX[d.key] || []).concat(EX[d.key + SH] || [])) : null, nSets = setsOf(list);
   /* which version this is, beside the count, so the two rows read without a legend */
   if (alt) { const v = document.createElement('span'); v.className = 'ver'; v.textContent = (short ? alt.b : alt.a).toUpperCase(); hd.appendChild(v); }
-  const c = document.createElement('span'); c.className = 'cnt'; c.textContent = sHi ? nSum(sLo, sHi) + ' sets' : ''; hd.appendChild(c);
+  const c = document.createElement('span'); c.className = 'cnt'; c.textContent = nSets !== '0' ? nSets + ' sets' : ''; if (!sheet) hd.appendChild(c);
   const more = document.createElement('button'); more.type = 'button'; more.className = 'ico mb-press mb-tap';
   more.innerHTML = ico('more'); more.setAttribute('aria-label', 'Options for ' + (d.v.name || 'day'));
   const menu = ev => UI.menu(ev.clientX, ev.clientY, [
@@ -1819,6 +1908,7 @@ function lane(d, i, pid, EX, days, id) {
     i > 0 ? { label: 'Move Left', fn: () => moveDay(pid, d.key, -1) } : null,
     i < days.length - 1 ? { label: 'Move Right', fn: () => moveDay(pid, d.key, 1) } : null,
     alt ? { label: 'Name The Two Versions…', fn: () => nameVersions(pid) } : { label: 'Add Short Days', fn: () => shortOn(pid) },
+    colsItem(),
     '-',
     alt ? { label: 'Remove ' + alt.b + ' Days', kind: 'bad', fn: () => shortOff(pid) } : null,
     { label: 'Remove Day', kind: 'bad', fn: () => removeDay(pid, d.key) },
@@ -1827,13 +1917,20 @@ function lane(d, i, pid, EX, days, id) {
   Mobile.hold(hd, menu, { skip: 'button,input' });
   hd.appendChild(more);
   el.appendChild(hd);
-  if (list.length && view !== 'names') {
+  /* a line of the sheet that is not an exercise: the headings, the total */
+  const line = (cls, first, cell) => {
+    const n = document.createElement('div'); n.className = 'srow ' + cls;
+    n.innerHTML = '<span class="l">' + first + '</span>' + cols.map(c => '<span class="c ' + c.f + '">' + cell(c) + '</span>').join('');
+    return n;
+  };
+  if (sheet) { const h = line('heads', 'EXERCISE', c => c.head || unit().toUpperCase()); h.setAttribute('aria-hidden', 'true'); el.appendChild(h); }
+  if (list.length && !sheet && view !== 'names') {
     const cols = document.createElement('div'); cols.className = 'pcols'; cols.setAttribute('aria-hidden', 'true');
     cols.innerHTML = ['SETS', 'REPS', unit().toUpperCase(), 'RIR', 'REST'].map(t => '<span>' + t + '</span>').join('');
     el.appendChild(cols);
   }
   const box = document.createElement('div'); box.className = 'plates';
-  list.forEach(e => box.appendChild(plate(e, id, pid)));
+  list.forEach(e => box.appendChild(plate(e, id, pid, cols)));
   el.appendChild(box);
   /* an empty short version, one step from the long one */
   if (short && !list.length && (EX[d.key] || []).length) {
@@ -1856,6 +1953,13 @@ function lane(d, i, pid, EX, days, id) {
   };
   ad.appendChild(inp);
   el.appendChild(ad);
+  if (sheet) {
+    const ft = line('foot', 'Total sets', c => c.f === 'n' ? '<b>' + nSets + '</b>' : '');
+    el.appendChild(ft);
+    /* the board waits for the box to be left before it redraws, so the
+       total is brought up to date here as each number goes in */
+    el.addEventListener('change', () => { ft.querySelector('b').textContent = setsOf(exByDay(pid)[id] || []); });
+  }
   el.addEventListener('pointerdown', () => {
     if (act === id) return;
     act = id;
@@ -1876,6 +1980,7 @@ function drawBoard(board) {
      versions along the top, each short one under its long one, the same
      width, and every short one starting on the same line */
   if (alt) L.className = 'alt';
+  if (view === 'sheet') L.classList.add('sheet');
   days.forEach((d, i) => {
     if (!alt) { L.appendChild(lane(d, i, cur, EX, days)); return; }
     [d.key, d.key + SH].forEach((id, r) => {
@@ -1932,7 +2037,7 @@ function drawGrid(board) {
         const n = val(e.v, 'n', w), r = val(e.v, 'r', w), kg = val(e.v, 'kg', w), rir = val(e.v, 'rir', w);
         td.textContent = [n != null && r != null ? n + '×' + r : setsReps(n, r), kg != null ? show(kg) : '', rir != null ? '@' + rir : ''].filter(Boolean).join(' · ') || '—';
         td.title = 'Week ' + w + ': ' + (planText(e.v, w) || 'nothing set') + (w > 1 && !weekHasOwn(e.v, w) ? ' (follows week ' + (w - 1) + ')' : '');
-        td.onclick = () => { wk = w; view = 'board'; Rec.setting(APP.id, 'view', view); seg.select('board'); draw(); };
+        td.onclick = () => { wk = w; view = dayView; Rec.setting(APP.id, 'view', view); seg.select(view); draw(); };
         tr.appendChild(td);
       }
       const rt = document.createElement('td'); rt.className = 'v own'; rt.textContent = restText(e.v.rest) || '—'; tr.appendChild(rt);
