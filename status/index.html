@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.151, 2026-12-30">
+<meta name="mb-version" content="1.0.152, 2026-12-30">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1267,7 +1267,8 @@ const {
   setDayUntracked, TD, WM, quiet, freshFrom, countWhy, countFrom, touched, daysLoggedAll,
   lastTouched, RANKS, STANDARDS, TRAIN_STANDARD, averageLetter, countCal, SENT, adherence,
   scoreFor, todayScore, goodDays, predictWeight, intakeToReach, tileOrder, setTileOrder,
-  heroChoices, heroPick, isleFirst, fabOn, quickField, bare,
+  heroChoices, heroPick, isleFirst, fabOn, quickField, bare, foods, FOODCOLS, NUT_UNIT, ERRS,
+  macroKcal, lockedMeal, foodFig, mealGrams, HITS,
 } = StatusBook;
 const dueToday = (f, date) => StatusBook.dueToday(f, date || vd());
 const outstanding = () => StatusBook.outstanding(vd());
@@ -1362,9 +1363,7 @@ IO.register({
 
    Rec.set is keyed on (user, type, date, key), so a repeated key is not a new
    row — it is a write over the one that is already there, and it is silent. */
-let seq = 0;
-const uid = () => Rec.USER + '-' + Date.now().toString(36) + '-' +
-  (seq++).toString(36) + Math.random().toString(36).slice(2, 5);
+const uid = StatusBook.uid;
 const esc = s => UI.esc(String(s == null ? '' : s));
 const money = n => '₱' + Math.round(n).toLocaleString();
 
@@ -1626,7 +1625,7 @@ function evAdd(date, fid, v) {
    gram box is 1, 1.5g into a milligram box is 1500. `UI.amount` does the
    arithmetic and leaves a bare number alone, so nothing that worked before
    this changes. Calories and price have no unit and take what they are given. */
-const NUT_UNIT = { p: 'g', c: 'g', f: 'g', na: 'mg', k: 'mg', ca: 'mg', caff: 'mg', kcal: '', price: '' };
+
 
 const NUT_FROM = [
   ['kcal', 'Calories', 'kcal'], ['p', 'Protein', 'g'], ['c', 'Carbs', 'g'], ['f', 'Fat', 'g'],
@@ -1666,7 +1665,6 @@ const NUTS = Food.NUTS;
    It matters most to TDEE, which is measured intake minus what the scale
    did. A systematic 15% under-guess moves the estimate by 15% of intake and
    never corrects itself, so the band has to say so. */
-const ERRS = [[0, 'Sure'], [.1, '±10%'], [.2, '±20%'], [.3, '±30%']];
 function errChips(cur, onPick) {
   const w = el('div', 'chips');
   const paint = () => {
@@ -1680,11 +1678,6 @@ function errChips(cur, onPick) {
   paint();
   return w;
 }
-const errTag = e => (num(e, 0) || 0) > 0 ? '±' + Math.round(e * 100) + '%' : '';
-/* A food's id is its key, whatever its payload says: a food written without
-   one was logged under "undefined" and split into ghost copies (2026-11-16). */
-const foods = () => { const m = Rec.map('food'); for (const k in m) m[k].id = k; return m; };
-
 const foodServes = Food.serves;   /* shared/food.js, with the next few */
 /* ── the starred amount ──
    Tom, 2026-12-03, picked "star wins, else last": a food may carry `def`, the
@@ -1701,86 +1694,11 @@ const foodStar = Food.star, foodDefault = Food.dflt;
    piece, a serving), and a unit may say what one weighs (`base.wt`, grams).
    Either way, when the grams are known they are counted and shown. */
 const weighed = Food.weighed, gramWord = Food.gramWord, gramsPer = Food.gramsPer;
-/* grams (or ml) in one logged meal: frozen on it when logged, else read off
-   its unit, else off its food's weight for one unit */
-function mealGrams(x) {
-  if (!x) return null;
-  if (num(x.gr) != null) return { v: num(x.gr), u: x.gu || 'g' };
-  const u = String(x.unit || '').trim().toLowerCase();
-  if ((u === 'g' || u === 'ml') && num(x.amt) != null) return { v: num(x.amt), u: u };
-  const fd = x.fid && foods()[x.fid];
-  const wt = fd && fd.base && !weighed(fd) ? num(fd.base.wt, 0) : 0;
-  if (wt > 0 && num(x.amt) != null && String(fd.base.unit || '').trim().toLowerCase() === u) return { v: num(x.amt) * wt, u: 'g' };
-  return null;
-}
 const gramText = Food.gramText;
 
 const scale = Food.scale;
-/* ── how many of them ──
-   Tom, 2026-09-17: "Status Food multiples entry needs polishing, shows up as
-   just 1 serving but other numbers are correct." The How many box multiplied
-   `mult`, so the calories and the protein were right for three, and the label
-   went in as whatever the serving chip said, which is "1 serving" whether you
-   had one or five. The row was correct and only the words on it lied.
-
-   A leading "1 " is dropped when a count goes in front, so three of a "1
-   scoop" serve reads `3 x scoop` and not `3 x 1 scoop`. */
-function serveLabel(serve, mult) {
-  const label = String((serve && serve.label) || '');
-  const per = num(serve && serve.mult, 1) || 1;
-  const qty = mult / per;
-  if (!(qty > 0) || Math.abs(qty - 1) < 0.001) return label;
-  return r1(qty) + ' × ' + label.replace(/^1\s+/, '');
-}
-
-/* The serving a logged meal was counted in, found by its words among its
-   food's serving sizes. Null for a one-off, a food since deleted, or a meal
-   logged by weight or to a target. */
-function meal1Serve(x) {
-  const fd = x && x.fid && foods()[x.fid];
-  if (!fd || !fd.base) return null;
-  const said = String(x.serve || '').replace(/^[\d.]+\s*×\s*/, '1 ').trim();
-  return foodServes(fd).find(s => s.label === said || s.label === String(x.serve || '')) || null;
-}
-
-function logMeal(fd, mult, label, extra) {
-  const s = scale(fd, mult);
-  const row = { fid: fd.id, name: fd.name, serve: label, unit: fd.base.unit, t: Date.now() };
-  /* a mineral or caffeine the food does not state is not known, never 0 */
-  NUTS.forEach(n => { if (/^(p|c|f|kcal)$/.test(n) || num(fd.base[n]) != null) row[n] = s[n]; });
-  row.price = s.price; row.amt = s.amt; row.mult = mult;
-  const gp = gramsPer(fd);
-  if (gp) { row.gr = gp * mult; row.gu = gramWord(fd); }
-  /* calories the food works out from its macros stay worked out on the meal */
-  if (fd.base.kx) row.kx = 1;
-  Object.assign(row, extra || {});
-  const key = uid();
-  Rec.set('meal', vd(), key, row);
-  mealSpend(vd(), key, row);
-  Rec.set('food', null, fd.id, Object.assign({}, fd, { uses: (fd.uses || 0) + 1, last: Day.today() }));
-}
-
-/* ══ eating out is money leaving an account ══
-   The price on a meal is normally the VALUE of what you ate, not a payment:
-   the rice was bought on some other day and counting it as today's spending
-   would double it. That is why food has never touched the money screen.
-
-   A restaurant breaks that. You ate it and you paid for it, in one act, from
-   one account. So the account is the switch: name one and the meal becomes a
-   real spend as well; leave it blank and nothing changes.
-
-   The spend is a row of its own, keyed off the meal, so the money screen
-   needs no special case and the two can never disagree — change the amount,
-   change the account, delete the meal, and the spend follows. */
-function mealSpend(date, key, row) {
-  const id = 'meal-' + key;
-  const paid = row && row.acct && (num(row.price, 0) || 0) > 0;
-  if (!paid) { if (Rec.get('spend', date, id)) Rec.del('spend', date, id); return; }
-  Rec.set('spend', date, id, {
-    amt: num(row.price, 0) || 0, acct: row.acct, note: row.name,
-    t: row.t || Date.now(), viaMeal: key,
-  });
-}
+/* How many of them, a meal logged, its spend: shared/status.js, FOOD. */
+const mealSpend = StatusBook.mealSpend;
 
 /* ══ a bullet that names a food logs it ══
    Tom, 2026-11-09: "can we implement automatic food tracking from bullets?"
@@ -1894,7 +1812,7 @@ function jfScan() {
       if (meals(d).some(m => m.fid === f.fd.id && m.src !== 'journal' && Math.abs((m.t || 0) - t) < 3 * 3600e3)) return;
       const sv = foodDefault(f.fd);
       const mult = sv.mult * f.n, s = scale(f.fd, mult);
-      const row = { fid: f.fd.id, name: f.fd.name, serve: serveLabel(sv, mult), unit: f.fd.base.unit, t: t, src: 'journal', line: r.key };
+      const row = { fid: f.fd.id, name: f.fd.name, serve: StatusBook.serveLabel(sv, mult), unit: f.fd.base.unit, t: t, src: 'journal', line: r.key };
       NUTS.forEach(k => { row[k] = s[k]; });
       row.price = s.price; row.amt = s.amt; row.mult = mult;
       Rec.set('meal', d, key, row);
@@ -2513,38 +2431,15 @@ function oneOffSheet() {
    The offer names the count, because rewriting history should never happen as
    a side effect of saving a form. */
 function recost(row, before) {
-  if (!before || !before.base) return;
-  /* a food moved from per serving to per 100 g: the old amounts are in the
-     old unit, so there is nothing to rescale them by */
-  if (String(before.base.unit || '').trim().toLowerCase() !== String(row.base.unit || '').trim().toLowerCase()) return;
-  const changed = NUTS.concat(['price', 'amt', 'wt']).some(n =>
-    (num(before.base[n], 0) || 0) !== (num(row.base[n], 0) || 0));
-  if (!changed) return;
-
-  const hits = Rec.all('meal').filter(r => r.payload && r.payload.fid === row.id);
-  if (!hits.length) return;
-
+  const r = StatusBook.recost(row, before);
+  if (!r) return;
   UI.confirm(
-    'Update ' + hits.length + ' logged serving' + (hits.length === 1 ? '' : 's') + '?',
+    'Update ' + r.n + ' logged serving' + (r.n === 1 ? '' : 's') + '?',
     'Each keeps the amount you ate, recalculated from the corrected ' + row.name + '.',
     { yes: 'UPDATE', no: 'LEAVE THEM' }
   ).then(ok => {
     if (!ok) return;
-    let n = 0;
-    hits.forEach(r => {
-      const m = r.payload;
-      /* rebuild from the amount actually eaten, not from the stored multiple —
-         the multiple was relative to the old serving size */
-      const mult = (num(row.base.amt, 1) || 1) ? num(m.amt, 0) / (num(row.base.amt, 1) || 1) : (m.mult || 1);
-      const sc = scale(row, mult);
-      const next = Object.assign({}, m, { unit: row.base.unit, mult: mult, amt: sc.amt, price: sc.price, name: row.name });
-      NUTS.forEach(k => { next[k] = sc[k]; });
-      const gp = gramsPer(row);
-      if (gp) { next.gr = gp * mult; next.gu = gramWord(row); } else { delete next.gr; delete next.gu; }
-      if (row.base.kx) next.kx = 1; else delete next.kx;
-      Rec.set('meal', r.date, r.key, next);
-      n++;
-    });
+    const n = r.run();
     Mobile.feedback('success');
     UI.toast('<b>' + n + '</b> serving' + (n === 1 ? '' : 's') + ' recalculated');
     draw();
@@ -2573,10 +2468,9 @@ function mealMenu(x, d, e) {
     !x.fid && x.src !== 'kitchen' ? { label: 'Save to foods', note: 'One tap next time. This meal stays as it is', icon: '◈', fn: () => mealToFood(x) } : null,
     '-',
     { label: 'Delete', kind: 'bad', icon: '⌫', fn: () => {
-      const row = Object.assign({}, x); delete row.key;
-      Rec.del('meal', d, x.key); mealSpend(d, x.key, null); Mobile.haptic('warn'); draw();
-      UI.undo('removed <b>' + esc(x.name) + '</b>',
-        () => { Rec.set('meal', d, x.key, row); mealSpend(d, x.key, row); draw(); });
+      const back = StatusBook.dropMeal(d, x.key);
+      Mobile.haptic('warn'); draw();
+      if (back) UI.undo('removed <b>' + esc(x.name) + '</b>', () => { back(); draw(); });
     } },
   ].filter(Boolean), { title: x.name });
 }
@@ -2738,42 +2632,13 @@ function oneOffEditor(x, d) {
     Mobile.form(body);
 
     body.appendChild(saveBar('Save', () => {
-      const name = nm.value.trim();
-      if (!name) return UI.toast('Needs a name', { bad: true });
-      const day = di.value || d;
-      if (day > Day.today()) return UI.toast('That day has not happened yet', { bad: true });
-      const was = Rec.get('meal', d, x.key);
-      if (!was) { closeSheet(); draw(); return; }
-      const row = Object.assign({}, was, { name: name });
-      Object.keys(inp).forEach(k => {
-        const v = UI.amount(inp[k].i.value, inp[k].unit);
-        if (v != null) row[k] = v; else delete row[k];
-      });
-      /* blank calories are worked out from the macros, as in the table */
-      if (num(inp.kcal.i.value) != null) delete row.kx;
-      else {
-        const mk = macroKcal(num(row.p), num(row.c), num(row.f));
-        if (mk != null) { row.kcal = mk; row.kx = 1; } else { delete row.kcal; delete row.kx; }
-      }
-      if (atv) row.at = atv; else delete row.at;
-      if (amtI) {
-        const v = num(amtI.value);
-        if (v == null || v <= 0) return UI.toast('How much?', { bad: true });
-        const k = v / amt0;
-        row.amt = v; row.mult = (num(x.mult, 1) || 1) * k;
-        if (g0g) { row.gr = g0g.v * k; row.gu = g0g.u; }
-        /* the words follow the new count, where they name a serving */
-        const sv = meal1Serve(x);
-        if (sv) row.serve = serveLabel(sv, row.mult);
-        else if (/^[\d.]+ (g|ml)$/.test(String(x.serve || '')) && g0g) row.serve = gramText({ v: row.gr, u: g0g.u });
-      }
-      row.err = err; row.acct = acct;
-      if (day !== d) { Rec.del('meal', d, x.key); mealSpend(d, x.key, null); }
-      Rec.set('meal', day, x.key, row);
-      mealSpend(day, x.key, row);
-      Mobile.feedback('success');
+      const vals = {};
+      Object.keys(inp).forEach(k => { vals[k] = inp[k].i.value; });
+      const r = StatusBook.saveMeal(d, x, { day: di.value || d, name: nm.value, at: atv, amt: amtI ? amtI.value : undefined, err: err, acct: acct, vals: vals });
+      if (r.error) return UI.toast(r.error, { bad: true });
+      if (!r.gone) Mobile.feedback('success');
       closeSheet(); draw();
-      if (day !== d) UI.toast('<b>' + esc(name) + '</b> moved to ' + esc(day));
+      if (r.moved) UI.toast('<b>' + esc(r.name) + '</b> moved to ' + esc(r.moved));
     }));
   });
 }
@@ -3027,10 +2892,7 @@ function foodPicker() {
 
     const paint = () => {
       const raw = q.value.trim();
-      const term = raw.toLowerCase();
-      const all = Object.values(foods())
-        .filter(f => !term || (f.name + ' ' + (f.brand || '')).toLowerCase().indexOf(term) > -1)
-        .sort((a, b) => (b.uses || 0) - (a.uses || 0) || String(a.name).localeCompare(String(b.name)));
+      const found = StatusBook.findFoods(raw, 40, 12), all = found.foods;
       list.innerHTML = '';
       if (!all.length) {
         list.appendChild(el('div', 'empty', Object.keys(foods()).length
@@ -3038,7 +2900,7 @@ function foodPicker() {
                  : 'Type a few letters, or photograph a nutrition panel.')
           : 'Photograph a nutrition panel or type one in'));
       }
-      all.slice(0, 40).forEach(f => {
+      all.forEach(f => {
         const r = el('div', 'row tap');
         /* ── the brand goes on the name line ──
            Tom, 2026-09-05: "otherwise Mcdo and Jollibee Chicken show up the
@@ -3063,10 +2925,7 @@ function foodPicker() {
       /* Things you have eaten before and never saved. Under the real foods and
          marked, because they are a weaker kind of answer: the numbers are
          whatever you typed that day, not read off a label. */
-      const past = pastOneOffs()
-        .filter(o => !term || o.key.indexOf(term) > -1)
-        .filter(o => !all.some(f => String(f.name).trim().toLowerCase() === o.key));
-      past.slice(0, 12).forEach(o => {
+      found.past.forEach(o => {
         const r = el('div', 'row tap');
         r.innerHTML = '<span class="nm">' + esc(o.name) +
           '<b class="brand oncebadge">' + o.n + '\u00d7 before</b>' +
@@ -3136,22 +2995,14 @@ function onceSheet(name, past) {
     body.appendChild(g);
     kRef = kc;
 
-    /* A box left empty is not known, never 0: KITCHEN's GUIDE reads a 0 as
-       none at all. Carbs and fat are never asked here, so never written. */
     const readIt = () => ({
       label: nm.value.trim(),
       k: num(kc.value),
       p: num(pr.value),
     });
-    const known = (o, v) => { if (v.k != null) o.kcal = v.k; if (v.p != null) o.p = v.p; return o; };
-
     body.appendChild(saveBar('Log it', () => {
-      const v = readIt();
-      if (!v.label) return UI.toast('What was it?', { bad: true });
-      if (!v.k && !v.p) return UI.toast('Calories or protein, at least one', { bad: true });
-      Rec.set('meal', vd(), uid(), known({
-        food: '', name: v.label, amt: 1, unit: 'serving', serve: 'one off', t: Date.now(),
-      }, v));
+      const v = readIt(), r = StatusBook.onceMeal(vd(), v.label, v.k, v.p);
+      if (r.error) return UI.toast(r.error, { bad: true });
       Mobile.feedback('tick');
       closeSheet(); draw();
       UI.toast('<b>' + esc(v.label) + '</b> logged');
@@ -3167,14 +3018,8 @@ function onceSheet(name, past) {
       keep.style.marginTop = 'var(--s-2)';
       keep.dataset.tip = 'Adds it to your foods so it is one tap next time. Your logged meals do not change.';
       keep.onclick = () => {
-        const v = readIt();
-        if (!v.label) return UI.toast('Give it a name first', { bad: true });
-        const id = uid();
-        Rec.set('food', null, id, {
-          id: id, name: v.label, brand: '',
-          base: known({ amt: 1, unit: 'serving' }, v),
-          serves: [], uses: before.n,
-        });
+        const v = readIt(), r = StatusBook.onceMeal(vd(), v.label, v.k, v.p, before.n);
+        if (r.error) return UI.toast(r.error, { bad: true });
         /* `uses` carries over, so something eaten five times sorts where it
            belongs in the list rather than starting at the bottom. */
         Mobile.feedback('tick');
@@ -3213,20 +3058,12 @@ function acctChips(cur, onPick) {
    weighs. To hit takes protein, carbs, fat or calories (Tom: "Add carbs and
    fat", and "Pressing calories does nothing": the picked figure was reset on
    every repaint). */
-const HITS = [['p', 'Protein g', 50, 5], ['c', 'Carbs g', 50, 5], ['f', 'Fat g', 20, 1], ['kcal', 'Calories', 500, 50]];
 function amountSheet(fd) {
   openSheet(fd.name, body => {
     const serves = foodServes(fd);
     const gp = gramsPer(fd), gw = gramWord(fd);
-    /* Opens the way this food was last logged: Tom, 2026-09-18, "remember
-       last unit per food". A food never logged opens on Servings, the count.
-       The old unit tab's memory opens Grams where there are grams. */
-    const star = foodStar(fd);
-    let mode = star ? star.mode : fd.lastMode === 'hit' ? 'hit' : (/^(grams|unit)$/.test(fd.lastMode || '') && gp) ? 'grams' : 'serve';
-    let si = star ? star.si : Math.min(fd.lastServe != null ? fd.lastServe : (fd.dflt || 0), serves.length - 1), mult = serves[si].mult;
-    if (star) mult = star.mult;
-    else if (num(fd.lastMult) > 0) mult = num(fd.lastMult);
-    let key = HITS.some(h => h[0] === fd.lastHit) ? fd.lastHit : 'p';
+    const at = StatusBook.amountStart(fd);
+    let mode = at.mode, si = at.si, mult = at.mult, key = at.key;
 
     const seg = el('div', 'seg');
     const out = el('div');
@@ -3235,15 +3072,11 @@ function amountSheet(fd) {
     const setMult = m => { mult = m > 0 ? m : 0; paintPreview(); };
 
     function paintPreview() {
-      const s = scale(fd, mult);
-      const unit = String(fd.base.unit || '');
-      const head = weighed(fd) ? r1(s.amt) + ' ' + esc(unit) : r1(s.amt) + ' ' + esc(unit) + (gp ? ' · ' + gramText({ v: gp * mult, u: gw }) : '');
-      const sub = weighed(fd) ? r1(mult) + ' × ' + r1(num(fd.base.amt, 0)) + ' ' + esc(unit) + ' on the label'
-        : r1(mult) + ' × the label serving';
+      const s = StatusBook.amountSay(fd, mult);
       preview.innerHTML =
-        '<div class="row" style="margin-top:var(--s-2)"><span class="nm">' + head +
-        '<small>' + sub + '</small></span>' +
-        '<span class="fig">' + Math.round(s.kcal) + ' kcal<br>' + r1(s.p) + 'p · ' + r1(s.c) + 'c · ' + r1(s.f) + 'f</span></div>' +
+        '<div class="row" style="margin-top:var(--s-2)"><span class="nm">' + esc(s.head) +
+        '<small>' + esc(s.sub) + '</small></span>' +
+        '<span class="fig">' + s.kcal + '<br>' + s.macros + '</span></div>' +
         (s.price ? '<div class="note">Costs ' + money(s.price) + ', which lands on the money screen too.</div>' : '');
     }
 
@@ -3290,24 +3123,16 @@ function amountSheet(fd) {
         });
         out.appendChild(el('label', 'fl', 'Hit this much'));
         out.appendChild(kw);
-        const h = HITS.find(x => x[0] === key);
-        const word = h[1].replace(/ g$/, '').toLowerCase();
-        const on = S.get('macroOn', { p: 1, c: 1, f: 1 });
-        const tgt = key === 'kcal' ? num(calTarget().v) : (on[key] ? num(TARGETS()[key]) : null);
-        const left = tgt != null && tgt > 0 ? tgt - (num(dayTotals(vd())[key], 0) || 0) : null;
-        const per = num(fd.base[key], 0) || 0;
-        if (per <= 0) {
-          out.appendChild(el('div', 'warnbox', 'This food has no ' + word + ' figure on its label.'));
+        const h = StatusBook.amountHit(fd, key, vd());
+        if (h.none) {
+          out.appendChild(el('div', 'warnbox', esc(h.none)));
           setMult(0);
         } else {
-          const start = left != null && left > 0 ? (key === 'kcal' ? Math.round(left) : r1(left)) : h[2];
-          const t = numberInput(start, h[3], 1);
-          t.input.oninput = () => setMult((num(t.input.value, 0) || 0) / per);
+          const t = numberInput(h.start, h.step, 1);
+          t.input.oninput = () => setMult((num(t.input.value, 0) || 0) / h.per);
           out.appendChild(t);
-          out.appendChild(el('div', 'note', left == null ? 'No ' + word + ' target set.'
-            : left > 0 ? (key === 'kcal' ? Math.round(left) + ' kcal' : r1(left) + ' g ' + word) + ' left today.'
-            : word.charAt(0).toUpperCase() + word.slice(1) + ' target reached today.'));
-          setMult((num(t.input.value, 0) || 0) / per);
+          out.appendChild(el('div', 'note', esc(h.note)));
+          setMult((num(t.input.value, 0) || 0) / h.per);
         }
       }
       paintPreview();
@@ -3334,13 +3159,8 @@ function amountSheet(fd) {
     }
 
     body.appendChild(saveBar('Log it', () => {
-      if (!mult || mult <= 0) return UI.toast('How much?', { bad: true });
-      logMeal(fd, mult, mode === 'serve' ? serveLabel(serves[si], mult)
-        : mode === 'grams' ? gramText({ v: mult * gp, u: gw })
-        : 'to hit ' + r1(mult * (num(fd.base[key], 0) || 0)) + (key === 'kcal' ? ' kcal' : ' g ' + HITS.find(x => x[0] === key)[1].split(' ')[0].toLowerCase()),
-        { err: mode === 'hit' ? 0 : err, acct: acct });
-      /* after logMeal, which rewrites the row with its use count */
-      Rec.patch('food', null, fd.id, { lastMode: mode, lastServe: si, lastHit: key, lastMult: mult });
+      const r = StatusBook.logAmount(vd(), fd, { mode: mode, si: si, mult: mult, key: key, err: err, acct: acct });
+      if (r.error) return UI.toast(r.error, { bad: true });
       Mobile.feedback('tick');
       closeSheet(); draw();
     }));
@@ -3571,32 +3391,12 @@ function foodEditor(fd, prefillName, kept) {
     body.appendChild(sw);
 
     body.appendChild(saveBar(isNew ? 'Save' : 'Update', () => {
-      const name = inputs.name.value.trim();
-      if (!name) return UI.toast('Needs a name', { bad: true });
-      const unit = unitOf();
-      /* ── merged, never rebuilt ──
-         This editor used to build the row from its own list of fields, which
-         is the exact bug the brief names: whatever it did not know about was
-         deleted on Update. It had already cost FOODDÉX's calcium once, and on
-         2026-09-22 a food started carrying thirty more nutrients from the
-         USDA, every one of which a single Update here would have wiped. So
-         the row as stored is the starting point, the eight boxes on screen
-         are written over it, and a box left blank clears only its own figure. */
-      const base = Object.assign({}, f.base || {}, { amt: UI.amount(inputs.amt.value, unit) || 1, unit: unit });
-      NUTS.concat(['price'], restKeys).forEach(n => {
-        const v = UI.amount(inputs[n].value, REST_UNIT[n] || NUT_UNIT[n]);
-        if (v != null) base[n] = v; else delete base[n];
-      });
-      if (num(inputs.kcal.value) == null) {
-        const k = macroKcal(num(base.p), num(base.c), num(base.f));
-        if (k != null) { base.kcal = k; base.kx = 1; } else delete base.kx;
-      } else delete base.kx;
-      const wt = kind === 'u' ? UI.amount(inputs.wt.value, 'g') : null;
-      if (wt != null && wt > 0) base.wt = wt; else delete base.wt;
-      const row = Object.assign({}, f, { id: f.id, name: name, brand: inputs.brand.value.trim(), cat: inputs.cat.value.trim(),
-        base: base, serves: f.serves || [], dflt: f.dflt || 0, uses: f.uses || 0, shot: shotId });
-      if (row.def && !foodStar(row)) delete row.def;
-      Rec.set('food', null, f.id, row);
+      const vals = {};
+      NUTS.concat(['price', 'amt'], restKeys).forEach(n => { vals[n] = inputs[n].value; });
+      const r = StatusBook.saveFood(f, { name: inputs.name.value, brand: inputs.brand.value, cat: inputs.cat.value,
+        per: kind, unit: unitOf(), wt: inputs.wt.value, vals: vals, shot: shotId });
+      if (r.error) return UI.toast(r.error, { bad: true });
+      const row = r.row;
       Mobile.feedback('select');
       /* Straight on to how much, swapping this sheet's contents. Closing
          first and reopening would race the shared sheet's history unwind. */
@@ -4564,7 +4364,6 @@ function drawFood(m) {
    - The row's menu (hold, right click, the dots) can save a typed meal to
      his foods.
    A blank box is not known, never 0, as everywhere else in the Food tab. */
-const FOODCOLS = [['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat'], ['kcal', 'Cals']];
 /* Half-typed rows, per day, so a redraw cannot wipe them. Kept on this page
    only: they are not rows, because they are not yet a meal. */
 const FOOD_DRAFTS = Object.create(null);
@@ -4572,67 +4371,10 @@ let foodPending = false, foodFocusBlank = false, foodDraftN = 0;
 /* A redraw rebuilds every box, so none may run while the caret is in this
    table: the redraw waits, and runs when the caret leaves it. */
 const foodBusy = () => { const a = document.activeElement; return !!(a && a.closest && a.closest('.fgrid')); };
-const macroKcal = (p, c, f) => (p == null && c == null && f == null) ? null
-  : Math.round((p || 0) * 4 + (c || 0) * 4 + (f || 0) * 9);
-/* logged from a saved food, here or in KITCHEN: its numbers come from the food */
-const lockedMeal = x => !!(x.fid || x.src === 'kitchen');
-const foodFig = (k, v) => k === 'kcal' ? String(Math.round(v)) : String(r1(v));
-
-/* the grey line under a meal's name: when, and for a saved food how much */
-/* The time a meal was eaten, at the right end of its grey line (Tom,
-   2026-12-02, his mockup: the time under the row's end, the amount under
-   the name). Tom, 2026-09-18: "Food entry should have a time stamp". */
-function mealWhen(x) {
-  const when = x.at || (x.t ? Journal.hhmm(x.t) : '');
-  return when ? clockLabel(when) : '';
-}
-/* how much, in his words: "1 Bottle", "x grams", "100 grams" */
-const gramWords = g => g ? (g.v >= 100 ? Math.round(g.v) : r1(g.v)) + (g.u === 'ml' ? ' ml' : ' grams') : '';
-
-/* the grey line under a meal's name: how much, then anything else to know */
-function mealMarks(x) {
-  const bits = [];
-  if (lockedMeal(x)) {
-    /* How much, said once. Tom, 2026-12-02: "Remove the word serving its
-       redundant", "I only need to see 200g not .2x", and in his mockup "1
-       Bottle", "100 grams". A meal logged by weight, to hit, or a part of a
-       serving says its grams; a whole number of servings says how many, in
-       the food's own unit where it has one (1 bottle) or of his own serving
-       (2 Scoop). The count is read off `mult`, never trusted from old words
-       (Tom, 2026-09-18, "1 Serving bug still persists"). */
-    const mult = num(x.mult, 1) || 1;
-    const said = String(x.serve || '');
-    const g = mealGrams(x);
-    const whole = n => n > 0 && Math.abs(n - Math.round(n)) < 0.001;
-    const fdm = x.fid && foods()[x.fid];
-    const bare = said.replace(/^[\d.]+\s*×\s*/, '');
-    const own = meal1Serve(x) || (fdm && fdm.base ? foodServes(fdm).find(s => s.label === bare) : null) || null;
-    const mine = own && !/^1 serving\b/.test(own.label) && !/^100 (g|ml)$/.test(own.label);
-    const unit = String(x.unit || '').trim();
-    const perUnit = unit && !/^(g|ml|serving|servings)$/i.test(unit);
-    if (/^[\d.]+ ?(g|ml)$/i.test(said) || /^to (target|hit)\b/.test(said)) {
-      bits.push(g ? gramWords(g) : esc(said));
-    } else if (mine && whole(mult / (num(own.mult, 1) || 1))) {
-      bits.push(Math.round(mult / (num(own.mult, 1) || 1)) + ' ' + esc(own.label));
-    } else if (!mine && whole(mult)) {
-      const n = Math.round(mult * (perUnit ? (num(fdm && fdm.base && fdm.base.amt, 1) || 1) : 1));
-      bits.push(n + ' ' + (perUnit ? esc(unit) : n === 1 ? 'serving' : 'servings'));
-    } else if (g) {
-      bits.push(gramWords(g));
-    } else if (x.amt != null) {
-      bits.push(r1(x.amt) + ' ' + esc(unit));
-    }
-  }
-  if (x.src === 'journal') bits.push('journal');
-  if (x.gs === 'wait') bits.push('<span class="gs">' + (x.shot ? 'guessing from the photo' : 'guessing') + '</span>');
-  else if (x.gs === 'claude') bits.push('<span class="gs">guess ' + Math.round(num(x.lo, 0)) + ' to ' + Math.round(num(x.hi, 0)) + ' kcal' + (x.gserve ? ', ' + esc(x.gserve) : '') + '</span>');
-  else if (errTag(x.err)) bits.push(errTag(x.err));
-  if (x.acct) bits.push(esc(x.acct));
-  return bits.filter(Boolean).join(' · ');
-}
 /* the grey line's two ends, under a meal row */
 function mealLine(r, x) {
-  const s = mealMarks(x), w = mealWhen(x);
+  const s = StatusBook.mealMarks(x).map(b => b.guess ? '<span class="gs">' + esc(b.t) + '</span>' : esc(b.t)).join(' · ');
+  const w = clockLabel(StatusBook.mealAt(x));
   if (s) r.appendChild(el('small', 'fsub', s));
   if (w) r.appendChild(el('small', 'ftime', esc(w)));
 }
@@ -4713,15 +4455,13 @@ function foodRowTyped(d, x, draft) {
   if (x) mealLine(r, x);
   r.appendChild(cell);
 
-  const box = {};
+  const box = {}, figs = StatusBook.mealFigs(src);
   FOODCOLS.forEach(k => {
     const i = document.createElement('input');
     i.type = 'text'; i.inputMode = 'decimal'; i.setAttribute('pattern', '[0-9.]*');
     i.autocomplete = 'off'; i.className = 'fnum';
     i.setAttribute('aria-label', k[1]);
-    const v = num(src[k[0]]);
-    /* worked-out calories stay out of the box and show as its dim hint */
-    if (v != null && !(k[0] === 'kcal' && src.kx)) i.value = foodFig(k[0], v);
+    i.value = figs[k[0]];
     if (x && x.gs === 'wait') i.placeholder = '…';
     box[k[0]] = i; r.appendChild(i);
   });
@@ -4749,14 +4489,7 @@ function foodRowTyped(d, x, draft) {
       hideSug();
       /* an empty Name lists his most used foods: Tom, 2026-10-16, "Clicking
          on add food should open a dropdown menu already" */
-      const term = nm.value.trim().toLowerCase();
-      const fs = Object.values(foods())
-        .filter(f => (f.name + ' ' + (f.brand || '')).toLowerCase().indexOf(term) > -1)
-        .sort((a, b) => (b.uses || 0) - (a.uses || 0) || String(a.name).localeCompare(String(b.name)))
-        .slice(0, 5);
-      const ps = pastOneOffs()
-        .filter(o => o.key.indexOf(term) > -1 && !fs.some(f => String(f.name).trim().toLowerCase() === o.key))
-        .slice(0, 3);
+      const found = StatusBook.findFoods(nm.value, 5, 3), fs = found.foods, ps = found.past;
       if (!fs.length && !ps.length) return;
       sug = el('div', 'fsug');
       const item = (html, sub, fn) => {
@@ -4769,8 +4502,7 @@ function foodRowTyped(d, x, draft) {
         return b;
       };
       fs.forEach(f => Mobile.hold(item(esc(f.name) + (f.brand ? '<b class="brand">' + esc(f.brand) + '</b>' : ''),
-        [num(f.base.kcal) != null ? Math.round(num(f.base.kcal)) + ' kcal' : '',
-         num(f.base.p) != null ? r1(num(f.base.p)) + 'p' : ''].filter(Boolean).join(' · '),
+        StatusBook.figSay(f.base.kcal, f.base.p).join(' · '),
         () => {
           /* the saved food is logged the way Log food logs it; what was typed
              here goes, so leaving the row does not log it twice */
@@ -4778,7 +4510,7 @@ function foodRowTyped(d, x, draft) {
           amountSheet(f);
         }), ev => foodMenu(f, ev, paintSug)));
       ps.forEach(o => item(esc(o.name) + '<b class="brand oncebadge">' + o.n + '× before</b>',
-        [o.kcal != null ? Math.round(o.kcal) + ' kcal' : '', o.p != null ? r1(o.p) + 'p' : ''].filter(Boolean).join(' · '),
+        StatusBook.figSay(o.kcal, o.p).join(' · '),
         () => { nm.value = o.name; fill(o); hideSug(); box.p.focus(); }));
       r.appendChild(sug);
     };
@@ -4799,14 +4531,7 @@ function foodRowTyped(d, x, draft) {
     nm.addEventListener('blur', () => {
       hideSug();
       if (r._skip || FOODCOLS.some(k => num(box[k[0]].value) != null)) return;
-      const key = nm.value.trim().toLowerCase();
-      if (!key) return;
-      const f = Object.values(foods()).find(f => String(f.name).trim().toLowerCase() === key);
-      if (f) {
-        const sv = foodDefault(f);
-        return fill(scale(f, sv ? sv.mult : 1));
-      }
-      const o = pastOneOffs().find(o => o.key === key);
+      const o = StatusBook.foodNamed(nm.value);
       if (o) fill(o);
     });
   }
@@ -4849,12 +4574,8 @@ function foodRowLocked(d, x) {
     e.preventDefault(); foodNext(r);
   });
   nm.addEventListener('blur', () => {
-    const name = nm.value.trim();
-    if (!name || name === x.name) { nm.value = x.name || ''; return; }
-    const cur = Rec.get('meal', d, x.key);
-    if (!cur) return;
-    Rec.set('meal', d, x.key, Object.assign({}, cur, { name: name }));
-    x.name = name;
+    if (!StatusBook.nameMeal(d, x.key, nm.value)) { nm.value = x.name || ''; return; }
+    x.name = nm.value.trim();
     setTimeout(() => { if (!foodBusy()) draw(); }, 0);
   });
   return r;
@@ -4906,7 +4627,6 @@ function foodPhoto(d) {
   });
 }
 const foodShot = Food.guess.shot;
-const guessDrop = Food.guess.drop;
 function guessSoon() { if (!guessHere()) return; clearTimeout(GUESS.t); GUESS.t = setTimeout(guessRun, 2500); }
 function guessRun() {
   if (!guessHere() || !countCal()) return;
@@ -4933,82 +4653,32 @@ setTimeout(() => { WM.apply(); }, 8000);
 
 /* Leaving a typed row: log it, change it, empty it, or hold it as a draft. */
 function foodCommit(d, r, x, did, nm, box) {
-  const name = nm.value.trim();
   const v = {};
   FOODCOLS.forEach(k => { v[k[0]] = num(box[k[0]].value); });
-  const any = FOODCOLS.some(k => v[k[0]] != null);
-  const kx = v.kcal == null ? macroKcal(v.p, v.c, v.f) : null;
-  const put = row => {
-    ['p', 'c', 'f'].forEach(k => { if (v[k] != null) row[k] = v[k]; else delete row[k]; });
-    if (v.kcal != null) { row.kcal = v.kcal; delete row.kx; }
-    else if (kx != null) { row.kcal = kx; row.kx = 1; }
-    else { delete row.kcal; delete row.kx; }
-    return row;
-  };
-  let saved = null;
-  if (x) {
-    const was = Rec.get('meal', d, x.key);
-    if (!was) return;
-    /* A guessed meal: a new name asks again, a typed number makes the figures
-       his own, and boxes left as they were keep the guess. */
-    if (was.gs) {
-      const same = FOODCOLS.every(k => (v[k[0]] == null ? '' : foodFig(k[0], v[k[0]])) ===
-        (num(was[k[0]]) == null || (k[0] === 'kcal' && was.kx) ? '' : foodFig(k[0], num(was[k[0]]))));
-      const renamed = name && name !== was.name;
-      if (same && !renamed) return;
-      if (same || (was.gs === 'wait' && !any)) {
-        if (!renamed) return;
-        const next = guessDrop(Object.assign({}, was));
-        next.name = name; next.gs = 'wait';
-        FOODCOLS.forEach(k => { delete next[k[0]]; }); delete next.kx;
-        Rec.set('meal', d, x.key, next);
-        setTimeout(guessSoon, 0);
-        if (!foodBusy()) draw(); else foodPending = true;
-        return;
-      }
-    }
-    if (!any) {
-      /* every number taken out: the meal goes, with an undo */
-      Rec.del('meal', d, x.key); mealSpend(d, x.key, null); Mobile.feedback('untick');
-      UI.undo('removed <b>' + esc(was.name) + '</b>',
-        () => { Rec.set('meal', d, x.key, was); mealSpend(d, x.key, was); draw(); });
-    } else {
-      /* merged into what is there: price, account, sodium and the rest of
-         a one-off stay as they were */
-      const next = put(was.gs ? guessDrop(Object.assign({}, was)) : Object.assign({}, was));
-      if (name) next.name = name; else nm.value = was.name || '';
-      if (JSON.stringify(next) === JSON.stringify(was)) return;
-      Rec.set('meal', d, x.key, next); mealSpend(d, x.key, next);
-      saved = Object.assign({ key: x.key }, next);
-    }
-  } else {
-    if (!name && !any) { foodDraftDrop(d, did); r.classList.remove('unsaved'); return; }
-    if (name && !any) {
-      /* a name and no numbers: Claude guesses them on the PC (guessRun) */
-      const key = uid();
-      r._skip = true;
-      Rec.set('meal', d, key, { fid: null, food: '', name: name, amt: 1, unit: 'serving', serve: 'one off', t: Date.now(), gs: 'wait' });
-      foodDraftDrop(d, did);
-      Mobile.feedback('tick');
-      setTimeout(guessSoon, 0);
-      if (!foodBusy()) draw(); else foodPending = true;
-      return;
-    }
-    if (!name) {
-      /* half a row: kept on screen until it has a name */
-      foodDraftSet(d, did, { name: name, p: v.p, c: v.c, f: v.f, kcal: v.kcal });
-      r.classList.add('unsaved');
-      r.title = name ? 'Add a number to log it' : 'Add a name to log it';
-      return;
-    }
-    const row = put({ fid: null, food: '', name: name, amt: 1, unit: 'serving', serve: 'one off', t: Date.now() });
-    const key = uid();
-    r._skip = true;   /* this row is a meal now; it is drawn again below */
-    Rec.set('meal', d, key, row);
-    foodDraftDrop(d, did);
-    Mobile.feedback('tick');
-    saved = Object.assign({ key: key }, row);
+  const was = StatusBook.saveTyped(d, x ? x.key : null, nm.value, v);
+  if (was.as === 'none') {
+    if (!x) { foodDraftDrop(d, did); r.classList.remove('unsaved'); }
+    else if (was.name && !nm.value.trim()) nm.value = was.name;
+    return;
   }
+  if (was.as === 'half') {
+    /* half a row: kept on screen until it has a name */
+    foodDraftSet(d, did, Object.assign({ name: '' }, v));
+    r.classList.add('unsaved');
+    r.title = 'Add a name to log it';
+    return;
+  }
+  if (!x) { r._skip = true; foodDraftDrop(d, did); Mobile.feedback('tick'); }   /* this row is a meal now */
+  if (was.as === 'asked') {
+    setTimeout(guessSoon, 0);
+    if (!foodBusy()) draw(); else foodPending = true;
+    return;
+  }
+  if (was.as === 'gone') {
+    Mobile.feedback('untick');
+    if (was.undo) UI.undo('removed <b>' + esc(was.name) + '</b>', () => { was.undo(); draw(); });
+  }
+  const saved = was.row ? Object.assign({ key: was.key }, was.row) : null;
   if (!foodBusy()) { draw(); return; }
   /* The caret went to another row, so the table stays and only what changed
      is drawn again: this row, the totals, and a blank row if none is left. */
@@ -5032,30 +4702,18 @@ function foodMenu(f, e, after) {
     { label: 'Edit', note: 'The food itself, everywhere', icon: '✎', fn: () => foodEditor(foods()[f.id] || f) },
     '-',
     { label: 'Delete', kind: 'bad', icon: '⌫', fn: () => {
-      const row = Rec.get('food', null, f.id);
-      Rec.del('food', null, f.id); Mobile.haptic('warn');
+      const back = StatusBook.dropFood(f.id); Mobile.haptic('warn');
       if (after) after();
       draw();
-      UI.undo('removed <b>' + esc(f.name) + '</b>', () => { if (row) Rec.set('food', null, f.id, row); if (after) after(); draw(); });
+      UI.undo('removed <b>' + esc(f.name) + '</b>', () => { if (back) back(); if (after) after(); draw(); });
     } },
   ], { title: f.name });
 }
 
 /* a typed meal, kept: Tom, 2026-10-08, a hold option to save it to the foods */
 function mealToFood(x) {
-  const key = String(x.name || '').trim().toLowerCase();
-  const have = Object.values(foods()).find(f => String(f.name).trim().toLowerCase() === key);
-  if (have) return UI.toast('<b>' + esc(have.name) + '</b> is already in your foods');
-  const base = { amt: 1, unit: 'serving' };
-  ['kcal', 'p', 'c', 'f'].forEach(n => { if (num(x[n]) != null) base[n] = num(x[n]); });
-  if (x.kx) base.kx = 1;
-  /* the One-off sheet wrote 0 for a box left empty; a 0 here is not known */
-  ['na', 'k', 'ca', 'caff', 'price'].forEach(n => { if ((num(x[n], 0) || 0) > 0) base[n] = num(x[n]); });
-  /* the rest of the label, typed in Edit in full */
-  if (window.Nutrients) Nutrients.keys().forEach(n => { if (num(x[n]) != null) base[n] = num(x[n]); });
-  const past = pastOneOffs().find(o => o.key === key);
-  const id = uid();
-  Rec.set('food', null, id, { id: id, name: x.name, brand: '', base: base, serves: [], uses: past ? past.n : 1 });
+  const r = StatusBook.mealToFood(x);
+  if (r.have) return UI.toast('<b>' + esc(r.have) + '</b> is already in your foods');
   Mobile.feedback('tick');
   UI.toast('<b>' + esc(x.name) + '</b> saved to your foods');
 }
@@ -5067,54 +4725,23 @@ function foodSumCard(d) {
      and Logged moved into the table's own header. "What can be done to
      minimize this scrolling?": the Food tab was about 180px taller than his
      iPhone's screen between the date bar and the tab bar. */
-  const t = dayTotals(d), tg = TARGETS(), ct = calTarget();
+  const t = StatusBook.foodSum(d);
   const c = card(null);
   c.id = 'foodsum';
-  const left = ct.v - Math.round(t.kcal);
   const hero = el('div', 'hero',
-    left.toLocaleString() + ' <span class="sl">/</span> ' + (calTarget().v || 0).toLocaleString() +
+    t.left.toLocaleString() + ' <span class="sl">/</span> ' + t.of.toLocaleString() +
     '<span class="u">left</span>');
   hero.style.marginBottom = 'var(--s-4)';
-  if (left < 0) hero.classList.add('over');
+  if (t.over) hero.classList.add('over');
   c.appendChild(hero);
-
-  /* Every macro gets a bar. A targeted one fills toward its target. An
-     untargeted one fills by its share of the calories you actually ate — 4
-     kcal a gram for protein and carbohydrate, 9 for fat — so it still shows
-     the shape of the day without inventing a goal you never set. It is drawn
-     faded and reads "31%" rather than "x / y", because it is a description
-     of what happened, not progress toward anything. */
-  const on = S.get('macroOn', { p: 1, c: 1, f: 1 });
-  const KCALG = { p: 4, c: 4, f: 9 };
+  /* a macro with no target is drawn faded and reads "31%" rather than "x / y":
+     a description of what happened, not progress toward anything */
   const row3 = el('div', 'macros3');
-  [['p', 'Protein', tg.p, 'k2', 'gte'], ['c', 'Carbs', tg.c, 'k3', 'lte'], ['f', 'Fat', tg.f, 'k4', 'lte']]
-   .forEach(row => {
-    const key = row[0], v = t[key] || 0;
-    const targeted = on[key];
-    const w = el('div', 'macro ' + row[3] + (targeted ? '' : ' untargeted'));
-    if (targeted) {
-      const lim = row[2] || 0, pct = lim ? v / lim : 0;
-      if (row[4] === 'lte' && v > lim) w.className += ' over';
-      w.innerHTML = '<div class="top"><b>' + row[1] + '</b><span class="n">' + Math.round(v) + ' / ' + Math.round(lim) + '</span></div>' +
-        '<div class="track"><i style="width:' + Math.min(100, Math.round(pct * 100)) + '%"></i></div>';
-    } else {
-      const share = t.kcal > 0 ? (v * KCALG[key]) / t.kcal : 0;
-      w.innerHTML = '<div class="top"><b>' + row[1] + '</b><span class="n derived-tag">' +
-        Math.round(v) + 'g · ' + Math.round(share * 100) + '%</span></div>' +
-        '<div class="track"><i style="width:' + Math.min(100, Math.round(share * 100)) + '%"></i></div>';
-    }
-    row3.appendChild(w);
-  });
+  t.macros.forEach((m, i) => row3.appendChild(el('div', 'macro k' + (i + 2) + (m.on ? '' : ' untargeted') + (m.over ? ' over' : ''),
+    '<div class="top"><b>' + m.label + '</b><span class="n' + (m.on ? '' : ' derived-tag') + '">' + m.say + '</span></div>' +
+    '<div class="track"><i style="width:' + m.pct + '%"></i></div>')));
   c.appendChild(row3);
-  const bits = [];
-  if (on.p) bits.push(Math.max(0, Math.round(tg.p - t.p)) + 'g protein to go');
-  /* the calorie band sat on the Calories bar; it is the one doubt that
-     changes a decision, so it moved here rather than going */
-  if (t.kerr >= 25) bits.push('±' + Math.round(t.kerr) + ' kcal guessed');
-  bits.push(Math.round(t.na) + 'mg sodium', Math.round(t.k) + 'mg potassium');
-  if (ct.src === 'tdee') bits.push('target from measured TDEE');
-  if (ct.src === 'macros') bits.push('calories from macros');
-  c.appendChild(el('div', 'note', bits.join(' · ')));
+  c.appendChild(el('div', 'note', esc(t.note)));
   return c;
 }
 
@@ -7828,7 +7455,7 @@ function exportSheets() {
   const cell = (v, f) => num(v) == null ? '' : f(num(v));
   days.forEach(d => meals(d).forEach(x => mealRows.push([d, new Date(x.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     x.name, x.serve || '', r1(x.amt), x.unit || '', cell(x.kcal, Math.round), cell(x.p, r1), cell(x.c, r1), cell(x.f, r1), cell(x.na, Math.round), cell(x.k, Math.round), cell(x.ca, Math.round), cell(x.caff, Math.round), cell(x.price, Math.round),
-    errTag(x.err), x.acct || ''])));
+    StatusBook.errTag(x.err), x.acct || ''])));
 
   const spendRows = [['Date', 'Time', 'Amount', 'Account', 'Details']];
   days.forEach(d => spends(d).forEach(s => spendRows.push([d, new Date(s.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),

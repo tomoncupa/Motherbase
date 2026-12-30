@@ -108,8 +108,9 @@ LOG's Day, Week, Month and Year are drawn there too, by `native/Log.cs`, which a
 read from `rows.db` a month at a time (`Brain.Reach`), always before a write to a
 day in one: a row the rules have not read would be replaced, not merged.
 
-STATUS' Today is drawn there too, by `native/Status.cs`, which asks `shared/status.js`.
-Food, Money, Report and settings open the page, and so does a day's SHARE PICTURE. It is
+STATUS' Today and Food are drawn there too, by `native/Status.cs` and `native/Food.cs`,
+which ask `shared/status.js`. Money, Report and settings open the page, and so do a day's
+SHARE PICTURE and reading a food's label off a photo. It is
 read in on the first press of STATUS (62 days of readings, half a year of rated lines),
 and an older day a month at a time.
 

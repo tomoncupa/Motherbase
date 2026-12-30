@@ -19,6 +19,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -400,7 +401,7 @@ partial class Board : Grid
     public Board()
     {
         string[] apps = Apps();
-        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat", "filter", "settings", "rest", "energy" };
+        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat", "filter", "settings", "rest", "energy", "add", "minus", "edit", "photo" };
         foreach (string a in apps) roles.Add("svg:app." + a);
         Look.Load("block", roles.ToArray());
         Resources = Styles();
@@ -462,6 +463,15 @@ partial class Board : Grid
         IsVisibleChanged += (o, e) => Wake();
         SizeChanged += (o, e) => Sized();
         PreviewKeyDown += Keys;
+        /* a redraw can take away the button that had the keys: they come back here, or Ctrl+Z and the arrows go dead */
+        IsKeyboardFocusWithinChanged += (o, e) =>
+        {
+            if (!(bool)e.NewValue) Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+            {
+                Window w = Window.GetWindow(this); IInputElement f = Keyboard.FocusedElement;
+                if (IsVisible && !IsKeyboardFocusWithin && w != null && w.IsActive && (f == null || f == w)) Focus();
+            }));
+        };
         brain.Changed = () => Dispatcher.BeginInvoke(new Action(Refresh));
         Clock();
         /* what it said last is on screen while the rules load */
@@ -758,6 +768,7 @@ partial class Board : Grid
     {
         if (e.Key == Key.Escape && dragEnds != null) { e.Handled = true; dragEnds(false); return; }
         if (Keyboard.FocusedElement is TextBox) return;
+        if ((qOn || lOn || sOn) && Host.Children.OfType<Grid>().Any(g => g.Focusable)) return;     /* a box is open over it */
         if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; TakeBack(); return; }
         if (Keyboard.Modifiers != ModifierKeys.None) return;
         if (lOn && lNow != null && LogKey(e)) { e.Handled = true; return; }
@@ -824,6 +835,7 @@ partial class Board : Grid
         var m = new ContextMenu { Resources = Resources };
         foreach (object x in items) m.Items.Add(x);
         if (at != null) { m.PlacementTarget = at; m.Placement = PlacementMode.Bottom; }
+        m.Closed += (o, e) => Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => { if (!IsKeyboardFocusWithin && !(Keyboard.FocusedElement is MenuItem || Keyboard.FocusedElement is TextBox)) Focus(); }));
         m.IsOpen = true;
     }
     /* the round tick, 26 across with 44 to press */

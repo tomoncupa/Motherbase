@@ -22,9 +22,9 @@
 <script src="strip.js"></script>
 <script src="fit.js"></script>
 <script src="today.js"></script>
+<script src="food.js"></script>
 <script src="status.js"></script>
 <script src="check.js"></script>
-<script src="food.js"></script>
 <script src="muscles.js"></script>
 <script src="muscle-key.js"></script>
 <script src="element.js"></script>
@@ -1541,6 +1541,18 @@ async function run() {
   ok('status: a day of its own parts, each with a letter, and a training week graded against its plan', (() => {
     const w = StatusBook.dayWork(Day.today());
     return Array.isArray(w.rows) && w.rows.every(r => r.yes || Grade.rankIndex(r.k) >= 0) && StatusBook.trainLetter(4, 4, 1) === 'S' && StatusBook.trainLetter(0, 4, 1) === 'F';
+  })());
+  /* and Food's rules, asked by the page and by Main Menu.exe the same day */
+  ok('status: an amount of nothing is refused, and a food with no such figure says so', (() => {
+    const n = Rec.count('meal'), fd = { id: 'smoke-x', name: 'x', base: { amt: 100, unit: 'g', kcal: 200, p: 10 }, serves: [] };
+    return StatusBook.logAmount(Day.today(), fd, { mode: 'serve', si: 0, mult: 0 }).error === 'How much?' && !!StatusBook.amountHit(fd, 'f', Day.today()).none
+      && StatusBook.amountHit(fd, 'p', Day.today()).per === 10 && /^400 kcal$/.test(StatusBook.amountSay(fd, 2).kcal) && Rec.count('meal') === n;
+  })());
+  ok('status: saving a food keeps every figure the box never showed, and a blank stays not known', (() => {
+    const id = 'smoke-fd', f = { id: id, name: 'Oats', brand: '', serves: [], own: 7, base: { amt: 100, unit: 'g', p: 10, zzz: 4 } };
+    const no = StatusBook.saveFood(f, { name: ' ', unit: 'g', vals: {} }), r = StatusBook.saveFood(f, { name: 'Oats', unit: 'g', per: 'g', vals: { amt: '100', p: '12' } });
+    const got = Rec.get('food', null, id); Rec.del('food', null, id);
+    return !!no.error && !!r.row && got.own === 7 && got.base.zzz === 4 && got.base.p === 12 && !('c' in got.base);
   })());
   ok('tasks: loaded', !!window.Tasks && typeof Tasks.run === 'function');
   ok('tasks: a daily todo missed for weeks is due today, not late, and monthly rent stays late', taskRun((t, rows, todo) => {
