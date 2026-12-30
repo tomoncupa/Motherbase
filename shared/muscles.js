@@ -209,7 +209,7 @@
     ['Landmine press', 'press-v', /landmine press/, { 'Front Delts': 1, 'Upper Chest': 0.5, Triceps: 0.5, Obliques: 0.25 }],
     ['Push press', 'press-v', /push press|jerk/, { 'Front Delts': 1, Triceps: 0.5, 'Side Delts': 0.5, Quads: 0.25, Abs: 0.25, Obliques: 0.25 }],
     ['Seated overhead press', 'press-v', /^(?=.*(seated|machine|shoulder press machine))(?=.*(overhead|military|shoulder press|dumbbell press|arnold))/, { 'Front Delts': 1, 'Side Delts': 0.5, Triceps: 0.5, 'Upper Chest': 0.25 }],
-    ['Overhead press', 'press-v', /overhead|military|shoulder press|arnold|behind the neck|log press|z press|^(seated |standing )?(dumbbell )?press$|dumbbell press (standing|seated|machine)|(seated|standing) dumbbell press|one arm standing dumbbell press|smith machine overhead/, { 'Front Delts': 1, 'Side Delts': 0.5, Triceps: 0.5, 'Upper Chest': 0.25, Abs: 0.25, Obliques: 0.25 }],
+    ['Overhead press', 'press-v', /overhead|military|shoulder press|arnold|behind the neck|log press|z press|shoulder (barbell|dumbbell) press|^(seated |standing )?((dumbbell|barbell) )?press$|dumbbell press (standing|seated|machine)|(seated|standing) dumbbell press|one arm standing dumbbell press|smith machine overhead/, { 'Front Delts': 1, 'Side Delts': 0.5, Triceps: 0.5, 'Upper Chest': 0.25, Abs: 0.25, Obliques: 0.25 }],
     ['Push up plus', 'press-h', /pushup plus|scapular pushup|serratus|landmine punch|ceiling punch|scapular protraction|\bpunch/, { Serratus: 1 }],
     ['Bench press', 'press-h', /^(?!.*curl).*(bench|chest|floor press|pushup|press up|pec press)/, { 'Lower Chest': 1, 'Upper Chest': 0.5, Triceps: 0.5, 'Front Delts': 0.5 }],
 
