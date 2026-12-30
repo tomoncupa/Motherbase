@@ -23,6 +23,8 @@
 <script src="food.js"></script>
 <script src="muscles.js"></script>
 <script src="muscle-key.js"></script>
+<script src="element.js"></script>
+<script src="cards.js"></script>
 <script src="mobile.js"></script>
 <script src="motion.js"></script>
 <script src="sound.js"></script>
@@ -5101,6 +5103,33 @@ async function run() {
     T.tick(after.filter(x => x.key === 'smoke-t1')[0], d);
     ok('today: a todo tick goes through the journal', !!(Rec.get('note', d, 'smoke-t1') || {}).done);
     Rec.del('tick', d, 'smoke-gym'); Rec.del('plan', d, 'routine'); Rec.del('note', d, 'smoke-t1'); Rec.del('note', d, 'smoke-t2');
+  }
+
+  /* ---- what HOME's cards say (shared/cards.js, element.js, 2026-12-30) ---- on a day two years back ----
+     One file asked by HOME and by the native Main Menu, so both say the same. */
+  {
+    const C = window.Cards, d = Day.shift(Day.today(), -730);
+    ok('cards: loaded, with ELEMENT\'s sums', !!C && typeof C.act === 'function' && !!window.ElementPlan);
+    const list = [{ kind: 'todo', name: 'Smoke a', at: 0, dur: 0, canTick: true, done: false }, { kind: 'todo', name: 'Smoke b', at: null, canTick: true, done: false }, { kind: 'entry', name: 'Smoke c', at: 0, canTick: false }];
+    for (let i = 0; i < 8; i++) list.push({ kind: 'todo', name: 'Smoke ' + i, at: null, canTick: true, done: false });
+    const was = C.open.today; C.open.today = '';
+    const m = C.today({}, list);
+    if (Today.clock() > 0) ok('cards: a missed row never takes the top, and folds away', m.top.name === 'Smoke b' && m.rows.length === 6 && m.foot.map(f => f.text).join() === '2 more,1 missed', m.foot.map(f => f.text).join());
+    C.act(['fold', 'today', 'missed']);
+    if (Today.clock() > 0) ok('cards: a fold opens what it names', C.today({}, list).rows.map(r => r.name).join() === 'Smoke a');
+    C.open.today = was;
+    Rec.set('note', d, 'smoke-p1', { kind: 'todo', text: 'Smoke pick', due: d, t: 1 });
+    const res = C.act(['pick', d, 'smoke-p1', d, 'today']);
+    ok('cards: a pick is written, said, and taken back whole', Rec.get('note', d, 'smoke-p1') && !!res && res.say[1] === 'Smoke pick');
+    const picked = (Rec.get('note', d, 'smoke-p1') || {}).pick === d; res.undo();
+    ok('cards: undo puts the row back as it was', picked && !(Rec.get('note', d, 'smoke-p1') || {}).pick);
+    Rec.del('note', d, 'smoke-p1');
+    Rec.set('day', d, '', { note: 'Smoke', rest: 1 }); C.saveNote('day', d, '');
+    ok('cards: clearing a day\'s summary keeps the rest of the row', JSON.stringify(Rec.get('day', d, '')) === '{"rest":1}'); Rec.del('day', d, '');
+    const M = C.month(0, {}, {}), days = [].concat(...M.weeks.map(w => w.days));
+    ok('cards: the month is whole weeks holding every day once, today marked', days.length % 7 === 0 && days.filter(x => x.now).length === 1 && new Set(days.map(x => x.d)).size === days.length);
+    ok('cards: an unticked dose plan has grams for every dose', ElementPlan.plan().drinks.every(s => s.doses.every(x => isFinite(x.g) && x.nut)));
+    ok('cards: a closed drink says what is still to go in it, in grams', (C.doses({}).rows || []).filter(x => x.k === 'fold' && x.grp).every(x => Array.isArray(x.holds) && x.holds.every(h => / \d+\.\d{3} g$/.test(h))));
   }
 
   /* ---- a food's servings and the guess (shared/food.js, 2026-12-29) ---- on a day two years back ---- */

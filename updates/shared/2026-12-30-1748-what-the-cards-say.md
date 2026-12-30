@@ -1,0 +1,4 @@
+shared, new files cards.js and element.js; HOME 1.0.174, ELEMENT 1.0.15
+Changed: what eight HOME cards say and write (TODAY kept short, NEXT 3 TASKS, THIS WEEK kept short, EAT, ELEMENT DOSES, WORK DONE, LOG WEEK, LOG CALENDAR) moved out of index.html into `shared/cards.js`; ELEMENT's sums moved out of mix/index.html into `shared/element.js` (`ElementPlan`), unchanged.
+Why: the native Main Menu draws the same cards, and a rule kept in the page would have to be copied.
+Know: a press is a list handed to `Cards.act`, which writes it and answers with what to say and an undo. `SHOWN` in index.html is `Cards.open`. 198 drawn cards compared with the version before, short and full, at three times of day: same words and same boxes. sw.js now keeps today.js, element.js and cards.js too. 592 of 592 checks pass.

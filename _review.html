@@ -435,7 +435,9 @@ async function reviewBoard(w) {
      under: a mouse pressed on a card's own words lifts it, whatever the
      browser answers about there being a mouse. Escape puts it back, so
      nothing is saved. */
-  if (w.innerWidth > 820 && w.eval('layout.length')) {
+  if (w.eval('layout.length')) {
+    const fr = w.frameElement, sz = fr.style.cssText;
+    fr.style.width = '1280px'; fr.style.height = '900px'; await wait(500);
     let lift = '', was;
     try {
       was = w.eval('FINE'); w.eval('FINE = false; drawHome()');
@@ -448,6 +450,7 @@ async function reviewBoard(w) {
       if (w.document.body.classList.contains('dragging')) lift = 'letting go left it lifted';
     } catch (e) { lift = e.message; }
     try { w.eval('FINE = ' + !!was); } catch (e) {}
+    fr.style.cssText = sz; await wait(400);
     ok('home: a mouse lifts a card from anywhere on it', !lift, lift);
   }
 }

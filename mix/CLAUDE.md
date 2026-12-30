@@ -42,6 +42,8 @@ objects, so it listed every drink as off when none was.
 
 **1.0.10, 2026-10-22.** The small line under a drink (1.250 g per litre) is 12px, the smallest reading size, from 11.7px. Found by `_review.html`'s tiny-text check.
 
+**2026-12-30: the sums are `shared/element.js`** (`ElementPlan`: food table, inputs, `compute`, slots, `plan`, `toStatus`), asked by this page, HOME and the native Main Menu. Change a sum there. The hidden frame and `mixToStatus` below are gone.
+
 1.0.11, 2026-10-25: the plan published for the home screen (`publishPlan`) carries each dose's `nut` and `mg`, so the home screen's TO WEIGH card can tick a drink. Its tick is a copy of `tickCard` plus `mixToStatus` in index.html, a copy of `toStatus`: change `toStatus` and `mixToStatus` together.
 
 1.0.12, 2026-12-02: the pre-workout reads BLOCK. Tom: pitcher 2 is his pre-training drink (1 g sodium), an hour before training, timed from his BLOCK day. Training start is TRAIN's running session, else today's `plan` block whose WHOLE name is a training word (`blockTrain`, `TRAIN_NAMES`: "Train", not "Pre Training Nutrition"), else the setting. That block also makes the day a training day and gives the session length. `prePitch` (2) puts the pre-workout salt in that pitcher and names it PRE-WORKOUT; 0 keeps its own card. `preLead` (60) minutes before.
