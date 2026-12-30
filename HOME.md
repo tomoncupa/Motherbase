@@ -951,6 +951,7 @@ As LOG 1.0.42: the body parts TRAIN has working sets for (`Muscles.trained`), a 
 
 Tom, on his 1920 board: "it's quite cluttered when you look at everything in totality". Counted on a picture of it: about 105 lines of text in 8 cards, every title the same weight, gold doing seven jobs, boxes inside boxes.
 - **Keep it short** is on every card's menu (`cfg.q`, `isShort`), off until pressed, desk only. The title steps back, the side note and colour strip go, plates become thin lines. No other board and no client's changes. The hover remove button sits beside the menu (1.0.172): with the side note hidden it had landed on the name, and no card could be moved from there. Whatever goes in a card's head leaves the name free to grab.
+- **TODAY's top task is the biggest thing on the board** (Tom, 2026-12-30: "as big as reasonable so it's eye catching"). `bigTop` picks the largest type that keeps it on two lines, breaks no word and leaves every row under it (1.0.173).
 - Six widgets also draw less (`brief`, or `isShort` in `draw`): one main thing, a few plain lines, the rest one press away (`foldLine`; what is open is in `SHOWN`, never saved).
   - TODAY: what is on now, else next, big; the next six; "N more" and "N missed" at the foot. A missed row never takes the top.
   - NEXT 3 TASKS: the daily quests fold to one line. THIS WEEK: worst goal first, where it stands, its next step; the weeks, the if-then and both buttons are on the goal's page and the menu.
