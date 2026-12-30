@@ -35,7 +35,7 @@ partial class Board
     /* a press on the page that leaves it: another app, the home screen, or the web */
     void PaperOut(string to)
     {
-        if (to.StartsWith("[")) { Go(to); return; } if (to.StartsWith("page:")) { Open(Bag.Write(new[] { to.Substring(5) })); return; }      /* the one thing only the web page can do yet */
+        if (to.StartsWith("[")) { Go(to); return; } if (to == "camera:") { /* the camera and the microphone need the web page; this one is let go, so it opens fresh */ var was = pOn; if (was == null) return; string n = was.Name; Open(Bag.Write(new[] { n })); if (pOn != was) { papers.Remove(n); paper.Children.Remove(was.View); was.Close(); } return; } if (to.StartsWith("page:")) { Open(Bag.Write(new[] { to.Substring(5) })); return; }      /* the one thing only the web page can do yet */
         if (Regex.IsMatch(to, "^(https?|mailto):", RegexOptions.IgnoreCase)) { try { Process.Start(new ProcessStartInfo(to) { UseShellExecute = true }); } catch (Exception x) { Native.Log("a link: " + x.Message); } return; }
         string s = to.Replace("app://motherbase/", ""); while (s.StartsWith("../") || s.StartsWith("./")) s = s.Substring(s.IndexOf('/') + 1);
         var m = Regex.Match(s, @"^([a-z]+)/(?:index\.html)?(?:\?(?:.*&)?show=([^&#]+))?"); if (m.Success) Go(Bag.Write(new[] { m.Groups[1].Value, Uri.UnescapeDataString(m.Groups[2].Value) })); else if (s == "" || s.StartsWith("index.html")) Go("[\"home\"]");

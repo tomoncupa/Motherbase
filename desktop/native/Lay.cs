@@ -146,8 +146,11 @@ static class Lay
     }
     static string Quoted(string s, Node n)
     {
-        var b = new StringBuilder(); foreach (string p in Css.Split(s, ' ')) if (p.StartsWith("attr(")) b.Append(n.Get(p.Substring(5, p.Length - 6).Trim()) ?? ""); else if (p.Length > 1 && (p[0] == '"' || p[0] == '\'')) { string q = p.Substring(1, p.Length - 2); for (int i = 0; i < q.Length; i++) { if (q[i] != '\\') { b.Append(q[i]); continue; } int j = i + 1, c = 0; while (j < q.Length && j < i + 7 && Uri.IsHexDigit(q[j])) { c = c * 16 + Convert.ToInt32(q[j].ToString(), 16); j++; } if (j == i + 1) { if (j < q.Length) b.Append(q[j]); i = j; } else { b.Append(char.ConvertFromUtf32(c)); if (j < q.Length && q[j] == ' ') j++; i = j - 1; } } } return b.ToString();
+        var b = new StringBuilder(); foreach (string p in Css.Split(s, ' ')) if (p.StartsWith("attr(")) b.Append(n.Get(p.Substring(5, p.Length - 6).Trim()) ?? ""); else if (p.StartsWith("counter(")) b.Append(Counted(p.Substring(8, p.Length - 9).Split(',')[0].Trim(), n)); else if (p.Length > 1 && (p[0] == '"' || p[0] == '\'')) { string q = p.Substring(1, p.Length - 2); for (int i = 0; i < q.Length; i++) { if (q[i] != '\\') { b.Append(q[i]); continue; } int j = i + 1, c = 0; while (j < q.Length && j < i + 7 && Uri.IsHexDigit(q[j])) { c = c * 16 + Convert.ToInt32(q[j].ToString(), 16); j++; } if (j == i + 1) { if (j < q.Length) b.Append(q[j]); i = j; } else { b.Append(char.ConvertFromUtf32(c)); if (j < q.Length && q[j] == ' ') j++; i = j - 1; } } } return b.ToString();
     }
+
+    /* how many there have been, down to this one */
+    static int Counted(string k, Node n) { Node r = n; while (r.Up != null && r.Up.Tag != null && (r == n || r.S == null || r.S.From0 != k)) r = r.Up; int c = 0; foreach (Node x in r.All()) { if (x.S != null && x.S.Count == k && (x == n || x.B != null)) c++; if (x == n) break; } return c; }
 
     /* ── the whole page ── */
     public static void Page(Dom d)
