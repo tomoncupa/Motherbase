@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.145, 2026-12-29">
+<meta name="mb-version" content="1.0.146, 2026-12-30">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1548,6 +1548,36 @@ function seedFields() {
 }
 
 const fields = () => Rec.map('field');
+
+/* ── a field that does not carry its own id ──
+   Tom, 2026-12-30: "I seem unable to remove the godforce tile". Its row came
+   in without an `id` in it, so every save meant for it, the off switch and
+   every reading, went to a row keyed "undefined" and the tile never changed.
+   Found at open once the whole store is in: the field gets its id, the last
+   thing saved to the stray row is what he meant and wins if it is newer, and
+   the readings move under the field, joined by entry. `lost` marks the field
+   so readings a not yet updated device still files wrongly find it too. Two
+   devices doing this reach the same rows. */
+const strayKey = r => r.key === 'undefined' || r.key === '';
+const strayDel = r => Rec.del(r.type, r.date, String(r.id).endsWith('|') ? '' : r.key);
+function mendFields() {
+  const all = Rec.all('field'), stray = all.filter(strayKey);
+  all.filter(r => !strayKey(r) && r.payload && !r.payload.id).forEach(r => {
+    const mine = stray.filter(x => x.payload && x.payload.label === r.payload.label)
+      .sort((a, b) => a.updated_at < b.updated_at ? 1 : -1);
+    const last = mine[0] && mine[0].updated_at > r.updated_at ? mine[0].payload : null;
+    Rec.set('field', null, r.key, Object.assign({}, r.payload, last || {}, { id: r.key }, mine.length ? { lost: 1 } : {}));
+    mine.forEach(strayDel);
+  });
+  const home = Object.values(fields()).filter(f => f && f.lost && f.id);
+  if (home.length !== 1) return;   /* with two there is no telling whose they are */
+  Rec.all('ev').filter(strayKey).forEach(r => {
+    const e = evList(r.date, home[0].id).slice();
+    ((r.payload || {}).e || []).forEach(x => { if (!e.some(y => y.t === x.t)) e.push(x); });
+    Rec.patch('ev', r.date, home[0].id, { e: e.sort((a, b) => a.t - b.t) });
+    strayDel(r);
+  });
+}
 const field = id => fields()[id] || null;
 /* ══════════════ WHEN, AND WHAT KIND OF THING ══════════════
 
@@ -4857,19 +4887,34 @@ function inTileOrder(list, keyOf) {
    wired to this — you cannot drag with a button you are holding for a menu.
 
    The click that follows a drag is swallowed. Without that, putting a tile
-   down also opens the sheet behind it. */
+   down also opens the sheet behind it.
+
+   A draw asked for while a tile is up waits until it is put down: a sync
+   landing mid-drag used to replace every tile, and the move was lost
+   (2026-12-30). The window listens only while a press is on, or every draw
+   would leave three more listeners behind. */
+let tileUp = false, tilePending = false;
 function makeTilesSortable(g, commit) {
   let wait = null, drag = null, dropped = false;
 
   const stop = () => { if (wait) { clearTimeout(wait.timer); wait = null; } };
-  const end = () => {
-    stop();
+  const listen = on => {
+    const f = on ? addEventListener : removeEventListener;
+    f('pointermove', move, { passive: false });
+    ['pointerup', 'pointercancel', 'blur'].forEach(n => f(n, end));
+  };
+  const end = e => {
+    const mine = drag || wait;
+    if (e && e.pointerId != null && mine && e.pointerId !== mine.id) return;
+    stop(); listen(false);
     if (!drag) return;
+    tileUp = false;
+    const held = tilePending; tilePending = false;
     drag.t.classList.remove('lifted');
     g.classList.remove('sorting');
     const moved = drag.moved;
     drag = null;
-    if (!moved) return;
+    if (!moved) { if (held) draw(); return; }
     dropped = true;
     Mobile.feedback('select');
     commit([...g.children].map(n => n.dataset.tile).filter(Boolean));
@@ -4879,10 +4924,15 @@ function makeTilesSortable(g, commit) {
     const t = e.target.closest('.tile');
     if (!t || !t.dataset.tile) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (drag || wait) return;   /* a second finger */
+    dropped = false;
+    listen(true);
     wait = { t: t, id: e.pointerId, x: e.clientX, y: e.clientY, timer: setTimeout(() => {
       if (!wait) return;
       drag = { t: wait.t, id: wait.id, moved: false };
       wait = null;
+      if (!drag.t.isConnected) { drag = null; listen(false); return; }   /* redrawn while he held it */
+      tileUp = true;
       drag.t.classList.add('lifted');
       g.classList.add('sorting');
       Mobile.haptic('heavy');
@@ -4892,9 +4942,9 @@ function makeTilesSortable(g, commit) {
   /* On the window, not the grid: a finger that leaves the tile it started on
      still owns the gesture, and letting go outside the island must still put
      the tile down rather than leave it stuck up. */
-  addEventListener('pointermove', e => {
+  function move(e) {
     if (wait && e.pointerId === wait.id) {
-      if (Math.abs(e.clientX - wait.x) + Math.abs(e.clientY - wait.y) > 10) stop();
+      if (Math.abs(e.clientX - wait.x) + Math.abs(e.clientY - wait.y) > 10) { stop(); listen(false); }
       return;
     }
     if (!drag || e.pointerId !== drag.id) return;
@@ -4910,10 +4960,7 @@ function makeTilesSortable(g, commit) {
     /* `nav` is the lightest buzz there is — one per tile you pass, so the
        reshuffle is felt as well as seen without turning into a rattle. */
     Mobile.haptic('nav');
-  }, { passive: false });
-
-  addEventListener('pointerup', end);
-  addEventListener('pointercancel', end);
+  }
 
   /* iOS decides whether a touch scrolls the page early, and only a
      non-passive touchmove that says no can stop it once a tile is up. */
@@ -5244,7 +5291,7 @@ function isleOrderMenu(node) {
      press lands here first and the card's own handler sees `skip` and stands
      down, so only one menu opens. */
   const tiles = node.querySelector('.tiles');
-  if (tiles) tiles.addEventListener('contextmenu', e => { e.preventDefault(); open(e); });
+  if (tiles) tiles.addEventListener('contextmenu', e => { e.preventDefault(); if (!tileUp) open(e); });
 }
 
 function drawNow(m) {
@@ -8070,6 +8117,7 @@ function draw() {
   /* STATUS.exe as the widget: the whole app is not on the screen, and opening
      it (deskSetSmall) draws it */
   if (document.body.classList.contains('deskmini')) return;
+  if (tileUp) { tilePending = true; return; }
   /* the Food table is being typed in: it redraws when the caret leaves */
   if (TAB === 'food' && foodBusy()) { foodPending = true; return; }
   if (drawing) { drawAgain = true; return; }
@@ -9707,6 +9755,7 @@ Rec.ready(() => {
   linkNutrients();
   fixSeedFields();
   syncSentField();
+  Rec.whole().then(w => { if (!w || w.ok !== false) mendFields(); });
   TD.tick();
   /* On open, quietly: pull anything typed into the sheet since last time.
      Never blocks, never speaks unless it actually brought something back. */

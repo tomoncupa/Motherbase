@@ -100,10 +100,12 @@ visible without reading anything.
 
 ## What shows, what counts, and on which day
 
-Tom, 2026-09-13: every kind counts, and a post is an ordinary bullet. So a day
-has **one count**, the number of bullets, and months and weeks say
-"34 bullets". The filter bar decides which kinds show, and the counts follow
-it.
+**LOG shows no number of bullets, in any view** (LOG 1.0.48). Tom, 2026-12-30:
+*"Hide the number of bullets part it's not actually that useful of a viwe."*
+Weeks, months, quarters and years show their name and his summary only, and
+Month, Quarter and Year have no kind switches, since those only chose what was
+counted. This replaces the counts he asked for on 2026-09-13. A post is still
+an ordinary bullet, and the filter panel decides which kinds show.
 
 The day rules are STATUS's (`notes()` in `status/index.html`), so a day never
 reads one way there and another here:
@@ -126,7 +128,7 @@ you turned up for.
 **Week and month summaries** are LOG's own `recap` rows, key `week` or
 `month`, dated on the period's first day. Tom, 2026-09-13: day summaries
 visible zoomed out, "same idea for weeks and months". Written by clicking the
-week or month block, shown under its count with as many lines as the block
+week or month block, shown under its name with as many lines as the block
 has room for.
 
 **The day graph** is read from STATUS and never written. Mood and energy are
@@ -321,6 +323,7 @@ Spent) is read and never written.
 | **A week's cell holds only his summary.** The look-back (STATUS) used to copy its answers into `recap.text` as "Why: ... Plan: ...", and the Why was Claude's sentence. They stay in `look`; `Journal.weekText` takes the copy off an older row, and the week's box shows the look-back read only under his words. A row with a `look` is never deleted by emptying the summary. LOG 1.0.47. | Tom, 2026-12-30: *"Thats not really a weekly summary"* |
 | **A todo Alice wrote is not his log.** Tagged `alice` from Todoist, it is never in What got done, and one closed after the day it was for is on no day in LOG. STATUS, QUESTS and Todoist keep it. LOG 1.0.47. | Tom, 2026-12-30: *"I might not want this for my log"*; the rule is Claude's |
 | **Loud and quiet in Month.** A week is one band, its block and its days on one surface, a strong line where the next begins. His summary is bold and brightest, what he typed under What got done steps back, ticks behind that; weekday names and days with nothing on them are muted. LOG 1.0.47. | Tom, 2026-12-30: *"there's not a long of visual distinction again"*; drawn by Claude |
+| **A date box opens a small month** (`dayBox`, LOG 1.0.49): a context's From and To, an event's day on the Calendar, Timeline starts in Settings. A press anywhere on the box opens it, typing still works and the month follows, a pick or Escape closes it. From and To shade the days between, and a From picked past To brings To with it. On a touch screen the phone's own picker opens instead. A new date box in LOG goes through `dayBox`. Drawn on flatpickr (native picker on a phone, typing kept) and Pikaday (opens on a press, stays on screen). | Tom, 2026-12-30: *"This should open up a convenient mini calendar"* |
 | **Why** (the column said What made the difference until 1.0.44): one line a day on why it went the way it did, `why` on STATUS's `day` row. Built by Claude on 2026-12-29 and never written in by Tom. Off in LOG until switched on in Settings, Day columns, since 1.0.47; STATUS still has it under the Day summary. Tom's own "Trained/ Why Not Trained" column is separate and untouched. | Tom, 2026-12-30: *"why is that there? Who put that there?"* |
 | LOG left open past midnight moves to the new day (`rollDay`); a side block's summary is dated on the real first day of its week, month, quarter or year (`p0`), and one saved on a clipped date is still found (`recapRow`); an all-off switch list is saved as `['none']`, since live sync drops an empty one. LOG 1.0.39, the rest of the 2026-10-08 audit. | Claude, 2026-12-29 |
 
@@ -401,4 +404,8 @@ fewer would make Month not a month.
 
 ## Needs from the foundation
 
-Nothing waiting. (Marks floored to 3 to 1 on all four grounds by `skins.js`, 2026-10-22.)
+`dayBox` (the small month on a date box) lives in LOG only. The other apps' date
+boxes (HOME, STATUS, BLOCK, WEALTH, TRAIN, COACH, CHECK IN) still open the
+browser's own from a dark icon; moving it to `shared/ui.js` would give it to all.
+
+(Marks floored to 3 to 1 on all four grounds by `skins.js`, 2026-10-22.)
