@@ -236,6 +236,72 @@
     Object.keys(pids).forEach(function (pid) { Rec.set('setting', null, 'train.' + pid + '|prRule', { v: 4 }); });
     return n;
   }
+  /* ── Tom's own lifts joined (2026-12-30, his picks on the clean-up page) ──
+     Step for step what TRAIN's Merge Into does (TRAIN.mergeExercise), with
+     `su` the version the moved sets are marked as ({'v-grip': 'Neutral'}).
+     A set that already says something in that field keeps it. Remembered in
+     `train.liftMoves` {v: {from: {to, su}}} for the same reason as COACH's:
+     a phone that syncs late still names the old lift. */
+  var OWN = 'train.liftMoves';
+  function moveOwn(fromId, toId, from, to, su) {
+    var n = 0;
+    var ex = function (r) { return r && !r.deleted && r.payload && r.payload.ex; };
+    var put = function (r, ch) { Rec.patch(r.type, r.date || null, r.key, ch); n++; };
+    var swap = function (list) {
+      var seen = {}, out = [];
+      list.forEach(function (e) { var id = e === fromId ? toId : e; if (!seen[id]) { seen[id] = 1; out.push(id); } });
+      return out;
+    };
+    Rec.all('set').forEach(function (r) {
+      if (ex(r) !== fromId) return;
+      var own = r.payload.su || {}, add = {}, ch = { ex: toId };
+      (from && from.setup || []).forEach(function (f) { if (f.def && !own[f.id]) add[f.id] = f.def; });
+      Object.keys(su || {}).forEach(function (k) { add[k] = su[k]; });
+      if (Object.keys(add).length) ch.su = Object.assign(add, own);
+      put(r, ch);
+    });
+    Rec.all('progex').forEach(function (r) { if (ex(r) === fromId) put(r, { ex: toId }); });
+    Rec.all('goal').forEach(function (r) {
+      if (ex(r) !== fromId) return;
+      put(r, from && r.payload.title === from.name ? { ex: toId, title: to.name } : { ex: toId });
+    });
+    Rec.all('sgroup').forEach(function (r) { var l = ex(r); if (Array.isArray(l) && l.indexOf(fromId) > -1) put(r, { ex: swap(l) }); });
+    Rec.all('session').forEach(function (r) {
+      var o = r && !r.deleted && r.payload && r.payload.order;
+      if (Array.isArray(o) && o.indexOf(fromId) > -1) put(r, { order: swap(o) });
+    });
+    return n;
+  }
+  /* {from, to, su, fields}: `fields` are the version fields the kept lift
+     gains, a `def` on one said about its own unmarked sets */
+  function joinOwn(m) {
+    var from = Rec.get('exercise', null, m.from), to = Rec.get('exercise', null, m.to);
+    if (!to || m.from === m.to) { B.mergeSkip = (B.mergeSkip || 0) + 1; return 0; }
+    var was = Rec.get('setting', null, OWN), map = Object.assign({}, was && was.v || {});
+    map[m.from] = { to: m.to, su: m.su || {} };
+    Rec.set('setting', null, OWN, { v: map });
+    var n = moveOwn(m.from, m.to, from, to, m.su), carry = {}, su = (to.setup || []).slice(), have = {};
+    su.forEach(function (f) { have[f.id] = 1; });
+    (from && from.setup || []).map(function (f) { f = Object.assign({}, f); delete f.def; return f; }).concat(m.fields || []).forEach(function (f) {
+      if (!have[f.id]) { have[f.id] = 1; su.push(f); carry.setup = su; }
+    });
+    if (from && from.fav && !to.fav) carry.fav = from.fav;
+    if (from && from.note && !to.note) carry.note = from.note;
+    if (Object.keys(carry).length) { Rec.patch('exercise', null, m.to, carry); n++; }
+    if (from) { Rec.del('exercise', null, m.from); B.merged = (B.merged || 0) + 1; }
+    return n;
+  }
+  function ownMoves() {
+    var was = Rec.get('setting', null, OWN), map = was && was.v || {}, n = 0;
+    Object.keys(map).forEach(function (from) {
+      var to = map[from] && Rec.get('exercise', null, map[from].to);
+      if (!to || Rec.get('exercise', null, from)) return;   /* `from` back alive: leave it */
+      n += moveOwn(from, map[from].to, null, to, map[from].su);
+    });
+    /* TRAIN works every record out again the next time it opens */
+    if (n) Rec.set('setting', null, 'train.prRule', { v: 6 });
+    return n;
+  }
   function inbox() {
     var files = window.MB_INBOX || [], put = 0, del = 0, bad = [];
     files.forEach(function (f) {
@@ -304,6 +370,9 @@
            `to` lacks comes across, `from` is deleted. Their record flags are
            worked out again the next time their TRAIN opens (prRule back to
            4). Tom, 2026-12-19, picked the 20 merges in his cleanup plan. */
+        var owned = 0;
+        (bag.joinOwn || []).forEach(function (m) { if (m && m.from && m.to) { owned++; put += joinOwn(m); } });
+        if (owned) Rec.set('setting', null, 'train.prRule', { v: 6 });
         var mergedFor = {};
         (bag.mergeLifts || []).forEach(function (m) {
           if (!m || !m.pid || !m.from || !m.to || m.from === m.to) return;
@@ -369,7 +438,7 @@
       waited = Math.round((Date.now() - t0) / 1000);
       if (!w || !w.ok) return failWhole((w && w.why) || 'IndexedDB failed');
       try { inbox(); } catch (e) { B.inbox = 'the inbox could not be read: ' + (e && e.message); }
-      try { var late = liftMoves(); if (late) B.inbox = (B.inbox ? B.inbox + '; ' : '') + late + ' rows moved onto merged lifts'; } catch (e) {}
+      try { var late = liftMoves() + ownMoves(); if (late) B.inbox = (B.inbox ? B.inbox + '; ' : '') + late + ' rows moved onto merged lifts'; } catch (e) {}
       /* a slow store is worth a line in backup.log, and the inbox line is the
          one Backup.exe already writes */
       if (waited >= 5) B.inbox = (B.inbox ? B.inbox + '; ' : '') + 'the store took ' + waited + ' s to load';
