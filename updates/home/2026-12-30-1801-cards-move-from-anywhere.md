@@ -1,0 +1,4 @@
+HOME 1.0.177, small asks (cards that still would not move)
+Changed: a mouse moves a card from anywhere on it but a control, a box or a chart. Every card listens; the page no longer needs Windows to say there is a mouse (`FINE` turns true, and `html.mouse` goes on, at the first mouse move). The click that ends a drag is swallowed, so the empty board does not offer a widget. Fit board to screen rounds edges, not sizes.
+Why: Tom, third report in a day. `matchMedia('(hover:hover) and (pointer:fine)')` was read once at load; when it said no, no card had a drag, a resize corner or a remove button, and a drag selected words. A drag from below the title never worked at all.
+Know: `NOT_GRIP` lists what keeps its own press; give a new draggable thing inside a card a place there. A finger still scrolls. New review check lifts a card with FINE false.
