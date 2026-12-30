@@ -932,6 +932,10 @@ The card is drawn as LOG's rebuilt Calendar (Tom: "very close to Google Calendar
 - **Copied from LOG, change both:** `lcInks` is `calInks`, the order is `calLines`, the lanes are `spanBars`. A todo's earlier days no longer show it, as in LOG.
 - The day's line still takes two lines here (LOG gives it one): most of his days hold nothing else.
 
+## 1.0.169, 2026-12-30: the day summary is back
+
+Hidden by mistake the day before (`log/CLAUDE.md`, The day summary always shows), so everything below about the day line no longer holds. RECAP and LOG WEEK read a week through `Journal.weekText`.
+
 ## 1.0.162, 2026-12-29: the day line hidden, spans called contexts
 
 Tom: "rename span to contexts" and "Delete the dayline concept entirely from everywhere I think or just hide it completely for now". `Day.line` in `shared/day.js` is the one switch (`log/CLAUDE.md` has the list).

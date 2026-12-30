@@ -5765,7 +5765,7 @@ const WIDGETS = {
     },
     note: d => Day.line ? ((Rec.get('day', d, '') || {}).note || '').trim() : '',
     sub: cfg => { const d = WIDGETS.logweek.week(cfg && cfg.days), n = d.filter(x => Day.line ? WIDGETS.logweek.note(x) : WIDGETS.logweek.lines(x).length).length; return n + ' of ' + d.length + ' days written'; },
-    recap: from => ((Rec.get('recap', from, 'week') || {}).text || '').trim(),
+    recap: from => Journal.weekText(Rec.get('recap', from, 'week')).trim(),
     /* LOG's saveSummary and its week dialog's save, letter for letter */
     save(kind, d, raw) {
       const v = String(raw || '').trim();
@@ -5778,8 +5778,8 @@ const WIDGETS = {
         else Rec.del('day', d, '');
       } else {
         const cur = Rec.get('recap', d, 'week');
-        if (((cur && cur.text) || '').trim() === v) return;
-        if (v) Rec.set('recap', d, 'week', Object.assign({}, cur || {}, { text: v }));
+        if (Journal.weekText(cur).trim() === v) return;
+        if (v || (cur && cur.look)) Rec.set('recap', d, 'week', Object.assign({}, cur || {}, { text: v }));
         else if (cur) Rec.del('recap', d, 'week');
       }
     },
@@ -6217,7 +6217,8 @@ const WIDGETS = {
     week(start, end) {
       const r = Rec.all('recap').filter(x => x.key === 'week' && x.date >= start && x.date <= end)
         .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
-      return r ? r.payload : null;
+      const text = r ? Journal.weekText(r.payload) : '';
+      return text ? { text: text } : null;
     },
     sub: () => { const t = LifeOS.day(); return WIDGETS.recap.week(WIDGETS.recap.weekOf(t), t) ? 'this week is written' : 'this week is not written yet'; },
     parts: [['today', 'Today'], ['week', 'This week'], ['last', 'Last week']],

@@ -60,12 +60,11 @@ function fmt(opts) {
 }
 
 const Day = {
-  /** The day line: the one sentence for a day (`day.note`), called Summary in
-      LOG and Day summary in STATUS. Off everywhere since 2026-12-29 (Tom:
-      "Delete the dayline concept entirely from everywhere I think or just
-      hide it completely for now"). What was written stays on its rows, and
-      still counts as a day logged. `true` here brings it back in every app. */
-  line: false,
+  /** The day summary: the one sentence for a day (`day.note`), Summary in LOG
+      and Day summary in STATUS. Always on. It was off from 2026-12-29 to
+      2026-12-30 by mistake: Tom asked to hide "the dayline", and "The dayline
+      means the graphs charting energy mood caffeine" (LOG's `DAY_GRAPH`). */
+  line: true,
 
   DEF: DEF,
   get startsAt() { return cfg.startsAt; },

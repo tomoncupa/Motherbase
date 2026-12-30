@@ -5139,7 +5139,9 @@ async function run() {
     ok('look: it says what is missing before it saves', !!C.look.need(x, { why: '', fix: 'b' }) && !!C.look.need(x, { why: 'a', fix: '' }) && C.look.need(x, { why: 'a', fix: 'b' }) === '');
     C.look.save(x, { ok: null, why: 'Late', fix: 'Sleep', did: '' });
     const rc = Rec.get('recap', '2024-03-01', 'week');
-    ok('look: his own words for the week stay on top', rc.text === 'His words\nWhy: Late\nPlan: Sleep' && rc.look.fix === 'Sleep');
+    ok('look: his summary of the week is left as he wrote it', rc.text === 'His words' && rc.look.fix === 'Sleep');
+    ok('look: an answer copied into an older summary is not shown as his', Journal.weekText({ text: 'His words\nWhy: Late\nPlan: Sleep', look: rc.look }) === 'His words' &&
+      Journal.weekText({ text: 'Why: Late\nPlan: Sleep', look: rc.look }) === '' && Journal.weekText({ text: 'Why: mine' }) === 'Why: mine');
     Rec.del('recap', '2024-03-01', 'week'); Rec.del('field', null, 'smoke-mood');
     rows.forEach((r, i) => { if (kept[i]) Rec.set(r[0], r[1], r[2], kept[i]); else Rec.del(r[0], r[1], r[2]); });
     KEYS.forEach((q, i) => { if (was[i] == null) Rec.del('setting', null, 'status.' + q); else set(q, was[i]); });
