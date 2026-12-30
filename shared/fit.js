@@ -16,7 +16,8 @@
    - The first routine starts when he got up, earlier too, by at most 3 hours.
    - Every other routine keeps its usual time unless the one before it is
      still running, so free time soaks up a late start.
-   - Plans and fixed routines never move. Blocks that would run into one go
+   - Plans, fixed routines and fixed blocks (one with a time of its own,
+     `it.at`) never move. Everything else cascades. Blocks that would run into one go
      after it, in their usual order. A block is never split.
    - A routine that would leave him waiting over 15 minutes for the plan (at
      the gym with nothing that fits before it) starts after the plan instead.
@@ -132,11 +133,13 @@ function ctx(day, o) {
 
 /* ── one routine, laid out ──
    items: {id, dur, at, pin (put at `at` by hand that date), ongoing, timeless,
-   hidden, skip (not needed that date, so it takes no time)}. `busy` null is a
-   routine nothing moves: an anchor holds even when the block above overruns
-   (that is its clash flag). Otherwise blocks step past what is busy, and an
-   anchor he is already late for gives way. */
-function lane(items, start, gap, busy) {
+   hidden, skip (not needed that date, so it takes no time)}. A block with an
+   `at` always holds it. `busy` null is a routine nothing moves, where the
+   block above may overrun one (its clash flag); otherwise the rest step past
+   what is busy, the fixed blocks included, and never back in time. `base` is
+   the routine's usual start, which says when an `at` is past midnight. */
+const holds = (it, base) => mins(it.at) + (base > mins(it.at) + 720 ? 1440 : 0);
+function lane(items, start, gap, busy, base) {
   let cur = start;
   const step = (s, dur) => {
     if (!busy) return s;
@@ -154,18 +157,16 @@ function lane(items, start, gap, busy) {
     if (it.timeless) return { id: it.id, s: null, e: null, gap: 0, clash: 0, timeless: true };
     if (it.ongoing) {
       const os = it.at ? mins(it.at) : cur;
-      cur = os;
+      cur = busy ? Math.max(cur, os) : os;
       return { id: it.id, s: os, e: os + it.dur, gap: 0, clash: 0, ongoing: true };
     }
     let s = cur, hole = 0, clash = 0;
     if (it.at) {
-      const a = mins(it.at) + (cur > mins(it.at) + 720 ? 1440 : 0);
-      if (busy && !it.pin) s = Math.max(a, cur);
-      else { s = a; if (i && a < cur) clash = cur - a; }
-    }
-    if (!it.pin) s = step(s, it.dur);
+      s = holds(it, busy && base != null ? base : cur);
+      if (!busy && i && s < cur) clash = cur - s;
+    } else s = step(s, it.dur);
     if (i && s > cur) hole = s - cur;
-    cur = s + it.dur;
+    cur = busy ? Math.max(cur, s + it.dur) : s + it.dur;
     return { id: it.id, s: s, e: s + it.dur, gap: hole, clash: clash };
   });
 }
@@ -198,13 +199,20 @@ function day(lanes, c, gap) {
   const busy = c.busy.slice();
   const span = rows => {
     const t = rows.filter(r => r.s != null && !r.hidden && !r.skip && !r.ongoing);
-    return t.length ? { s: t[0].s, e: Math.max.apply(null, t.map(r => r.e)) } : null;
+    return t.length ? { s: Math.min.apply(null, t.map(r => r.s)), e: Math.max.apply(null, t.map(r => r.e)) } : null;
   };
   const still = L => L.moved || isFixed(L);
   on.filter(still).forEach(L => {
     const sp = span(lane(L.items, L.start, gap, null));
     out[L.id] = { start: L.start, busy: null, fix: 1 };
     if (sp) busy.push(sp);
+  });
+  const live = it => !it.hidden && !it.skip && !it.timeless && !it.ongoing;
+  /* a block fixed at its own time is as busy as a plan, to every routine */
+  const own = {};
+  on.filter(L => !still(L)).forEach(L => {
+    own[L.id] = L.items.filter(it => it.at && live(it)).map(it => { const s = holds(it, L.start); return { s: s, e: s + it.dur }; });
+    own[L.id].forEach(b => busy.push(b));
   });
   let cur = -1;
   on.filter(L => !still(L)).forEach(L => {
@@ -213,14 +221,19 @@ function day(lanes, c, gap) {
       if (c.wake > st || (L === first && st - c.wake <= EARLY)) st = c.wake;
     }
     if (st < cur) st = cur;
-    let rows = lane(L.items, st, gap, busy);
+    let rows = lane(L.items, st, gap, busy, L.start);
+    /* waiting for a fixed block of its own is that routine as he set it */
+    const mine = x => own[L.id].some(b => b.s < x.s && b.e > x.s - x.gap);
     for (let i = 0; i < 20; i++) {
-      const j = rows.findIndex((x, n) => x.gap > 0 && !L.items[n].at && x.gap - taken(busy, x.s - x.gap, x.s) > WAIT);
+      const j = rows.findIndex((x, n) => x.gap > 0 && !L.items[n].at && !mine(x) && x.gap - taken(busy, x.s - x.gap, x.s) > WAIT);
       if (j < 0) break;
-      rows = lane(L.items, rows[j].s, gap, busy);
+      st = rows[j].s;
+      rows = lane(L.items, st, gap, busy, L.start);
     }
-    const sp = span(rows);
-    out[L.id] = { start: sp ? sp.s : st, busy: busy };
+    /* where the flow starts, not a fixed block he is already past */
+    const sp = span(rows), head = rows.filter((x, n) => live(L.items[n]))[0];
+    const all = L.items.every(it => it.at || !live(it));
+    out[L.id] = { start: !head ? st : all ? sp.s : Math.max(st, head.s), busy: busy, base: L.start };
     if (sp) cur = Math.max(cur, sp.e);
   });
   return out;
@@ -239,7 +252,7 @@ function plan(date) {
   f.l.forEach(L => {
     if (L.start == null) return;
     const w = d[L.id];
-    lane(L.items, w ? w.start : L.start, f.gap, w ? w.busy : null).forEach(r => { at[L.id + '|' + r.id] = r.s; });
+    lane(L.items, w ? w.start : L.start, f.gap, w ? w.busy : null, w ? w.base : null).forEach(r => { at[L.id + '|' + r.id] = r.s; });
   });
   const blocks = (p.blocks || []).map(b => { const s = at[b.lid + '|' + b.id]; return s == null ? b : Object.assign({}, b, { s: s }); });
   blocks.sort((a, b) => (a.s == null ? 1e6 : a.s) - (b.s == null ? 1e6 : b.s));

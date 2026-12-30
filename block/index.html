@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.52, 2026-12-30">
+<meta name="mb-version" content="1.0.53, 2026-12-30">
 <title>BLOCK — routine scheduler</title>
 <link rel="icon" href="icon-192.png">
 <!-- No font link. skins.js fetches the face the chosen theme asks for and
@@ -2329,6 +2329,7 @@ function saveQuiet() { if (showingDemo) return; save(); }
 
 const HIST = [];
 function snap() {
+  fitMemo = {};   /* what follows changes the board, so times worked out before it are old */
   HIST.push(JSON.stringify({ lanes: S.lanes, variants: S.variants, current: S.current, lib: S.lib, templates: S.templates, rules: S.rules, week: S.week, rhythms: S.rhythms }));
   if (HIST.length > 80) HIST.shift();
 }
@@ -2444,14 +2445,15 @@ function schedule(laneId) {
      ongoing one runs beside what follows, is Fit.lane in shared/fit.js */
   const f = fitOf(L, key), list = items(laneId);
   const its = fitPlain ? list.map(it => Object.assign(fitItem(it, L, key), { skip: false })) : list.map(it => fitItem(it, L, key));
-  return Fit.lane(its, startMin(L, key), S.gap, f ? f.busy : null)
+  return Fit.lane(its, startMin(L, key), S.gap, f ? f.busy : null, f ? f.base : null)
     .map((r, i) => { const o = Object.assign({ it: list[i] }, r); delete o.id; return o; });
 }
 const laneEnd = laneId => {
   const L = lane(laneId);
   if (startOf(L) == null) return null;
   const sc = schedule(laneId).filter(r => !r.hidden);
-  return sc.length ? sc[sc.length - 1].e : startMin(L);
+  /* a fixed block can sit last in the list and end before the one above it */
+  return sc.length ? Math.max(sc[sc.length - 1].e, ...sc.filter(r => !r.ongoing && !r.skip).map(r => r.e || 0)) : startMin(L);
 };
 const laneMins = laneId => items(laneId).filter(x => !x.hidden).reduce((a, b) => a + b.dur, 0);
 /** duration sets a FLOOR — content decides the real height, so nothing can ever overlap */
@@ -3919,10 +3921,11 @@ function plPop(body, r, d, D, y) {
     if (flags) row.appendChild(el('span', 'pl-bf', esc(flags)));
     row.appendChild(el('span', 'pl-bl', plLen(b.e - b.s)));
     row.dataset.tip = 'Drag onto the day to move <b>' + esc(it.name) + '</b> alone, on ' + esc(plDay(d)) + ' only';
-    if (!col.isFuture) row.oncontextmenu = ev => {
+    row.oncontextmenu = ev => {
       ev.preventDefault(); ev.stopPropagation();
       openMenu(ev.clientX, ev.clientY, [{ head: it.name },
-        { label: 'Not needed ' + (col.isToday ? 'today' : dateLabel(d)), k: '–', fn: () => withVariant(D.vid, () => setSkippedOn(it, col, r.L)) }]);
+        ...(col.isFuture ? [] : [{ label: 'Not needed ' + (col.isToday ? 'today' : dateLabel(d)), k: '–', fn: () => withVariant(D.vid, () => setSkippedOn(it, col, r.L)) }]),
+        ...withVariant(D.vid, () => atDate(d, () => holdItems(r.L, it)))]);
     };
     plDragOnto(row, it.name, m => plMoveBlock(it, m, false), ck);
     p.appendChild(row);
@@ -4881,9 +4884,23 @@ function dayItems(L, key) {
     if (!LANES().includes(L) || !laneRuns(L, key).length) return;
     out.push({ label: laneSkipped(L, key) ? 'Put it back on ' + when : 'Not needed ' + when, k: '–', fn: () => setLaneSkipped(L, key) });
   });
-  if (L.start != null && S.fit !== false) out.push({ label: 'Always keep its time', check: Fit.isFixed(L),
-    fn: () => { snap(); L.fix = Fit.isFixed(L) ? 0 : 1; save(); render(); } });
+  if (L.start != null && S.fit !== false) {
+    const set = v => () => { snap(); L.fix = v; save(); render(); };
+    out.push({ label: 'Cascades with the day', check: !Fit.isFixed(L), fn: set(0) },
+      { label: 'Fixed at ' + fmt(hm2min(L.start)), check: Fit.isFixed(L), fn: set(1) });
+  }
   return out;
+}
+/* the same two for one block: fixed is a time of its own (`it.at`), on every
+   day it runs. The time offered is its usual one, not where today put it. */
+function holdItems(L, it) {
+  if (L.start == null || it.timeless) return [];
+  const r = plain(() => schedule(L.id)).find(x => x.it.id === it.id);
+  const at = it.at ? hm2min(it.at) : r ? r.s : null;
+  if (at == null) return [];
+  const set = v => () => { snap(); it.at = v; save(); render(); };
+  return [{ label: 'Cascades with the day', check: !it.at, fn: set(null) },
+    { label: 'Fixed at ' + fmt(at), check: !!it.at, fn: set(hhmm(at)) }];
 }
 /* why a routine sits where it does, for its time's tooltip */
 function fitWhy(L) {
@@ -5066,8 +5083,8 @@ function blockNode(laneId, it, s, e, meta) {
   if (!mini) n.style.minHeight = blockMin(it.dur) + 'px';
 
   const startTip = it.at
-    ? 'Starts at <b>' + it.at + '</b> — anchored, so it holds this time and the rest flows around it.<br>Click to change or release.'
-    : 'Click to set an exact <b>start</b> time (anchors the block)';
+    ? 'Starts at <b>' + it.at + '</b> — fixed, so it holds this time and the rest flows around it.<br>Click to change or release.'
+    : 'Click to set an exact <b>start</b> time (fixes the block there)';
   const endTip = 'Click to set when this <b>finishes</b> — the duration adjusts to match';
 
   if (!mini) {
@@ -5298,8 +5315,9 @@ function blockMenu(laneId, it, x, y) {
       return { label: sk ? 'Put it back on ' + when : 'Not needed ' + when, k: '–',
         fn: () => setSkippedOn(it, col, L0) };
     })(),
+    ...holdItems(lane(laneId), it),
     { sep: 1 },
-    { label: 'Set start time…', k: '⚓', fn: () => promptTime('Start time (HH:MM) — anchors the block', it.at || '', v => { snap(); it.at = v || null; render(); }) },
+    { label: 'Set start time…', k: '⚓', fn: () => promptTime('Start time (HH:MM), fixed there', it.at || '', v => { snap(); it.at = v || null; render(); }) },
     { label: 'Set end time…', fn: () => {
         const st = schedule(laneId).find(r => r.it.id === it.id);
         promptTime('Finish time (HH:MM)', hhmm(st.e), v => { if (!v) return; snap(); let d = hm2min(v) - (st.s % 1440); if (d <= 0) d += 1440; it.dur = clamp(d, 1, 1440); syncKin(it, { dur: it.dur }); render(); });
@@ -5392,9 +5410,9 @@ function promptTime(msg, cur, fn) {
 function editTime(chip, it, s) {
   popEdit(chip, {
     title: 'Start time', value: it.at || hhmm(s),
-    note: 'Anchors the block: it holds this time and the rest of the routine flows around it.',
+    note: 'Fixed: it holds this time and the rest of the day flows around it.',
     onSet: v => { snap(); it.at = v || null; render(); },
-    onClear: it.at ? () => { snap(); it.at = null; render(); } : null, clearLabel: 'Un-anchor',
+    onClear: it.at ? () => { snap(); it.at = null; render(); } : null, clearLabel: 'Let it cascade',
   });
 }
 /** setting the finish time is just duration arithmetic — end before start means it runs past midnight */
@@ -7898,7 +7916,7 @@ function selfTest() {
     ok('ongoing block does not push the next one back', () => {
       const L = need2(), arr = items(L);
       if (arr.length < 2) return 'need 2 blocks';
-      arr[0].ongoing = true; arr[0].at = null;
+      arr[0].ongoing = true; arr[0].at = null; fitMemo = {};
       const sc = schedule(L);
       const same = sc[0].s === sc[1].s;
       arr[0].ongoing = false;

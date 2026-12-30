@@ -694,14 +694,14 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
 .tl-ax,.tl-days{display:flex;width:max-content}
 .tl-ax{height:var(--s-7);box-shadow:inset 0 calc(var(--border-width) * 2) 0 var(--border-strong)}
 .tl-tk{position:relative;flex:0 0 var(--tw)}
-.tl-tk i{position:absolute;left:var(--s-3);top:0;width:calc(var(--border-width) * 2);height:var(--s-2);background:var(--border-strong)}
+.tl-tk i{position:absolute;left:var(--s-2);top:0;width:calc(var(--border-width) * 2);height:var(--s-2);background:var(--border-strong)}
 .tl-tk.has i{height:calc(var(--s-2) + var(--s-4) * var(--n, 1) / 6);background:var(--text-2)}
 .tl-tk.today i{background:var(--accent)}
 .tl-tk.m1{box-shadow:inset var(--border-width) 0 0 var(--border-strong)}
 .tl-am{position:absolute;left:var(--s-2);bottom:var(--s-1);white-space:nowrap;font-size:var(--f-2);color:var(--text-muted);
   letter-spacing:var(--track-cap);text-transform:uppercase}
 .tl-days{flex:1 1 auto;align-items:stretch}
-.tl-day{flex:0 0 var(--tw);min-width:0;display:flex;flex-direction:column;gap:var(--s-2);padding:var(--s-2) var(--s-3) var(--s-5);
+.tl-day{flex:0 0 var(--tw);min-width:0;display:flex;flex-direction:column;gap:var(--s-2);padding:var(--s-2) var(--s-2) var(--s-5);
   cursor:pointer;box-shadow:inset var(--border-width) 0 0 var(--border)}
 .tl-day.alt{background:var(--surface-1)}
 .tl-day.m1{box-shadow:inset var(--border-width) 0 0 var(--border-strong)}
@@ -713,7 +713,10 @@ body.split .cal.list:not(.pair) .dlist{width:100%}
 .tl-dn:hover{text-decoration:underline}
 .tl-sum{font-size:var(--tb, var(--f-4));line-height:var(--lh-tight);color:var(--text-1);overflow-wrap:anywhere}
 .tl-bls{display:flex;flex-direction:column;gap:var(--s-1)}
-.tl-bls .bl{font-size:var(--ts, var(--f-3));gap:var(--s-2);padding:0;margin:0}
+/* the mark sits under the day's name and the words close beside it, so a
+   narrow day keeps its width for the words (Tom, 2026-12-30) */
+.tl-bls .bl{font-size:var(--ts, var(--f-3));gap:var(--s-1);padding:0;margin:0}
+.tl-bls .bl .k{justify-content:flex-start}
 .tl-bls .bl .tx{white-space:normal;overflow:visible;overflow-wrap:anywhere;color:var(--text-2)}
 .tl-wrap.scan .tl-dn{font-size:var(--f-2);font-weight:var(--w-regular, 400)}
 .tl-wrap.scan .tl-day{padding:var(--s-2) var(--s-2)}
@@ -1734,7 +1737,7 @@ function bulletHTML(x) {
   const cls = 'bl mb-bullet' + (x.open ? ' open' : '') + (p.done && !x.movedAway ? ' done' : '') + (p.cancelled ? ' cancelled' : '') + (pr ? ' p' + pr : '');
   return '<div class="' + cls + '" data-k="' + attr(x.key) + '" data-d="' + x.date + '" title="' + attr(p.text || '') + '">' +
     (x.kind === 'todo'
-      ? '<button class="k mb-tap" type="button" aria-label="' + (p.done ? 'Untick' : 'Tick') + '">' + Journal.markHTML('todo', x.day !== TODAY || !!x.movedAway) + '</button>'
+      ? '<button class="k mb-tap" type="button" aria-label="' + (p.done ? 'Untick' : 'Tick') + '">' + Journal.markHTML('todo', x.day < TODAY || !!x.movedAway) + '</button>'
       : '<span class="k" aria-hidden="true">' + Journal.markHTML(x.kind) + '</span>') +
     '<span class="tx">' + (pr ? '<span class="pr">P' + pr + '</span>' : '') + Journal.textHTML(line) + '</span></div>';
 }
@@ -1906,8 +1909,8 @@ function listPick(d) {
    Tom, 2026-12-11, with a sketch: the days left to right along one line,
    each with its line and bullets under it, and above the line a bar for
    anything that ran over several days ("Sick", "Shoulder injury"), so he
-   can see how many days it lasted. Oldest on the left, today on the right,
-   whatever Newest day at the top says: a timeline reads left to right.
+   can see how many days it lasted. Oldest on the left, today in the middle
+   and the days to come after it (Tom, 2026-12-30), whatever Newest day at the top says: a timeline reads left to right.
 
    A context (Tom, 2026-12-29: "rename span to contexts"; a span in the
    code) is a `period` row, LOG's own: key its id, undated,
@@ -1927,7 +1930,17 @@ const tok = name => parseFloat(getComputedStyle(document.body).getPropertyValue(
 /* A day's width: Read is wide enough for his words, Scan a narrow column
    with its date, Far a sliver, for seeing months of spans at once. */
 const tlW = () => { const z = tlZoom(), s10 = tok('--s-10') || 128; return z === 'far' ? (tok('--s-3') || 12) : z === 'scan' ? (tok('--s-7') || 48) : 2 * s10; };
-const tlN = () => Day.diff(TODAY, FIRST) + 1;
+/* The last day it draws: a year past today, or further if something is on a
+   later day, never past five years. Every other view still ends on today. */
+let tlEnd = Day.shift(TODAY, 366);
+function tlReach() {
+  let z = Day.shift(TODAY, 366);
+  byDay.forEach((l, d) => { if (d > z) z = d; });
+  periods().forEach(p => { if (pEnd(p) > z) z = pEnd(p); });
+  const cap = Day.shift(TODAY, 1826);
+  tlEnd = z > cap ? cap : z;
+}
+const tlN = () => Day.diff(tlEnd, FIRST) + 1;
 const tlI = d => clamp(Day.diff(d, FIRST), 0, tlN() - 1);
 const SLOTS = [1, 2, 3, 4, 5];
 
@@ -1959,7 +1972,7 @@ function tlSpansHTML() {
   const all = periods(), hide = tlHidden(), W = tlW();
   if (!all.length) return { lanes: 1, html: '<div class="tl-empty">No contexts' +
     '<button type="button" class="mb-btn mb-press mb-tap" data-act="newspan">NEW CONTEXT</button></div>' };
-  const list = all.filter(p => hide.indexOf(p.key) < 0 && pEnd(p) >= FIRST && p.from <= TODAY)
+  const list = all.filter(p => hide.indexOf(p.key) < 0 && pEnd(p) >= FIRST && p.from <= tlEnd)
     .sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : pDays(b) - pDays(a));
   const lanes = tlLanes(list, W);
   const html = list.map(p => {
@@ -2009,6 +2022,7 @@ function tlFill(force) {
 /* The whole timeline. A redraw keeps where it was scrolled to. */
 function tlRender(cal) {
   const old = $('tl'), keep = old ? { l: old.scrollLeft, t: old.scrollTop } : null;
+  tlReach();
   const W = tlW(), N = tlN(), sp = tlSpansHTML();
   cal.innerHTML = '<div id="tl" class="tl-wrap mb-scroll ' + tlZoom() + '"><div class="tl-in" style="width:' + N * W + 'px;--tw:' + W + 'px">' +
     '<div class="tl-hd"><div class="tl-lanes" id="tllanes" style="--lanes:' + sp.lanes + (sp.lanes ? '' : ';height:0') + '">' + sp.html + '</div>' +
@@ -2031,22 +2045,37 @@ function tlRender(cal) {
     el.scrollLeft += e.deltaY;
   }, { passive: false });
 }
-/* The focus is the last whole day on screen, so TODAY puts today at the
-   right edge and the days before it fill the screen. */
+/* The focus is the day in the middle of the screen, so TODAY puts today
+   there, with days to come on its right. */
 let tlProg = 0;
-function tlReadFocus() {
+function tlMid() {
   const el = $('tl');
-  if (!el) return;
-  const W = tlW(), N = tlN();
-  focus = Day.shift(FIRST, clamp(Math.floor((el.scrollLeft + el.clientWidth) / W) - 1, 0, N - 1));
+  return el ? Day.shift(FIRST, clamp(Math.floor((el.scrollLeft + el.clientWidth / 2) / tlW()), 0, tlN() - 1)) : focus;
 }
+function tlReadFocus() { focus = tlMid(); }
 function tlPlace(d) {
   const el = $('tl');
   if (!el) return;
-  const W = tlW();
   tlProg = Date.now();
-  el.scrollLeft = Math.max(0, (tlI(d || focus) + 1) * W - el.clientWidth);
+  el.scrollLeft = Math.max(0, (tlI(d || focus) + 0.5) * tlW() - el.clientWidth / 2);
   tlFill();
+}
+/* A day to come opens on Calendar, the one view that holds it, and takes a
+   todo or an event through Calendar's own box. */
+function tlOpen(td) {
+  const d = td.dataset.from;
+  if (d <= TODAY) { openBox(td); return; }
+  touched = true;
+  S.set('calMode', 'day');
+  calTop = null;
+  focus = d;
+  setLevel(LV('mc'));
+  Mobile.feedback('open');
+}
+function tlAdd(td) {
+  const d = td.dataset.from;
+  if (d <= TODAY) noteDialog({}, d);
+  else calNew(d, td.getBoundingClientRect());
 }
 function tlVisible() {
   const el = $('tl'), W = tlW(), N = tlN();
@@ -2054,7 +2083,7 @@ function tlVisible() {
   const a = clamp(Math.ceil(el.scrollLeft / W), 0, N - 1), b = clamp(Math.floor((el.scrollLeft + el.clientWidth) / W) - 1, a, N - 1);
   return [Day.shift(FIRST, a), Day.shift(FIRST, b)];
 }
-/* Zoom keeps the day at the right edge where it was. */
+/* Zoom keeps the day in the middle where it was. */
 function tlSetZoom(dir, e) {
   const i = TL_ZOOMS.findIndex(z => z.id === tlZoom()), j = clamp(i + dir, 0, TL_ZOOMS.length - 1);
   if (i === j) return;
@@ -2181,6 +2210,8 @@ function spanDialog(p, opts) {
   opts = opts || {};
   const isNew = !p || !p.key;
   p = p || {};
+  /* one that starts on a day to come cannot still be going */
+  if (isNew && opts.from > TODAY && !opts.to) opts = Object.assign({}, opts, { to: opts.from });
   const used = periods().map(x => +x.slot);
   let slot = SLOTS.indexOf(+p.slot) > -1 ? +p.slot : (SLOTS.find(s => used.indexOf(s) < 0) || SLOTS[periods().length % SLOTS.length]);
   let name, from, to, still, finder, finderTouched = false;
@@ -2305,7 +2336,7 @@ function render(force) {
   renderedKey = key;
   const cal = $('cal'), book = isBook();
   $('calModeBtn').hidden = !isGrid();
-  if (!isGrid()) calClose();
+  if (!isGrid() && !isTl()) calClose();
   const oldList = $('dlist'), listTop = oldList ? oldList.scrollTop : null;
   const pageDay = ONE_PAGE || !!LEVELS[level].pair || !!LEVELS[level].wk;
   cal.classList.toggle('book', book || pageDay);
@@ -2548,7 +2579,7 @@ function readFocus() {
 function placeFocus() {
   if (!T || (!dayEls.length && !isYr())) return;
   if (focus < FIRST) focus = FIRST;
-  if (focus > TODAY) focus = TODAY;
+  if (focus > TODAY && !isTl()) focus = TODAY;
   /* a day outside what is drawn: draw the stretch around it first */
   if (!listMode() && setWindow(focus)) { render(true); applySizes(); }
   /* In List the focus is the day on the right: draw it if it changed. */
@@ -2563,6 +2594,9 @@ function placeFocus() {
 function setLevel(i) {
   level = PANE ? LV('d1') : clamp(i, 0, LEVELS.length - 1);
   if (!LEVELS[level].apart) lastStrip = level;
+  /* Timeline can be on a day to come. Calendar takes it from there; the rest
+     end on today. */
+  if (focus > TODAY && !isTl()) { if (isGrid()) calAt = focus; focus = TODAY; }
   placeSplit();
   /* each view has its own kinds, sort and grouping */
   if (indexKey() !== indexedFor) indexJournal();
@@ -2653,9 +2687,11 @@ function arrowTarget(dir) {
   if (isGrid()) return '';
   /* Timeline: a screen of days at a time */
   if (isTl()) {
-    const el = $('tl'), n = el ? Math.max(1, Math.floor(el.clientWidth / tlW())) : 7;
-    const t = Day.shift(focus, dir * n);
-    return t > TODAY ? TODAY : t < FIRST ? (focus === FIRST ? focus : FIRST) : t;
+    const el = $('tl');
+    if (!el) return focus;
+    if (dir < 0 ? el.scrollLeft <= 0 : el.scrollLeft >= el.scrollWidth - el.clientWidth - 1) return focus;
+    const t = Day.shift(tlMid(), dir * Math.max(1, Math.floor(el.clientWidth / tlW())));
+    return t > tlEnd ? tlEnd : t < FIRST ? FIRST : t;
   }
   if (isYr()) return yrTarget(dir);
   const n = LEVELS[level].n;
@@ -2682,6 +2718,14 @@ function arrowTarget(dir) {
 }
 function goStep(dir) {
   if (isGrid()) { calStep(dir); return; }
+  if (isTl()) {
+    if ($(dir < 0 ? 'prevBtn' : 'nextBtn').disabled) return;
+    touched = true;
+    tlPlace(arrowTarget(dir));
+    tlReadFocus();
+    showFocus();
+    return;
+  }
   const t = arrowTarget(dir);
   if (t === focus) return;
   touched = true;
@@ -2702,7 +2746,11 @@ function focusLabel() {
     if (calMode() === 'month' || a.slice(0, 7) === z.slice(0, 7)) return MONTHS[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4);
     return my(a) + (a.slice(0, 4) === z.slice(0, 4) ? '' : ' ' + a.slice(0, 4)) + ' – ' + my(z) + ' ' + z.slice(0, 4);
   }
-  if (isTl()) { const v = tlVisible(); return span(v[0], v[1]); }
+  /* over New Year the first year goes unsaid, so the header stays on one row */
+  if (isTl()) {
+    const v = tlVisible(), t = span(v[0], v[1]);
+    return yr(v[0]) !== yr(v[1]) && Day.diff(v[1], v[0]) < 365 ? t.replace(' ' + yr(v[0]) + ' –', ' –') : t;
+  }
   /* Tom, 2026-12-30: no date in Year, "just The starting month of what's
      currently visible" */
   if (isYr()) { const m = yrTop(); return MONTHS[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4); }
@@ -3513,11 +3561,11 @@ $('cal').addEventListener('click', e => {
   if (sp) { const p = spanOf(sp); if (p) spanDialog(p); return; }
   const td = e.target.closest('.tl-day');
   if (td) {
-    if (e.target.closest('.tl-dn') && tlZoom() === 'read') { openBox(td); return; }
-    if (tlZoom() !== 'read') { tlZoomTo('read'); tlPlace(Day.shift(td.dataset.from, Math.floor($('tl').clientWidth / tlW() / 2))); showFocus(); return; }
+    if (e.target.closest('.tl-dn') && tlZoom() === 'read') { tlOpen(td); return; }
+    if (tlZoom() !== 'read') { const d = td.dataset.from; tlZoomTo('read'); focus = d; tlPlace(d); showFocus(); return; }
     const b = e.target.closest('.bl');
     if (b) { const x = bulletOf(b); if (x) noteDialog(x, x.day); return; }
-    noteDialog({}, td.dataset.from);
+    tlAdd(td);
     return;
   }
   const box = e.target.closest('.day, .agg .blk, .yb');
@@ -3600,10 +3648,10 @@ Mobile.hold($('cal'), e => {
   if (td) {
     const d = td.dataset.from;
     UI.menu(e.clientX, e.clientY, [
-      { label: 'Open', fn: () => openBox(td) },
-      Day.editable(d) ? { label: 'Add a bullet', fn: () => noteDialog({}, d) } : null,
+      { label: 'Open', fn: () => tlOpen(td) },
+      { label: d > TODAY ? 'Add' : 'Add a bullet', fn: () => tlAdd(td) },
       { label: 'Start a context here', fn: () => spanDialog(null, { from: d }) },
-    ].filter(Boolean), { title: Day.label(d, { weekday: 'short', day: 'numeric', month: 'long' }) });
+    ], { title: Day.label(d, { weekday: 'short', day: 'numeric', month: 'long' }) });
     return;
   }
   const cd = isGrid() && e.target.closest('[data-from]');
@@ -4548,8 +4596,11 @@ Rec.on(list => {
   soon();
 });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (isPhone()) return; measure(); applySizes(); if (!touched) toToday(); });
+let tlWas = 0;
 if (window.ResizeObserver) new ResizeObserver(() => {
   if (isPhone() || !T) return;
+  /* a wider or narrower Timeline keeps its middle day in the middle */
+  if (isTl() && touched && $('tl')) { applySizes(); if ($('tl').clientWidth !== tlWas) tlPlace(focus); tlWas = $('tl').clientWidth; showFocus(); return; }
   const an = anchorAt(sc.scrollTop + headH());
   applySizes();
   if (!touched) toToday(); else restore(an, headH());
