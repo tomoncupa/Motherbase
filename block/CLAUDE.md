@@ -238,8 +238,9 @@ because Main Menu.exe is to draw BLOCK too. This page only draws. A rule
 changes there; a look changes here. The page hands it `BlockBook.ui` (draw,
 ask, sound, Google's events) and reads its names straight off it. What Week,
 Month and Summary say (`weekSay`, `everySay`, `habitsSay`, `gridSay`,
-`monthSay`, `sumSay`) and every press on them are there too. Plan and Flow
-still hold their own drawing and sums here.
+`monthSay`, `sumSay`) and every press on them are there too, and so
+is what Plan says and writes (`planSay` and the presses on it). Only Flow
+still holds its own sums here, beside `shared/flow.js`.
 
 The one thing that behaves differently: adding a blank block from a routine's
 menu also makes that routine the one the bin adds to.

@@ -217,7 +217,7 @@ partial class Board
         else if (app == "quest" && !PAGED.Contains(view ?? "")) Quest(view ?? "");
         else if (app == "log" && (view ?? "") != "mc" && view != "tl" && view != "settings") Log(view ?? "");
         else if (app == "status" && ((view ?? "") == "" || view == "now" || view == "food" || view == "money" || view == "trends")) Status((view ?? "") == "now" ? "" : view ?? "");
-        else if (app == "block" && view != "plan" && view != "flow" && view != "settings") Block(view ?? "");
+        else if (app == "block" && view != "flow" && view != "settings") Block(view ?? "");
         else Open(to);
     }
     string Here { get { return qOn ? "quest" : lOn ? "log" : sOn ? "status" : bOn ? "block" : "home"; } }

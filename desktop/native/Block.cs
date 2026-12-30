@@ -1,8 +1,8 @@
 /* ══════════════ BLOCK, native ══════════════
    BLOCK's Day inside the Main Menu's window, drawn by Windows: the date, the
    days along the top, the routines with their blocks, the bin and the line
-   along the bottom. Week and Summary are BlockWeek.cs. Plan and Flow are
-   still the web page, opened from the same bar.
+   along the bottom. Week and Summary are BlockWeek.cs, Plan is BlockPlan.cs.
+   Flow is still the web page, opened from the same bar.
 
    What it says and writes is shared/block.js, which block/index.html asks
    too. This file only draws, and hands over what was pressed. It is the rest
@@ -40,11 +40,11 @@ function _bask(kind,q,cur,f,note){_bA=f;_bR.ask={kind:kind,q:q,cur:cur==null?'':
 function _btime(f){return function(v){v=String(v==null?'':v).trim();if(!v)return f('');var p=BB.parseTime(v);if(p)f(p);else _bR.bad='Could not read '+v+' as a time'}}
 function _bclock(v){return v?BB.fmt(BB.hm2min(v)):''}
 Object.assign(BB.ui,{render:function(){BB.saveQuiet()},toast:function(h){_bR.say=_bsay(h)},beep:function(){},
-  ask:function(q,c,f){_bask('words',q,c,f)},time:function(q,c,f){_bask('time',q.replace(/ \(HH:MM\)/,''),_bclock(c),_btime(f))},
+  ask:function(q,c,f){_bask('words',q.replace(/ \((?:like|a time)[^)]*\)$/,''),c,f)},time:function(q,c,f){_bask('time',q.replace(/ \(HH:MM\)/,''),_bclock(c),_btime(f))},
   sure:function(q,y,n){_bask('sure',q,'',function(v){if(v==='1')y();else if(n)n()})},
   link:function(c,f){_bask('words','Where it goes',c,function(v){f(String(v||'').trim())},'A web address. Leave it empty to take the link off.')},
   undo:function(s,f){_bR.say=_bsay(s);_undo=function(){f();BB.flush()}},
-  backfill:function(r){_bask('day','Which day was it done?',Day.shift(Day.today(),-1),function(d){if(d&&d<=Day.today())BB.rhToggle(r,d,true)})},
+  backfill:function(r){_bask('day','Which day was it done?',Day.shift(Day.today(),-1),function(d){if(d&&d<=Day.today())BB.rhToggle(r,d,true)});_bR.ask.max=Day.today()},
   often:function(r){var e=r.kind=='every',o={},k=Object.keys(e?BB.RH_UNIT:BB.RH_PER);k.forEach(function(x){o[x]=e?BB.RH_UNIT[x][1]:BB.RH_PER[x].how});
     _bask('often','How often','',function(v){v=String(v).split('|');BB.rhSetOften(r,v[0],v[1])});Object.assign(_bR.ask,{every:e?1:0,n:e?r.n:r.times,unit:e?r.unit:BB.rhPer(r),keys:k,opts:o})},show:function(v){_bR.see=v},naming:function(id){_bR.name=id},whole:function(){},
   later:function(f,ms){_bL=f;_bR.later=ms}});
@@ -98,6 +98,66 @@ function _bday(q,free){
     cats:b.cats.map(function(c){return {name:c.name,blocks:c.blocks.map(function(x){var e=x.energy||2;return {id:x.id,name:x.name,color:x.color,dur:BB.dur2s(x.dur),lv:e,ec:_btok(BB.ECOL[e]),say:BB.ENAME[e]}})}}),
     gone:b.gone.length,goneSay:b.gone.map(function(x){return x.name}).join(', ')}}
   BB.flush();return JSON.stringify(o)}
+/* ── Plan ──
+   A drawing of it names a quest, an event, a routine or a block by its place
+   in the lists it was drawn from. They are kept here with the drawing's number,
+   so a press on one from a moment ago still means the thing that was pressed. */
+var _bpl={n:0,s:'',l:[]};
+function _bplq(P,x){P.xs.push(x);return P.xs.length-1}
+function _bplr(P,r){var x=r.x;return {q:_bplq(P,x),s:x.text,time:r.time,col:_btok(r.col||''),done:x.done?1:0,at:x.at?1:0}}
+function _bplan(free){
+  _bopen(free);var d=BB.plDate(),V=BB.planSay(d),D=V.D,g=BB.googleBusy(d),C=BB.planCal(D,V.qs,V.evs,g,null),P={D:D,C:C,d:d,xs:[],un:D.untimed,lo:D.loose},row=function(r){return _bplr(P,r)};
+  var ev=function(e){var x=e.ev;return {q:_bplq(P,x),ev:1,name:x.text,s:e.s,len:x.dur||0,col:e.col,ncol:e.ncol,time:BB.plSpan(e.s,e.s+(x.dur||0))}},sp=BB.plSplit();
+  var hrs=[];for(var m=0;m<=1440;m+=60)hrs.push(BB.fmt(m).replace(':00',''));
+  var o={day:V.day,rel:V.rel,name:V.name,date:d,logd:V.log.d,h24:BB.S.h24?1:0,hrs:hrs,now:d===Day.today()?BB.nowMin():-1,addTip:V.addTip,sum:V.sum,split:sp,open:BB.PL.open||'',google:C.hasEv?1:0,
+    allDay:V.allDay.map(function(x){return {q:_bplq(P,x),s:x.text}}),
+    evs:C.events.map(function(e){return e.ev?ev(e):{name:e.t,s:e.s,e:e.e,col:e.col,ncol:e.ncol,time:BB.fmt(e.s)+' - '+BB.fmt(e.e)}}),
+    quests:C.quests.map(function(q){if(q.ev)return ev(q);var x=q.x,z=BB.plQEnd(x);return {q:_bplq(P,x),name:x.text,src:BB.plSrc(x),done:x.done?1:0,hue:_btok(V.qCol(x)||''),s:q.s,e:q.e,len:Math.max(5,z-q.s),col:q.col,ncol:q.ncol,tip:x.text+', '+BB.fmt(q.s)+(z>q.s?' - '+BB.fmt(z):'')}}),
+    pieces:C.pieces.map(function(p){return {id:p.L.id,name:p.L.name,s:p.s,e:p.e,col:p.col,ncol:p.ncol,hue:_btok(p.color),first:p.first?1:0,time:BB.fmt(p.s)+' - '+BB.fmt(p.e),len:BB.plLen(p.mins),
+      blocks:p.blocks.map(function(b,i){var w=BB.plTopWay(p,i);return {name:b.it.name,s:b.s,e:b.e,hue:_btok(b.it.color||'--text-muted'),aim:b.aim?_btok(b.aim.col):'',prev:w.prev?1:0,step:w.step,lo:w.lo,hi:w.hi,tip:b.it.name+', '+BB.fmt(b.s)+' - '+BB.fmt(b.e)+(b.aim?', '+b.aim.text:'')}})}}),
+    aims:V.aims.map(function(a){return {s:a.text,col:_btok(a.col),ok:a.ok,why:a.why,rows:a.rows.map(row)}}),noAims:V.noAims,noRows:V.noRows,
+    untimed:V.untimed.map(function(u){return {s:u.name,how:u.how,col:_btok(u.col),tip:u.tip}}),loose:V.loose.map(function(b){return {s:b.name,how:b.how,col:_btok(b.col),tip:b.tip}}),noTime:V.noTime.map(row),allOn:V.allOn,
+    three:V.three?{head:V.three.head.replace(' \u00b7 ',', '),offTip:V.three.offTip,pickTip:V.three.pickTip,swapTip:V.three.swapTip,rows:V.three.rows.map(function(r){return {q:_bplq(P,r.x),s:r.x.text,done:r.x.done?1:0,on:r.on,swap:r.swap}})}:null,
+    hint:V.hint,rest:V.rest.map(row),noRest:V.noRest,log:{day:V.log.day.replace(' \u00b7 ',', '),line:V.log.line,none:V.log.none,rows:V.log.rows.map(function(r){return Object.assign({},r,{col:_btok(r.col||'')})})}};
+  var r=D.rts.filter(function(x){return x.L.id===BB.PL.open})[0];
+  if(r){var w=BB.planPop(r,d,D);P.pop={r:r,rows:w.rows};o.pop={name:r.L.name,head:w.head.replace(' \u00b7 ',', '),fut:w.fut,day:V.day,rows:w.rows.map(function(x){return {name:x.it.name,done:x.done,flags:x.flags.replace(/ \u00b7 /g,', '),at:x.at,len:x.len,hue:_btok(x.it.color||'--text-muted'),aim:x.b.aim?_btok(x.b.aim.col):''}})}}
+  var s=JSON.stringify(o);if(s!==_bpl.s){_bpl.s=s;_bpl.n++}P.n=_bpl.n;_bpl.l=_bpl.l.filter(function(x){return x.n!==P.n}).concat(P).slice(-8);
+  BB.flush();return JSON.stringify({v:'plan',n:_bpl.n,due:BB.dueCount(),day:d,today:Day.today(),plan:o})}
+/* what QUESTS's own menu ends with */
+BB.ui.noteItems=function(x){
+  var J=Journal,l=[],un=function(say,back){if(back)BB.ui.undo(say,back)};if(!x||x.kind!='todo')return l;
+  if(!x.done&&!x.cancelled&&!x.movedAway){
+    l.push({label:'Move to tomorrow',fn:function(){un('Moved to tomorrow',J.moveToTomorrow(x.date,x.key,'block',x.day))}});
+    l.push({label:'Move to a day',fn:function(){_bask('day','Which day?',Day.shift(Day.today(),1),function(d){if(d)un('Moved to '+Day.label(d),J.moveTo(x.date,x.key,'block',x.day,d))})}})}
+  l.push({label:x.link?'Change the link':'Link it',fn:function(){BB.ui.link(x.link||'',function(v){if(v!==(x.link||''))un(v?'Linked':'Link removed',J.patchNote(x.date,x.key,{link:v},'block'))})}});
+  l.push(x.cancelled?{label:'Put it back',fn:function(){un('Put back',J.cancel(x.date,x.key,false,'block'))}}:{label:'Cancel it',fn:function(){un('Cancelled',J.cancel(x.date,x.key,true,'block'))}});return l};
+function _bplmenu(k,n,i,j){
+  var P=_bpl.l.filter(function(p){return p.n===n})[0];if(!P)return [];
+  if(k=='q')return BB.plQuestMenu(P.xs[i]);if(k=='r'){var L=P.C.pieces[i].L;return [{head:L.name}].concat(BB.dayItems(L,P.d))}
+  if(k=='b')return BB.plBlockMenu(P.D,P.pop.r.L,P.pop.rows[i].it,P.d);return []}
+/* a press or a drop on one drawing of Plan: its number, what, which one, and by how much */
+function _bplact(n,k,i,a,b){
+  if(k=='go')return BB.plGo(a===0?BB.plDefault():Day.shift(BB.plDate(),a));if(k=='on')return BB.plGo(a);if(k=='log'){BB.PL.logD=Day.shift(BB.PL.logD||Day.shift(BB.plDate(),-1),a);return}
+  if(k=='open'){BB.PL.open=BB.PL.open===i?null:i;return}if(k=='add')return BB.plAddQuest();
+  var P=_bpl.l.filter(function(p){return p.n===n})[0];if(!P){_bR.bad='The board changed. Try again.';return}
+  var x=P.xs[i],pc=P.C.pieces[i],R=P.pop&&P.pop.r;
+  if(k=='tick')BB.plTickQuest(x);else if(k=='time')BB.plTimeQuest(x,a);else if(k=='size')BB.plSizeQuest(x,a);else if(k=='top')BB.plTopQuest(x,a);
+  else if(k=='pick')BB.plPick(x);else if(k=='swap')BB.plSwap(x);else if(k=='off')BB.plUnpick(x);
+  else if(k=='evmove')BB.plMoveEvent(x,a,b);else if(k=='evdrop')BB.plDropEvent(x);
+  else if(k=='lane')BB.plNudgeRoutine(pc.L,a);else if(k=='lsize')BB.plSizeRoutine(pc,a);
+  else if(k=='bsize')BB.plSizeBlock(pc.blocks[a].it,b);else if(k=='btop')BB.plTopBlock(pc.blocks[a],BB.plTopWay(pc,a).prev,b);
+  else if(k=='untimed')BB.plMoveRoutine(P.un[i].L,a);else if(k=='loose')BB.plMoveBlock(P.lo[i].it,a,true);
+  else if(k=='pop')BB.plMoveBlock(P.pop.rows[i].it,a,false);else if(k=='new')BB.plNewBlock(P.D,R.L);
+  else if(k=='poptick'){var it=P.pop.rows[i].it;BB.plTickBlock(P.D,R.L,it,P.d);if(!_bR.say)_undo=function(){_bR={};BB.plTickBlock(P.D,R.L,it,P.d);BB.flush()}}}
+/* the event box: what is typed in it, read. `i` is the event being changed, or -1 */
+function _bevread(a,z){var A=String(a||'').trim(),Z=String(z||'').trim(),p=A?BB.parseTime(A):'',q=Z?BB.parseTime(Z):'';return {a:p,z:q,bad:A&&!p?A:Z&&!q?Z:''}}
+function _bev(a,z,was){
+  var r=_bevread(a,z);if(r.bad)return JSON.stringify({bad:1});var o={at:r.a?BB.hm2min(r.a):-1,len:0,a:_bclock(r.a),z:_bclock(r.z)},w=was?BB.parseTime(was):'';
+  if(!r.a)o.z='';else if(r.z){if(w&&w!==r.a){r.z=BB.hhmm(BB.hm2min(r.z)-BB.hm2min(w)+BB.hm2min(r.a));o.z=_bclock(r.z)}o.len=(BB.hm2min(r.z)-BB.hm2min(r.a)+1440)%1440}return JSON.stringify(o)}
+function _bevsave(n,i,d,text,a,z,was){return _brun(function(){
+  if(!text.trim()){_bR.bad='No name';return}var r=_bevread(a,z);if(r.bad){_bR.bad='Could not read '+r.bad+' as a time';return}
+  var P=_bpl.l.filter(function(p){return p.n===n})[0];if(i>=0&&!P){_bR.bad='The board changed. Try again.';return}
+  BB.plSaveEvent(d,i>=0?P.xs[i]:null,text,r.a,r.z,was?BB.parseTime(was):'');_bR.shut=1})}
 /* ── menus ── */
 function _blist(l){return l.map(function(x){
   if(x.sep)return {t:'-'};if(x.head!=null)return {t:'h',s:_bplain(x.head)};if(x.pal)return {t:'p',pal:x.pal.map(function(c){return {c:c.color,s:c.label,on:c.on?1:0,n:_bM.push(c.fn)-1}})};
@@ -105,6 +165,7 @@ function _blist(l){return l.map(function(x){
   if(x.sub)o.sub=_blist(typeof x.sub=='function'?x.sub():x.sub);else o.n=_bM.push(x.fn)-1;return o})}
 function _bmenu(kind,a,b,n){
   var S=BB.S,f=function(id){return BB.findItem(id)},l=[],L;_bM=[];
+  if(kind.slice(0,2)=='pl')l=_bplmenu(kind.slice(2),a,b,n);
   if(kind=='day')l=BB.dayMenu(BB.variant(a));
   if(kind=='lane'){L=BB.lane(a);l=BB.laneMenu(L);var i=l.findIndex(function(x){return x.label=='Sort by priority'});l.splice(i+1,0,{label:'Just show them by priority',check:!!L.byPri,fn:function(){L.byPri=!L.byPri;BB.save()}})}
   if(kind=='block'){if(BB.SEL.size>1&&BB.SEL.has(b))l=BB.selMenu();else l=BB.blockMenu(a,f(b).it)}
@@ -145,6 +206,7 @@ function _bact(j){var a=JSON.parse(j),k=a[0],x=a[1],y=a[2],z=a[3],S;return _brun
   else if(k=='all')BB.LANES().forEach(function(l){BB.items(l.id).forEach(function(q){BB.SEL.add(q.id)})});
   else if(k=='unsel')BB.clearSel();
   else if(k=='delsel'){var P=BB.selected();if(P.length){BB.snap();P.forEach(function(q){var g=BB.findItem(q.it.id);if(g)g.arr.splice(g.i,1)});BB.SEL.clear();_bR.say=['','',P.length+(P.length==1?' block removed':' blocks removed')]}}
+  else if(k=='pl')_bplact(x,y,z,a[4],a[5]);else if(k=='split')Rec.setting('block','planSplit',x);
   else if(k=='untuck')BB.untuck();
   else if(k=='set'){S[x]=y;BB.save()}
   else if(k=='gap'){S.gap=Math.max(0,Math.min(60,(S.gap||0)+x));BB.save()}
@@ -194,6 +256,11 @@ function _bact(j){var a=JSON.parse(j),k=a[0],x=a[1],y=a[2],z=a[3],S;return _brun
     public string BlockSee(string view, bool free, string ym)
     {
         Blocks(""); if (view == "week") { Blocks(rules.Ask("_bfrom()").ToString()); return rules.Do("_bweek", free ? 1 : 0, ym); }
+        if (view == "plan")
+        {   /* the night before may be further back than what is held */
+            string s = rules.Do("_bplan", free ? 1 : 0); Bag p = Bag.Read(s).O("plan"); bool more = Looks(p.S("logd")); more |= Looks(p.S("date"));
+            return more ? rules.Do("_bplan", free ? 1 : 0) : s;
+        }
         if (!blockOld) { blockOld = true; var q = new List<string[]>(); Ask(null, q, "fwalk", ""); Ask(null, q, "setting", "key = 'block.log'"); rules.Feed(rows, q); rules.Run("if(!_bup)_bboot();(function(){var o=Rec.setting('block','log')||{},l=BB.S.log||(BB.S.log={});Object.keys(o).forEach(function(k){if(!l[k]&&!Rec.get('blockday',k,''))l[k]=BB.dayPage(o[k])});BB.seenLog()})()"); }
         return rules.Do("_bsum", free ? 1 : 0);
     }
@@ -201,6 +268,8 @@ function _bact(j){var a=JSON.parse(j),k=a[0],x=a[1],y=a[2],z=a[3],S;return _brun
     /* a day older than what is held brings its month in; true when it did */
     public bool Looks(string day) { int n = looked.Count; Stat(day); return looked.Count > n; }
     public string BlockMenu(object[] a) { Blocks(""); return rules.Call("_bmenu", a).ToString(); }
+    /* reads only: what a time typed in the event box comes to */
+    public string BlockAsk(string fn, params object[] a) { return rules.Call(fn, a).ToString(); }
     public string BlockDo(string fn, params object[] a) { Blocks(""); return Run(fn, a); }
 }
 
@@ -217,7 +286,7 @@ partial class Board
     string bView = "day", bSeek = "";
     void Block(string view = "")
     {
-        if (!ready) return; view = view == "summary" ? "sum" : view; if (view == "every" || view == "anytime" || view == "habits") { bSeek = view; view = "week"; } bView = view == "schedule" ? "week" : view == "week" || view == "sum" ? view : "day";
+        if (!ready) return; view = view == "summary" ? "sum" : view; if (view == "every" || view == "anytime" || view == "habits") { bSeek = view; view = "week"; } bView = view == "schedule" ? "week" : view == "week" || view == "sum" || view == "plan" ? view : "day";
         if (block == null) BlockFrame();
         if (!bOn) { Leave(); bOn = true; scroll.Visibility = Visibility.Collapsed; block.Visibility = Visibility.Visible; Docks(dockApps); BPublish(); }
         BlockAgain();
@@ -250,7 +319,7 @@ partial class Board
             {
                 stale = true; Bag b = Bag.Read(r == "" ? "{}" : r);
                 if (b.Has("say")) Undo(b.W("say"), b.B("undo")); if (b.Has("bad")) Undo(new List<string> { b.S("bad") }, false);
-                if (b.Has("name")) bName = b.S("name"); if (b.Has("see")) { string v = b.S("see"); bSeek = v == "day" || v == "week" ? "" : v; bView = v == "day" || v == "sum" ? v : "week"; }
+                if (b.Has("name")) bName = b.S("name"); if (b.Has("see")) { string v = b.S("see"); bSeek = v == "day" || v == "week" ? "" : v; bView = v == "day" || v == "sum" ? v : "week"; } if (b.Has("shut") && bEvShut != null) bEvShut(true);
                 if (b.Has("added")) { var t = b.S("added") == "every" ? bRoundName : bAnyName; t.Text = ""; t.Focus(); }
                 if (b.Has("ask")) BAsk(b.O("ask"));
                 if (b.Has("later")) { if (bLater != null) bLater.Stop(); bLater = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Max(50, b.N("later"))) }; var me = bLater; me.Tick += (o, e) => { me.Stop(); BDo("_blate"); }; me.Start(); }
@@ -282,7 +351,7 @@ partial class Board
         foreach (FrameworkElement x in new FrameworkElement[] { bTop, find, bTo }) { DockPanel.SetDock(x, Dock.Top); bin.Children.Add(x); } DockPanel.SetDock(bEnd, Dock.Bottom); bin.Children.Add(bEnd); bin.Children.Add(bShelf);
         bBin = new Border { Child = bin, Width = 240, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(0, 0, 1, 0) }; DockPanel.SetDock(bBin, Dock.Left); under.Children.Add(bBin);
         bLanes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 12, 12, 12) };
-        bWide = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = bLanes, Focusable = false }; WeekFrame(); var mid = new Grid(); mid.Children.Add(bWide); mid.Children.Add(bWeek); mid.Children.Add(bSum); under.Children.Add(mid);
+        bWide = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = bLanes, Focusable = false }; WeekFrame(); PlanFrame(); var mid = new Grid(); mid.Children.Add(bWide); mid.Children.Add(bWeek); mid.Children.Add(bSum); mid.Children.Add(bPlan); under.Children.Add(mid);
         bWide.PreviewMouseWheel += (o, e) =>
         {   /* the wheel moves the routine under it; over anything else, or with Shift, it moves the day sideways */
             var l = bCols.FirstOrDefault(c => c.Card.IsMouseOver); if (l != null && l.Scroll.ScrollableHeight > 0 && Keyboard.Modifiers != ModifierKeys.Shift) return;
@@ -301,7 +370,8 @@ partial class Board
     void BlockDraw()
     {
         if (block.IsKeyboardFocusWithin && !(Keyboard.FocusedElement is TextBox)) Focus();            /* what was pressed is about to go, and the keys with it */
-        string v = bNow.S("v"); bBin.Visibility = bWide.Visibility = v == "day" ? Visibility.Visible : Visibility.Collapsed; bWeek.Visibility = v == "week" ? Visibility.Visible : Visibility.Collapsed; bSum.Visibility = v == "sum" ? Visibility.Visible : Visibility.Collapsed;
+        string v = bNow.S("v"); bBin.Visibility = bWide.Visibility = v == "day" ? Visibility.Visible : Visibility.Collapsed; bWeek.Visibility = v == "week" ? Visibility.Visible : Visibility.Collapsed; bSum.Visibility = v == "sum" ? Visibility.Visible : Visibility.Collapsed; bPlan.Visibility = v == "plan" ? Visibility.Visible : Visibility.Collapsed; ((Border)bFoot.Parent).Visibility = v == "plan" ? Visibility.Collapsed : Visibility.Visible;
+        if (v == "plan") { bBar.Content = BlockBar(); PlanDraw(); return; }
         if (v != "day")
         {
             bBar.Content = BlockBar(); bFoot.Content = BlockFoot(); if (v == "sum") { bSays.Content = SumDraw(); return; }
@@ -337,7 +407,7 @@ partial class Board
         {
             string to = v[1]; bool on = to == bNow.S("v"); FrameworkElement says = Paint.Say(v[0], 14, Look.Brush(on ? "--accent" : "--text-2"), null, FontWeights.Medium);
             if (to == "week" && bNow.N("due") > 0) { var w = new StackPanel { Orientation = Orientation.Horizontal }; w.Children.Add(says); var n = BSay(bNow.S("due"), 12, "--accent"); n.Margin = new Thickness(6, 0, 0, 0); w.Children.Add(n); says = w; }
-            var b = Press(says, v[0], () => { if (on) return; if (to == "plan" || to == "flow") Open("[\"block\",\"" + to + "\"]"); else { bView = to; BlockAgain(); } });
+            var b = Press(says, v[0], () => { if (on) return; if (to == "flow") Open("[\"block\",\"" + to + "\"]"); else { bView = to; BlockAgain(); } });
             b.ToolTip = null; b.Height = 42; b.Padding = new Thickness(14, 0, 14, 0); if (on) b.Background = Look.Brush("--surface-3"); strip.Children.Add(b);
         }
         put(new Border { Height = 44, Child = strip, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6) }, Dock.Left, 16); if (bNow.S("v") != "day") { bar.LastChildFill = false; return bar; }
@@ -629,12 +699,12 @@ partial class Board
     /* near an edge the routine, or the day, moves along under the pointer */
     bool Nudge(Point p)
     {
-        bool did = false; Point w = block.TranslatePoint(p, bWide); if (w.Y > 0 && w.X > 0 && w.X < 40 && bWide.HorizontalOffset > 0) { bWide.ScrollToHorizontalOffset(bWide.HorizontalOffset - 14); did = true; } else if (w.X > bWide.ActualWidth - 40 && bWide.HorizontalOffset < bWide.ScrollableWidth) { bWide.ScrollToHorizontalOffset(bWide.HorizontalOffset + 14); did = true; }
+        bool did = false; if (bView == "plan") { Point h = block.TranslatePoint(p, bHours); double was = bCalAt.VerticalOffset; if (bZoom <= 1 || h.X < 0 || h.X > bHours.ActualWidth) return false; if (h.Y > 0 && h.Y < 32) bCalAt.ScrollToVerticalOffset(was - 12); else if (h.Y > bHours.ActualHeight - 32 && h.Y < bHours.ActualHeight) bCalAt.ScrollToVerticalOffset(was + 12); return bCalAt.VerticalOffset != was; } Point w = block.TranslatePoint(p, bWide); if (w.Y > 0 && w.X > 0 && w.X < 40 && bWide.HorizontalOffset > 0) { bWide.ScrollToHorizontalOffset(bWide.HorizontalOffset - 14); did = true; } else if (w.X > bWide.ActualWidth - 40 && bWide.HorizontalOffset < bWide.ScrollableWidth) { bWide.ScrollToHorizontalOffset(bWide.HorizontalOffset + 14); did = true; }
         foreach (BLane l in bCols) { Point q = block.TranslatePoint(p, l.Scroll); if (q.X < 0 || q.X > l.Scroll.ActualWidth) continue; if (q.Y < 32 && q.Y > -60 && l.Scroll.VerticalOffset > 0) { l.Scroll.ScrollToVerticalOffset(l.Scroll.VerticalOffset - 10); did = true; } else if (q.Y > l.Scroll.ActualHeight - 32 && l.Scroll.VerticalOffset < l.Scroll.ScrollableHeight) { l.Scroll.ScrollToVerticalOffset(l.Scroll.VerticalOffset + 10); did = true; } }
         return did;
     }
     Grid bHole; Border bLit; Brush bWas;
-    void Unmark() { if (bHole != null && bHole.Parent is Panel) ((Panel)bHole.Parent).Children.Remove(bHole); if (bLit != null) { bLit.BorderBrush = bWas; bLit = null; } }
+    void Unmark() { if (bMark != null && bMark.Parent != null) bCal.Children.Remove(bMark); if (bHole != null && bHole.Parent is Panel) ((Panel)bHole.Parent).Children.Remove(bHole); if (bLit != null) { bLit.BorderBrush = bWas; bLit = null; } }
     void Lit(Border b, string token) { if (bLit == b) return; if (bLit != null) bLit.BorderBrush = bWas; bLit = b; bWas = b.BorderBrush; b.BorderBrush = Look.Brush(token); }
     /* where a block let go here would go: a dashed gap shows it, and it is said as the block it lands before */
     Action Land(Point p, string id, Action<string, string> put)
@@ -698,7 +768,7 @@ partial class Board
     }
     void BAsk(Bag a)
     {
-        string kind = a.S("kind"); if (kind == "often") { AskOften(a); return; } if (kind == "day") { MonthPop(null, a.S("cur"), bNow.S("today"), d => BDo("_banswer", d)); return; }
+        string kind = a.S("kind"); if (kind == "often") { AskOften(a); return; } if (kind == "day") { MonthPop(null, a.S("cur"), a.S("max"), d => BDo("_banswer", d)); return; }
         Action close; bool said = false; string q = a.S("q"), more = a.S("note"); int cut = q.IndexOf("? "); if (cut > 0) { more = q.Substring(cut + 2) + (more == "" ? "" : " " + more); q = q.Substring(0, cut); } var card = Sheet(q.ToUpperInvariant().TrimEnd('?', '\u2026') + (kind == "sure" ? "?" : ""), out close, () => { if (!said && kind == "sure") BDo("_banswer", ""); BOver(); }); if (more != "") card.Children.Add(Note(more));
         if (kind == "sure") { var y = Goes("YES", () => { said = true; close(); BDo("_banswer", "1"); }); card.Children.Add(Presses(Boxed("CANCEL", "Cancel", close), y)); y.Focus(); return; }
         var t = OneLine(a.S("cur"), a.S("q")); card.Children.Add(Framed(t)); Action save = () => { said = true; string v = t.Text; close(); if (v.Trim() != "" || kind == "time" || a.S("note") != "") BDo("_banswer", v); };
@@ -719,6 +789,7 @@ partial class Board
 
     bool BlockKey(KeyEventArgs e)
     {
+        if (bNow.S("v") == "plan") return PlanKey(e);
         if (bNow.S("v") != "day") return false;
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.A) { BAct("all"); return true; }
         if (Keyboard.Modifiers != ModifierKeys.None) return false; bool some = bNow.O("foot").N("picked") > 0;
