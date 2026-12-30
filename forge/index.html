@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.14, 2026-12-30">
+<meta name="mb-version" content="1.0.15, 2026-12-30">
 <title>FORGE</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -190,6 +190,8 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
 .srow.foot{border-bottom:0;color:var(--text-2)}
 .srow .l{flex:1 1 auto;display:flex;align-items:center;padding:0 var(--s-3) 0 var(--s-2)}
 .srow.foot b{color:var(--text-1)}
+.srow.time{border-top:1px solid var(--border)}
+.srow.time b{display:flex;align-items:center;padding-right:var(--s-2);font-variant-numeric:tabular-nums;white-space:nowrap}
 /* a note is a mark in the corner of the name, as a sheet marks a comment */
 .srow.noted .phead::after{content:'';position:absolute;right:0;top:0;border:calc(var(--s-1) * .75) solid;border-color:var(--accent) var(--accent) transparent transparent}
 #lanes.sheet .ladd{margin:0;border-bottom:1px solid var(--border)}
@@ -647,9 +649,11 @@ const plateColor = x => catColor(x.slot === 'pat' ? slotLabel(x) : x.slot === 'm
 /* ── state ── */
 let cur = opt('cur', '');
 let wk = 1;
-let view = opt('view', 'sheet');
+/* FORGE always opens in SHEET (Tom, 2026-12-30: "This should actually be the
+   default view, this is what I always wanted"), so the view is not remembered */
+let view = 'sheet';
 /* which of the day views a week opened from WEEKS goes back to */
-let dayView = view === 'board' ? 'board' : 'sheet';
+let dayView = 'sheet';
 let act = '';                      /* the day a click in the bin adds to */
 let q = '';
 { const m = /[?&]p=([^&#]+)/.exec(location.search); if (m) cur = decodeURIComponent(m[1]); }
@@ -1623,7 +1627,7 @@ function drawHead() {
 /* NAMES is DAYS with each card cut to its name (Tom, 2026-12-19: "a
    compressed view where its just the movement names"): the same board, so
    drag, the menus and the + exercise box all still work */
-const seg = UI.segmented([{ id: 'sheet', name: 'SHEET' }, { id: 'board', name: 'DAYS' }, { id: 'names', name: 'NAMES' }, { id: 'grid', name: 'WEEKS' }], view, v => { view = v; if (v === 'sheet' || v === 'board') dayView = v; Rec.setting(APP.id, 'view', v); draw(); });
+const seg = UI.segmented([{ id: 'sheet', name: 'SHEET' }, { id: 'board', name: 'DAYS' }, { id: 'names', name: 'NAMES' }, { id: 'grid', name: 'WEEKS' }], view, v => { view = v; if (v === 'sheet' || v === 'board') dayView = v; draw(); });
 document.getElementById('viewSeg').appendChild(seg);
 document.getElementById('sendBtn').onclick = () => { if (!cur) UI.toast('Make a program first', { bad: true }); else if (tab) sendTo(cur, tab); else send(cur); };
 document.getElementById('printBtn').onclick = () => { if (cur) printIt(cur); else UI.toast('Make a program first', { bad: true }); };
@@ -1704,6 +1708,9 @@ function numBox(x, key, f, w, parse, fmt, label) {
   };
   return i;
 }
+/* A day's estimated time in minutes, Tom's formula (2026-12-30): sets × 3,
+   × 1.15. Takes the sets as they are printed, so "15-16" gives a range. */
+const estTime = sets => { const m = n => Math.round(n * 3 * 1.15); return nHi(sets) ? nSum(m(nLo(sets)), m(nHi(sets))) + ' min' : ''; };
 /* ── SHEET's columns ──
    Sets and reps always; load, RIR and rest only where the day has one
    (a blank is skipped, Tom, 2026-12-28), or everywhere once he asks for them
@@ -1957,8 +1964,17 @@ function lane(d, i, pid, EX, days, id) {
     const ft = line('foot', 'Total sets', c => c.f === 'n' ? '<b>' + nSets + '</b>' : '');
     el.appendChild(ft);
     /* the board waits for the box to be left before it redraws, so the
-       total is brought up to date here as each number goes in */
-    el.addEventListener('change', () => { ft.querySelector('b').textContent = setsOf(exByDay(pid)[id] || []); });
+       two totals are brought up to date here as each number goes in */
+    const tm = document.createElement('div'); tm.className = 'srow foot time'; tm.title = 'Sets × 3 minutes × 1.15';
+    tm.innerHTML = '<span class="l">Estimated time</span><b></b>'; 
+    /* no sets typed, no row: a blank is skipped */
+    const time = n => { tm.lastChild.textContent = estTime(n); tm.style.display = estTime(n) ? '' : 'none'; };
+    time(nSets);
+    el.appendChild(tm);
+    el.addEventListener('change', () => {
+      const n = setsOf(exByDay(pid)[id] || []);
+      ft.querySelector('b').textContent = n; time(n);
+    });
   }
   el.addEventListener('pointerdown', () => {
     if (act === id) return;
@@ -2037,7 +2053,7 @@ function drawGrid(board) {
         const n = val(e.v, 'n', w), r = val(e.v, 'r', w), kg = val(e.v, 'kg', w), rir = val(e.v, 'rir', w);
         td.textContent = [n != null && r != null ? n + '×' + r : setsReps(n, r), kg != null ? show(kg) : '', rir != null ? '@' + rir : ''].filter(Boolean).join(' · ') || '—';
         td.title = 'Week ' + w + ': ' + (planText(e.v, w) || 'nothing set') + (w > 1 && !weekHasOwn(e.v, w) ? ' (follows week ' + (w - 1) + ')' : '');
-        td.onclick = () => { wk = w; view = dayView; Rec.setting(APP.id, 'view', view); seg.select(view); draw(); };
+        td.onclick = () => { wk = w; view = dayView; seg.select(view); draw(); };
         tr.appendChild(td);
       }
       const rt = document.createElement('td'); rt.className = 'v own'; rt.textContent = restText(e.v.rest) || '—'; tr.appendChild(rt);

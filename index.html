@@ -49,6 +49,7 @@ html.wmode #cardframes, html.wmode #over:empty { display: none; }
 <script src="shared/day.js"></script>
 <script src="shared/records.js"></script>
 <script src="shared/journal.js"></script>
+<script src="shared/fit.js"></script>
 <script src="shared/today.js"></script>
 <script src="shared/dose.js"></script>
 <script src="shared/grade.js"></script>
@@ -8417,7 +8418,7 @@ const PLANDAY = {
   words(s) {
     const day = s.day, when = day === Day.today() ? 'today' : 'tomorrow';
     const lab = new Date(day + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-    const plan = Rec.get('plan', day, 'routine'), bl = (plan && plan.blocks) || [];
+    const plan = planFor(day), bl = (plan && plan.blocks) || [];
     const out = ['Plan the day: ' + lab + ' (' + day + '), ' + when + '.'];
     if (bl.length) {
       const timed = bl.filter(x => x.s != null), loose = bl.filter(x => x.s == null);
@@ -8467,7 +8468,7 @@ const PLANDAY = {
     };
     /* 2: what BLOCK has on it */
     const block = () => {
-      const plan = Rec.get('plan', s.day, 'routine'), bl = (plan && plan.blocks) || [];
+      const plan = planFor(s.day), bl = (plan && plan.blocks) || [];
       UI.dialog({
         title: 'BLOCK · ' + lab(s.day).toUpperCase(), width: 400,
         body: b => {
@@ -9654,8 +9655,10 @@ function exportActivitiesCSV() {
   download('lifeos-activities-' + LifeOS.day() + '.csv', csv(rows), 'text/csv;charset=utf-8');
   toast('activities exported');
 }
+/* BLOCK's day with its times fitted (shared/fit.js) */
+function planFor(day) { return window.Fit ? Fit.plan(day) : Rec.get('plan', day, 'routine'); }
 function todayText() {
-  const doc = LifeOS.doc(), t = doc.today, today = LifeOS.day();
+  const doc = LifeOS.doc(), today = LifeOS.day(), t = planFor(today);
   const lines = [today + (t && t.date === today && t.name ? '  ·  ' + t.name : ''), ''];
   if (t && t.date === today && t.blocks.length) {
     t.blocks.forEach(b => lines.push((LifeOS.isDone(b.actId, today) ? '[x] ' : '[ ] ') + (b.s == null ? '' : MIN2(b.s) + '  ') + b.name + '  (' + DUR(b.dur || 0) + ')'));

@@ -207,3 +207,17 @@ Tom: "let me create events from plan view". Before this a blank hour did nothing
 - **On the day** (`plDrawEvent`): click changes it, dragging moves it, either edge resizes it, right-click has Edit and Delete, all with Undo. An event with no time is a chip in the header beside Google's all-day ones.
 - **Lane:** the quests' half, packed with them; with Google events read, the lane of Google's words. A timed event's length counts in the planned hours.
 - Tested in headless Chromium on the demo at 1920 with a real mouse, faked Google events included. The real Google fetch was not run.
+
+## 1.0.52, 2026-12-30: the day fits itself to him
+
+Tom: "We should bring back the "not needed" today / can it also detect the time I say i'm up and adjust my day corresponsingly from there? / Can it also detect plans make sure things don't overlap?" The sums are `shared/fit.js`. Rules that stand:
+
+- **Not needed today is on a routine's menu too** (Day and PLAN), as well as each block's. It sets that routine's blocks aside for the date shown. A block set aside takes no time, so what follows moves up; it leaves the published plan, the calendar push and the count. "Put it back" undoes it.
+- **Up** is his first journal entry of the day that says so ("Up", "woke up", "starting day"), read by its time in words, else `at`, else when it was written. Not before 3am. If a block was ticked earlier he was up already: within 90 minutes the tick is the time, past that the entry is a nap and nothing moves. The first routine starts then, at most 3 hours early.
+- **Gaps absorb lateness**: a later routine keeps its usual time unless the one before it is still running, then it follows on. Never shift everything by the same amount.
+- **Plans never move**: events, timed todos with a length, entries written ahead of their time, busy Google events (not free, declined or ours). Blocks go after them, whole. A routine that would wait over 15 minutes inside itself starts after the plan instead.
+- **A routine with other people in it never moves**: "Always keep its time" on its menu (`lane.fix`), guessed from its name (coaching, class, meeting, church) until set.
+- **The template is never written.** `schedule()` times the date shown; `plain(...)` gives the usual times, which exports, rules and compare use. The day's own choice is one `shift` row, key `fit`: `{off: 1}` for usual times, `{up: "HH:MM"}` when he sets it.
+- **Quiet**: one chip in the date bar ("Up 6:10am", "Fitted", "Usual times"), no warning. Settings has "Fit the day to me" (`S.fit`, on).
+- The published plan carries what it was fitted with (`plan.fit`), so `Fit.plan(day)` re-times it in HOME, QUESTS and STATUS while BLOCK is shut. The native Main Menu cards still show the times as last published.
+- Tested in headless Chromium with made-up entries: Up plus an event typed in BULLET moved an open board by itself; no redraws while idle. Self-test 64 of 66, the same two drag checks failing on main. The real Google fetch was not run.

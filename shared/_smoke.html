@@ -18,6 +18,7 @@
 <script src="tasks.js"></script>
 <script src="flow.js"></script>
 <script src="strip.js"></script>
+<script src="fit.js"></script>
 <script src="today.js"></script>
 <script src="check.js"></script>
 <script src="food.js"></script>
@@ -5082,6 +5083,35 @@ async function run() {
     kept.forEach(k => Rec.patch('note', k[0], k[1], { run: k[2].run }));
     Rec.setting('status', 'desk.autoclock', wasAuto == null ? 0 : wasAuto);
     Journal.publishNotes(D0, 'status');
+  }
+
+  /* ---- the day fitted to Up and to plans (shared/fit.js, 2026-12-30) ---- on a day two years back ---- */
+  {
+    const d = Day.shift(Day.today(), -731), at = (h, m) => { const x = new Date(d + 'T00:00:00'); x.setHours(h, m || 0); return x.getTime(); };
+    const w = (text, h, m, more) => Fit.wakeOf(Object.assign({ kind: 'entry', text: text, t: at(h, m) }, more));
+    const says = [w('Up', 6, 12), w('up, not feeling so good', 7), w('Woke up at 12 at a friend\u2019s', 13), w('Woke up 10ish then read', 14), w('Up 6:05am', 9), w('Up', 9, 0, { at: '06:30' }), w('Starting Day', 8, 9)].join();
+    ok('fit: Up is read from his own words, a time in them first', says === '372,420,720,600,365,390,489', says);
+    const no = ['Still up', 'Up 2 lbs', 'Up and running', 'Top up Power', 'Tidy up', 'Upload the reel', 'up, 2 eggs'].map(x => w(x, 9)).join();
+    ok('fit: and not from other lines', no === ',,,,,,540', no);
+    const L = (id, start, items, o) => Object.assign({ id: id, name: id, start: start, items: items.map((x, i) => ({ id: id + i, dur: x })) }, o);
+    const day = [L('am', 270, [24, 60]), L('walk', 360, [50]), L('gym', 420, [60, 120, 33]), L('Coaching', 1140, [110]), L('eve', 1200, [30])];
+    const f = Fit.day(day, { wake: 390, busy: [] }, 0);
+    ok('fit: the first routine starts at Up and the rest follow only as far as they must', f.am.start === 390 && f.walk.start === 474 && f.gym.start === 524 && f.eve.start === 1250 && f.Coaching.start === 1140, JSON.stringify([f.am.start, f.walk.start, f.gym.start, f.eve.start]));
+    const rows = (id, f, b) => { const l = day.filter(x => x.id === id)[0]; return Fit.lane(l.items, f[id].start, 0, f[id].busy).map(x => x.s).join(); };
+    const f2 = Fit.day(day, { wake: null, busy: [{ s: 290, e: 320 }] }, 0), f3 = Fit.day(day, { wake: null, busy: [{ s: 540, e: 600 }] }, 0);
+    ok('fit: a block that would run into a plan goes after it, whole', f2.am.start === 320 && f2.walk.start === 404, JSON.stringify([f2.am.start, f2.walk.start]));
+    ok('fit: a routine never leaves him waiting for the plan', rows('gym', f3) === '600,660,780', rows('gym', f3));
+    const f4 = Fit.day(day, { wake: null, busy: [{ s: 485, e: 510 }] }, 0);
+    ok('fit: a short plan just interrupts it', rows('gym', f4) === '420,510,630', rows('gym', f4));
+    const skip = JSON.parse(JSON.stringify(day)); skip[2].items.forEach(x => { x.skip = 1; });
+    ok('fit: a routine not needed gives its time back', !Fit.day(skip, { wake: null, busy: [] }, 0).gym);
+    ok('fit: usual times when he asks for them', Object.keys(Fit.day(day, { off: 1 }, 0)).length === 0);
+    Rec.set('plan', d, 'routine', { date: d, blocks: [{ id: 'am0', lid: 'am', name: 'Smoke brush', s: 270, dur: 24, actId: 'smoke-brush' }], fit: { gap: 0, l: [day[0]] } });
+    Rec.set('note', d, 'smoke-up', { kind: 'entry', text: 'Up', t: at(6, 30) });
+    Rec.set('note', d, 'smoke-ev', { kind: 'event', text: 'Smoke dentist', at: '06:40', dur: 20, t: at(5) });
+    const p = Fit.plan(d);
+    ok('fit: every app reads the fitted day off the published plan', p.blocks[0].s === 420 && Today.items(d).filter(x => x.name === 'Smoke brush')[0].at === 420, p.blocks[0].s);
+    ['smoke-up', 'smoke-ev'].forEach(k => Rec.del('note', d, k)); Rec.del('plan', d, 'routine');
   }
 
   /* ---- HOME's TODAY card (shared/today.js, 2026-12-30) ---- on a day two years back ----

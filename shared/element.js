@@ -333,7 +333,7 @@ function trainStart() {
    "Post Training Steps" are not taken for the session itself. */
 const TRAIN_NAMES = ['train', 'training', 'lift', 'lifting', 'workout', 'gym', 'gym session', 'training session'];
 function blockTrain() {
-  const p = Rec.get('plan', today(), 'routine');
+  const p = g.Fit ? g.Fit.plan(today()) : Rec.get('plan', today(), 'routine');
   const bl = (p && p.blocks) || [];
   return bl.find(b => b && b.s != null && TRAIN_NAMES.indexOf(String(b.name || '').trim().toLowerCase()) > -1) || null;
 }
