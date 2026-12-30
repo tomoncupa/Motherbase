@@ -241,3 +241,10 @@ Week, Month and Summary still hold their own drawing and sums here.
 
 The one thing that behaves differently: adding a blank block from a routine's
 menu also makes that routine the one the bin adds to.
+
+**The history is one row a date** (`blockday`), not one setting. `block.log`
+held 180 days in a single value, past the 64KB live sync carries, so two
+devices could never agree on it. `S.log` reads the same as before; only the
+day that changed is written (`writeLog`). The old setting is still read for a
+date with no row, and `splitLog` moves the rest over once `Rec.whole` says the
+store is all there. Wiping the history takes both.

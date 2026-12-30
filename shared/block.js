@@ -223,7 +223,7 @@ let S;
    meant BLOCK reopened days later still parked on some past Tuesday, showing
    a board that was not today and ticks that were not today's — the exact
    confusion this date bar exists to clear up. It opens on today, always. */
-const NOT_A_ROW = { lanes: 1, lib: 1, variants: 1, viewDate: 1, rhythms: 1 };
+const NOT_A_ROW = { lanes: 1, lib: 1, variants: 1, viewDate: 1, rhythms: 1, log: 1 };
 
 /** S, taken apart. */
 function blockRows(st) {
@@ -379,6 +379,7 @@ function blockState() {
     if (v.picked && !Array.isArray(v.routines)) v.routines = [];
     return v;
   }).sort(ord);
+  st.log = readLog(sets);
   const byId = {};
   st.variants.forEach(v => byId[v.id] = v);
   Object.keys(items).forEach(k => {
@@ -429,6 +430,50 @@ let touched = false;
    was ever going to announce it a second time. */
 let pendingAdopt = false;
 
+/* ── a day's page is a row of its own ──
+   What each date asked for and got ticked (`S.log`) was one setting,
+   `block.log`: every date in one value, written whole on each tick. Past 64KB
+   it stopped crossing devices at all, and two copies ticking two dates kept
+   only the later one's. Since 2026-12-30 each date is a `blockday` row,
+   `{t, d, s}`. The old setting is still read for a date with no row, and
+   `splitLog` gives those dates theirs, on a page that holds the whole store. */
+const LOG_DAYS = 180;
+let lastDays = {};
+function trimLog(log) { const k = Object.keys(log).sort(); while (k.length > LOG_DAYS) delete log[k.shift()]; return log; }
+function readLog(sets) {
+  const old = sets['block.log'], log = Object.assign({}, old && old.v);
+  Rec.all('blockday').forEach(r => { if (r.date) log[r.date] = dayPage(r.payload); });
+  return JSON.parse(JSON.stringify(trimLog(log)));
+}
+/* an empty list does not survive live sync's database */
+const dayPage = p => Object.assign({}, p, { t: (p && p.t) || [], d: (p && p.d) || [] });
+const logSnap = () => { const o = {}; Object.keys((S && S.log) || {}).forEach(k => { o[k] = JSON.stringify(S.log[k]); }); return o; };
+function writeLog() {
+  const log = S.log || {}, first = Object.keys(log).sort()[0], full = Object.keys(log).length >= LOG_DAYS, now = logSnap();
+  Object.keys(now).forEach(k => { if (now[k] !== lastDays[k]) Rec.set('blockday', k, '', JSON.parse(now[k])); });
+  /* a date wiped goes; one only past the last 180 stays in the store */
+  const gone = Object.keys(lastDays).filter(k => !(k in now) && !(full && k < first));
+  gone.forEach(k => { if (Rec.get('blockday', k, '')) Rec.del('blockday', k, ''); });
+  const old = gone.length && Rec.setting('block', 'log');
+  if (old && gone.some(k => old[k])) { const v = Object.assign({}, old); gone.forEach(k => { delete v[k]; }); Rec.setting('block', 'log', v); }
+  lastDays = now;
+}
+/** the old setting's dates given rows; only where the whole store is in, or an old copy would stand for the full one */
+function splitLog() {
+  const old = Rec.setting('block', 'log') || {}; let n = 0;
+  Object.keys(old).forEach(k => { if (/^\d{4}-\d\d-\d\d$/.test(k) && !Rec.get('blockday', k, '')) { Rec.set('blockday', k, '', dayPage(old[k])); n++; } });
+  pullLog();
+  return n;
+}
+/** dates written somewhere else, taken onto the board */
+function pullLog() {
+  if (touched || !S) return 0;
+  let n = 0; S.log = S.log || {};
+  Rec.all('blockday').forEach(r => { if (!r.date) return; const p = dayPage(r.payload), j = JSON.stringify(p);
+    if (j !== lastDays[r.date] && j !== JSON.stringify(S.log[r.date])) { S.log[r.date] = p; n++; } });
+  if (n) { trimLog(S.log); lastDays = logSnap(); }
+  return n;
+}
 function rowSnap(now) {
   const snap = {};
   ['lane', 'routine', 'item', 'rhythm', 'setting'].forEach(type => {
@@ -464,6 +509,7 @@ function writeRows() {
   Object.keys(now.setting).forEach(k => {
     if (was['setting::' + k] !== snap['setting::' + k]) Rec.setting('block', k, now.setting[k]);
   });
+  writeLog();
   lastRows = snap;
   /* The edit is in the store now, so rows arriving from elsewhere are safe to
      take. `touched` guards the gap between changing something and saving it,
@@ -478,7 +524,7 @@ function writeRows() {
 /* BLOCK owns these three. Said before the first write, because it is what
    stamps each row with the app that wrote it and what makes the store warn if
    another app starts writing them. */
-Rec.declare('block', ['lane', 'item', 'routine', 'rhythm', 'shift', 'flow', 'fbox', 'farrow', 'fwalk']);
+Rec.declare('block', ['lane', 'item', 'routine', 'rhythm', 'shift', 'blockday', 'flow', 'fbox', 'farrow', 'fwalk']);
 
 /* ── the demo is shown, not saved ──
 
@@ -505,7 +551,7 @@ function boot(old) {
     else { S = seedState(); showingDemo = true; }
   }
   if (!S.lanes || !S.variants) { S = seedState(); lastRows = null; showingDemo = true; }
-  normalise();
+  normalise(); lastDays = logSnap();
   S.viewDate = null;                     /* a session always opens on today */
 }
 /* forward-compat for maps saved by older versions.
@@ -1054,8 +1100,7 @@ function logDay(k) {
   const ticked = new Set(e.d);
   all.forEach(({ it, l }) => { if (it.done && !isSkipped(it)) ticked.add(tickKey(it, l)); });
   e.d = [...ticked].filter(n => e.t.includes(n));
-  const keys = Object.keys(S.log).sort();
-  while (keys.length > 180) delete S.log[keys.shift()];
+  trimLog(S.log);
 }
 function logToday() { logDay(todayKey()); }
 /** completion rate per block name across the recorded history */
@@ -1954,7 +1999,7 @@ function adoptRows() {
       }
       const after = blockState();
       if (after) {
-        const at = S.viewDate; S = after; normalise(); S.viewDate = at; ui.adopted(); lastRows = rowSnap(blockRows()); showingDemo = false;
+        const at = S.viewDate; S = after; normalise(); S.viewDate = at; ui.adopted(); lastRows = rowSnap(blockRows()); lastDays = logSnap(); showingDemo = false;
         try { render(); } catch (e) {}
         return true;
       }
@@ -1965,7 +2010,7 @@ function adoptRows() {
   showingDemo = false;
   /* the date on screen is where he is looking, not a row: a sync landing must
      not jump the board back to today */
-  const at = S.viewDate; S = fresh; normalise(); S.viewDate = at; ui.adopted(); lastRows = rowSnap(blockRows());
+  const at = S.viewDate; S = fresh; normalise(); S.viewDate = at; ui.adopted(); lastRows = rowSnap(blockRows()); lastDays = logSnap();
   try { render(); } catch (e) {}
   return true;
 }
@@ -2177,7 +2222,7 @@ let LIFEOS_OK = true;
 function pullDone() {
   if (!LIFEOS_OK) return 0;
   if (!LifeOS) return 0;
-  const date = todayKey(); let changed = 0;
+  const date = todayKey(); let changed = pullLog();
   const cleared = (S.cleared && S.cleared.date === date) ? S.cleared.ids : {};
   S.variants.forEach(v => withVariant(v.id, () => {
     /* the shared log files each block by name and routine. Where two blocks
@@ -2523,11 +2568,11 @@ g.BlockBook = {
   sameNameCount, save, saveQuiet, saveTemplate, schedule, scheduledFor, seedBlockId, seedItemId, seedLib,
   seedSlug, seedState, seedVariant, selMenu, selected, setAt, setDoneOn, setDur, setEnd,
   setLaneSkipped, setLaneStart, setNote, setSkippedOn, shareTick, shelfMenu, shiftDate, shiftOf, sizeLane,
-  sizeTop, sizeable, skipOn, snap, sortPri, spreadToAllDays, startMin, startOf, statsFrom,
+  sizeTop, sizeable, skipOn, snap, sortPri, splitLog, spreadToAllDays, startMin, startOf, statsFrom,
   stepDur, stepMin, streak, syncKin, tabSay, tally, targetMenu, templates, tickKey,
   todayIdx, todayKey, todaysBlocks, todaysPairs, toggleDone, toggleSkip, topWay, trackBlock, tuckedSay,
   twinBlock, twinsOf, uid, undo, untuck, useLib, variant, viewCol, viewKey,
-  weekCols, weekOrd, whatFits, when, withVariant, writeRows,
+  weekCols, weekOrd, whatFits, when, withVariant, writeLog, writeRows,
 };
 g.BlockBook.share(g.BlockBook);
 })(typeof window !== 'undefined' ? window : globalThis);

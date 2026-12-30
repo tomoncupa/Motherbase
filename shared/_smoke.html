@@ -1596,6 +1596,14 @@ async function run() {
       const S = put(), L = S.lanes[0], a = B.items(L.id); a[0].done = true; const m = B.laneSay(L);
       return m.read === '3 blocks · 10m' && m.from === '7:00am' && m.end === '7:10am' && Math.abs(m.share - 1 / 3) < 1e-9 && m.load.length === 3 && m.tags[0].text === '50m spare';
     })());
+    ok('block: a day ticked is one dated row, and wiping the history takes the rows', (() => {
+      const d = '2019-01-02'; put(); B.S.log = { [d]: { t: ['a', 'b'], d: ['a'] } }; B.normalise();
+      const was = { l: B.lastRows, s: B.showingDemo }, before = Rec.setting('block', 'current');
+      const rows = B.blockRows(B.S), kept = !('log' in rows.setting);
+      B.writeLog(); const r = Rec.get('blockday', d, ''), one = r && r.t.length === 2 && r.d[0] === 'a';
+      B.S.log = {}; B.writeLog(); const gone = !Rec.get('blockday', d, '');
+      B.lastRows = was.l; return kept && one && gone && Rec.setting('block', 'current') === before;
+    })());
     ok('block: menus are lists with words, and one line of each pair ticked', (() => {
       const S = put(), L = S.lanes[0], it = B.items(L.id)[0], list = B.blockMenu(L.id, it), hold = list.filter(x => /^(Cascades|Fixed)/.test(x.label || ''));
       return hold.length === 2 && hold.filter(x => x.check).length === 1 && list.concat(B.laneMenu(L), B.dayMenu(S.variants[0]), B.addLaneMenu()).every(x => x.head || x.sep || x.label);
