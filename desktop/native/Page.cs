@@ -52,7 +52,9 @@ class PaperApp
     {
         app = name; Paper.Type.Dir = Path.Combine(Native.Here, "native", "fonts"); feed = new Timer(o => View.R.Do(Feed));
         site = new Paper.Site(Native.Shared, name) { W = Math.Max(320, Math.Round(w)), H = Math.Max(240, Math.Round(h)), Log = s => Native.Log(name + ": " + s), RowsOf = RowsOf, Kinds = Kinds, Fetch = u => { if (!u.Contains("tesseract")) return Fetched(u); View.Dispatcher.BeginInvoke(new Action(() => go("page:" + name))); return null; },      /* reading words off a picture needs a browser still */
-            Write = s => { wrote = DateTime.UtcNow; Rules.Send(s); } };
+            Write = s => { wrote = DateTime.UtcNow; Rules.Send(s); },
+            Save = (n, b) => ThreadPool.QueueUserWorkItem(o => { try { Found.Save(n, b); } catch (Exception x) { Native.Log(name + ": saving " + n + ": " + x.Message); } }),
+            Host = s => ThreadPool.QueueUserWorkItem(o => { string r = Found.Answer(s, t => Native.Log(name + ": " + t)); if (r != null) View.R.Do(() => site.Hosted(r)); }) };
         string dir = Path.Combine(Native.Dir, "pages"); Directory.CreateDirectory(dir); site.KeepFile = Path.Combine(dir, name + ".txt");
         View = new Paper.View(site, r => { try { if (rows.Open()) { open = true; rows.Changed(Heard); } } catch (Exception x) { Native.Log(name + ": " + x); } }) { Open = go };
         rest = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(10) }; rest.Tick += (o, e) => { rest.Stop(); Idle(); };

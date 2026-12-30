@@ -37,7 +37,7 @@ class Runner
     public bool Ask(Func<bool> f, bool or) { bool r = or; var done = new ManualResetEventSlim(false); Do(() => { try { r = f(); } finally { done.Set(); } }); return done.Wait(80) ? r : or; }
     void Loop()
     {
-        lock (turn) try { Css.Wide = S.W; Css.Tall = S.H; P = new Paint(S.D) { Folder = S.Folder }; H = new Hand(S); S.D.Pixels = P.Pixels; begin(this); S.Start(); } catch (Exception x) { S.Log("start: " + x); }
+        lock (turn) try { Css.Wide = S.W; Css.Tall = S.H; P = new Paint(S.D) { Folder = S.Folder }; H = new Hand(S); S.D.Pixels = P.Pixels; S.D.Shot = P.File0; S.Ask = (i, u, m, h, b) => ThreadPool.QueueUserWorkItem(x => Asked(i, u, m, h, b)); begin(this); S.Start(); } catch (Exception x) { S.Log("start: " + x); }
         var last = System.Diagnostics.Stopwatch.StartNew(); while (!stop)
         {
             Action a; bool any = false; double due; bool want; lock (turn) { Css.Wide = S.W; Css.Tall = S.H; for (int i = 0; i < 200 && todo.TryDequeue(out a); i++) { any = true; Action b = a; S.Turn(b); } due = S.Tick(); want = fresh || S.D.Dirty || S.D.Drawn || S.Moving; } if (stop) break; if (want && shown && !asleep) { double gone = last.Elapsed.TotalMilliseconds; if (S.Moving && !any && !fresh && gone < 15) { bell.WaitOne((int)(16 - gone)); continue; } last.Restart(); lock (turn) try { Css.Wide = S.W; Css.Tall = S.H; Picture(); } catch (Exception x) { S.Log("draw: " + x); S.D.Drawn = S.D.Dirty = false; } continue; }
@@ -45,6 +45,20 @@ class Runner
         }
         if (Ended != null) Ended();
     }
+    void Asked(int id, string url, string how, string heads, byte[] body)
+    {
+        int st = 0; string hs = "{}", err = null; byte[] got = null; try
+        {
+            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12; var q = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url); q.Method = how.ToUpperInvariant(); q.Timeout = q.ReadWriteTimeout = 90000; q.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"; q.AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate;
+            foreach (var p in Pairs(heads)) switch (p.Key) { case "content-type": q.ContentType = p.Value; break; case "accept": q.Accept = p.Value; break; case "user-agent": case "content-length": case "host": case "connection": case "origin": case "referer": break; default: q.Headers[p.Key] = p.Value; break; }
+            if (body != null) { if (q.ContentType == null) q.ContentType = "text/plain;charset=UTF-8"; using (var o = q.GetRequestStream()) o.Write(body, 0, body.Length); } System.Net.HttpWebResponse r; try { r = (System.Net.HttpWebResponse)q.GetResponse(); } catch (System.Net.WebException x) { r = x.Response as System.Net.HttpWebResponse; if (r == null) throw; }
+            using (r) using (var i = r.GetResponseStream()) { var m = new MemoryStream(); i.CopyTo(m); got = m.ToArray(); st = (int)r.StatusCode; var l = new List<string>(); foreach (string k in r.Headers.AllKeys) l.Add(Quote(k.ToLowerInvariant()) + ":" + Quote(r.Headers[k])); hs = "{" + string.Join(",", l) + "}"; }
+        }
+        catch (Exception x) { err = "Failed to fetch"; S.Log("the web, " + new Uri(url).Host + ": " + x.Message); }
+        Do(() => S.Answered(id, st, hs, got, err));
+    }
+    static string Quote(string s) { return new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(s); }
+    static Dictionary<string, string> Pairs(string s) { return new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Dictionary<string, string>>(s); }
     void Picture()
     {
         var w = System.Diagnostics.Stopwatch.StartNew(); S.Frame(); if (H.X >= 0 && S.D.Held == null) S.Turn(() => H.Look(false)); S.Settle(); if (!fresh && S.Settled == settled && !S.D.Drawn) return; settled = S.Settled; S.D.Drawn = false; fresh = false; var s = new Shot { Typed = Typed, Step = Step, Focus = S.D.Focus, Title = S.Title, Back = P.Ground }; Field f; s.Top = P.Page(out f); s.Field = f; Node h = S.D.Hot; string c = "auto", tip = null; for (Node n = h; n != null && n.Tag != null; n = n.Up) if (n.Has("title")) { tip = n.Get("title"); break; } if (h != null && h.S != null) { c = h.S.Cursor; if (c == "auto" && (h.Tag == "textarea" || h.Tag == "input" && (h.Get("type") == null || !new[] { "checkbox", "radio", "range", "color", "file", "button", "submit" }.Contains(h.Get("type"))))) c = "text"; } s.Cursor = c; s.Tip = tip == "" ? null : tip; s.Ms = w.Elapsed.TotalMilliseconds; shown = false; show(s);

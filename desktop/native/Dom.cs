@@ -143,7 +143,7 @@ class Dom
         Get("nextSibling", n => { int i = n.Up == null ? -1 : n.Up.Kids.IndexOf(n); return i >= 0 && i + 1 < n.Up.Kids.Count ? n.Up.Kids[i + 1] : null; }); Get("previousSibling", n => { int i = n.Up == null ? -1 : n.Up.Kids.IndexOf(n); return i > 0 ? n.Up.Kids[i - 1] : null; });
         Get("textContent", n => n.Words, (n, v) => { string s = Str(v); if (n.Tag == null) { if (n.Text != s) { n.Text = s; Dirty = true; Changed(n, null); } return; } if (n.Kids.Count == 1 && n.Kids[0].Kind == 3 && n.Kids[0].Text == s) return; n.Empty(); if (s != "") n.Give(Say(s), 0); });
         Get("nodeValue", n => n.Tag == null ? n.Text : null, (n, v) => { n.Text = Str(v); Dirty = true; }); Get("data", n => n.Tag == null ? (JsValue)n.Text : JsValue.Undefined, (n, v) => { n.Text = Str(v); Dirty = true; });
-        Get("innerText", n => n.Words, (n, v) => { n.Empty(); n.Give(Say(Str(v)), 0); });
+        Get("innerText", n => Html.Seen(n), (n, v) => { n.Empty(); Lines(n, Str(v)); });
         Get("innerHTML", n => Html.Write(n, false), (n, v) => { n.Empty(); foreach (Node k in Html.Read(this, Str(v), n.Svg || n.Tag == "svg")) n.Give(k, n.Kids.Count); }); Get("outerHTML", n => Html.Write(n, true), (n, v) => { var p = n.Up; int i = p.Kids.IndexOf(n); n.Take(); foreach (Node k in Html.Read(this, Str(v), p.Svg)) p.Give(k, i++); });
         Meth("insertAdjacentHTML", (n, a) => { string w = Str(Arg(a, 0)); Node p = w.StartsWith("a") && w == "afterend" || w == "beforebegin" ? n.Up : n; int i = w == "beforebegin" ? p.Kids.IndexOf(n) : w == "afterbegin" ? 0 : w == "afterend" ? p.Kids.IndexOf(n) + 1 : p.Kids.Count; foreach (Node k in Html.Read(this, Str(Arg(a, 1)), p.Svg)) p.Give(k, i++); return null; });
         Meth("insertAdjacentElement", (n, a) => { string w = Str(Arg(a, 0)); Node p = w == "afterend" || w == "beforebegin" ? n.Up : n; p.Give((Node)a[1], w == "beforebegin" ? p.Kids.IndexOf(n) : w == "afterbegin" ? 0 : w == "afterend" ? p.Kids.IndexOf(n) + 1 : p.Kids.Count); return a[1]; });
@@ -189,7 +189,7 @@ class Dom
         Meth("animate", (n, a) => E.Invoke("_anim")); Get("contentWindow", n => null); Get("contentDocument", n => { Settle(); return n.In == null ? null : (JsValue)n.In.D.Doc; }); Get("sheet", n => null); Get("content", n => n.Tag == "template" ? (JsValue)n : n.Get("content") ?? "", (n, v) => n.Put("content", Str(v)));
         Get("viewBox", n => null); Get("namespaceURI", n => n.Svg ? "http://www.w3.org/2000/svg" : "http://www.w3.org/1999/xhtml");
         Meth("getContext", (n, a) => Str(a[0]) == "2d" ? (n.Canvas ?? (n.Canvas = new Sheet(n))) : JsValue.Null); Get("width", n => { double d; return double.TryParse(n.Get("width"), out d) ? d : n.Tag == "canvas" ? 300 : 0; }, (n, v) => { n.Put("width", Str(v)); if (n.Canvas != null) n.Canvas.Clear(); }); Get("height", n => { double d; return double.TryParse(n.Get("height"), out d) ? d : n.Tag == "canvas" ? 150 : 0; }, (n, v) => { n.Put("height", Str(v)); if (n.Canvas != null) n.Canvas.Clear(); });
-        Meth("toDataURL", (n, a) => "data:,"); Get("complete", n => true); Get("naturalWidth", n => 0); Get("naturalHeight", n => 0);
+        Meth("toDataURL", (n, a) => Shoot(n, a.Length > 0 ? Str(a[0]) : "")); Meth("toBlob", (n, a) => { string k = a.Length > 1 ? Str(a[1]) : ""; E.Invoke("setTimeout", E.Evaluate("(function(f,u,t){f(new Blob([_unpack(u)],{type:t}))})"), 0, a[0], Shoot(n, k), k.Contains("jpeg") ? "image/jpeg" : "image/png"); return null; }); Get("complete", n => true); Get("naturalWidth", n => Pic.Size(n.Get("src"))[0]); Get("naturalHeight", n => Pic.Size(n.Get("src"))[1]);
         /* a handler set as a property, onclick and the rest */
         foreach (string x in "click change input keydown keyup keypress blur focus contextmenu dblclick mousedown mouseup mousemove mouseenter mouseleave mouseover mouseout pointerdown pointermove pointerup pointercancel pointerenter pointerleave touchstart touchmove touchend touchcancel dragstart drag dragend dragover dragenter dragleave drop scroll wheel load error toggle submit animationend transitionend focusin focusout paste select".Split(' '))
         {
@@ -200,11 +200,14 @@ class Dom
         Fn(EventProto, "composedPath", (t, a) => { var l = new List<JsValue>(); for (Node n = ((ObjectInstance)t).Get("target") as Node; n != null; n = n.Up) l.Add(n); return new JsArray(E, l.ToArray()); });
     }
     string InkOf(Node n, string k) { if (k == "cssText") return n.Get("style") ?? ""; if (k == "setProperty" || k == "removeProperty" || k == "getPropertyValue" || k == "length") return null; return n.Inked(Kebab(k)); }
-    public int SelN; public Node Held; public Func<Sheet, int, int, int, int, byte[]> Pixels; /* what a canvas holds, as RGBA */
+    public int SelN; public Node Held; public Func<Sheet, string, byte[]> Shot; string Shoot(Node n, string k) { if (n.Canvas == null) n.Canvas = new Sheet(n); return Shot == null ? "data:," : "data:image/" + (k.Contains("jpeg") ? "jpeg" : "png") + ";base64," + Convert.ToBase64String(Shot(n.Canvas, k)); } public Func<Sheet, int, int, int, int, byte[]> Pixels; /* what a canvas holds, as RGBA */
     static string OptionValue(Node o) { return o.Get("value") ?? o.Words.Trim(); }
+    public void Lines(Node n, string t) { bool more = false; foreach (string l in t.Split('\n')) { if (more) n.Give(Make("br"), n.Kids.Count); more = true; if (l != "") n.Give(Say(l), n.Kids.Count); } }
+    public static bool Written(Node n) { string v = n.Get("contenteditable"); return v != null && v != "false" && n.Tag != "input" && n.Tag != "textarea"; }
     public static string Value(Node n)
     {
         if (n.Tag == "select") { if (n.Val != null) return n.Val; var o = n.All().Where(x => x.Tag == "option").ToList(); var s = o.FirstOrDefault(x => x.Has("selected")) ?? o.FirstOrDefault(); return s == null ? "" : OptionValue(s); }
+        if (n.Has("contenteditable") && Written(n)) return Html.Seen(n);
         if (n.Tag == "textarea") return n.Dirty ? n.Val : n.Words; if (n.Tag == "option") return OptionValue(n);
         if (n.Tag == "input") return n.Val ?? n.Get("value") ?? (n.Get("type") == "checkbox" || n.Get("type") == "radio" ? "on" : ""); return n.Tag == "button" || n.Tag == "progress" || n.Tag == "meter" ? n.Get("value") ?? "" : null;
     }
@@ -296,7 +299,7 @@ class Dom
         if (box) { if (act.Checked != was) { Fire(act, Event("input")); Fire(act, Event("change")); } return; } if (act == null) return;
         if (act.Tag == "label") { Node f = act.Has("for") ? Id(act.Get("for")) : act.All().FirstOrDefault(x => x.Tag == "input" || x.Tag == "select" || x.Tag == "textarea" || x.Tag == "button"); if (f != null && !f.Holds(n)) { string ft = f.Get("type"); if (f.Tag == "input" && (ft == "checkbox" || ft == "radio" || ft == "file")) Click(f, null); else SetFocus(f); } }
         else if (act.Tag == "summary" && act.Up != null && act.Up.Tag == "details") { if (act.Up.Has("open")) act.Up.Drop("open"); else act.Up.Put("open", ""); Fire(act.Up, Event("toggle")); }
-        else if (act.Tag == "a" && act.Has("href") && Went != null) Went(act); else if (t == "file" && Pick != null) Pick(act);
+        else if (act.Tag == "a" && act.Has("href") && act.Has("download")) E.Invoke("_save", act.Get("href"), act.Get("download")); else if (act.Tag == "a" && act.Has("href") && Went != null) Went(act); else if (t == "file" && Pick != null) Pick(act);
         else if (act.Tag == "button" && (act.Get("type") ?? "submit") == "submit") for (Node x = act.Up; x != null; x = x.Up) if (x.Tag == "form") { Fire(x, Event("submit")); break; }
     }
     public Action<Node> Went, Pick;
@@ -308,6 +311,9 @@ static class Html
     static readonly HashSet<string> single = new HashSet<string>("area base br col embed hr img input link meta source track wbr".Split(' ')), raw = new HashSet<string>("script style textarea title".Split(' '));
     static readonly HashSet<string> block = new HashSet<string>("div p ul ol table h1 h2 h3 h4 h5 h6 section header footer pre form details blockquote article nav main aside hr".Split(' '));
     static readonly Dictionary<string, string> names = new Dictionary<string, string> { { "amp", "&" }, { "lt", "<" }, { "gt", ">" }, { "quot", "\"" }, { "apos", "'" }, { "nbsp", "\u00a0" }, { "middot", "\u00b7" }, { "times", "\u00d7" }, { "hellip", "\u2026" }, { "mdash", "\u2014" }, { "ndash", "\u2013" }, { "rarr", "\u2192" }, { "larr", "\u2190" }, { "bull", "\u2022" }, { "copy", "\u00a9" }, { "deg", "\u00b0" }, { "rsquo", "\u2019" }, { "lsquo", "\u2018" }, { "ldquo", "\u201c" }, { "rdquo", "\u201d" }, { "thinsp", "\u2009" }, { "minus", "\u2212" }, { "check", "\u2713" }, { "euro", "\u20ac" }, { "lsaquo", "\u2039" }, { "rsaquo", "\u203a" }, { "uarr", "\u2191" }, { "darr", "\u2193" }, { "ensp", "\u2002" }, { "emsp", "\u2003" }, { "frac12", "\u00bd" }, { "shy", "\u00ad" }, { "zwnj", "\u200c" } };
+    /* its words as they are seen: a line for each block and each break */
+    public static string Seen(Node n) { var b = new StringBuilder(); Seen(n, b); return b.ToString().TrimEnd('\n'); }
+    static void Seen(Node n, StringBuilder b) { foreach (Node k in n.Kids) { if (k.Kind == 8) continue; if (k.Tag == null) { b.Append(k.Text); continue; } if (k.Tag == "br") { b.Append('\n'); continue; } if (k.Tag == "script" || k.Tag == "style") continue; bool own = block.Contains(k.Tag); if (own && b.Length > 0 && b[b.Length - 1] != '\n') b.Append('\n'); Seen(k, b); if (own && b.Length > 0 && b[b.Length - 1] != '\n') b.Append('\n'); } }
     public static string Plain(string s)
     {
         if (s.IndexOf('&') < 0) return s; var b = new StringBuilder(); for (int i = 0; i < s.Length; i++)

@@ -147,7 +147,7 @@ static class Css
     static bool Feature(string t)
     {
         t = t.Trim('(', ')', ' ').Replace(" ", ""); int c = t.IndexOf(':'); string k = c < 0 ? t : t.Substring(0, c), v = c < 0 ? "" : t.Substring(c + 1); double n = v == "" ? 0 : Length(v, null).Px(0);
-        switch (k) { case "min-width": return Wide >= n; case "max-width": return Wide <= n; case "min-height": return Tall >= n; case "max-height": return Tall <= n; case "hover": case "any-hover": return v == "" || (v == "hover") != Touch; case "pointer": case "any-pointer": return v == (Touch ? "coarse" : "fine"); case "prefers-reduced-motion": return v == "no-preference"; case "prefers-color-scheme": return v == "dark"; case "orientation": return v == (Wide >= Tall ? "landscape" : "portrait"); case "display-mode": return v == "browser"; default: return false; }
+        switch (k) { case "min-width": return Wide >= n; case "max-width": return Wide <= n; case "min-height": return Tall >= n; case "max-height": return Tall <= n; case "hover": case "any-hover": return v == "" || (v == "hover") != Touch; case "pointer": case "any-pointer": return v == (Touch ? "coarse" : "fine"); case "prefers-reduced-motion": return v != "no-preference"; /* nothing glides here, and a page that asks leaves its moving backdrop off */ case "prefers-color-scheme": return v == "dark"; case "orientation": return v == (Wide >= Tall ? "landscape" : "portrait"); case "display-mode": return v == "browser"; default: return false; }
     }
 
     /* what every element starts from, as every browser has it */

@@ -82,7 +82,7 @@ class Hand
     /* words typed into the box that has the caret */
     public void Typed(Node n, string text, int a, int b, string data, string how)
     {
-        if (!n.On) return; string was = Dom.Value(n); n.SelA = a; n.SelB = b; if (text == was) return; if (n.Tag != "input" && n.Tag != "textarea") { n.Kids.Clear(); n.Give(d.Say(text), 0); d.Dirty = true; } else { n.Val = text; n.Dirty = true; d.Dirty = true; } d.Fire(n, d.Event("input", "data", data == null ? (object)JsValue.Null : data, "inputType", how, "isComposing", false));
+        if (!n.On) return; string was = Dom.Value(n); n.SelA = a; n.SelB = b; if (text == was) return; if (n.Tag != "input" && n.Tag != "textarea") { n.Kids.Clear(); d.Lines(n, text); d.Dirty = true; } else { n.Val = text; n.Dirty = true; d.Dirty = true; } d.Fire(n, d.Event("input", "data", data == null ? (object)JsValue.Null : data, "inputType", how, "isComposing", false));
     }
     /* letters that came before the window had the box: put in at the page's own caret, null takes the last one out */
     public void Put(string t)

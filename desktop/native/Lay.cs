@@ -304,6 +304,7 @@ static class Lay
             {
                 double w = Cross(b, k, iw); if (Definite(basis, ih) && basis.K == 0 && !(double.IsNaN(ih) && basis.Share)) t.Base = Math.Max(k.SideH, basis.Px(ih)); else t.Base = Tall(k, iw, w, double.NaN, ih); if (!words && Definite(z.MinH, ih)) t.Lo = BorderH(k, z.MinH, ih); else if (words || !z.Clips) { double c = Tall(k, iw, w, double.NaN, ih); t.Lo = Definite(z.Height, ih) && !words ? Math.Min(c, BorderH(k, z.Height, ih)) : c; } else t.Lo = 0; if (!words && Definite(z.MaxH, ih)) t.Hi = BorderH(k, z.MaxH, ih); if (words || !Definite(z.MinH, ih)) t.Lo = Math.Min(t.Lo, t.Hi);
             }
+            if (row && k.Mode == 'r' && z.Width.K == 1 && z.Height.K == 1 && z.MaxH.Is && Ratio(k) > 0) { double q = LimitH(k, double.MaxValue, ih); if (q < double.MaxValue) { t.Hi = Math.Min(t.Hi, (q - k.SideH) * Ratio(k) + k.SideW); t.Lo = Math.Min(t.Lo, t.Hi); } } /* a picture held to a height is held to the width that goes with it */
             t.Main = Math.Max(t.Lo, Math.Min(t.Base, t.Hi)); l.Add(t);
         }
         var lines = new List<List<It>>(); double used = 0; foreach (It t in l) { double m = t.Main + t.MM; if (lines.Count == 0 || wrap && !double.IsNaN(room) && used + gap + m > room + .01) { lines.Add(new List<It>()); used = m; } else used += gap + m; lines[lines.Count - 1].Add(t); }

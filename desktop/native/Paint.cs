@@ -78,7 +78,7 @@ class Paint
         {
             var h = new Sheaf { Key = b.N, Dim = s.Opacity }; if (turn) { var o = Css.Split(s.Origin, ' '); double cx = ox + b.X + At(o.Count > 0 ? o[0] : "50%", b.W, s), cy = oy + b.Y + At(o.Count > 1 ? o[1] : "50%", b.H, s); var m = Matrix.Identity; m.ScaleAt(s.Scale, s.ScaleY, cx, cy); m.RotateAt(s.Turn, cx, cy); h.Turn = m; } Begin(h); Whole(b, ox, oy); End(); return;
         }
-        if (s.Z != null) Whole(b, ox, oy); else One(b, ox, oy);
+        if (s.Z != null || s.Position == "sticky" || s.Position == "fixed") Whole(b, ox, oy); else One(b, ox, oy);
     }
     static double At(string v, double of, Style s) { switch (v) { case "left": case "top": return 0; case "center": return of / 2; case "right": case "bottom": return of; } return Css.Length(v, s).Px(of); }
 
@@ -89,6 +89,11 @@ class Paint
         bool roll = n != null && n.Scrolls && n != d.Root, clip = roll || s.Clips && n != d.Root && !(n == d.Body && !n.Scrolls); if (clip)
         {
             Rect r = new Rect(x + b.BL, y + b.BT, b.InnerW, b.InnerH); var q = Radii(s, b.W, b.H); double rad = Math.Max(0, q[0] - Math.Max(b.BL, b.BT)); var c = Froze(new RectangleGeometry(r, rad, rad)); if (roll) { Begin(new Sheaf { Key = n, Roll = true, Clip = c, SX = n.ScrollX, SY = n.ScrollY, SV = n.ScrollV, MaxX = n.MaxX, MaxY = n.MaxY, VX = r.X, VY = r.Y, VW = r.Width, VH = r.Height, Bar = s.Color }); Whole2(b, x, y); End(); } else { Begin(new Sheaf { Key = n, Clip = c }); Whole2(b, x, y); End(); }
+        }
+        else if (n != null && n == d.Focus && Dom.Written(n))
+        {
+            /* words written straight onto the page: the window's own box stands where they were */
+            field = new Field { N = n, R = Room(x + b.BL + b.PL, y + b.BT + b.PT, Math.Max(2, b.W - b.SideW), Math.Max(s.LineH(Lay.High(s)), b.H - b.SideH)), Text = Dom.Value(n), Family = s.Family, Size = s.Size, Line = s.LineH(Lay.High(s)), Weight = s.Weight, A = n.SelA, B = n.SelB, ValN = d.ValN, SelN = d.SelN, Many = true, Ink = Col(s.Color), Caret = Col(s.Caret != 0 ? s.Caret : s.Color), Mark = Col(0x883B82F6), Align = s.Align, Spacing = s.Spacing }; Flush(); cur.Items.Add(field); Open();
         }
         else Inside(b, x, y); if (seen && s.OutS != "none") Outline(s, x, y, b.W, b.H, b);
     }
