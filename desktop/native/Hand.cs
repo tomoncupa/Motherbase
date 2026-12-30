@@ -35,9 +35,10 @@ class Hand
     }
     public void Move(double x, double y)
     {
-        X = x; Y = y; if (Slide != null) { Slid(); return; } if (drag != null && !dragging && Math.Abs(x - dx) + Math.Abs(y - dy) > 5) { load = (ObjectInstance)d.E.Evaluate("(function(){var m={};return {setData:function(t,v){m[t]=String(v)},getData:function(t){return m[t]||''},clearData:function(){m={}},setDragImage:function(){},get types(){return Object.keys(m)},files:[],items:[],effectAllowed:'all',dropEffect:'none'}})()"); if (Drag("dragstart", drag)) { dragging = true; Tell("pointercancel", 0, drag, true); d.Down = null; } else drag = null; }
+        X = x; Y = y; if (Slide != null) { Slid(); return; } if (drag != null && !dragging && Math.Abs(x - dx) + Math.Abs(y - dy) > 5) { load = (ObjectInstance)d.E.Evaluate("(function(){var m={};return {setData:function(t,v){m[t]=String(v)},getData:function(t){return m[t]||''},clearData:function(){m={}},setDragImage:function(){},get types(){return Object.keys(m)},files:[],items:[],effectAllowed:'all',dropEffect:'none'}})()"); if (Drag("dragstart", drag)) { dragging = true; Tell("pointercancel", 0, drag, true); d.Down = null; if (Lifted != null && drag.B != null) { var g = Dom.Spot(drag, true); Lifted(new[] { g[0], g[1], drag.B.W, drag.B.H, dx, dy }); } } else drag = null; }
         if (dragging) { Node n = s.Hit(X, Y); if (n != over) { if (n != null) Drag("dragenter", n); if (over != null && over.On) Drag("dragleave", over); over = n; } if (n != null) can = !Drag("dragover", n); return; } Look(true);
     }
+    public Action<double[]> Lifted; /* something is being carried: where it was picked up from, null when it is put down */
     bool can; bool Drag(string name, Node to) { var e = Mouse(name, 0, to, false); e.Set("dataTransfer", load); return d.Fire(to, e); }
     public void Out() { X = Y = -1; if (held == 0) Look(false); }
     public void Down(int button)
@@ -49,14 +50,14 @@ class Hand
     public void Up(int button)
     {
         held &= ~(button == 0 ? 1 : button == 2 ? 2 : 4); if (Slide != null) { Node z = Slide; Slide = null; d.Fire(z, d.Event("change")); }
-        if (dragging) { dragging = false; Node g = drag; drag = null; if (over != null && over.On && can) Drag("drop", over); if (g.On) Drag("dragend", g); over = null; d.Down = null; d.Dirty = true; s.Settle(); Look(false); return; } drag = null;
+        if (dragging) { dragging = false; if (Lifted != null) Lifted(null); Node g = drag; drag = null; if (over != null && over.On && can) Drag("drop", over); if (g.On) Drag("dragend", g); over = null; d.Down = null; d.Dirty = true; s.Settle(); Look(false); return; } drag = null;
         Node n = X < 0 ? null : s.Hit(X, Y), to = d.Held ?? n ?? d.Root; Tell("pointerup", button, to, true); Tell("mouseup", button, to, false); if (d.Held != null) { Node h = d.Held; d.Held = null; if (h.On) Tell("lostpointercapture", button, h, true); } Node was = down; down = null; if (button == 0) { d.Down = null; d.Dirty = true; }
         if (n == null || was == null) return; Node both = n == was ? n : Both(n, was); if (button == 0) { if (both != null && both != d.Doc && both.On && !Off(both)) { lastUp = n; d.Click(both, Mouse("click", 0, both, true)); if (count % 2 == 0 && both.On) Tell("dblclick", 0, both, false); } } else if (button == 1 && both != null) Tell("auxclick", 1, both, true); s.Settle(); Look(false);
     }
     /* right click: true when the page made its own menu */
     public bool Menu() { Node n = d.Hot; return n != null && !Tell("contextmenu", 2, n, false); }
     /* gone from the window with the button down */
-    public void Cancel() { if (held == 0 && d.Held == null) return; held = 0; Slide = null; dragging = false; drag = null; Node to = d.Held ?? down; d.Held = null; down = d.Down = null; d.Dirty = true; if (to != null && to.On) Tell("pointercancel", 0, to, true); }
+    public void Cancel() { if (held == 0 && d.Held == null) return; held = 0; Slide = null; if (dragging && Lifted != null) Lifted(null); if (dragging && drag != null && drag.On) Drag("dragend", drag); dragging = false; drag = null; Node to = d.Held ?? down; d.Held = null; down = d.Down = null; d.Dirty = true; if (to != null && to.On) Tell("pointercancel", 0, to, true); }
     /* the wheel: true when the page used it itself */
     public bool Wheel(double x, double y) { Look(false); Node n = d.Hot; if (n == null) return false; var e = Mouse("wheel", 0, n, false); e.Set("deltaX", x); e.Set("deltaY", y); e.Set("deltaMode", 0); return !d.Fire(n, e); }
     void Slid()

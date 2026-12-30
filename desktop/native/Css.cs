@@ -34,7 +34,7 @@ class Style
     public double[] BorderW = { 3, 3, 3, 3 }; public string[] BorderS = { "none", "none", "none", "none" }; public uint?[] BorderC = new uint?[4];
     public double Grow, Shrink = 1, Opacity = 1, OutW = 3, OutOff, Aspect; public string OutS = "none"; public uint? OutC; public int Order; public int? Z; public Len RowGap = Len.Zero, ColGap = Len.Zero, MoveX, MoveY; public double Scale = 1, ScaleY = 1, Turn; public string Origin = "50% 50%";
     public uint Back; public string BackImg = "none", BackSize = "auto", BackAt = "0% 0%", BackRep = "repeat", Clip, BackClip = "border-box"; public Shade[] Shades; public string Says = "normal", Blend = "normal", Filter = "none";
-    public string Cols = "none", Rows = "none", AutoRows = "auto", AutoCols = "auto", Areas = "none"; public string[] Spot = { "auto", "auto", "auto", "auto" }; /* row start, column start, row end, column end */ public int Clamp; public double ColW; public int ColN; public bool Whole, Glued;
+    public string Cols = "none", Rows = "none", AutoRows = "auto", AutoCols = "auto", Areas = "none"; public string[] Spot = { "auto", "auto", "auto", "auto" }; /* row start, column start, row end, column end */ public int Clamp; public double ColW; public int ColN; public bool Whole, Glued, CutB, CutA;
     public double LineH(double normal) { return !double.IsNaN(LinePx) ? LinePx : double.IsNaN(LineK) ? normal : LineK * Size; }
     public double Bw(int i) { return BorderS[i] == "none" || BorderS[i] == "hidden" ? 0 : BorderW[i]; }
     public uint Bc(int i) { return BorderC[i] ?? Color; }
@@ -136,11 +136,12 @@ static class Css
             var ds = Decls(body); if (ds.Count == 0) continue; foreach (Sel x in Read(head)) { if (x.P.Length == 0) x.P = new[] { new Piece() }; var r = new Rule { S = x, D = ds, N = b.All.Count, Media = media }; b.All.Add(r); Piece p = x.P[x.P.Length - 1]; string k = p.Id != null ? "#" + p.Id : p.Cls != null ? "." + p.Cls[0] : p.Tag ?? "*"; List<Rule> l; if (!b.By.TryGetValue(k, out l)) b.By[k] = l = new List<Rule>(); l.Add(r); }
         }
     }
+    public static bool Print; /* while a page is being set out for paper */
     public static bool Media(string m)
     {
         if (m == null) return true; foreach (string one in Split(m.ToLowerInvariant(), ','))
         {
-            bool not = false, ok = true; string x = one.Trim(); if (x.StartsWith("not ")) { not = true; x = x.Substring(4); } foreach (string q in x.Split(new[] { " and " }, StringSplitOptions.None)) { string t = q.Trim(); if (t == "all" || t == "screen" || t == "only screen") continue; if (t == "print") { ok = false; break; } if (t.StartsWith("not ")) { ok = !Feature(t.Substring(4)); if (!ok) break; continue; } if (!Feature(t)) { ok = false; break; } } if (ok != not) return true;
+            bool not = false, ok = true; string x = one.Trim(); if (x.StartsWith("not ")) { not = true; x = x.Substring(4); } foreach (string q in x.Split(new[] { " and " }, StringSplitOptions.None)) { string t = q.Trim(); if (t == "all" || (t == "screen" || t == "only screen") && !Print) continue; if (t == "screen" || t == "only screen") { ok = false; break; } if (t == "print") { if (Print) continue; ok = false; break; } if (t.StartsWith("not ")) { ok = !Feature(t.Substring(4)); if (!ok) break; continue; } if (!Feature(t)) { ok = false; break; } } if (ok != not) return true;
         }
         return false;
     }
@@ -158,7 +159,7 @@ static class Css
 
     /* ── every element's look ── */
     static readonly HashSet<string> first = new HashSet<string> { "font", "font-size", "color" };
-    public static void Dress(Dom d, Book b) { foreach (Rule r in b.All) r.On = r.Media == null || Media(r.Media); var top = new Style { Vars = new Dictionary<string, string>(StringComparer.Ordinal) }; if (d.Top != null && d.TopBook == b && d.TopSize == Wide + "x" + Tall + "#" + b.All.Count) top = d.Top; d.Top = top; d.TopBook = b; d.TopSize = Wide + "x" + Tall + "#" + b.All.Count; if (d.Root != null) { Dress(d.Root, top, b); } }
+    public static void Dress(Dom d, Book b) { foreach (Rule r in b.All) r.On = r.Media == null || Media(r.Media); var top = new Style { Vars = new Dictionary<string, string>(StringComparer.Ordinal) }; if (d.Top != null && d.TopBook == b && d.TopSize == Wide + (Print ? "p" : "x") + Tall + "#" + b.All.Count) top = d.Top; d.Top = top; d.TopBook = b; d.TopSize = Wide + (Print ? "p" : "x") + Tall + "#" + b.All.Count; if (d.Root != null) { Dress(d.Root, top, b); } }
     static readonly List<Rule> hits = new List<Rule>(); static readonly StringBuilder key = new StringBuilder();
     static void Gather(List<Rule> l, Node n, string part) { foreach (Rule r in l) if (r.On && r.S.Part == part && Match(n, r.S, r.S.P.Length - 1, null)) hits.Add(r); }
     static Style Look(Node n, Style up, Book b, string part)
@@ -224,13 +225,13 @@ static class Css
         }
         i = j; return Unit(w, t);
     }
-    static readonly Dictionary<string, uint> names = new Dictionary<string, uint> { { "transparent", 0 }, { "black", 0xFF000000 }, { "white", 0xFFFFFFFF }, { "red", 0xFFFF0000 }, { "gray", 0xFF808080 }, { "grey", 0xFF808080 }, { "yellow", 0xFFFFFF00 }, { "green", 0xFF008000 }, { "blue", 0xFF0000FF }, { "orange", 0xFFFFA500 }, { "silver", 0xFFC0C0C0 }, { "gold", 0xFFFFD700 }, { "crimson", 0xFFDC143C }, { "canvas", 0xFF121212 }, { "canvastext", 0xFFFFFFFF } };
+    static readonly Dictionary<string, uint> names = new Dictionary<string, uint> { { "transparent", 0 }, { "graytext", 0xFF757575 }, { "black", 0xFF000000 }, { "white", 0xFFFFFFFF }, { "red", 0xFFFF0000 }, { "gray", 0xFF808080 }, { "grey", 0xFF808080 }, { "yellow", 0xFFFFFF00 }, { "green", 0xFF008000 }, { "blue", 0xFF0000FF }, { "orange", 0xFFFFA500 }, { "silver", 0xFFC0C0C0 }, { "gold", 0xFFFFD700 }, { "crimson", 0xFFDC143C }, { "canvas", 0xFF121212 }, { "canvastext", 0xFFFFFFFF } };
     static readonly Dictionary<string, uint?> inks = new Dictionary<string, uint?>(StringComparer.Ordinal);
     public static uint Argb(double a, double r, double g, double b) { Func<double, uint> z = v => (uint)Math.Max(0, Math.Min(255, Math.Round(v))); return z(a * 255) << 24 | z(r) << 16 | z(g) << 8 | z(b); }
     /* null: the words' own colour, or not one it knows */
     public static uint? Color(string s, uint now)
     {
-        s = s.Trim(); if (s.Length == 0) return null; string l = s.ToLowerInvariant(); if (l == "currentcolor") return now; bool own = l.IndexOf("currentcolor", StringComparison.Ordinal) >= 0; uint? c; if (!own && inks.TryGetValue(l, out c)) return c; c = Color1(l, now); if (!own) { if (inks.Count > 5000) inks.Clear(); inks[l] = c; } return c;
+        s = s.Trim(); if (s.Length == 0) return null; string l = s.ToLowerInvariant(); if (l == "currentcolor") return now; if (Print && l.StartsWith("canvas")) return l == "canvas" ? 0xFFFFFFFF : 0xFF000000; bool own = l.IndexOf("currentcolor", StringComparison.Ordinal) >= 0; uint? c; if (!own && inks.TryGetValue(l, out c)) return c; c = Color1(l, now); if (!own) { if (inks.Count > 5000) inks.Clear(); inks[l] = c; } return c;
     }
     static uint? Color1(string s, uint now)
     {
@@ -283,7 +284,7 @@ static class Css
             case "flex": { var p = Split(v, ' '); if (v == "none") { s.Grow = 0; s.Shrink = 0; s.Basis = Len.Auto; break; } if (v == "auto") { s.Grow = 1; s.Shrink = 1; s.Basis = Len.Auto; break; } s.Grow = 1; s.Shrink = 1; s.Basis = Len.Zero; int n = 0; bool b = false; foreach (string x in p) if (IsNum(x, out d) && n < 2 && !(n > 0 && d == 0 && p.Count == 3 && n == 2)) { if (n == 0) s.Grow = d; else s.Shrink = d; n++; } else { s.Basis = Length(x, s); b = true; } if (!b) s.Basis = new Len { P = 0, A = 0 }; break; }
             case "flex-grow": s.Grow = N(v); break; case "flex-shrink": s.Shrink = N(v); break; case "flex-basis": s.Basis = Length(v, s); break; case "flex-direction": s.FlexDir = v; break; case "flex-wrap": s.FlexWrap = v; break; case "flex-flow": foreach (string x in Split(v, ' ')) if (x.Contains("wrap")) s.FlexWrap = x; else s.FlexDir = x; break; case "order": s.Order = (int)N(v); break;
             case "justify-content": s.Justify = Al(v); break; case "align-items": s.Items = Al(v); break; case "align-self": s.Self = Al(v); break; case "align-content": s.Content = Al(v); break; case "justify-items": s.JItems = Al(v); break; case "justify-self": s.JSelf = Al(v); break; case "place-items": { var p = Split(v, ' '); s.Items = Al(p[0]); s.JItems = Al(p[p.Count - 1]); break; } case "place-content": { var p = Split(v, ' '); s.Content = Al(p[0]); s.Justify = Al(p[p.Count - 1]); break; } case "place-self": { var p = Split(v, ' '); s.Self = Al(p[0]); s.JSelf = Al(p[p.Count - 1]); break; }
-            case "column-width": s.ColW = v == "auto" ? 0 : Zero(Length(v, s)).Px(0); break; case "column-count": s.ColN = IsNum(v, out d) ? (int)d : 0; break; case "columns": foreach (string x in Split(v, ' ')) if (IsNum(x, out d)) s.ColN = (int)d; else if (x != "auto") s.ColW = Zero(Length(x, s)).Px(0); break; case "break-inside": case "page-break-inside": s.Whole = v.StartsWith("avoid"); break; case "break-after": case "page-break-after": s.Glued = v.StartsWith("avoid"); break;
+            case "break-before": case "page-break-before": s.CutB = v == "page" || v == "always" || v == "left" || v == "right"; break; case "column-width": s.ColW = v == "auto" ? 0 : Zero(Length(v, s)).Px(0); break; case "column-count": s.ColN = IsNum(v, out d) ? (int)d : 0; break; case "columns": foreach (string x in Split(v, ' ')) if (IsNum(x, out d)) s.ColN = (int)d; else if (x != "auto") s.ColW = Zero(Length(x, s)).Px(0); break; case "break-inside": case "page-break-inside": s.Whole = v.StartsWith("avoid"); break; case "break-after": case "page-break-after": s.Glued = v.StartsWith("avoid"); s.CutA = v == "page" || v == "always"; break;
             case "gap": case "grid-gap": { var p = Split(v, ' '); s.RowGap = Zero(Length(p[0], s)); s.ColGap = Zero(Length(p[p.Count - 1], s)); break; } case "row-gap": s.RowGap = Zero(Length(v, s)); break; case "column-gap": s.ColGap = Zero(Length(v, s)); break;
             case "grid-template-columns": s.Cols = v; break; case "grid-template-rows": s.Rows = v; break; case "grid-auto-rows": s.AutoRows = v; break; case "grid-auto-columns": s.AutoCols = v; break; case "grid-auto-flow": s.Flow = v; break; case "grid-template-areas": s.Areas = v; break; case "grid-template": { int i = v.IndexOf('/'); if (i > 0) { s.Rows = v.Substring(0, i).Trim(); s.Cols = v.Substring(i + 1).Trim(); } break; }
             case "grid-row": Lines(v, s.Spot, 0); break; case "grid-column": Lines(v, s.Spot, 1); break; case "grid-row-start": s.Spot[0] = v; break; case "grid-column-start": s.Spot[1] = v; break; case "grid-row-end": s.Spot[2] = v; break; case "grid-column-end": s.Spot[3] = v; break; case "grid-area": { var p = v.Split('/'); for (int i = 0; i < 4; i++) s.Spot[i] = i < p.Length ? p[i].Trim() : i > 1 && p.Length > i - 2 && !Dig(p[i - 2]) ? p[i - 2].Trim() : p.Length == 1 && !Dig(p[0]) ? p[0].Trim() : "auto"; break; }

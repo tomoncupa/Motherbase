@@ -23,7 +23,7 @@ class Sheaf
     public bool Folds { get { return !Roll && !Still && Stick == null && Items.All(i => i is Drawing); } }
 }
 /* the box being typed in */
-class Field { public Node N; public Rect R; public string Text, Family; public double Size, Line, Room; public int Weight, A, B, ValN, SelN; public bool Many, Fixed, Secret; public Color Ink, Caret, Mark; public string Align; public double Spacing; }
+class Field { public Node N; public Rect R; public string Text, Family; public double Size, Line, Room; public int Weight, A, B, ValN, SelN; public bool Many, Fixed, Secret; public Color Ink, Caret, Mark; public string Align; public double Spacing; public List<string> Hints; }
 class Shot { public Sheaf Top; public Field Field; public Node Focus; public string Cursor, Tip; public int Typed, Step; public string Title; public uint Back; public List<Rect> Wheels; public double Ms; }
 
 class Paint
@@ -259,7 +259,7 @@ class Paint
         if (t == "range") { double lo = Hand.Of(n, "min", 0), hi = Hand.Of(n, "max", 100), k = hi > lo ? Math.Max(0, Math.Min(1, (Dom.Num(v == "" ? ((lo + hi) / 2).ToString(CultureInfo.InvariantCulture) : v) - lo) / (hi - lo))) : 0, my = cy + ch / 2, px = cx + 8 + k * (cw - 16); dc.DrawRoundedRectangle(Ink(0x55888888), null, Room(cx, my - 3, cw, 6), 3, 3); dc.DrawRoundedRectangle(Ink(acc), null, Room(cx, my - 3, px - cx, 6), 3, 3); dc.DrawEllipse(Ink(acc), null, new Point(px, my), 8, 8); return; }
         if (t == "color") { dc.DrawRoundedRectangle(Ink(Css.Color(v, 0) ?? 0xFF000000), Line(0xFF767676, 1, "solid"), Room(cx + 2.5, cy + 2.5, cw - 5, ch - 5), 2, 2); return; }
         string show = t == "date" ? Day(v) : t == "password" ? new string('\u2022', v.Length) : t == "file" ? "Choose file" : v; bool many = t == "textarea"; double line = s.LineH(Lay.High(s)); var f = Type.Of(s); double up = f.Up * s.Size, lh = (f.Up + f.Down) * s.Size, by = many ? cy : cy + (ch - line) / 2;
-        if (d.Focus == n && t != "date" && t != "file" && t != "button" && t != "submit") { field = new Field { N = n, R = Room(cx, many ? cy : cy, cw, ch), Text = v, Family = s.Family, Size = s.Size, Line = line, Weight = s.Weight, A = n.SelA, B = n.SelB, ValN = d.ValN, SelN = d.SelN, Many = many, Secret = t == "password", Fixed = n.Has("readonly") || n.Has("disabled"), Ink = Col(s.Color), Caret = Col(s.Caret != 0 ? s.Caret : s.Color), Mark = Col(0x883B82F6), Align = s.Align, Spacing = s.Spacing }; if (n.Has("maxlength")) field.Room = Hand.Of(n, "maxlength", 0); Flush(); cur.Items.Add(field); Open(); if (v != "") return; }
+        if (d.Focus == n && t != "date" && t != "file" && t != "button" && t != "submit") { field = new Field { N = n, R = Room(cx, many ? cy : cy, cw, ch), Text = v, Family = s.Family, Size = s.Size, Line = line, Weight = s.Weight, A = n.SelA, B = n.SelB, ValN = d.ValN, SelN = d.SelN, Many = many, Secret = t == "password", Fixed = n.Has("readonly") || n.Has("disabled"), Ink = Col(s.Color), Caret = Col(s.Caret != 0 ? s.Caret : s.Color), Mark = Col(0x883B82F6), Align = s.Align, Spacing = s.Spacing }; if (n.Has("maxlength")) field.Room = Hand.Of(n, "maxlength", 0); string ls = n.Get("list"); Node dl = ls == null ? null : d.Doc.All().FirstOrDefault(q => q.Tag == "datalist" && q.Get("id") == ls); if (dl != null) field.Hints = dl.All().Where(q => q.Tag == "option").Select(q => q.Get("value") ?? q.Words.Trim()).Where(q => q != "").Distinct().ToList(); Flush(); cur.Items.Add(field); Open(); if (v != "") return; }
         Style w0 = s; if (show == "") { show = n.Get("placeholder") ?? ""; if (n.Hint != null) w0 = n.Hint; else { w0 = null; } } if (show == "") return; uint ink = w0 == null ? s.Color & 0xFFFFFF | 0x8C000000 : w0.Color; if (w0 == null) w0 = s; dc.PushClip(Froze(new RectangleGeometry(many ? Room(cx, cy, cw, ch) : Room(cx, y, cw, b.H)))); int at = 0; foreach (string one in many ? Wrap(show, w0, cw) : new List<string> { show.Replace('\n', ' ') }) { double w = s.Align == "center" || s.Align == "end" ? Type.Wide(one, w0) : 0, tx = s.Align == "center" ? cx + (cw - w) / 2 : s.Align == "end" ? cx + cw - w : cx; Run(one, w0, tx, Math.Round(by + at++ * line + (line - lh) / 2 + up), Ink(ink)); if (at * line > ch + line) break; } dc.Pop();
     }
     static bool Dark(uint c) { return ((c >> 16 & 255) * .299 + (c >> 8 & 255) * .587 + (c & 255) * .114) < 150; }
@@ -342,6 +342,26 @@ class Paint
     }
     static uint Thin(uint c, double k) { return (uint)(Math.Round((c >> 24) * k) * 16777216) | c & 0xFFFFFF; }
     static void Glow(DrawingContext c, Ink i, Geometry g) { c.PushTransform(Froze(new TranslateTransform(i.GlowX, i.GlowY))); if (i.GlowR < 1) c.DrawGeometry(Ink(i.Glow), null, g); else for (int k = 5; k >= 1; k--) { var p = new Pen(Ink(Thin(i.Glow, .16)), i.GlowR * k / 5 * 1.6) { LineJoin = PenLineJoin.Round }; p.Freeze(); c.DrawGeometry(null, p, g); } c.Pop(); }
+
+    /* ── the page on paper ── set out again at the paper's width, then cut where nothing is cut through */
+    public List<Drawing> Leaves(Site s, double w, double h)
+    {
+        double wide = Css.Wide, tall = Css.Tall; var o = new List<Drawing>(); try
+        {
+            Css.Print = true; Css.Wide = w; Css.Tall = h; d.Dirty = true; s.Settle(); if (d.Root.B == null) return o; var whole = new List<double[]>(); var cuts = new List<double>(); double end = 0; Action<Box, double> go = null; go = (b, oy) =>
+            {
+                double y = oy + b.Y; if (b.N != null && b.S.Position == "fixed" || b.S != null && b.S.Display == "none") return; if (b.Mode == 'i') { if (b.Lines != null) foreach (Line l in b.Lines) { whole.Add(new[] { y + l.Y, y + l.Y + l.H }); end = Math.Max(end, y + l.Y + l.H); } } else { if (b.S.CutB) cuts.Add(y); if (b.S.CutA) cuts.Add(y + b.H); if (b.Mode == 'r' || b.S.Whole || b.S.Glued || b.S.Display == "table-row") whole.Add(new[] { y, y + b.H + (b.S.Glued ? b.MB + 30 : 0) }); if (b.Mode == 'r' || b.S.Bw(2) > 0) end = Math.Max(end, y + b.H); } if (b.Kids != null) foreach (Box k in b.Kids) go(k, y);
+            }; go(d.Root.B, 0); Field f; var top = new DrawingGroup(); using (var c = top.Open()) Flat(Page(out f), c, true); Froze(top); double at = 0; for (int n = 0; n < 300 && at < end - 1; n++)
+            {
+                double to = at + h; foreach (double x in cuts) if (x > at + 1 && x < to) to = x; for (bool more = true; more;) { more = false; foreach (var q in whole) if (q[0] < to - .5 && q[1] > to + .5 && q[0] > at + 1 && q[1] - q[0] < h) { to = q[0]; more = true; } }
+                var g = new DrawingGroup(); using (var c = g.Open()) { c.PushClip(new RectangleGeometry(new Rect(0, 0, w, to - at))); c.PushTransform(new TranslateTransform(0, -at)); c.DrawDrawing(top); c.Pop(); c.Pop(); } o.Add(Froze(g)); at = to;
+            }
+        } finally { Css.Print = false; Css.Wide = wide; Css.Tall = tall; d.Dirty = true; s.Settle(); } return o;
+    }
+    static void Flat(Sheaf s, DrawingContext c, bool top)
+    {
+        int n = 0; if (s.X != 0 || s.Y != 0) { c.PushTransform(new TranslateTransform(s.X, s.Y)); n++; } if (s.Turn != null) { c.PushTransform(new MatrixTransform(s.Turn.Value)); n++; } if (s.Clip != null && !top) { c.PushClip(s.Clip); n++; } if (s.Dim < 1) { c.PushOpacity(s.Dim); n++; } if (s.Roll && !top && (s.SX != 0 || s.SY != 0)) { c.PushTransform(new TranslateTransform(-s.SX, -s.SY)); n++; } foreach (object x in s.Items) { var g = x as Drawing; if (g != null) c.DrawDrawing(g); else if (x is Sheaf) Flat((Sheaf)x, c, false); } while (n-- > 0) c.Pop();
+    }
 
     /* a canvas or a whole page as a picture file */
     public BitmapSource Bitmap(Sheet s, int x, int y, int w, int h) { var v = new DrawingVisual(); using (var c = v.RenderOpen()) { c.PushTransform(new TranslateTransform(-x, -y)); c.DrawDrawing(Inks(s.Inks, s.Wide, s.Tall)); } var b = new RenderTargetBitmap(Math.Max(1, w), Math.Max(1, h), 96, 96, PixelFormats.Pbgra32); b.Render(v); return Froze(b); }
