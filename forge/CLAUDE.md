@@ -18,7 +18,7 @@ Settled with Tom before building:
 - **Its own app**, not a tab in COACH: a BLOCK-style board needs the window.
 - **Weeks × days.** A program is N weeks; every week has the same days.
 - **Each exercise carries sets, a rep range, first-set load, RIR and rest.**
-  No supersets, no tempo, no %1RM. Add them only when asked.
+  No tempo, no %1RM. Add them only when asked. Supersets came 2026-12-30.
 - **TRAIN still gets first sets only**, and from FORGE only set one's LOAD.
   The set count, rep range, bands, RIR, rest and note travel as a target
   TRAIN shows and never logs.
@@ -355,6 +355,20 @@ of 238 at 1280. **Not watched:** TRAIN opening a file with both versions.
   formula, rounded (`estTime`). A set range gives a range; no sets, no row. Shown
   only here, never stored or sent.
 - Drew on IronTrack (columns shown per program) and Jspreadsheet CE (the keys).
+
+## Supersets (1.0.16, 2026-12-30)
+
+- Tom: *"build super set functionality"*. An exercise's menu has Superset With
+  <the next one>, With <the one before>, and Take Out Of Superset. Members read
+  A1, A2, then B1, B2, in every view and in print.
+- **`ss` on the `fex` row is a shared id, and only neighbours count**
+  (`ssRuns`): two or more in a row with the same one. So removing or moving one
+  away undoes it with nothing to tidy. `place()` joins an exercise put between
+  two members, and clears `ss` on one carried away from its own.
+- **Out it goes as a letter** (`ss: 'A'`) in `cprog` and the file. COACH's `PLAN`
+  and TRAIN's must both list `ss`, or it is dropped on the way.
+- The settled "no supersets" of 1.0.0 is over. Estimated time is unchanged by
+  one: Tom's formula counts sets.
 
 ## Open
 
