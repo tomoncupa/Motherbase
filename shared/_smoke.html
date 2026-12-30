@@ -22,6 +22,7 @@
 <script src="strip.js"></script>
 <script src="fit.js"></script>
 <script src="today.js"></script>
+<script src="status.js"></script>
 <script src="check.js"></script>
 <script src="food.js"></script>
 <script src="muscles.js"></script>
@@ -1525,6 +1526,21 @@ async function run() {
   ok('log: a priority is read out of the words, and a line past midnight keeps its length', (() => {
     const r = LogBook.readPri('call Ana p2 now'), t = LogBook.timesFor('event', null, 1200, 60);
     return r.pri === 2 && r.text === 'call Ana now' && t.at === '20:00' && t.dur === 300 && LogBook.timesFor('todo', null, 840, 930).by === '15:30';
+  })());
+  /* STATUS's rules out of its page (2026-12-30): the page and Main Menu.exe
+     both draw from these, so a tile, a letter or a saved line is one answer. */
+  ok('status: Today answers with a big number and its tiles, in an order of its own', (() => {
+    const t = StatusBook.tiles(Day.today());
+    return !!t.hero && 'now' in t.hero && Array.isArray(t.tiles) && t.tiles.every(x => x.key && x.label && 'val' in x);
+  })());
+  ok('status: an empty weigh-in and an empty line are refused in words, and nothing is saved', (() => {
+    const n = Rec.count('note'), e = Rec.count('ev');
+    const a = StatusBook.log(Day.today(), 'weight', 0), b = StatusBook.log(Day.today(), 'weight', NaN), c = StatusBook.saveLine({ kind: 'entry' }, Day.today(), { kind: 'entry', text: '  ' });
+    return !!a.error && !!b.error && !!c.error && Rec.count('note') === n && Rec.count('ev') === e;
+  })());
+  ok('status: a day of its own parts, each with a letter, and a training week graded against its plan', (() => {
+    const w = StatusBook.dayWork(Day.today());
+    return Array.isArray(w.rows) && w.rows.every(r => r.yes || Grade.rankIndex(r.k) >= 0) && StatusBook.trainLetter(4, 4, 1) === 'S' && StatusBook.trainLetter(0, 4, 1) === 'F';
   })());
   ok('tasks: loaded', !!window.Tasks && typeof Tasks.run === 'function');
   ok('tasks: a daily todo missed for weeks is due today, not late, and monthly rent stays late', taskRun((t, rows, todo) => {
