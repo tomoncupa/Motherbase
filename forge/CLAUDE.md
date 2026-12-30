@@ -335,8 +335,9 @@ of 238 at 1280. **Not watched:** TRAIN opening a file with both versions.
 - Tom: *"Compare how space consuming forge is vs what I used to do in
   sheets"*, with a screenshot of each. Measured: 117px an exercise against his
   Google Sheet's 24, and 9 of 20 names cut. Read as "make it as tight".
-- **SHEET is a fourth view and the one FORGE opens in** when no view was ever
-  picked. One 24px row (`--row`, 44 on a touch screen) an exercise: name, SETS,
+- **SHEET is what FORGE opens in, every time** (1.0.15, Tom: *"This should
+  actually be the default view, this is what I always wanted"*); the view is
+  no longer remembered. One 24px row (`--row`, 44 on a touch screen) an exercise: name, SETS,
   REPS, then `+ exercise` and Total sets at the foot, as his sheet had them.
   DAYS, NAMES and WEEKS are unchanged; a week opened from WEEKS goes back to
   whichever of SHEET and DAYS was last used.
@@ -350,6 +351,9 @@ of 238 at 1280. **Not watched:** TRAIN opening a file with both versions.
 - **Enter and the arrows move down a column** (`sheetKeys`), Tab across; past
   the last row is `+ exercise`. The total updates as each number goes in,
   because the board itself waits for the box to be left.
+- **Estimated time** under Total sets (1.0.15): sets × 3 × 1.15 minutes, Tom's
+  formula, rounded (`estTime`). A set range gives a range; no sets, no row. Shown
+  only here, never stored or sent.
 - Drew on IronTrack (columns shown per program) and Jspreadsheet CE (the keys).
 
 ## Open
