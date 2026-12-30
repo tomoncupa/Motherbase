@@ -237,6 +237,8 @@ const fresh = req => {
    dropped between requests; the worst that does is one ordinary open. */
 const FRESH_MS = 20000;
 const SLOW_MS = 3000;
+/* how long the background refresh of a file already kept lets the page draw first */
+const LATER_MS = 1500;
 let freshUntil = 0;
 const bare = url => {
   const u = new URL(url.href);
@@ -411,8 +413,12 @@ self.addEventListener('fetch', e => {
      and CHANGED is told if they differ: the page asking `check` is then
      told it is running the old one. A folder address, ".../status/", also
      finds a kept index.html. */
-  const bg = fetch(fresh(req)).then(r => ({ r: r, copy: r.clone() }));
+  /* The asking waits LATER_MS when there is a kept copy (2026-12-30): an app
+     is thirty files, and thirty requests and comparisons at the moment it
+     opens were taking the phone away from drawing it. */
   const kept = lookup(req, req.mode === 'navigate').then(hit => ({ hit: hit, old: hit ? hit.clone() : null }));
+  const bg = kept.then(k => k.hit ? new Promise(res => setTimeout(res, LATER_MS)) : null, () => null)
+    .then(() => fetch(fresh(req))).then(r => ({ r: r, copy: r.clone() }));
   e.waitUntil(track(Promise.all([bg, kept]).then(a => store(req, a[0].copy, a[1].old))).catch(() => {}));
   e.respondWith(kept.then(k => own(k.hit) || bg.then(n => own(n.r))).catch(() => offline()));
 });
