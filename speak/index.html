@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.59, 2026-12-29">
+<meta name="mb-version" content="1.0.60, 2026-12-30">
 <title>SPEAK</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -2798,13 +2798,19 @@ function todoQs(prefix) {
   return Rec.all('note').filter(r => !r.deleted && r.payload && re.test(String(r.payload.text || '')) && !r.payload.done && !r.payload.cancelled &&
     !(r.payload.td && r.payload.td.done)).map(r => ({ text: String(r.payload.text).replace(re, '').trim(), due: r.payload.due || r.date || '', notes: String((r.payload.td && r.payload.td.desc) || '').slice(0, 6000) }));
 }
+/* the topic finder writes "**Answer by:** 2027-01-10" on a time-limited topic */
+const answerBy = notes => { const m = /\*\*Answer by:\*\*\s*(\d{4}-\d{2}-\d{2})/i.exec(notes || ''); return m ? m[1] : ''; };
 function fitPrompt() {
   const said = {}; answers().forEach(a => { said[String(a.q || '').toLowerCase()] = 1; });
   const fresh = q => !said[q.toLowerCase()] && !fitSkip[q.toLowerCase()];
   const today = Day.today();
+  /* a topic with a date still ahead goes before everything, soonest first; past it, it waits its turn like the rest */
+  const topics = todoQs('Topic').filter(x => fresh(x.text)).map(x => Object.assign(x, { by: answerBy(x.notes) }));
+  const timely = topics.filter(x => x.by && x.by >= today).sort((a, b) => a.by.localeCompare(b.by))[0];
+  if (timely) return { kind: 'fitq', text: timely.text, notes: timely.notes, src: 'topic', label: 'Current topic \u00b7 best answered by ' + Day.short(timely.by) };
   const shoot = todoQs('Shoot').filter(x => fresh(x.text) && (!x.due || x.due <= today)).sort((a, b) => String(a.due).localeCompare(String(b.due)))[0];
   if (shoot) return { kind: 'fitq', text: shoot.text, notes: shoot.notes, src: 'shoot', label: shoot.due === today ? 'Today\'s Shoot question' : 'Shoot question' + (shoot.due ? ', due ' + Day.short(shoot.due) : '') };
-  const topic = todoQs('Topic').filter(x => fresh(x.text)).sort((a, b) => String(b.due).localeCompare(String(a.due)))[0];
+  const topic = topics.sort((a, b) => String(b.due).localeCompare(String(a.due)))[0];
   if (topic) return { kind: 'fitq', text: topic.text, notes: topic.notes, src: 'topic', label: 'Current topic' };
   const qs = FIT_QS.filter(fresh), terms = SKOOL_TERMS.filter(t => fresh('Explain ' + t[0] + ' to a beginner.'));
   if (terms.length && (!qs.length || Math.random() < 1 / 3)) {
