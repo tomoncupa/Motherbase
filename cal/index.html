@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="mb-version" content="1.0.0, 2026-12-31">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CAL">
+<title>CAL</title>
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#0B0E14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="../shared/fonts/fonts.css" rel="stylesheet">
+
+<!-- CAL: every date in the suite on one calendar. Tom, 2026-12-31: "We should
+     have a dedicated Calendar Module, that works with Block LOG Status and
+     Quests", and "In essence we're just getting the calendar view from log and
+     giving it its own tab". What stands on a day is shared/cal.js; the
+     journal's own rules are shared/log.js; this file draws them. -->
+<script src="../shared/skins.js"></script>
+<script src="../shared/day.js"></script>
+<script src="../shared/records.js"></script>
+<script src="../shared/journal.js"></script>
+<script src="../shared/muscles.js"></script>
+<script src="../shared/measure.js"></script>
+<script src="../shared/grade.js"></script>
+<script src="../shared/fit.js"></script>
+<script src="../shared/log.js"></script>
+<script src="../shared/cal.js"></script>
+<script src="../shared/mobile.js"></script>
+<script src="../shared/sound.js"></script>
+<script src="../shared/ui.js"></script>
+<script src="../shared/io.js"></script>
+<script src="../shared/icons.js"></script>
+
+<style>
+/* Colours and sizes are tokens, never numbers (shared/THEMING.md). The custom
+   properties the script hands over (--s, --m, --a, --n, --c) are measurements
+   and the colours he gave his own blocks. */
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text-1);font-family:var(--font-body);font-size:var(--f-4);font-weight:var(--w-body);
+  font-variant-numeric:tabular-nums;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+body.moving,body.moving *{cursor:grabbing !important;user-select:none}
+header{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-2);
+  padding:calc(var(--s-3) + var(--safe-t)) var(--s-4) var(--s-3);
+  background:var(--surface-1);box-shadow:var(--e-1),var(--rim);position:relative;z-index:5}
+.logo{font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-6);letter-spacing:.18em;color:var(--text-1);text-decoration:none}
+.logo b{color:var(--accent)}
+.spacer{flex:1}
+.yr{display:flex;align-items:center;gap:var(--s-1)}
+.yr b{font-family:var(--font-display);font-size:var(--f-4);font-weight:var(--w-bold);min-width:calc(var(--s-10) * 1.75);text-align:center;white-space:nowrap}
+.opts{display:flex;flex-wrap:wrap;gap:var(--s-3)}
+
+.cal{flex:1;min-height:0;display:flex;align-items:stretch;width:100%;cursor:default}
+.gmain{flex:1;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;background:var(--bg);container-type:inline-size}
+/* a line's height, the gap under it and its text; the size that fits is picked by `gridText` */
+.gmain>*{--gh:calc(var(--s-5) - var(--border-width) * 2);--gg:calc(var(--border-width) * 2);--gt:var(--f-1)}
+/* the text grows with the room (`gridText`) */
+.gmain[data-fs="2"]>*{--gt:var(--f-2);--gh:var(--s-5)}
+.gmain[data-fs="3"]>*{--gt:var(--f-3);--gh:calc(var(--s-5) + var(--s-1))}
+.gmain[data-fs="4"]>*{--gt:var(--f-4);--gh:var(--s-6)}
+.gside{flex:0 0 calc(var(--s-10) * 1.75);min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:var(--s-5);
+  padding:var(--s-4) var(--s-3) var(--s-5) var(--s-4);box-shadow:inset calc(var(--border-width) * -1) 0 0 var(--border)}
+.gmini .mh{display:flex;align-items:center;gap:var(--s-1);margin-bottom:var(--s-2)}
+.gmini .mh b{flex:1;font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-2);color:var(--text-1)}
+.gmini .mh button{display:grid;place-items:center;width:var(--s-6);height:var(--s-6);background:none;border:0;border-radius:var(--radius-full);color:var(--text-2);cursor:pointer}
+.gmini .mg{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.gmini .mw{font-size:var(--f-1);color:var(--text-muted);line-height:var(--s-5)}
+.gmini .md{aspect-ratio:1;min-width:0;display:grid;place-items:center;background:none;border:0;border-radius:var(--radius-full);
+  font:inherit;font-size:var(--f-1);color:var(--text-2);cursor:pointer}
+.gmini .md.o{color:var(--text-muted)}
+.gmini .md.s{background:var(--surface-3);color:var(--text-1)}
+.gmini .md.t{background:var(--accent);color:var(--accent-fg);font-weight:var(--w-bold)}
+.gmini .mh button:hover,.gmini .md:not(.t):hover{background:var(--surface-2)}
+.gchk{display:flex;flex-direction:column}
+.gchk .gk,.gside .gk{font-size:var(--f-1);color:var(--text-muted);margin-bottom:var(--s-1)}
+.gchk button{display:flex;align-items:center;gap:var(--s-3);min-height:var(--s-6);padding:0 var(--s-2);background:none;border:0;border-radius:var(--radius-sm);
+  font:inherit;font-size:var(--f-2);color:var(--text-1);text-align:left;cursor:pointer}
+.gchk button:hover{background:var(--surface-2)}
+.gchk .cb{flex:0 0 auto;display:grid;place-items:center;width:var(--s-4);height:var(--s-4);border:calc(var(--border-width) * 2) solid var(--c);border-radius:var(--radius-sm)}
+.gchk button[aria-checked=true] .cb{background:var(--c);color:var(--i)}
+.gchk .cb svg{visibility:hidden}
+.gchk button[aria-checked=true] .cb svg{visibility:visible}
+
+/* the colours, one per kind */
+.k-event{--c:var(--data-1);--f:var(--gf-event);--i:var(--gi-event)}
+.k-todo{--c:var(--data-2);--f:var(--gf-todo);--i:var(--gi-todo)}
+.k-idea{--c:var(--data-5);--f:var(--gf-idea);--i:var(--gi-idea)}
+.k-entry{--c:var(--data-6);--f:var(--gf-entry);--i:var(--gi-entry)}
+.k-p1{--c:var(--danger);--f:var(--gf-p1);--i:var(--gi-p1)}
+.k-g{--c:var(--data-3)}
+
+.gwds{flex:0 0 auto;position:sticky;top:0;z-index:4;background:var(--bg);display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.gwds span{padding:var(--s-2) 0 0;text-align:center;font-size:var(--f-1);color:var(--text-muted);letter-spacing:var(--track-cap);text-transform:uppercase;
+  box-shadow:inset calc(var(--border-width) * -1) 0 0 var(--border)}
+.gwk{position:relative;flex:1 0 0;min-height:max-content;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.gwk+.gwk .cd{box-shadow:inset calc(var(--border-width) * -1) var(--border-width) 0 var(--border)}
+.cd{position:relative;min-width:0;display:flex;flex-direction:column;gap:var(--gg);cursor:pointer;
+  padding:0 var(--s-2) var(--s-1) 0;box-shadow:inset calc(var(--border-width) * -1) 0 0 var(--border)}
+.cd .cn{align-self:center;flex:0 0 auto;display:grid;place-items:center;min-width:var(--s-5);height:var(--s-5);margin:var(--s-1) 0;padding:0 var(--s-1);background:none;border:0;
+  border-radius:var(--radius-full);font-family:var(--font-body);font-weight:var(--w-body);font-size:var(--f-2);line-height:1;color:var(--text-1);cursor:pointer;white-space:nowrap}
+.cd .cn:hover{background:var(--surface-3)}
+.cd.o .cn{color:var(--text-muted)}
+.today>.cn{background:var(--accent);color:var(--accent-fg);font-weight:var(--w-bold)}
+.today>.cn:hover{background:var(--accent-hover)}
+.cd.over,.gtc.over{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.cd .cs{flex:0 0 auto;width:100%;padding:0 var(--s-2);background:none;border:0;border-radius:var(--radius-sm);font:inherit;font-size:var(--gt);line-height:var(--lh-tight);color:var(--text-1);text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.cd .cs:hover{background:var(--surface-2)}
+.cd.o .cs{color:var(--text-2)}
+.gpad{flex:0 0 auto}
+/* what he trained: an icon and the groups, no bar, so it reads under the lines */
+.ctr,.gx{flex:0 0 auto;display:flex;align-items:flex-start;gap:var(--s-1);min-width:0;min-height:var(--gh);padding:0 var(--s-2);background:none;border:0;border-radius:var(--radius-sm);
+  font:inherit;font-size:var(--gt);line-height:1;color:var(--text-2);text-align:left;cursor:pointer}
+.ctr:hover,.gx:hover{background:var(--surface-2)}
+.ctr svg,.gx svg{flex:0 0 auto;color:var(--text-muted)}
+.ctr .t,.gx .t{min-width:0;overflow-wrap:anywhere;line-height:var(--lh-tight)}
+.gtr h3{font-family:var(--font-body);font-size:var(--f-5);font-weight:var(--w-body);line-height:var(--lh-tight);color:var(--text-1);overflow-wrap:anywhere}
+.gtr p{margin:var(--s-1) 0 var(--s-3);font-size:var(--f-2);color:var(--text-2)}
+.gtr div{display:flex;gap:var(--s-4);padding:var(--s-1) 0;font-size:var(--f-3);line-height:var(--lh-tight);color:var(--text-1)}
+.gtr div span{flex:1;min-width:0;overflow-wrap:anywhere}
+.gtr small{display:block;font-size:var(--f-2);color:var(--text-muted)}
+.gtr div b{flex:0 0 auto;font-weight:var(--w-body);color:var(--text-2)}
+.gls{flex:0 0 auto;display:flex;flex-direction:column;gap:var(--gg);min-width:0}
+
+/* one line of the journal */
+.gc,.gsp{position:relative;z-index:1;display:flex;align-items:center;gap:var(--s-1);min-width:0;min-height:var(--gh,calc(var(--s-5) - var(--border-width) * 2));padding:var(--border-width) var(--s-2);
+  border-radius:var(--radius-sm);font-size:var(--gt,var(--f-2));line-height:1;color:var(--text-1);cursor:pointer;user-select:none;-webkit-user-select:none}
+.gc .t,.gsp .t{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;line-height:var(--lh-tight);font-weight:var(--w-body)}
+.gc .h{flex:0 0 auto;color:var(--text-2)}
+.gc .d{flex:0 0 auto;width:var(--s-2);height:var(--s-2);border-radius:var(--radius-full);background:var(--c)}
+.gc .k{position:relative;flex:0 0 auto;display:grid;place-items:center;width:var(--s-3);height:var(--s-3);padding:0;background:none;border:calc(var(--border-width) * 2) solid var(--c);border-radius:var(--radius-full);cursor:pointer}
+.gc .k::before{content:'';position:absolute;inset:calc(var(--s-1) * -1.5)}
+.gc.k-todo.done .k,.gc.done .k{background:var(--c)}
+.gc .pr{flex:0 0 auto;font-weight:var(--w-bold)}
+.gc.p2 .pr{color:var(--text-2);box-shadow:inset 0 calc(var(--border-width) * -2) 0 var(--warn)}
+.gc.p3 .pr{color:var(--text-2);box-shadow:inset 0 calc(var(--border-width) * -2) 0 var(--info)}
+.gc.fl{background:color-mix(in srgb,var(--c) 22%,var(--bg))}
+.gc.fl.solid,.gsp{background:var(--f);color:var(--i)}
+.gc.fl.solid .h{color:var(--i)}
+.gc.fl.solid .k{border-color:var(--i)}
+.gc.fl.k-entry,.gc.fl.k-idea{box-shadow:inset var(--s-1) 0 0 var(--c);padding-left:var(--s-3)}
+.gc.tm:hover{background:var(--surface-2)}
+.gc.fl:hover,.gsp:hover{filter:brightness(1.12)}
+.gc.done,.gc.cancelled{color:var(--text-2)}
+.gc.done .t,.gc.cancelled .t{text-decoration:line-through}
+.gc.fl.done{background:var(--surface-2);color:var(--text-2)}
+.gc.lift,.gsp.lift{opacity:.35}
+.gc.draft{outline:calc(var(--border-width) * 2) solid var(--accent);outline-offset:calc(var(--border-width) * -1)}
+.gfly{position:fixed;z-index:40;pointer-events:none;box-shadow:var(--e-3)}
+.gsp{position:absolute;left:calc(100% / 7 * var(--a));width:calc(100% / 7 * var(--n) - var(--s-2));
+  top:0;--f:var(--gf-s);--i:var(--gi-s);font-weight:var(--w-bold)}
+.gsp.cl{border-top-left-radius:0;border-bottom-left-radius:0}
+.gsp.cr{border-top-right-radius:0;border-bottom-right-radius:0;width:calc(100% / 7 * var(--n))}
+.gmo{flex:0 0 auto;height:var(--gh);padding:0 var(--s-2);background:none;border:0;border-radius:var(--radius-sm);font:inherit;font-size:var(--gt);line-height:1;
+  font-weight:var(--w-bold);color:var(--text-2);text-align:left;cursor:pointer;white-space:nowrap}
+.gmo:hover{background:var(--surface-2);color:var(--text-1)}
+
+/* the week and the day: hours down the side */
+.gth,.gta{flex:0 0 auto;display:grid;grid-template-columns:var(--s-8) minmax(0,1fr);scrollbar-gutter:stable;overflow:hidden}
+.gth>div,.gta>div,.gtb{position:relative;display:grid;grid-template-columns:repeat(var(--dn),minmax(0,1fr))}
+.gdh{display:flex;flex-direction:column;align-items:center;gap:var(--s-1);padding:var(--s-2) 0;min-width:0}
+.gdh span{font-size:var(--f-1);color:var(--text-muted);letter-spacing:var(--track-cap);text-transform:uppercase}
+.gdh .cn{display:grid;place-items:center;width:var(--tap);height:var(--tap);background:none;border:0;border-radius:var(--radius-full);font-family:var(--font-body);font-weight:var(--w-body);
+  font-size:var(--f-6);line-height:1;color:var(--text-1);cursor:pointer}
+.gdh .cn:hover{background:var(--surface-3)}
+.gdh.today .cn{background:var(--accent);color:var(--accent-fg)}
+.gta{box-shadow:inset 0 calc(var(--border-width) * -1) 0 var(--border-strong)}
+.gta{max-height:40%;overflow-y:auto}
+.gta .cd{min-height:var(--s-6);padding-top:var(--gg);padding-bottom:var(--s-2)}
+.gta .gsp{left:calc(100% / var(--dn) * var(--a));width:calc(100% / var(--dn) * var(--n) - var(--s-2))}
+.gta .gsp.cr{width:calc(100% / var(--dn) * var(--n))}
+.gts{flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;display:grid;grid-template-columns:var(--s-8) minmax(0,1fr);--hh:var(--s-7);overscroll-behavior:contain}
+.ghr{position:relative;height:calc(var(--hh) * 24)}
+.ghr span{position:absolute;right:var(--s-2);top:calc(var(--hh) * var(--h));transform:translateY(-50%);font-size:var(--f-1);line-height:1;color:var(--text-muted);white-space:nowrap}
+.gtb{height:calc(var(--hh) * 24)}
+.gtc{position:relative;min-width:0;cursor:pointer;box-shadow:inset var(--border-width) 0 0 var(--border);
+  background-image:linear-gradient(to bottom,var(--border) var(--border-width),transparent var(--border-width));background-size:100% var(--hh)}
+.gc.bk{position:absolute;min-height:0;padding-bottom:0;top:calc(var(--hh) * var(--s) / 60);height:max(calc(var(--hh) * var(--m) / 60 - var(--border-width) * 2),calc(var(--s-5) - var(--border-width) * 2));
+  left:calc(var(--x0,0%) + (100% - var(--x0,0%) - var(--s-3)) * var(--co) / var(--cs) + var(--border-width));width:calc((100% - var(--x0,0%) - var(--s-3)) / var(--cs) - var(--border-width) * 2);
+  align-items:flex-start;padding-top:var(--s-1);overflow:hidden;box-shadow:0 0 0 var(--border-width) var(--bg)}
+/* a time with no room under the words wraps out of sight rather than half show */
+.gc.bk .w{flex:1;min-width:0;align-self:stretch;overflow:hidden;display:flex;flex-flow:column wrap;align-content:flex-start;column-gap:var(--s-5);row-gap:var(--border-width)}
+.gc.bk .t{white-space:normal;overflow-wrap:anywhere;font-weight:var(--w-bold);flex:0 0 auto;width:100%;max-height:100%;max-height:round(down,100%,1lh);overflow:hidden}
+.gc.bk .h{white-space:nowrap;width:100%;overflow:hidden;text-overflow:ellipsis}
+.gc.bk.sh .w{flex-flow:row nowrap;column-gap:var(--s-2)}
+.gc.bk.sh .t,.gc.bk.sh .h{width:auto}
+.gc.bk.sh .t{flex:0 1 auto}
+.gc.bk.sh .t{white-space:nowrap}
+.gc.bk.fl.k-entry,.gc.bk.fl.k-idea{box-shadow:inset var(--s-1) 0 0 var(--c),0 0 0 var(--border-width) var(--bg)}
+.grz{position:absolute;left:0;right:0;bottom:0;height:var(--s-2);cursor:ns-resize}
+.gnow{position:absolute;left:0;right:0;top:calc(var(--hh) * var(--s) / 60);height:calc(var(--border-width) * 2);background:var(--danger);z-index:3;pointer-events:none}
+.gnow::before{content:'';position:absolute;left:calc(var(--s-1) * -1.5);top:50%;width:var(--s-3);height:var(--s-3);transform:translateY(-50%);border-radius:var(--radius-full);background:var(--danger)}
+
+/* the box that opens on a line, on "more", or on blank space */
+.gpop{position:fixed;z-index:60;width:calc(var(--s-10) * 3.5);max-width:calc(100vw - var(--s-5));max-height:calc(100vh - var(--s-5));overflow-y:auto;padding:var(--s-3) var(--s-4) var(--s-4);
+  background:var(--surface-1);border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-lg);box-shadow:var(--e-4)}
+.gpop.day{width:calc(var(--s-10) * 2)}
+.gpt{display:flex;justify-content:flex-end;gap:var(--s-1);margin-right:calc(var(--s-2) * -1)}
+.gpt button{display:grid;place-items:center;width:var(--tap);height:var(--tap);background:none;border:0;border-radius:var(--radius-full);color:var(--text-2);cursor:pointer}
+.gpt button:hover{background:var(--surface-3);color:var(--text-1)}
+.gsh{display:grid;grid-template-columns:var(--s-4) minmax(0,1fr);gap:var(--s-2) var(--s-4);align-items:start}
+.gsh i{width:var(--s-4);height:var(--s-4);margin-top:var(--s-1);border-radius:var(--radius-sm);background:var(--c)}
+.gsh h3{font-family:var(--font-body);font-size:var(--f-5);font-weight:var(--w-body);line-height:var(--lh-tight);color:var(--text-1);overflow-wrap:anywhere}
+.gsh.done h3,.gsh.cancelled h3{text-decoration:line-through;color:var(--text-2)}
+.gsh p{grid-column:2;font-size:var(--f-2);color:var(--text-2);line-height:var(--lh-tight)}
+.gact{display:flex;align-items:center;justify-content:flex-end;gap:var(--s-2);margin-top:var(--s-4)}
+.gact .sp{flex:1}
+.gform{display:flex;flex-direction:column;gap:var(--s-3)}
+.gform .ti{width:100%;padding:var(--s-2) 0;background:none;border:0;border-bottom:calc(var(--border-width) * 2) solid var(--border-strong);border-radius:0;outline:0;
+  font-family:var(--font-body);font-size:var(--f-5);line-height:var(--lh-tight);color:var(--text-1);resize:none;field-sizing:content}
+.gform .ti:focus{border-bottom-color:var(--accent)}
+.gform .ti::placeholder{color:var(--text-muted)}
+.gform .wh{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-1);color-scheme:var(--g-scheme,normal)}
+.gform .wh .mb-input{width:auto;flex:1 0 auto;font-size:var(--f-2);min-width:0;padding-left:var(--s-2);padding-right:var(--s-2)}
+.gform .mb-seg{max-width:100%}
+.gdl{display:flex;flex-direction:column;gap:var(--s-1)}
+.gdl .gc,.gdl .gsp{position:relative;left:0;top:0;width:auto;height:auto;min-height:var(--s-6)}
+.gdl .cs{padding:var(--s-1) var(--s-2);background:none;border:0;border-radius:var(--radius-sm);font:inherit;line-height:var(--lh-tight);color:var(--text-1);text-align:left;overflow-wrap:anywhere;cursor:pointer}
+.gdl .ctr,.gdl .gx{font-size:var(--f-2);padding:var(--s-1) var(--s-2)}
+.gdl .t{white-space:normal;overflow-wrap:anywhere;padding:var(--s-1) 0}
+.gdt{text-align:center;margin-bottom:var(--s-3)}
+.gdt span{display:block;font-size:var(--f-1);color:var(--text-muted);letter-spacing:var(--track-cap);text-transform:uppercase}
+.gdt b{font-size:var(--f-6);font-weight:var(--w-body)}
+@media (max-width:899px){
+  .gc.tm .h{display:none}
+  .cd{padding-right:0}
+  .gth,.gta,.gts{grid-template-columns:var(--s-7) minmax(0,1fr)}
+}
+.spsw{display:flex;gap:var(--s-2)}
+.spsw button{width:var(--s-6);height:var(--s-6);border-radius:var(--radius-full);border:calc(var(--border-width) * 2) solid transparent;
+  background:var(--c);cursor:pointer;padding:0}
+.spsw button.on{border-color:var(--text-1);box-shadow:inset 0 0 0 calc(var(--border-width) * 2) var(--bg)}
+.spdates{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-3) var(--s-4);margin-top:var(--s-3)}
+.spdates label{display:inline-flex;align-items:center;gap:var(--s-2);font-size:var(--f-3);color:var(--text-2)}
+.spdates input[type=date]{width:auto}
+.spk{margin-top:var(--s-5);font-size:var(--f-2);color:var(--text-muted);letter-spacing:var(--track-cap);text-transform:uppercase}
+.spruns{display:flex;flex-direction:column;gap:var(--s-1);margin-top:var(--s-2);max-height:calc(var(--s-10) * 2);overflow-y:auto}
+.sprun{display:flex;justify-content:space-between;gap:var(--s-4);min-height:var(--tap);align-items:center;padding:var(--s-1) var(--s-3);
+  border:var(--border-width) solid var(--border);border-radius:var(--radius-md);background:var(--surface-2);color:var(--text-1);
+  font:inherit;font-size:var(--f-3);text-align:left;cursor:pointer}
+.sprun:hover{border-color:var(--accent)}
+.sprun .n{color:var(--text-2);font-size:var(--f-2);white-space:nowrap}
+.spnone{margin-top:var(--s-2);font-size:var(--f-3);color:var(--text-muted)}
+.calon{display:inline-flex;align-items:center;gap:var(--s-2);font-size:var(--f-3);color:var(--text-2);cursor:pointer}
+/* ── CAL's own ── */
+/* words wrap here, so marks and times stand on the first line of them */
+.gc,.gsp{line-height:var(--lh-tight);align-items:flex-start;padding-top:max(var(--border-width),(var(--gh,var(--s-5)) - 1lh) / 2);padding-bottom:max(var(--border-width),(var(--gh,var(--s-5)) - 1lh) / 2)}
+.gc.bk{padding-top:var(--s-1);padding-bottom:0}
+.gc.bk.sh{padding-top:var(--border-width)}
+.gtc.pl .gc.bk.sh .h{display:none}
+.gc .d,.gc .k{margin-top:calc((1lh - var(--mk,var(--s-2))) / 2)}
+.gc .k{--mk:var(--s-3)}
+.gx svg,.ctr svg{margin-top:calc((1lh - 14px) / 2)}
+.gdl .gc.tm .h{display:inline}
+/* figures from STATUS and goal dates: an icon and the words, no bar */
+.gx{padding:0 var(--s-2);background:none;border:0;border-radius:var(--radius-sm);font:inherit;font-size:var(--gt);line-height:var(--lh-tight);color:var(--text-2);text-align:left;cursor:pointer}
+.gx.done .t{text-decoration:line-through}
+/* BLOCK's day as one strip on the month: the same hour is the same place in
+   every square, so a week that slid late is a strip that slid right */
+.grb{flex:0 0 auto;position:relative;height:var(--s-3);margin:auto var(--s-1) 0 var(--s-2);background:var(--surface-2);border:0;padding:0;border-radius:var(--radius-sm);overflow:hidden;cursor:pointer}
+.grb i{position:absolute;top:0;bottom:0;background:var(--c);box-shadow:inset calc(var(--border-width) * -1) 0 0 var(--bg)}
+.grb::before{content:'';position:absolute;inset:0;z-index:1}
+.grb:hover{filter:brightness(1.15)}
+/* and as backdrops behind the hours, names down the left */
+.gtc.pl{--x0:42%}
+.gpl{position:absolute;left:var(--border-width);right:var(--s-3);top:calc(var(--hh) * var(--s) / 60);height:max(calc(var(--hh) * var(--m) / 60 - var(--border-width) * 2),var(--s-1));
+  overflow:hidden;padding:0 0 0 var(--s-2);border-radius:var(--radius-sm);background:color-mix(in srgb,var(--c) 16%,var(--bg));box-shadow:inset var(--s-1) 0 0 var(--c);
+  font-size:var(--f-1);line-height:var(--lh-tight);color:var(--text-2);cursor:pointer;user-select:none;-webkit-user-select:none}
+.gpl:hover{background:color-mix(in srgb,var(--c) 26%,var(--bg))}
+.gpl b{display:block;width:40%;padding:var(--s-1) 0 0 var(--s-1);font-weight:var(--w-body);overflow-wrap:anywhere}
+.gpl b[hidden]{display:none}
+.gpl.lift{opacity:.35}
+.gpl.gho{z-index:4;outline:calc(var(--border-width) * 2) solid var(--accent);pointer-events:none}
+.gky{display:flex;flex-direction:column;gap:var(--s-1)}
+.gky span{display:flex;align-items:center;gap:var(--s-2);font-size:var(--f-2);color:var(--text-2)}
+.gky i,.gpb .h i{flex:0 0 auto;width:var(--s-3);height:var(--s-3);border-radius:var(--radius-sm);background:var(--c)}
+/* a day's blocks */
+.gpb{display:flex;flex-direction:column}
+.gpb .h{display:flex;align-items:center;gap:var(--s-2);margin-top:var(--s-3);font-size:var(--f-3);font-weight:var(--w-bold);color:var(--text-1)}
+.gpb .h:first-child{margin-top:0}
+.gpb .h span{flex:1;min-width:0;overflow-wrap:anywhere}
+.gpb small{flex:0 0 auto;font-size:var(--f-2);font-weight:var(--w-body);color:var(--text-muted)}
+.gpb button.b{display:flex;align-items:center;gap:var(--s-3);min-height:var(--s-7);padding:var(--s-1) 0;background:none;border:0;font:inherit;font-size:var(--f-3);line-height:var(--lh-tight);color:var(--text-1);text-align:left;cursor:pointer}
+.gpb button.b:disabled{cursor:default}
+.gpb button.b span{flex:1;min-width:0;overflow-wrap:anywhere}
+.gpb button.b i{flex:0 0 auto;display:grid;place-items:center;width:var(--s-5);height:var(--s-5);border:calc(var(--border-width) * 2) solid var(--border-strong);border-radius:var(--radius-sm);color:transparent}
+.gpb button.b.on i{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.gpb button.b.on span{color:var(--text-2);text-decoration:line-through}
+.gform .whole{display:flex;align-items:center;gap:var(--s-2);font-size:var(--f-3);color:var(--text-2)}
+.gform .wh [hidden]{display:none}
+.gform .mb-input.sumbox{resize:none;field-sizing:content;line-height:var(--lh-body);font-size:var(--f-4)}
+
+/* ── a phone: the month small on top, the day picked under it ── */
+body.ph header{flex-wrap:nowrap;gap:var(--s-1);padding-left:var(--s-3);padding-right:var(--s-2)}
+body.ph header .mb-btn{min-width:var(--tap);padding-left:var(--s-2);padding-right:var(--s-2)}
+body.ph #showBtn{display:none}
+body.ph .yr{flex:1;min-width:0}
+body.ph .yr b{min-width:0;flex:1;font-size:var(--f-3);text-align:left}
+body.ph .dk{display:none}
+body.ph .cal{flex-direction:column;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.pm{flex:0 0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:0 var(--s-2) var(--s-2)}
+.pm .w{padding:var(--s-2) 0;text-align:center;font-size:var(--f-1);color:var(--text-muted)}
+.pm button{display:flex;flex-direction:column;align-items:center;gap:var(--border-width);min-width:0;min-height:var(--s-8);padding:var(--s-1) 0;background:none;border:0;border-radius:var(--radius-md);font:inherit;color:var(--text-1);cursor:pointer}
+.pm .n{display:grid;place-items:center;min-width:var(--s-6);height:var(--s-6);border-radius:var(--radius-full);font-size:var(--f-4)}
+.pm .o{color:var(--text-muted)}
+.pm .s{background:var(--surface-2)}
+.pm .today .n{background:var(--accent);color:var(--accent-fg);font-weight:var(--w-bold)}
+.pm .m{display:flex;justify-content:center;gap:calc(var(--border-width) * 2);height:var(--s-1)}
+.pm .m i{width:var(--s-1);height:var(--s-1);border-radius:var(--radius-full);background:var(--c)}
+.pm .x{align-self:stretch;height:calc(var(--border-width) * 3);background:var(--c)}
+.pm .x.no{background:none}
+.pm .grb{width:88%;height:var(--s-1);margin:0;background:none}
+.pd{flex:1 0 auto;display:flex;flex-direction:column;gap:var(--s-3);padding:var(--s-3) var(--s-4) calc(var(--s-7) + var(--safe-b));border-top:var(--border-width) solid var(--border)}
+.pdh{display:flex;align-items:center;gap:var(--s-2)}
+.pdh b{flex:1;font-size:var(--f-4);font-weight:var(--w-bold);color:var(--text-1)}
+.pd .gdl .gc,.pd .gdl .gsp,.pd .gdl .gx,.pd .gdl .ctr{min-height:var(--tap);align-items:center;font-size:var(--f-4)}
+.pd .gdl .cs{font-size:var(--f-4);min-height:var(--tap)}
+.pd .gpb button.b{min-height:var(--tap)}
+.quiet:empty{display:none}
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="../index.html" aria-label="Home">CA<b>L</b></a>
+  <div class="yr">
+    <button id="prevBtn" class="mb-btn mb-press mb-tap dk" type="button" aria-label="Back" data-icon="prev"></button>
+    <b id="label"></b>
+    <button id="prevPh" class="mb-btn mb-press mb-tap phb" type="button" aria-label="Back" data-icon="prev" hidden></button>
+    <button id="nextBtn" class="mb-btn mb-press mb-tap" type="button" aria-label="Forward" data-icon="next"></button>
+  </div>
+  <button id="todayBtn" class="mb-btn mb-press mb-tap" type="button">TODAY</button>
+  <div id="modes" class="dk"></div>
+  <button id="addBtn" class="mb-btn go mb-press mb-tap dk" type="button">ADD</button>
+  <button id="showBtn" class="mb-btn mb-press mb-tap" type="button" aria-label="What shows" title="What shows" data-icon="filter"></button>
+  <button id="gBtn" class="mb-btn mb-press mb-tap" type="button" hidden>READ GOOGLE CALENDAR</button>
+  <div class="spacer dk"></div>
+  <button id="setBtn" class="mb-btn mb-press mb-tap" type="button" aria-label="Settings" title="Settings" data-icon="settings"></button>
+  <button class="mb-btn mb-press mb-tap dk" type="button" onclick="location.href='../index.html'" aria-label="Home" title="Home" data-icon="app.home"></button>
+</header>
+<main class="cal" id="cal"></main>
+
+<script>
+/* ═══════════════════════════════ CAL ═══════════════════════════════
+   See cal/CLAUDE.md. CAL owns no rows. It draws the journal (STATUS, LOG and
+   QUESTS write it), LOG's contexts, BLOCK's published plan, goals, training
+   and STATUS's figures, and it writes a line the way LOG does (`LogBook`),
+   a routine's start on one date the way BLOCK's PLAN does (`CalBook`), and a
+   block's tick the way HOME does. */
+const APP = { id: 'cal', name: 'Cal', icon: '▦', blurb: 'every date in one place', types: [] };
+Skins.load('../shared/skins.json').then(() => { Skins.restore(APP.id); if (window.Icons) Icons.paint(null, { force: true }); soon(); });
+if (window.Icons) Icons.paint();
+Sfx.init(APP.id);
+Rec.declare(APP.id, APP.types);
+IO.register({ app: APP.id, name: 'CAL', types: ['note', 'day', 'period', 'shift', 'tick'],
+  reads: { status: ['note', 'day', 'ev', 'field', 'meal', 'setting'], log: ['note', 'day', 'period'], quest: ['note', 'aim'],
+    block: ['plan', 'shift', 'lane', 'tick'], train: ['phase', 'set', 'exercise', 'excat', 'session'] } });
+
+const { MONTHS, WEEKDAYS, clamp, NOTE_KINDS, monthOn, span, noteOf, saveSummary, SLOTS, periods, pOpen, pEnd, pSays, daysWord, findRuns,
+  CAL_MODES, calMode, calFrom, wkStart, mins, hmOf, shortClock, endOf, whenSays, blocksOf, setsWord, timesFor, p2 } = LogBook;
+const LS = LogBook.S;                     /* Month/Week/Day and the first day of the week are the ones LOG's calendar kept */
+const $ = id => document.getElementById(id);
+const esc = UI.esc, attr = s => esc(s).replace(/"/g, '&quot;');
+const FIRST = '2000-01-01';
+let TODAY = Day.today();
+LogBook.at({ today: TODAY, first: FIRST });
+const cal = $('cal');
+const PHONE_MQ = matchMedia('(max-width: 699px), (max-height: 499px) and (pointer: coarse)');
+const isPhone = () => PHONE_MQ.matches;
+const SIDE_MIN = 1100;
+const mode = () => isPhone() ? 'month' : calMode();
+let at = TODAY, draft = null, hourTop = null, miniAt = null, swallowClick = false, heldAt = 0;
+const on = id => CalBook.myOn(id);
+const days = () => LogBook.calSpan(at, mode());
+const longDay = d => Day.label(d, { weekday: 'long', day: 'numeric', month: 'long' });
+const saidDay = d => Day.label(d, { weekday: 'short', day: 'numeric', month: 'short' });
+const colour = c => /^(#[0-9a-f]{3,8}|var\(--[\w-]+\)|(rgb|hsl)a?\([\d\s.,%/]+\))$/i.test(c || '') ? c : 'var(--text-muted)';
+
+function go(d) { at = d; miniAt = null; calClose(); render(); Mobile.feedback('select'); }
+const step = dir => go(LogBook.calNext(at, mode(), dir));
+function setMode(id, d) { calClose(); LS.set('calMode', id); if (d) at = d; hourTop = null; render(); }
+function toToday() { rollDay(); go(TODAY); }
+function rollDay() {
+  const t = Day.today(), was = TODAY;
+  if (t === was) return;
+  TODAY = t; LogBook.at({ today: t });
+  if (at === was) at = t;
+}
+
+/* ══════════════ WHAT IS ON A DAY ══════════════ */
+let byDay = new Map(), byKey = new Map(), plans = {};
+const planOf = d => d in plans ? plans[d] : (plans[d] = on('plan') ? CalBook.plan(d) : null);
+const RANK = { event: 1, todo: 2, entry: 3, idea: 4 };
+function read() {
+  const r = LogBook.index(NOTE_KINDS.map(k => k.id), 'time');
+  byDay = new Map(); byKey = r.byKey; plans = {};
+  const [a, z] = days();
+  r.byDay.forEach((l, d) => {
+    if (d < a || d > z) return;
+    const s = l.filter(x => !x.movedAway && CalBook.shows(x.kind, x.p, on));
+    if (s.length) byDay.set(d, s);
+  });
+  if (on('gcal')) gRead(a, z).forEach(x => { byKey.set(x.date + '|' + x.key, x); if (!byDay.has(x.day)) byDay.set(x.day, []); byDay.get(x.day).push(x); });
+  byDay.forEach(l => l.sort((x, y) => (x.p.at ? 1 : 0) - (y.p.at ? 1 : 0) || (x.p.at || '').localeCompare(y.p.at || '') || (+x.p.pri === 1 ? 0 : RANK[x.kind]) - (+y.p.pri === 1 ? 0 : RANK[y.kind])));
+}
+const linesOn = d => byDay.get(d) || [];
+let trainAsked = false;
+function trained(d) {
+  if (!on('trn')) return null;
+  if (!trainAsked && !Rec.loaded('set')) { trainAsked = true; Rec.need('set').then(() => { LogBook.freshTrain(); soon(); }); }
+  return LogBook.trainedDay(d);
+}
+
+/* ── Google Calendar, read live and never kept (BLOCK's PLAN does the same) ──
+   Google gives a page an hour's access at a time, so the button comes back. */
+const cloud = () => { try { return window.Cloud || (window.parent !== window && window.parent.Cloud) || null; } catch (e) { return null; } };
+const G = { key: '', at: 0, ev: [], busy: '' };
+const gTok = () => { const C = cloud(); return C && C.calToken ? C.calToken() : ''; };
+function gRead(a, z) {
+  const tok = gTok(), key = a + z;
+  if (tok && G.busy !== key && (G.key !== key || Date.now() - G.at > 300000)) gLoad(a, z, tok, key);
+  return G.key === key ? G.ev : [];
+}
+async function gLoad(a, z, tok, key) {
+  G.busy = key;
+  const get = u => fetch('https://www.googleapis.com/calendar/v3/' + u, { headers: { Authorization: 'Bearer ' + tok } })
+    .then(r => r.json().then(j => { if (!r.ok) { const e = new Error((j.error && j.error.message) || ('Google said ' + r.status)); e.code = r.status; throw e; } return j; }));
+  const out = [];
+  try {
+    const list = await get('users/me/calendarList?minAccessRole=reader');
+    const cals = (list.items || []).filter(c => c.selected !== false && !c.hidden);
+    const q = 'singleEvents=true&orderBy=startTime&maxResults=500&timeMin=' + encodeURIComponent(new Date(a + 'T00:00:00').toISOString()) + '&timeMax=' + encodeURIComponent(new Date(Day.shift(z, 1) + 'T00:00:00').toISOString());
+    const all = await Promise.all(cals.map(c => get('calendars/' + encodeURIComponent(c.id) + '/events?' + q).then(j => ({ c, j })).catch(() => ({ c, j: { items: [] } }))));
+    all.forEach(({ c, j }) => (j.items || []).forEach(ev => {
+      const me = (ev.attendees || []).find(p => p.self);
+      if (ev.status === 'cancelled' || (me && me.responseStatus === 'declined') || !ev.start) return;
+      const put = (d, p) => out.push({ key: 'g|' + ev.id + '|' + d, date: d, day: d, kind: 'event', g: { cal: c.summary || '', url: /^https:/.test(ev.htmlLink || '') ? ev.htmlLink : '' }, p: Object.assign({ kind: 'event', text: ev.summary || 'No title' }, p) });
+      if (ev.start.date) { for (let d = ev.start.date < a ? a : ev.start.date, n = 0; d < ev.end.date && d <= z && n < 60; d = Day.shift(d, 1), n++) put(d, {}); return; }
+      const s = new Date(ev.start.dateTime), e = new Date(ev.end.dateTime);
+      put([s.getFullYear(), p2(s.getMonth() + 1), p2(s.getDate())].join('-'), { at: hmOf(s.getHours() * 60 + s.getMinutes()), dur: Math.max(0, Math.round((e - s) / 60000)) || null });
+    }));
+    G.ev = out; G.key = key; G.at = Date.now();
+  } catch (e) {
+    if (e.code === 401) { const C = cloud(); if (C && C.calDrop) C.calDrop(); }
+    else UI.toast(esc(e.message || String(e)), { bad: true });
+    G.key = key; G.at = Date.now(); G.ev = [];
+  }
+  G.busy = '';
+  soon();
+}
+function gConnect() {
+  const C = cloud();
+  if (!C || !C.calConnect) { UI.toast('Google Calendar needs the hosted copy, signed in to live sync', { bad: true }); return; }
+  C.calConnect().then(() => { G.key = ''; soon(); }).catch(e => UI.toast(esc(e.message || String(e)), { bad: true }));
+}
+
+/* ══════════════ DRAWING ══════════════ */
+/* ── the colours ──
+   A solid bar is the kind's chart colour, a little toward the page, and its
+   ink is whichever of the theme's own light and dark reads best on it. If
+   neither reaches 4.5 to 1 the bar moves away from the ink until it does. */
+let inkedFor = '';
+function inks() {
+  const cs = getComputedStyle(document.body), v = n => cs.getPropertyValue(n).trim();
+  const src = { event: '--data-1', todo: '--data-2', idea: '--data-5', entry: '--data-6', p1: '--danger', s1: '--data-1', s2: '--data-2', s3: '--data-3', s4: '--data-4', s5: '--data-5', s6: '--data-6' };
+  const key = ['--bg', '--text-1', '--danger', '--data-1', '--data-2', '--data-3', '--data-4', '--data-5', '--data-6'].map(v).join();
+  if (key === inkedFor) return;
+  inkedFor = key;
+  const cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const rgb = c => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); return [...cx.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const lum = c => { const f = c.map(x => { x /= 255; return x <= .04045 ? x / 12.92 : Math.pow((x + .055) / 1.055, 2.4); }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+  const con = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  const mix = (a, b, t) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
+  const css = c => 'rgb(' + c.join(' ') + ')';
+  const bg = rgb(v('--bg')), tx = rgb(v('--text-1'));
+  document.body.style.setProperty('--g-scheme', lum(tx) > lum(bg) ? 'dark' : 'light');
+  Object.keys(src).forEach(k => {
+    let f = mix(rgb(v(src[k])), bg, .12);
+    /* a mid grey page is no ink for anything: only one with room to reach it */
+    const W = [255, 255, 255], B = [0, 0, 0], far = i => con(i, W) > con(i, B) ? W : B;
+    const ks = [bg, tx, W, B].filter((i, n) => con(i, far(i)) > 7 && (n < 2 || con(bg, far(bg)) <= 7 && con(tx, far(tx)) <= 7));
+    const ink = ks.sort((p, q) => con(f, q) - con(f, p))[0], away = far(ink);
+    for (let i = 0; i < 20 && con(f, ink) < 4.6; i++) f = mix(f, away, .08);
+    document.body.style.setProperty('--gf-' + k, css(f));
+    document.body.style.setProperty('--gi-' + k, css(ink));
+  });
+}
+
+const chipCls = x => {
+  if (x.g) return 'k-g';
+  const pr = +x.p.pri, p1 = pr === 1 && !x.p.done;
+  return 'k-' + (p1 ? 'p1' : x.kind) + (pr >= 2 && pr <= 3 ? ' p' + pr : '') + (p1 || x.kind === 'event' ? ' solid' : '') + (x.p.done ? ' done' : '') + (x.p.cancelled ? ' cancelled' : '');
+};
+const tickHTML = x => x.kind === 'todo' ? '<button class="k" type="button" aria-label="' + (x.p.done ? 'Untick' : 'Tick') + '"></button>' : '';
+const priHTML = x => +x.p.pri >= 2 && +x.p.pri <= 3 ? '<span class="pr">P' + +x.p.pri + '</span>' : '';
+function chipHTML(x) {
+  const a = x.p.at;
+  return '<div class="gc ' + (a ? 'tm ' : 'fl ') + chipCls(x) + '" data-k="' + attr(x.key) + '" data-d="' + x.date + '" title="' + attr((a ? whenSays(x.p) + ' ' : '') + (x.p.text || '')) + '">' +
+    (tickHTML(x) || (a ? '<span class="d"></span>' : '')) + (a ? '<span class="h">' + esc(shortClock(a)) + '</span>' : '') + priHTML(x) +
+    '<span class="t">' + esc(x.p.text || '') + '</span></div>';
+}
+const draftCls = () => 'draft k-' + draft.kind + (draft.kind === 'event' ? ' solid' : '');
+const draftHTML = () => '<div class="gc fl ' + draftCls() + '"><span class="t">' + esc(draft.text || 'New') + '</span></div>';
+const barSay = p => (p.name || '') + ', ' + span(p.from, p.to) + (p.open ? ', still going' : '');
+const barHTML = (p, css, cls) => '<div class="gsp' + (cls || '') + '" data-p="' + attr(p.key) + '" data-ty="' + p.type + '" style="--gf-s:var(--gf-s' + p.slot + ');--gi-s:var(--gi-s' + p.slot + ');' + (css || '') + '" title="' + attr(barSay(p)) + '"><span class="t">' + esc(p.name) + '</span></div>';
+const barsOver = (a, z) => { const r = CalBook.bars(a, z, on); return { lanes: r.lanes, html: r.bars.map(b => barHTML(b.p, '--a:' + b.i + ';--n:' + b.n, (b.cl ? ' cl' : '') + (b.cr ? ' cr' : '')).replace('<div ', '<div data-l="' + b.l + '" ')).join('') }; };
+const sumHTML = d => { const t = on('sum') ? noteOf(d) : ''; return t ? '<button type="button" class="cs">' + esc(t) + '</button>' : ''; };
+const extraHTML = d => CalBook.extras(d, on).map(x => '<button type="button" class="gx' + (x.done ? ' done' : '') + '" data-x="' + x.id + '" title="' + attr(x.say) + '">' + Icons.svg(x.icon, { size: 14 }) + '<span class="t">' + esc(x.text) + '</span></button>').join('');
+function trainHTML(d) {
+  const t = trained(d);
+  return t ? '<button type="button" class="ctr" title="' + attr('Trained: ' + t.groups.map(g => g.name + ' ' + setsWord(g.n)).join(', ')) + '">' + Icons.svg('train', { size: 14 }) + '<span class="t">' + esc(t.parts.map(g => g.name).join(', ')) + '</span></button>' : '';
+}
+const padHTML = n => n ? '<div class="gpad" data-l="' + n + '"></div>' : '';
+const inner = (d, lanes, list) => padHTML(lanes) + sumHTML(d) +
+  '<div class="gls">' + (draft && draft.d === d && (!draft.at || mode() === 'month') ? draftHTML() : '') + list.map(chipHTML).join('') + '</div>' + trainHTML(d) + extraHTML(d);
+const ribHTML = (r, d) => r.by[d] ? '<button type="button" class="grb" aria-label="BLOCK, ' + attr(longDay(d)) + '" title="' + attr(planOf(d).pieces.map(x => x.name).filter((n, i, l) => l.indexOf(n) === i).join(', ')) + '">' +
+  r.by[d].map(x => '<i style="left:' + (x.x * 100).toFixed(2) + '%;width:' + (x.w * 100).toFixed(2) + '%;--c:' + colour(x.color) + '"></i>').join('') + '</button>' : '';
+
+let key = [];                               /* the routines on screen, for the side panel's key */
+function monthHTML() {
+  const [a, z] = days(), m = at.slice(0, 7), rib = on('plan') ? CalBook.ribbons(Day.range(a, z), planOf) : { by: {}, key: [] };
+  key = rib.key;
+  let out = '<div class="gwds">';
+  for (let i = 0; i < 7; i++) out += '<span>' + WEEKDAYS[Day.dow(Day.shift(a, i))].slice(0, 3) + '</span>';
+  out += '</div>';
+  for (let w = a; w <= z; w = Day.shift(w, 7)) {
+    const b = barsOver(w, Day.shift(w, 6));
+    out += '<div class="gwk">';
+    for (let i = 0; i < 7; i++) {
+      const d = Day.shift(w, i);
+      out += '<div class="cd live' + (d === TODAY ? ' today' : '') + (d.slice(0, 7) !== m ? ' o' : '') + '" data-from="' + d + '">' +
+        '<button type="button" class="cn mb-tap" aria-label="Open ' + attr(longDay(d)) + '">' + +d.slice(8) + (d.slice(8) === '01' ? ' ' + MONTHS[+d.slice(5, 7) - 1].slice(0, 3) : '') + '</button>' +
+        inner(d, b.lanes[i] || 0, linesOn(d)) + ribHTML(rib, d) + '</div>';
+    }
+    out += b.html + '</div>';
+  }
+  return out;
+}
+
+const blockCss = (s, m, co, cs) => '--s:' + s + ';--m:' + m + ';--co:' + (co || 0) + ';--cs:' + (cs || 1);
+function blockHTML(b) {
+  const x = b.x, m = b.e - b.s;
+  return '<div class="gc fl bk ' + chipCls(x) + (m < 45 ? ' sh' : '') + '" data-k="' + attr(x.key) + '" data-d="' + x.date + '" style="' + blockCss(b.s, m, b.co, b.cs) + '" title="' + attr(whenSays(x.p) + ' ' + (x.p.text || '')) + '">' +
+    tickHTML(x) + '<div class="w"><span class="t">' + priHTML(x) + (priHTML(x) ? ' ' : '') + esc(x.p.text || '') + '</span><span class="h">' + esc(whenSays(x.p)) + '</span></div>' + (x.g ? '' : '<i class="grz"></i>') + '</div>';
+}
+const pieceSay = x => x.name + ', ' + shortClock(hmOf(x.s)) + ' – ' + shortClock(hmOf(x.e % 1440));
+const pieceHTML = (x, i) => '<div class="gpl" data-i="' + i + '" style="--s:' + x.s + ';--m:' + Math.min(1440 - x.s, x.e - x.s) + ';--c:' + colour(x.color) + '" title="' + attr(pieceSay(x)) + '"><b>' + esc(x.name) + '</b></div>';
+function hoursHTML() {
+  const [a, z] = days(), n = Day.diff(z, a) + 1, bars = barsOver(a, z), plan = on('plan');
+  let hd = '', top = '', body = '', hrs = '';
+  key = [];
+  for (let i = 0; i < n; i++) {
+    const d = Day.shift(a, i), all = linesOn(d), t = d === TODAY ? ' today' : '', pl = planOf(d);
+    const loose = n === 1 && pl && pl.loose.length ? '<button type="button" class="gx" data-x="loose">' + Icons.svg('repeat', { size: 14 }) + '<span class="t">' + pl.loose.map(l => esc(l.name) + ' ' + l.blocks.filter(b => b.done).length + ' of ' + l.blocks.length).join(', ') + '</span></button>' : '';
+    hd += '<div class="gdh' + t + '" data-from="' + d + '"><span>' + WEEKDAYS[Day.dow(d)].slice(0, 3) + '</span><button type="button" class="cn" aria-label="Open ' + attr(longDay(d)) + '">' + +d.slice(8) + '</button></div>';
+    top += '<div class="cd live" data-from="' + d + '">' + inner(d, bars.lanes[i] || 0, all.filter(x => !x.p.at)) + loose + '</div>';
+    body += '<div class="gtc' + (plan ? ' pl' : '') + '" data-from="' + d + '">' + (pl ? pl.pieces.map(pieceHTML).join('') : '') + blocksOf(all.filter(x => x.p.at)).map(blockHTML).join('') +
+      (draft && draft.d === d && draft.at ? '<div class="gc fl bk ' + draftCls() + '" style="' + blockCss(mins(draft.at), draft.m || 30) + '"><div class="w"><span class="t">' + esc(draft.text || 'New') + '</span></div></div>' : '') +
+      (t ? '<div class="gnow"></div>' : '') + '</div>';
+  }
+  for (let h = 1; h < 24; h++) hrs += '<span style="--h:' + h + '">' + (h % 12 || 12) + (h < 12 ? 'am' : 'pm') + '</span>';
+  return '<div class="gth"><i></i><div>' + hd + '</div></div><div class="gta"><i></i><div>' + top + bars.html + '</div></div>' +
+    '<div class="gts mb-scroll" id="gts"><div class="ghr">' + hrs + '</div><div class="gtb">' + body + '</div></div>';
+}
+
+/* ── the side panel: a small month, and what shows ── */
+function miniHTML() {
+  const m0 = (miniAt || at).slice(0, 8) + '01', a = wkStart(m0), [s, e] = days(), wide = mode() !== 'month';
+  let g = '';
+  for (let i = 0; i < 7; i++) g += '<span class="mw">' + WEEKDAYS[Day.dow(Day.shift(a, i))][0] + '</span>';
+  for (let i = 0; i < 42; i++) {
+    const d = Day.shift(a, i);
+    g += '<button type="button" class="md' + (d.slice(0, 7) !== m0.slice(0, 7) ? ' o' : '') + (d === TODAY ? ' t' : wide && d >= s && d <= e ? ' s' : '') + '" data-go="' + d + '" aria-label="' + attr(longDay(d)) + '">' + +d.slice(8) + '</button>';
+  }
+  const ar = (dir, name) => '<button type="button" data-mini="' + dir + '" aria-label="' + name + '">' + Icons.svg(dir < 0 ? 'prev' : 'next', { size: 16 }) + '</button>';
+  return '<div class="gmini"><div class="mh"><b>' + MONTHS[+m0.slice(5, 7) - 1] + ' ' + m0.slice(0, 4) + '</b>' + ar(-1, 'The month before') + ar(1, 'The month after') + '</div><div class="mg">' + g + '</div></div>';
+}
+const KCLS = { ev: 'k-event', todo: 'k-todo', entry: 'k-entry', idea: 'k-idea', p1: 'k-p1' };
+function sideHTML() {
+  return '<aside class="gside mb-scroll" id="gside" aria-label="Calendar panel">' + miniHTML() + '<div class="gchk">' +
+    CalBook.LAYERS.map(l => '<button type="button" role="checkbox" aria-checked="' + on(l.id) + '" data-chk="' + l.id + '" class="' + (KCLS[l.id] || '') + '"' + (KCLS[l.id] ? '' : ' style="--c:var(--text-2);--i:var(--bg)"') + '>' +
+      '<span class="cb">' + Icons.svg('done', { size: 12 }) + '</span>' + l.name + '</button>').join('') + '</div>' +
+    (key.length ? '<div class="gky">' + key.map(k => '<span><i style="--c:' + colour(k.color) + '"></i>' + esc(k.name) + '</span>').join('') + '</div>' : '') + '</aside>';
+}
+const sideOn = () => !isPhone() && innerWidth >= SIDE_MIN;
+
+/* everything on one day, in a list: behind "2 more", and under the phone's month */
+function dayList(d) {
+  const bars = CalBook.stretches(on).filter(p => p.from <= d && p.to >= d);
+  return '<div class="gdl" data-from="' + d + '">' + bars.map(p => barHTML(p)).join('') + sumHTML(d) + linesOn(d).map(chipHTML).join('') + trainHTML(d) + extraHTML(d) + '</div>';
+}
+function phoneHTML() {
+  const [a, z] = days(), m = at.slice(0, 7), all = CalBook.bars(a, z, on), rib = on('plan') ? CalBook.ribbons(Day.range(a, z), planOf) : { by: {} };
+  let g = '';
+  for (let i = 0; i < 7; i++) g += '<span class="w">' + WEEKDAYS[Day.dow(Day.shift(a, i))].slice(0, 3) + '</span>';
+  Day.range(a, z).forEach((d, i) => {
+    let b = '';
+    for (let l = 0; l < Math.min(3, all.lanes[i] || 0); l++) { const x = all.bars.find(q => q.l === l && i >= q.i && i < q.i + q.n); b += x ? '<span class="x" style="--c:var(--gf-s' + x.p.slot + ')"></span>' : '<span class="x no"></span>'; }
+    const dots = [].concat(on('sum') && noteOf(d) ? ['<i style="--c:var(--text-2)"></i>'] : [], linesOn(d).map(x => '<i class="' + chipCls(x).split(' ')[0] + '"></i>')).slice(0, 4).join('');
+    g += '<button type="button" data-d="' + d + '" class="' + (d.slice(0, 7) !== m ? 'o' : '') + (d === TODAY ? ' today' : '') + (d === at ? ' s' : '') + '" aria-label="' + attr(longDay(d)) + '"><span class="n">' + +d.slice(8) + '</span><span class="m">' + dots + '</span>' + b + (rib.by[d] ? ribHTML(rib, d).replace(/^<button[^>]*>/, '<span class="grb">').replace('</button>', '</span>') : '') + '</button>';
+  });
+  const pl = planOf(at), list = dayList(at), empty = !/<(div|button) (data-l|class="(gc|gsp|cs|ctr|gx))/.test(list) && !pl;
+  return '<div class="pm">' + g + '</div><div class="pd"><div class="pdh"><b>' + esc(longDay(at)) + '</b><button type="button" class="mb-btn mb-press mb-tap" data-act="show" aria-label="What shows">' + Icons.svg('filter', { size: 16 }) + '</button><button type="button" class="mb-btn go mb-press mb-tap" data-act="add">ADD</button></div>' +
+    (empty ? '<p class="quiet">Nothing on this day.</p>' : list) + (pl ? '<div class="gpb" data-from="' + at + '">' + planHTML(at, pl.pieces.concat(pl.loose)) + '</div>' : '') + '</div>';
+}
+
+function label() {
+  const [a, z] = days();
+  return mode() === 'month' ? (isPhone() ? MONTHS[+at.slice(5, 7) - 1].slice(0, 3) : MONTHS[+at.slice(5, 7) - 1]) + ' ' + at.slice(0, 4) : mode() === 'week' ? span(a, z) : Day.label(at, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+}
+function render() {
+  inks(); read();
+  const ph = isPhone();
+  document.body.classList.toggle('ph', ph);
+  $('label').textContent = label();
+  $('prevPh').hidden = !ph;
+  $('showBtn').hidden = sideOn();
+  $('gBtn').hidden = !(on('gcal') && !gTok());
+  const md = $('modes'), want = mode();
+  if (md.dataset.v !== want) { md.dataset.v = want; md.replaceChildren(UI.segmented(CAL_MODES.map(m => ({ id: m.id, name: m.name })), want, v => setMode(v))); }
+  Mobile.keepScroll(cal, ph ? 'ph' + at : want + days()[0], () => {
+    if (ph) cal.innerHTML = phoneHTML();
+    else {
+      const grid = want === 'month' ? monthHTML() : hoursHTML();
+      cal.innerHTML = (sideOn() ? sideHTML() : '') + '<div class="gmain" style="--dn:' + (want === 'day' ? 1 : 7) + '">' + grid + '</div>';
+      fit();
+    }
+  });
+}
+
+/* Contexts lie across the days in rows. A long name wraps rather than being
+   cut, so a row is as tall as its tallest name, measured. */
+function layBars() {
+  const G = 2;
+  cal.querySelectorAll('.gwk,.gta>div').forEach(w => {
+    const bs = [...w.querySelectorAll(':scope > .gsp')], pads = [...w.querySelectorAll('.gpad')];
+    if (!bs.length) return;
+    const h = [], cn = w.querySelector('.cn');
+    bs.forEach(b => { const l = +b.dataset.l; h[l] = Math.max(h[l] || 0, b.offsetHeight); });
+    const y = []; let t = 0;
+    for (let l = 0; l < h.length; l++) { y[l] = t; t += (h[l] || 0) + G; }
+    const top = cn ? cn.offsetTop + cn.offsetHeight + parseFloat(getComputedStyle(cn).marginBottom) + G : G;
+    bs.forEach(b => { b.style.top = top + y[+b.dataset.l] + 'px'; });
+    pads.forEach(p => { const n = +p.dataset.l; p.style.height = Math.max(0, (n < h.length ? y[n] : t) - G) + 'px'; });
+  });
+}
+/* The largest of four text sizes at which the whole month still stands on one
+   screen. His words are never cut: a line wraps, and a week with more to say
+   is taller. Only when the smallest size overflows does a day count the rest
+   of its lines ("3 more"), and the page scrolls. */
+function fit() {
+  const m = cal.querySelector('.gmain'), month = mode() === 'month';
+  if (!m) return;
+  const w = m.clientWidth / (mode() === 'day' ? 1 : 7), top = w < 130 ? 1 : w < 190 ? 2 : w < 260 ? 3 : 4, low = Math.min(top, m.clientWidth >= 1500 ? 2 : 1);
+  let fs = top;
+  for (; fs >= low; fs--) { m.dataset.fs = fs; layBars(); if (!month || m.scrollHeight <= m.clientHeight + 1) break; }
+  if (fs < low) { m.dataset.fs = low; more(m); layBars(); }
+  if (!month) {
+    cal.querySelectorAll('.gta .cd').forEach(c => cut(c, 4));
+    layBars();
+    cal.querySelectorAll('.gpl b').forEach(b => { b.hidden = b.offsetHeight > b.parentNode.clientHeight + 2; });
+    const ts = $('gts');
+    if (hourTop == null) { const hh = ts.querySelector('.ghr').offsetHeight / 24, [a, z] = days(); hourTop = Math.max(0, (a <= TODAY && z >= TODAY ? Math.min(17, new Date().getHours() - 2) : 7) * hh - hh / 4); }
+    ts.scrollTop = hourTop;
+    ts.onscroll = () => { hourTop = ts.scrollTop; };
+  }
+  nowLine();
+}
+function cut(c, n) {
+  const ls = c.querySelector('.gls'), k = [...ls.children];
+  if (k.length <= n) return;
+  k.slice(Math.max(0, n - 1)).forEach(e => { e.style.display = 'none'; });
+  const b = UI.el('button', 'gmo', (k.length - Math.max(0, n - 1)) + ' more');
+  b.type = 'button';
+  ls.appendChild(b);
+}
+function more(m) {
+  const rows = [...m.querySelectorAll('.gwk')], share = (m.clientHeight - m.querySelector('.gwds').offsetHeight) / rows.length;
+  const jobs = [];
+  rows.forEach(r => {
+    r.style.alignItems = 'start';
+    const cs = [...r.querySelectorAll('.cd')].map(c => { const ls = c.querySelector('.gls'), hs = [...ls.children].map(e => e.offsetHeight + 2); return { c, hs, base: c.offsetHeight - ls.offsetHeight }; });
+    const h = Math.max(share, ...cs.map(x => x.base + (x.hs.length ? Math.min(x.hs.reduce((a, v) => a + v, 0), x.hs[0] + 24) : 0)));
+    cs.forEach(x => {
+      let room = h - x.base, n = 0, all = x.hs.reduce((a, v) => a + v, 0);
+      if (all <= room + 2) return;
+      room -= 24;
+      while (n < x.hs.length && x.hs[n] <= room) { room -= x.hs[n]; n++; }
+      jobs.push([x.c, n + 1]);
+    });
+    r.style.alignItems = '';
+  });
+  jobs.forEach(j => cut(j[0], j[1]));
+}
+/* only its own place moves, never the page */
+function nowLine() {
+  const l = document.querySelector('.gnow');
+  if (l && !document.hidden) { const n = new Date(); l.style.setProperty('--s', n.getHours() * 60 + n.getMinutes()); }
+}
+
+/* ══════════════ LINES ══════════════ */
+function tick(x) {
+  rollDay();
+  const res = Journal.tick(x.date, x.key, { day: TODAY, src: APP.id });
+  if (!res) return;
+  Mobile.feedback(res.done ? 'tick' : 'untick');
+  if (res.round) UI.undo('next round ' + (res.next || ''), res.undo);
+}
+function patchLine(x, ch) { if (LogBook.patchLine(x, ch)) Mobile.feedback('select'); }
+function removeLine(x) {
+  const r = LogBook.removeLine(x);
+  if (!r) return;
+  Mobile.haptic('warn');
+  UI.undo('Removed <b>' + esc(r.text) + '</b>', r.undo);
+}
+const bulletOf = el => byKey.get(el.dataset.d + '|' + el.dataset.k);
+function putLine(x, ch, d) {
+  const r = LogBook.putLine(x, ch, d);
+  if (r.error) UI.toast(r.error, { bad: true });
+  return r.undo || null;
+}
+function lineMenu(x, X, Y, first) {
+  if (first) first();
+  const r = { left: X, right: X, top: Y, bottom: Y, width: 0, height: 0 };
+  if (x.g) { calShow(x, r); return; }
+  UI.menu(X, Y, [
+    { label: 'Edit', fn: () => calEdit(x, r) },
+    x.kind === 'todo' ? { label: x.p.done ? 'Untick' : 'Tick', fn: () => tick(x) } : null,
+    ...Journal.menuItems(Object.assign({}, x.p, { kind: x.kind, date: x.date, key: x.key }), null, APP.id),
+    { label: 'Priority…', fn: () => setTimeout(() => UI.menu(X, Y, [1, 2, 3, 0].map(n => ({ label: n ? 'P' + n : 'No priority', on: (+x.p.pri || 0) === n, fn: () => patchLine(x, { pri: n }) })), { title: 'Priority' }), 0) },
+    x.kind === 'event' ? null : { label: x.p.cal ? 'Take off the calendar' : 'Put on the calendar', fn: () => patchLine(x, { cal: x.p.cal ? 0 : 1 }) },
+    '-',
+    { label: 'Delete', kind: 'bad', fn: () => removeLine(x) },
+  ].filter(Boolean), { title: x.p.text || '' });
+}
+
+/* ══════════════ THE BOXES ══════════════ */
+let pop = null;
+function calClose() { if (pop) { const p = pop; pop = null; p.el.remove(); window.removeEventListener('pointerdown', p.away, true); if (p.gone) p.gone(); } }
+/* A box beside `r`, the thing pressed; on a narrow window, the suite's sheet.
+   A press outside closes it (`leave` first, so typed words are kept). */
+function calPop(r, cls, build, leave, gone, title) {
+  calClose();
+  if (innerWidth < 900) return UI.dialog({ title: title || 'CAL', body: (b, hh) => { build(b, () => hh.close()); }, onClose: gone });
+  const el = UI.el('div', 'gpop ' + cls);
+  el.setAttribute('role', 'dialog');
+  el.style.visibility = 'hidden';
+  document.body.appendChild(el);
+  const away = e => {
+    if (el.contains(e.target) || e.target.closest('.mb-menu,.mb-toast,.mb-sheet,.mb-veil')) return;
+    if (cal.contains(e.target)) { e.stopPropagation(); swallowClick = true; const off = () => setTimeout(() => { swallowClick = false; }, 0); window.addEventListener('pointerup', off, { once: true }); }
+    if (leave) leave(); else calClose();
+  };
+  pop = { el, away, gone };
+  build(el, calClose);
+  const w = el.offsetWidth, h = el.offsetHeight, g = 8, main = cal.getBoundingClientRect();
+  let x = r.right + g;
+  if (x + w > Math.min(innerWidth, main.right) - g) x = r.left - w - g;
+  if (x < g) x = Math.max(g, Math.min(innerWidth - w - g, r.left + r.width / 2 - w / 2));
+  el.style.left = x + 'px';
+  el.style.top = Math.max(g, Math.min(innerHeight - h - g, r.top - g)) + 'px';
+  el.style.visibility = '';
+  window.addEventListener('pointerdown', away, true);
+  return pop;
+}
+const popBtn = (role, name, fn) => { const b = UI.el('button', '', Icons.svg(role, { size: 18 })); b.type = 'button'; b.title = name; b.setAttribute('aria-label', name); b.onclick = fn; return b; };
+const popTop = (b, close, btns) => { if (innerWidth < 900 && !btns) return; const t = UI.el('div', 'gpt'); (btns || []).forEach(x => t.appendChild(x)); if (innerWidth >= 900) t.appendChild(popBtn('close', 'Close', close)); b.appendChild(t); };
+const press = (word, cls, fn) => { const k = UI.el('button', 'mb-btn mb-press mb-tap ' + (cls || ''), word); k.type = 'button'; k.onclick = fn; return k; };
+
+/* What a line says, with Edit, Delete and the rest above it. */
+function calShow(x, r) {
+  const p = x.p;
+  calPop(r, 'show', (b, close) => {
+    popTop(b, close, x.g ? null : [popBtn('edit', 'Edit', () => { close(); calEdit(x, r); }), popBtn('delete', 'Delete', () => { close(); removeLine(x); }), popBtn('more', 'More', e => lineMenu(x, e.clientX, e.clientY, close))]);
+    const pr = +p.pri, kind = x.g ? 'Google Calendar' + (x.g.cal ? ', ' + x.g.cal : '') : NOTE_KINDS.find(k => k.id === x.kind).label;
+    b.appendChild(UI.el('div', 'gsh ' + chipCls(x), '<i></i><h3>' + (p.link && UI.linkHTML ? UI.linkHTML(p.link, esc(p.text || '')) : esc(p.text || '')) + '</h3>' +
+      '<p>' + esc(longDay(x.day) + (p.at ? ', ' + whenSays(p) : '')) + '</p>' +
+      '<p>' + esc(kind + (pr >= 1 && pr <= 3 ? ', P' + pr : '') + (p.rep && p.rep.txt ? ', ' + p.rep.txt : '') + (p.done ? ', done' : p.cancelled ? ', cancelled' : '') + (p.feel ? ', ' + p.feel : '')) + '</p>'));
+    const a = UI.el('div', 'gact');
+    if (x.kind === 'todo') a.appendChild(press(p.done ? 'NOT DONE' : 'MARK DONE', 'go', () => { close(); tick(x); }));
+    if (x.g && x.g.url) a.appendChild(press('OPEN IN GOOGLE', '', () => window.open(x.g.url, '_blank', 'noopener')));
+    if (a.children.length) b.appendChild(a);
+  });
+}
+function trainShow(d, r) {
+  const t = trained(d);
+  if (!t) return;
+  calPop(r, 'show', (b, close) => {
+    popTop(b, close);
+    b.appendChild(UI.el('div', 'gtr', '<h3>' + esc(t.parts.map(g => g.name).join(', ')) + '</h3><p>' + esc(longDay(d)) + '</p>' +
+      t.lifts.map(l => '<div><span>' + esc(l.name) + '<small>' + esc(l.group) + '</small></span><b>' + setsWord(l.n) + '</b></div>').join('')));
+  });
+}
+function dayShow(d, r) {
+  calPop(r, 'day', (b, close) => {
+    b.appendChild(UI.el('div', 'gdt', '<span>' + WEEKDAYS[Day.dow(d)].slice(0, 3) + '</span><b>' + +d.slice(8) + '</b>'));
+    const l = UI.el('div', null, dayList(d));
+    l.onclick = e => { if (!e.target.closest('.k')) { pressOn(e); return; } const x = bulletOf(e.target.closest('.gc')); close(); if (x) tick(x); };
+    b.appendChild(l);
+  }, null, null, 'DAY');
+}
+
+/* the day's summary, the words LOG shows for that day */
+function sumEdit(d, r) {
+  let ta;
+  const was = noteOf(d);
+  const save = close => {
+    const v = ta.value.trim();
+    if (v !== was) { saveSummary(d, v); Mobile.feedback('success'); UI.undo('Saved', () => saveSummary(d, was)); }
+    close();
+  };
+  let shut = calClose;
+  calPop(r, 'edit', (b, close) => {
+    shut = close;
+    popTop(b, close);
+    const f = UI.el('div', 'gform');
+    ta = document.createElement('textarea');
+    ta.className = 'mb-input sumbox'; ta.rows = 2; ta.value = was; ta.placeholder = 'Summary'; ta.setAttribute('aria-label', 'Summary of ' + longDay(d));
+    ta.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); save(close); } };
+    f.appendChild(UI.el('div', 'quiet', esc(longDay(d))));
+    f.appendChild(ta);
+    const a = UI.el('div', 'gact');
+    a.appendChild(press('SAVE', 'go', () => save(close)));
+    f.appendChild(a); b.appendChild(f);
+    UI.focusSoon(ta);
+  }, () => { if (ta.value.trim() !== was) save(shut); else shut(); }, null, 'SUMMARY');
+}
+
+/* ── BLOCK's day: its routines, their blocks, ticks ── */
+function planHTML(d, parts) {
+  const no = d > TODAY ? ' disabled' : '';
+  return parts.map(x => '<div class="h"><i style="--c:' + colour(x.color) + '"></i><span>' + esc(x.name) + '</span>' + (x.s == null ? '' : '<small>' + esc(shortClock(hmOf(x.s)) + ' – ' + shortClock(hmOf(x.e % 1440))) + '</small>') + '</div>' +
+    x.blocks.map(b => '<button type="button" class="b' + (b.done ? ' on' : '') + '" data-act="' + attr(b.act || '') + '"' + (b.act ? no : ' disabled') + ' aria-pressed="' + b.done + '"><i>' + Icons.svg('done', { size: 14 }) + '</i><span>' + esc(b.name) + '</span>' + (b.s == null ? '' : '<small>' + esc(shortClock(hmOf(b.s))) + '</small>') + '</button>').join('')).join('');
+}
+function blockTick(d, act) {
+  if (!act || d > TODAY) return;
+  const was = Rec.get('tick', d, act), had = Rec.has('tick', d, act);
+  if (had) Rec.del('tick', d, act); else Rec.set('tick', d, act, { src: APP.id });
+  Mobile.feedback(had ? 'untick' : 'tick');
+  if (had) UI.undo('Unticked', () => Rec.set('tick', d, act, was));
+}
+function planShow(d, r, only) {
+  const pl = planOf(d);
+  if (!pl) return;
+  calPop(r, 'plan', (b, close) => {
+    popTop(b, close);
+    const box = UI.el('div', 'gpb'), draw = () => { plans = {}; const p = planOf(d); if (p) box.innerHTML = planHTML(d, only == null ? p.pieces.concat(p.loose) : only === 'loose' ? p.loose : [p.pieces[only]].filter(Boolean)); };
+    draw();
+    box.onclick = e => { const k = e.target.closest('button.b'); if (k) { blockTick(d, k.dataset.act); draw(); } };
+    b.appendChild(box);
+    const a = UI.el('div', 'gact');
+    a.appendChild(press('OPEN IN BLOCK', '', () => { close(); UI.go('mb:block/' + d); }));
+    b.appendChild(a);
+  }, null, null, 'BLOCK');
+}
+
+/* ── writing one ── `o`: {d, at, m} to write; `x` to change. While a new one
+   is open its place is held in the calendar by a draft. */
+function calEdit(x, r, o) {
+  o = o || {};
+  const p = x ? x.p : {}, d0 = x ? x.day : o.d, startAt = x ? p.at || '' : o.at || '', e0 = x ? endOf(p) : o.at ? mins(o.at) + (o.m || 30) : null;
+  let kind = x ? x.kind : 'event', pri = +p.pri || 0, whole = !startAt, ti, dt, a, z, done = false, first = '';
+  const was = () => [ti.value.trim(), kind, pri, dt.value, whole, whole ? '' : a.value + z.value].join('|');
+  const undraft = () => { if (draft) { draft = null; render(); } };
+  const save = close => {
+    if (done) return;
+    const r = LogBook.calSave(x, { raw: ti.value, kind, pri, day: dt.value, at: whole ? '' : a.value, end: whole ? '' : z.value, was: startAt });
+    if (r.error) { UI.toast(r.error, { bad: true }); if (r.at) UI.focusSoon(ti); return; }
+    UI.undo(r.new ? 'Added to ' + saidDay(dt.value) : 'Saved', r.undo);
+    done = true;
+    Mobile.feedback('success');
+    close();
+  };
+  if (!x && !isPhone()) { draft = { d: o.d, at: o.at || '', m: o.m, kind, text: '' }; render(); const el = document.querySelector('.gc.draft'); if (el && el.offsetParent) r = el.getBoundingClientRect(); }
+  r = r || (cal.querySelector('.gmain') || cal).getBoundingClientRect();
+  let shut = calClose;
+  calPop(r, 'edit', (b, close) => {
+    shut = close;
+    popTop(b, close);
+    const f = UI.el('div', 'gform');
+    ti = document.createElement('textarea');
+    ti.className = 'ti'; ti.rows = 1; ti.placeholder = 'Add title'; ti.setAttribute('aria-label', 'Title'); ti.value = x ? p.text || '' : '';
+    ti.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); save(close); } };
+    ti.oninput = () => { const el = document.querySelector('.gc.draft .t'); if (draft) { draft.text = ti.value; if (el) el.textContent = ti.value || 'New'; } };
+    f.appendChild(ti);
+    const kinds = ['event', 'todo', 'entry', 'idea'].map(id => ({ id, name: NOTE_KINDS.find(k => k.id === id).label }));
+    f.appendChild(UI.segmented(x ? kinds : kinds.concat({ id: 'ctx', name: 'Context' }), kind, v => {
+      if (v === 'ctx') { const name = ti.value, d = dt.value; done = true; close(); spanDialog({ name }, { from: d, to: d > TODAY ? d : '' }); return; }
+      kind = v;
+      const el = document.querySelector('.gc.draft');
+      if (draft) { draft.kind = v; if (el) el.className = el.className.replace(/ ?\bdraft\b| ?\bk-\w+| ?\bsolid\b/g, '') + ' ' + draftCls(); }
+    }));
+    const w = UI.el('div', 'wh'), box = (type, v, name) => { const i = document.createElement('input'); i.type = type; i.className = 'mb-input'; i.value = v || ''; i.setAttribute('aria-label', name); i.title = name;
+      i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); save(close); } }; return i; };
+    dt = box('date', d0, 'Day'); a = box('time', startAt, 'Start'); z = box('time', e0 == null ? '' : hmOf(e0 % 1440), 'End');
+    /* moving the start carries the end with it, as Google does */
+    let wasA = a.value;
+    a.onchange = () => { if (wasA && z.value && a.value) z.value = hmOf((mins(z.value) - mins(wasA) + mins(a.value) + 1440) % 1440); if (!a.value) z.value = ''; wasA = a.value; };
+    const dash = UI.el('span', null, '–'), hide = () => { [a, dash, z].forEach(i => { i.hidden = whole; }); };
+    dt.required = true;
+    w.appendChild(UI.day ? UI.day(dt, {}) : dt); w.appendChild(a); w.appendChild(dash); w.appendChild(z);
+    f.appendChild(w);
+    /* off gives the times back, or the next whole hour if there were none */
+    const wl = UI.el('label', 'whole');
+    wl.appendChild(UI.toggle(whole, v => {
+      whole = v;
+      if (!v && !a.value) { const h = dt.value === TODAY ? Math.min(22, new Date().getHours() + 1) : 9; a.value = wasA = hmOf(h * 60); z.value = hmOf(h * 60 + 60); }
+      hide();
+    }));
+    wl.appendChild(UI.el('span', null, 'Whole day'));
+    f.appendChild(wl); hide();
+    f.appendChild(UI.segmented([{ id: 0, name: 'No priority' }, { id: 1, name: 'P1' }, { id: 2, name: 'P2' }, { id: 3, name: 'P3' }], pri, v => { pri = +v; }));
+    const ac = UI.el('div', 'gact');
+    if (x) ac.appendChild(press('DELETE', 'bad', () => { done = true; close(); removeLine(x); }));
+    ac.appendChild(UI.el('span', 'sp'));
+    ac.appendChild(press('SAVE', 'go', () => save(close)));
+    f.appendChild(ac); b.appendChild(f);
+    first = was();
+    UI.focusSoon(ti);
+  }, () => { if (!done && ti.value.trim() && was() !== first) save(shut); else shut(); }, undraft, x ? 'EDIT' : 'ADD');
+}
+const calNew = (d, r, o) => calEdit(null, r, Object.assign({ d }, o || {}));
+function addPress() { rollDay(); const [a, z] = days(); calNew(isPhone() || !(a <= TODAY && TODAY <= z) ? at : TODAY); }
+
+/* ── a context, LOG's own ── */
+function spanDialog(p, opts) {
+  opts = opts || {};
+  const isNew = !p || !p.key;
+  p = p || {};
+  /* one that starts on a day to come cannot still be going */
+  if (isNew && opts.from > TODAY && !opts.to) opts = Object.assign({}, opts, { to: opts.from });
+  let slot = SLOTS.indexOf(+p.slot) > -1 ? +p.slot : LogBook.freeSlot(), name, from, to, still, finder, finderTouched = false;
+  const save = h => {
+    const r = LogBook.saveSpan(isNew ? null : p.key, name.value, from.value, still.on ? '' : to.value, slot);
+    if (r.error) { UI.toast(r.error, { bad: true }); if (r.at) UI.focusSoon(name); return; }
+    Mobile.feedback('success');
+    h.close();
+  };
+  UI.dialog({
+    title: isNew ? 'NEW CONTEXT' : 'CONTEXT', width: 520,
+    body: (b, h) => {
+      name = UI.field('text', { value: p.name || '', placeholder: 'Name', label: 'Name' });
+      name.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); save(h); } };
+      name.oninput = () => { if (!finderTouched) { finder.value = name.value.trim().split(/\s+/)[0] || ''; runs(); } };
+      b.appendChild(name);
+      const sw = UI.el('div', 'spsw');
+      SLOTS.forEach(s => {
+        const bt = UI.el('button', 'mb-tap' + (s === slot ? ' on' : ''));
+        bt.type = 'button'; bt.style.setProperty('--c', 'var(--data-' + s + ')'); bt.setAttribute('aria-label', 'Colour ' + s);
+        bt.onclick = () => { slot = s; sw.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === bt)); };
+        sw.appendChild(bt);
+      });
+      const dates = UI.el('div', 'spdates');
+      const dateBox = v => { const i = document.createElement('input'); i.type = 'date'; i.className = 'mb-input'; i.min = '2000-01-01'; i.value = v || ''; i.required = true; return i; };
+      from = dateBox(p.from || opts.from || TODAY); to = dateBox(p.to || opts.to || (isNew ? '' : TODAY));
+      const spanNow = () => [from.value, still.on ? TODAY : to.value], day = (i, o) => UI.day ? UI.day(i, o) : i;
+      const lf = UI.el('label', null, 'From'), lt = UI.el('label', null, 'To'), ls = UI.el('label', 'calon');
+      lf.appendChild(day(from, { span: spanNow, pick: d => { if (to.value && to.value < d) to.value = d; } }));
+      lt.appendChild(day(to, { span: spanNow }));
+      still = UI.toggle(isNew ? !opts.to : pOpen(p), on => { to.disabled = on; if (!on && !to.value) to.value = TODAY; });
+      to.disabled = still.on;
+      ls.appendChild(still); ls.appendChild(UI.el('span', null, 'Still going'));
+      dates.append(lf, lt, ls);
+      b.appendChild(dates);
+      b.appendChild(sw); sw.style.marginTop = 'var(--s-3)';
+      /* Backwards: the days the journal already mentions it. */
+      b.appendChild(UI.el('div', 'spk', 'Find it in the journal'));
+      finder = UI.field('text', { value: '', placeholder: 'Word', label: 'A word in your bullets' });
+      finder.setAttribute('data-keep-caret', '');
+      finder.oninput = () => { finderTouched = true; runs(); };
+      b.appendChild(finder);
+      const out = UI.el('div', 'spruns');
+      b.appendChild(out);
+      const runs = () => {
+        const w = finder.value.trim();
+        out.innerHTML = '';
+        if (w.length < 2) return;
+        const rs = findRuns(w);
+        if (!rs.length) { out.appendChild(UI.el('div', 'spnone', 'No lines with “' + esc(w) + '”')); return; }
+        rs.slice(0, 40).forEach(r => {
+          const bt = UI.el('button', 'sprun mb-press', '<span>' + esc(span(r.from, r.to)) + '</span><span class="n">' + esc(daysWord(Day.diff(r.to, r.from) + 1) + ', ' + r.n + (r.n === 1 ? ' line' : ' lines')) + '</span>');
+          bt.type = 'button'; bt.title = 'Use these dates';
+          bt.onclick = () => { from.value = r.from; to.value = r.to; still.on && still.click(); to.disabled = false; Mobile.feedback('select'); };
+          out.appendChild(bt);
+        });
+      };
+      if (p.name) { finder.value = String(p.name).trim().split(/\s+/)[0]; runs(); }
+      UI.focusSoon(name);
+    },
+    actions: [
+      isNew ? null : { label: 'DELETE', kind: 'bad', fn: h => { h.close(); removeSpan(p.key); return false; } },
+      { label: 'CANCEL' },
+      { label: isNew ? 'ADD' : 'SAVE', kind: 'go', fn: h => { save(h); return false; } },
+    ].filter(Boolean),
+  });
+}
+function removeSpan(k) { const r = LogBook.removeSpan(k); if (!r) return; Mobile.haptic('warn'); UI.undo('Removed <b>' + esc(r.name) + '</b>', r.undo); }
+const spanOf = el => el.dataset.ty === 'period' ? periods().find(p => p.key === el.dataset.p) : null;
+function barPress(el) { const p = spanOf(el); if (p) spanDialog(p); else UI.go('mb:train'); }
+
+/* ══════════════ WHAT SHOWS ══════════════
+   Tom, 2026-12-31: "I should be able to right click the calendar widget and
+   pick what's shown on it currently". The list stays up so several can be
+   picked in a row. */
+function flip(id) {
+  CalBook.setMine(id);
+  Mobile.feedback('toggle');
+  if (id === 'gcal' && on('gcal') && !gTok()) gConnect();
+  render();
+}
+function showMenu(x, y) {
+  UI.menu(x, y, CalBook.LAYERS.map(l => ({ label: l.name, on: on(l.id), fn: () => { flip(l.id); setTimeout(() => showMenu(x, y), 0); } })), { title: 'What shows' });
+}
+
+/* ══════════════ PRESSES ══════════════ */
+cal.addEventListener('click', e => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+cal.addEventListener('click', e => { if (Date.now() - heldAt > 800) pressOn(e); });
+function pressOn(e) {
+  const t = e.target, q = s => t.closest(s), rect = el => el.getBoundingClientRect();
+  if (q('[data-go]')) { go(q('[data-go]').dataset.go); return; }
+  const mini = q('[data-mini]');
+  if (mini) { miniAt = monthOn((miniAt || at).slice(0, 8) + '01', +mini.dataset.mini); cal.querySelector('.gmini').outerHTML = miniHTML(); return; }
+  if (q('[data-chk]')) { flip(q('[data-chk]').dataset.chk); return; }
+  if (q('.pm [data-d]')) { go(q('.pm [data-d]').dataset.d); return; }
+  if (q('[data-act="add"]')) { addPress(); return; }
+  if (q('[data-act="show"]')) { showMenu(0, 0); return; }
+  if (q('.gsp')) { barPress(q('.gsp')); return; }
+  const c = q('.gc:not(.draft)'), cell = q('[data-from]');
+  if (c) { const x = bulletOf(c); if (!x) return; if (q('.k')) tick(x); else calShow(x, rect(c)); return; }
+  if (!cell) return;
+  const d = cell.dataset.from;
+  if (q('button.b')) { blockTick(d, q('button.b').dataset.act); return; }
+  if (q('.grb')) { planShow(d, rect(q('.grb'))); return; }
+  if (q('.gpl')) { planShow(d, rect(q('.gpl')), +q('.gpl').dataset.i); return; }
+  if (q('.cs')) { sumEdit(d, rect(q('.cs'))); return; }
+  if (q('.ctr')) { trainShow(d, rect(q('.ctr'))); return; }
+  if (q('.gx')) { const id = q('.gx').dataset.x; if (id === 'loose') planShow(d, rect(q('.gx')), 'loose'); else UI.go(id === 'aim' ? 'mb:quest' : 'mb:status'); return; }
+  if (q('.gmo')) { dayShow(d, rect(cell)); return; }
+  if (q('.cn')) { setMode('day', d); return; }
+  if (cell.classList.contains('gtc')) { calNew(d, null, { at: hmOf(Math.floor(minAt(cell, e.clientY) / 30) * 30), m: 60 }); return; }
+  if (cell.classList.contains('cd')) calNew(d, rect(cell));
+}
+const minAt = (col, y) => { const r = col.getBoundingClientRect(); return clamp((y - r.top) / r.height * 1440, 0, 1439); };
+
+/* A right click, or a hold with a finger: what can be done to that thing. */
+Mobile.hold(cal, e => {
+  if (e.type !== 'contextmenu' && e.pointerType === 'mouse') return;
+  heldAt = Date.now();
+  const q = s => e.target.closest(s), X = e.clientX, Y = e.clientY, r = { left: X, right: X, top: Y, bottom: Y, width: 0, height: 0 };
+  if (q('.gc:not(.draft)')) { const x = bulletOf(q('.gc')); if (x) lineMenu(x, X, Y); return; }
+  if (q('.gsp')) {
+    const p = spanOf(q('.gsp'));
+    if (!p) return;
+    UI.menu(X, Y, [
+      { label: 'Edit', fn: () => spanDialog(p) },
+      pOpen(p) ? { label: 'Ended today', fn: () => Rec.patch('period', null, p.key, { to: TODAY }) } : null,
+      '-',
+      { label: 'Delete', kind: 'bad', fn: () => removeSpan(p.key) },
+    ].filter(Boolean), { title: (p.name || '') + ', ' + pSays(p) });
+    return;
+  }
+  const cd = q('[data-from]') || (isPhone() && q('.pm [data-d]')), show = { label: 'What shows…', fn: () => setTimeout(() => showMenu(X, Y), 0) };
+  if (!cd) { showMenu(X, Y); return; }
+  const d = cd.dataset.from || cd.dataset.d, m = cd.classList.contains('gtc') ? Math.floor(minAt(cd, Y) / 30) * 30 : null;
+  UI.menu(X, Y, [
+    show, '-',
+    { label: 'Add', fn: () => calNew(d, cd.getBoundingClientRect(), m == null ? {} : { at: hmOf(m), m: 60 }) },
+    d > TODAY ? null : { label: noteOf(d) ? 'Edit the summary' : 'Write a summary', fn: () => sumEdit(d, r) },
+    { label: 'Start a context', fn: () => spanDialog(null, { from: d }) },
+    '-',
+    isPhone() ? null : { label: 'Open the day', fn: () => setMode('day', d) },
+    d > TODAY ? null : { label: 'Open in LOG', fn: () => UI.go('mb:log/' + d) },
+    { label: 'Open in BLOCK', fn: () => UI.go('mb:block/' + d) },
+  ].filter(Boolean), { title: longDay(d) });
+}, { skip: 'button.k,.gside,.gpb,input,textarea' });
+
+/* ── dragging, a mouse or a pen ──
+   A line to another day or time, its bottom edge to change when it ended, a
+   context to other days, a routine to another hour of its own day, across
+   blank days for a new context, down blank hours for a line that long. */
+cal.addEventListener('pointerdown', e => {
+  if (isPhone() || e.button !== 0 || e.pointerType === 'touch' || e.target.closest('button,input,.gside,.gdh')) return;
+  const hit = e.target, c = hit.closest('.gc:not(.draft)'), sp = hit.closest('.gsp'), col = hit.closest('.gtc'), cd = hit.closest('.cd'), pc = hit.closest('.gpl');
+  if (!c && !sp && !col && !cd) return;
+  const under = (els, ev) => els.find(q => { const r = q.getBoundingClientRect(); return ev.clientX >= r.left && ev.clientX < r.right && ev.clientY >= r.top && ev.clientY < r.bottom; });
+  const cells = [...cal.querySelectorAll('.cd')], cols = [...cal.querySelectorAll('.gtc')];
+  const mark = (a, z) => cells.forEach(q => q.classList.toggle('over', !!a && q.dataset.from >= a && q.dataset.from <= z));
+  const ends = () => { swallowClick = true; setTimeout(() => { swallowClick = false; }, 0); };
+  let ghost = null, to = null;
+  const clean = () => { mark(null); if (ghost) ghost.remove(); cal.querySelectorAll('.lift').forEach(q => q.classList.remove('lift')); document.body.classList.remove('moving'); };
+  const place = (into, s, m, words) => {
+    if (ghost.parentNode !== into) into.appendChild(ghost);
+    ghost.className = ghost.dataset.c + ' bk fl' + (m < 45 ? ' sh' : ''); ghost.style.cssText = blockCss(s, m);
+    ghost.innerHTML = '<div class="w"><span class="t">' + esc(words) + '</span><span class="h">' + esc(shortClock(hmOf(s)) + ' – ' + shortClock(hmOf((s + m) % 1440))) + '</span></div>';
+  };
+  const make = cls => { ghost = UI.el('div', cls); ghost.dataset.c = cls; };
+
+  if (c && hit.closest('.grz')) {
+    const x = bulletOf(c), s = x && mins(x.p.at);
+    if (!x) return;
+    Mobile.drag(e, {
+      move: ev => { to = clamp(Math.round(minAt(col, ev.clientY) / 15) * 15, s + 15, 1440); c.style.setProperty('--m', to - s); const h = c.querySelector('.h'); if (h) h.textContent = shortClock(x.p.at) + ' – ' + shortClock(hmOf(to % 1440)); },
+      drop: () => { ends(); const back = to && putLine(x, timesFor(x.kind, null, s, to), x.day); if (back) UI.undo('Now ' + shortClock(x.p.at) + ' to ' + shortClock(hmOf(to % 1440)), back); else render(); },
+      cancel: () => render(),
+    });
+    return;
+  }
+  if (c) {
+    const x = bulletOf(c);
+    if (!x || x.g) return;
+    const len = x.p.at && endOf(x.p) ? endOf(x.p) - mins(x.p.at) : 30, grab = c.classList.contains('bk') ? minAt(col, e.clientY) - mins(x.p.at) : 0;
+    Mobile.drag(e, {
+      start: () => { c.classList.add('lift'); document.body.classList.add('moving'); make('gc ' + chipCls(x)); },
+      move: ev => {
+        const tc = under(cols, ev), hrs = $('gts'), seen = !hrs || ev.clientY >= hrs.getBoundingClientRect().top;
+        if (tc && seen) { const s = clamp(Math.round((minAt(tc, ev.clientY) - grab) / 15) * 15, 0, 1440 - 15); mark(null); to = { d: tc.dataset.from, s }; place(tc, s, len, x.p.text || ''); return; }
+        const q = under(cells, ev);
+        to = q ? { d: q.dataset.from, day: true } : null;
+        mark(q && q.dataset.from, q && q.dataset.from);
+        if (ghost.parentNode !== document.body) document.body.appendChild(ghost);
+        ghost.className = ghost.dataset.c + ' fl gfly'; ghost.innerHTML = '<span class="t">' + esc(x.p.text || '') + '</span>';
+        ghost.style.cssText = 'left:' + (ev.clientX + 8) + 'px;top:' + (ev.clientY + 8) + 'px;max-width:' + cells[0].offsetWidth + 'px';
+      },
+      drop: () => {
+        ends(); clean();
+        if (!to) return;
+        const ch = to.day ? (cols.length && x.p.at ? timesFor(x.kind, x.p, null) : {}) : timesFor(x.kind, x.p.done && !endOf(x.p) ? x.p : null, to.s, endOf(x.p) ? to.s + len : null);
+        if (to.d === x.day && !Object.keys(ch).some(k => (ch[k] || null) !== (x.p[k] || null))) return;
+        const back = putLine(x, ch, to.d);
+        if (back) { Mobile.feedback('success'); UI.undo('Moved to ' + saidDay(to.d) + (to.day ? '' : ', ' + shortClock(hmOf(to.s))), back); }
+      },
+      cancel: clean,
+    });
+    return;
+  }
+  if (sp) {
+    const p = spanOf(sp), from = under(cells, e);
+    if (!p || !from) return;
+    let by = 0;
+    Mobile.drag(e, {
+      start: () => { cal.querySelectorAll('.gsp').forEach(q => q.classList.toggle('lift', q.dataset.p === p.key)); document.body.classList.add('moving'); },
+      move: ev => { const q = under(cells, ev); by = q ? Day.diff(q.dataset.from, from.dataset.from) : 0; mark(Day.shift(p.from, by), Day.shift(pEnd(p), pOpen(p) ? 0 : by)); },
+      drop: () => {
+        ends(); clean();
+        if (!by) return;
+        if (pOpen(p) && Day.shift(p.from, by) > TODAY) { UI.toast('It is still going, so it started by today', { bad: true }); return; }
+        const keep = Rec.get('period', null, p.key);
+        Rec.patch('period', null, p.key, Object.assign({ from: Day.shift(p.from, by) }, pOpen(p) ? {} : { to: Day.shift(p.to, by) }));
+        UI.undo('Moved <b>' + esc(p.name || '') + '</b>', () => Rec.set('period', null, p.key, keep));
+      },
+      cancel: clean,
+    });
+    return;
+  }
+  /* a routine, on a day it can still be moved */
+  if (pc && col.dataset.from >= TODAY) {
+    const d = col.dataset.from, x = planOf(d).pieces[+pc.dataset.i], grab = minAt(col, e.clientY) - x.s, led = planOf(d).pieces.find(q => q.lid === x.lid) === x;
+    Mobile.drag(e, {
+      start: () => { pc.classList.add('lift'); document.body.classList.add('moving'); ghost = pc.cloneNode(true); ghost.className = 'gpl gho'; col.appendChild(ghost); },
+      move: ev => { to = clamp(Math.round((minAt(col, ev.clientY) - grab) / 15) * 15, 0, 1425); ghost.style.setProperty('--s', to); ghost.innerHTML = '<b>' + esc(x.name) + '<br>' + esc(shortClock(hmOf(to))) + '</b>'; },
+      drop: () => {
+        ends(); clean();
+        if (to == null || to === x.s) return;
+        const s0 = CalBook.startOf(d, x.lid), r = CalBook.moveRoutine(d, x.lid, led || s0 == null ? to : clamp(s0 + to - x.s, 0, 1425));
+        Mobile.feedback('success');
+        UI.undo('<b>' + esc(x.name) + '</b> at ' + shortClock(hmOf(to)) + ', this day only', r.undo);
+      },
+      cancel: clean,
+    });
+    return;
+  }
+  if (pc) return;
+  if (col) {
+    const s0 = Math.floor(minAt(col, e.clientY) / 15) * 15;
+    Mobile.drag(e, {
+      start: () => make('gc solid k-event'),
+      move: ev => { const m = Math.round(minAt(col, ev.clientY) / 15) * 15; to = { s: Math.min(s0, m), m: Math.max(15, Math.abs(m - s0)) }; place(col, to.s, to.m, 'New'); },
+      drop: () => { ends(); clean(); if (to) calNew(col.dataset.from, null, { at: hmOf(to.s), m: to.m }); },
+      cancel: clean,
+    });
+    return;
+  }
+  const a0 = cd.dataset.from;
+  Mobile.drag(e, {
+    move: ev => { const q = under(cells, ev); if (!q) return; const b = q.dataset.from; to = a0 < b ? [a0, b] : [b, a0]; mark(to[0], to[1]); },
+    drop: () => { ends(); clean(); if (!to) return; if (to[0] === to[1]) calNew(a0, cd.getBoundingClientRect()); else spanDialog(null, { from: to[0], to: to[1] }); },
+    cancel: clean,
+  });
+});
+
+/* In the month the wheel turns the months, one at a time, unless the month is
+   taller than the screen; then it scrolls. */
+let wheelAt = 0;
+cal.addEventListener('wheel', e => {
+  const m = cal.querySelector('.gmain');
+  if (isPhone() || mode() !== 'month' || e.ctrlKey || e.target.closest('.gside') || !e.deltaY || pop || m.scrollHeight > m.clientHeight + 1) return;
+  e.preventDefault();
+  if (Date.now() - wheelAt < 280 || Mobile.dragging()) return;
+  wheelAt = Date.now();
+  step(e.deltaY > 0 ? 1 : -1);
+}, { passive: false });
+/* a sideways swipe turns the phone's month; never from the screen's own edge */
+let sw = null;
+cal.addEventListener('touchstart', e => { const t = e.touches[0]; sw = isPhone() && e.touches.length === 1 && e.target.closest('.pm') && t.clientX > 24 && t.clientX < innerWidth - 24 ? { x: t.clientX, y: t.clientY, at: Date.now() } : null; }, { passive: true });
+cal.addEventListener('touchend', e => {
+  const s = sw, t = e.changedTouches[0];
+  sw = null;
+  if (!s || Date.now() - s.at > 700) return;
+  const dx = t.clientX - s.x;
+  if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(t.clientY - s.y) * 1.8) return;
+  heldAt = Date.now() - 500;
+  step(dx < 0 ? 1 : -1);
+}, { passive: true });
+/* Google's keys: T today, J or N on, K or P back, M W D, C to write. */
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && pop && !document.querySelector('.mb-menu')) { e.preventDefault(); calClose(); return; }
+  if (pop || e.altKey || e.ctrlKey || e.metaKey || Mobile.dragging()) return;
+  if ((e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) || document.querySelector('[aria-modal="true"], .mb-menu, .mb-sheet.on')) return;
+  const desk = !isPhone(), f = { t: toToday, j: () => step(1), n: () => step(1), k: () => step(-1), p: () => step(-1), c: addPress,
+    m: desk && (() => setMode('month')), w: desk && (() => setMode('week')), d: desk && (() => setMode('day')) }[e.key.toLowerCase()];
+  if (!f) return;
+  e.preventDefault();
+  f();
+});
+$('prevBtn').onclick = $('prevPh').onclick = () => step(-1);
+$('nextBtn').onclick = () => step(1);
+$('todayBtn').onclick = toToday;
+$('addBtn').onclick = addPress;
+$('showBtn').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); showMenu(r.left, r.bottom + 4); };
+$('gBtn').onclick = gConnect;
+$('setBtn').onclick = openSettings;
+function openSettings() {
+  UI.settings(APP.id, [{ id: 'cal', name: 'CAL', draw: pane => {
+    pane.innerHTML = '';
+    const g = UI.el('div', 'mb-group');
+    g.appendChild(UI.row('Week starts', '', UI.segmented([{ id: 'sun', name: 'Sunday' }, { id: 'mon', name: 'Monday' }], calFrom(), v => { LS.set('calFrom', v); render(); })));
+    pane.appendChild(g);
+  } }], { order: ['cal', 'app', 'data'] });
+}
+
+/* ══════════════ KEEPING UP ══════════════
+   Nothing redraws under a drag; a new line being written redraws when it closes. */
+let soonT = null;
+function soon() {
+  clearTimeout(soonT);
+  soonT = setTimeout(() => { if (draft) return; if (Mobile.dragging()) { soon(); return; } rollDay(); render(); }, 60);
+}
+const DRAWS = /^(note|day|ev|field|meal|period|phase|plan|shift|lane|tick|aim|set|exercise|excat|session)$/;
+Rec.on(list => {
+  if (!Array.isArray(list) || !list.length || list.some(r => r && /^(set|exercise|excat)$/.test(r.type || ''))) LogBook.freshTrain();
+  if (Array.isArray(list) && list.length && !list.some(r => r && (DRAWS.test(r.type) || (r.type === 'setting' && /^(cal|log)\./.test(r.key || ''))))) return;
+  soon();
+});
+let wide = innerWidth, high = innerHeight;
+window.addEventListener('resize', () => { if (innerWidth === wide && isPhone()) return; wide = innerWidth; high = innerHeight; if (!pop) soon(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon);
+const turned = () => { nowLine(); if (!document.hidden && Day.today() !== TODAY) soon(); };
+setInterval(turned, 30000);
+document.addEventListener('visibilitychange', turned);
+/* {lifeos:1, show} from the home screen: a date, a view, or the settings */
+function openAt(s) {
+  if (s === 'settings') openSettings();
+  else if (/^\d{4}-\d\d-\d\d$/.test(s)) go(s);
+  else if (CAL_MODES.some(m => m.id === s)) setMode(s);
+}
+window.addEventListener('message', e => { const m = e.data; if (m && m.lifeos === 1 && m.show) openAt(String(m.show)); });
+const PLACE = Mobile.keepPlace({ id: APP.id, off: !isPhone(), scroll: '#cal', get: () => ({ d: at }), put: (s, age) => { if (age > 1800000) return false; if (s.d) at = s.d; } });
+render();
+Rec.ready(() => { PLACE.settle(); soon(); });
+</script>
+</body>
+</html>
