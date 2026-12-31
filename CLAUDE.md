@@ -294,7 +294,7 @@ An app may read any type. It writes only the types it owns.
 | `setting` | any app, namespaced `appid.name` | setting name | `{v}` |
 | `activity` | the shared vocabulary | slug of the name | `{name, cat, dur, color}` |
 | `tick` | **shared, every app may write** | activity id | `{src, qty}` |
-| `lane` `item` `routine` | block | | |
+| `lane` `item` `routine` | block | | `lane.color` is the colour he picked for a routine, '' or missing when none; the published plan carries each routine's as `blocks[].lcolor` |
 | `rhythm` | **block** | rhythm id | `{kind, name, color, n, unit, from, times, per, made, act}` — a Block on BLOCK's Every tab (`kind: 'every'`, every `n` days, weeks or months, first due `from`) or Habits tab (`kind: 'anytime'`, `times` each `per`: `week` (none is a week), `fortnight` or `month`; `made` the day it was made; `act` a block's tick id when tracked from a block, which it then ticks instead of its name). What got done is ordinary `tick` rows under the slug of the name, with no routine |
 | `blockday` | **block** | `''`, dated | `{t, d, s}` — what that date asked for, what got ticked, and what was not needed, each a block's name and routine. One row a date since 2026-12-30; before that one setting, `block.log`, still read for a date with no row |
 | `plan` | **block** | `routine` | today's published plan, for anything that wants to read it |
