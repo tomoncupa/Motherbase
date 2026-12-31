@@ -19,8 +19,8 @@
    ══════════════════════════════════════════════════════════════════════ */
 (function (g) {
 'use strict';
-const Rec = g.Rec, Day = g.Day, Journal = g.Journal, Tasks = g.Tasks;
-const S = { get: (k, d) => { const v = Rec.setting('quest', k); return v == null ? d : v; } };
+const Day = g.Day, Journal = g.Journal, Tasks = g.Tasks;
+const S = { get: (k, d) => { const v = g.Rec.setting('quest', k); return v == null ? d : v; } };
 const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /* "Dec 30", written out here: the engine in the Windows programs has no
    month names of its own */
@@ -297,8 +297,8 @@ function parseQuest(raw, ignore) {
 
 /* ══════════════ THE TODOS ══════════════ */
 /* one todo's words by its key, for a subtask shown away from its task */
-const wordsOf = k => { const r = Rec.all('note').find(r => r.key === k); return r && r.payload ? r.payload.text : ''; };
-const quests = () => Rec.all('note')
+const wordsOf = k => { const r = g.Rec.all('note').find(r => r.key === k); return r && r.payload ? r.payload.text : ''; };
+const quests = () => g.Rec.all('note')
   .filter(r => r.payload && r.payload.kind === 'todo' && !r.payload.cancelled)
   .map(r => Object.assign({ key: r.key, date: r.date }, r.payload));
 /* A row from before QUESTS has no `due`: it is due the day it was written,
@@ -338,31 +338,31 @@ const srcOf = x => x.src || (('pri' in x && 'proj' in x && 'rep' in x) ? 'quest'
 const srcName = x => { const s = srcOf(x); return SRC_NAME[s] || String(s).toUpperCase(); };
 const durTxt = m => (m >= 60 ? Math.floor(m / 60) + 'h' : '') + (m % 60 ? (m % 60) + (m >= 60 ? '' : 'm') : '');
 
-const projects = () => Object.entries(Rec.map('project'))
+const projects = () => Object.entries(g.Rec.map('project'))
   .map(e => Object.assign({ key: e[0] }, e[1])).sort((a, b) => (a.ord || 0) - (b.ord || 0));
-const projName = k => { const p = k && Rec.get('project', null, k); return p ? p.name : (k || ''); };
+const projName = k => { const p = k && g.Rec.get('project', null, k); return p ? p.name : (k || ''); };
 function ensureProject(key, name) {
-  if (!key || Rec.get('project', null, key)) return;
+  if (!key || g.Rec.get('project', null, key)) return;
   const n = projects().length;
-  Rec.set('project', null, key, { name: name || key, slot: (n % 6) + 1, ord: n });
+  g.Rec.set('project', null, key, { name: name || key, slot: (n % 6) + 1, ord: n });
 }
 
 /* ══════════════ MAIN QUESTS, as a todo names one ══════════════ */
-const aims = () => Object.entries(Rec.map('aim'))
+const aims = () => Object.entries(g.Rec.map('aim'))
   .map(e => Object.assign({ key: e[0] }, e[1]))
   .sort((a, b) => (a.ord || 0) - (b.ord || 0) || String(a.made || '').localeCompare(String(b.made || '')));
 const openAims = () => aims().filter(a => !a.state);
 const aimByTag = t => openAims().find(a => a.tag === t) || null;
-const aimName = k => { const a = k && Rec.get('aim', null, k); return a ? a.tag : ''; };
+const aimName = k => { const a = k && g.Rec.get('aim', null, k); return a ? a.tag : ''; };
 /* A todo serves a goal if it says so, or if its project does. */
-const aimOf = x => x.aim || (x.proj && (Rec.get('project', null, x.proj) || {}).aim) || '';
+const aimOf = x => x.aim || (x.proj && (g.Rec.get('project', null, x.proj) || {}).aim) || '';
 
 /* ══════════════ WRITING ══════════════ */
 /* Every change re-reads the row and merges into it (root brief, many
    writers): STATUS keeps fields this app never shows, and a rebuilt payload
    would drop them. */
 function saveRow(x, patch) {
-  const cur = Rec.get('note', x.date, x.key) || Journal.bare(x);
+  const cur = g.Rec.get('note', x.date, x.key) || Journal.bare(x);
   /* Rescheduled to a later day: it stays as > on the day it sat on and the
      day it was moved from, and not on the days it skips (Tom, 2026-09-14).
      Journal.movedAfter, the rule Move to tomorrow uses. */
@@ -371,7 +371,7 @@ function saveRow(x, patch) {
   if (patch.proj) ensureProject(patch.proj, patch.projName);
   const next = Object.assign({}, cur, patch);
   delete next.projName;
-  Rec.set('note', x.date, x.key, next);
+  g.Rec.set('note', x.date, x.key, next);
   Journal.publishNotes(x.date, 'quest');
 }
 
@@ -448,7 +448,7 @@ function flip(id) {
   const t = T(), was = foldRow(), next = {};
   Object.keys(was).forEach(k => { if (was[k] === t && k !== id) next[k] = t; });
   if (was[id] !== t) next[id] = t;
-  Rec.setting('quest', 'fold', next);
+  g.Rec.setting('quest', 'fold', next);
 }
 /* Overdue as one line on Today and Upcoming. What slipped yesterday is named
    on it, or a task missed last night is lost among November's. */
@@ -517,7 +517,7 @@ function viewInfo(v, calDay) {
      in chronological order for the day", so the blocks sit among the todos.
      A block ticked or whose time has gone waits in Earlier today; a todo
      never does. */
-  const plan = g.Fit ? g.Fit.plan(t) : Rec.get('plan', t, 'routine');
+  const plan = g.Fit ? g.Fit.plan(t) : g.Rec.get('plan', t, 'routine');
   const blks = S.get('showPlan', 1) !== 0 && plan ? plan.blocks || [] : [], next = nextBlock(blks.map(b => ({ blk: b })));
   const gone = b => { const s = blockOf(b, t, next); return s.on || s.past; };
   const still = blks.filter(b => !gone(b)).map(b => ({ blk: b })).sort(sortDay), ahead = still.slice(0, 6), rest = still.slice(6), was = blks.filter(gone).map(b => ({ blk: b }));
@@ -569,7 +569,7 @@ function tagsInUse() {
 const LINKED = /\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\((https?:\/\/[^\s)]+)\)/g;
 /* a name written as [words](address), as Todoist's share button does, shows
    its words; the address is a piece beside it */
-const sayOf = x => String(x.text || '').replace(LINKED, '$1');
+const sayOf = x => String(x.text || '').replace(LINKED, '$1').replace(/\*\*(.+?)\*\*/g, '$1');
 /* and new words put back round the address they carried */
 function relink(was, words) {
   let out = words;
@@ -620,9 +620,9 @@ function rowOf(x, info, grp, isSub) {
   if (web) facts.push({ k: 'link', t: hostOf(web), ic: 'link', link: web });
   /* every label but the one you are already standing in */
   (x.tags || []).forEach(t2 => { if (info.tag !== t2) facts.push({ k: 'tag', t: t2, mark: '@' }); });
-  const am = ak && Rec.get('aim', null, ak);
+  const am = ak && g.Rec.get('aim', null, ak);
   if (am) facts.push({ k: 'aim', t: am.text, ic: 'goal' });
-  if (x.proj && info.showProj) facts.push({ k: 'proj', t: projName(x.proj), mark: '#', slot: (Rec.get('project', null, x.proj) || {}).slot || 1 });
+  if (x.proj && info.showProj) facts.push({ k: 'proj', t: projName(x.proj), mark: '#', slot: (g.Rec.get('project', null, x.proj) || {}).slot || 1 });
   if (r) facts.push({ k: 'rep', t: r, ic: 'repeat' });
   const pa = !isSub && Tasks.parent(x), pt = pa && wordsOf(pa);
   return { say: sayOf(x), facts: facts, due: due || '',
@@ -636,10 +636,10 @@ function rowOf(x, info, grp, isSub) {
    a full context view of the quest". What the task's own screen says, in
    QUESTS, from HOME, and in Main Menu.exe. Null when the row is gone. */
 function full(date, key) {
-  const p = Rec.get('note', date, key);
+  const p = g.Rec.get('note', date, key);
   if (!p) return null;
   const x = Object.assign({ key: key, date: date }, p), all = quests(), pa = Tasks.parent(x), up = pa && all.find(q => q.key === pa);
-  const pj = x.proj ? Rec.get('project', null, x.proj) || {} : null, ak = aimOf(x), aim = ak && Rec.get('aim', null, ak);
+  const pj = x.proj ? g.Rec.get('project', null, x.proj) || {} : null, ak = aimOf(x), aim = ak && g.Rec.get('aim', null, ak);
   const w = x.t ? new Date(x.t) : null, said = d => d ? dayWord(d) : '';
   const one = q => ({ d: q.date, k: q.key, t: sayOf(q), done: !!q.done });
   return { d: date, k: key, text: x.text || '', say: sayOf(x), web: webOf(x) || (/^https?:/.test(x.link || '') ? x.link : ''), done: !!x.done, pri: x.pri || 0,
@@ -658,7 +658,7 @@ function full(date, key) {
 const setOf = x => ({ due: dueOf(x) || '', at: x.at || null, rep: x.rep || null, pri: x.pri || 0, proj: x.proj || '', projName: '', aim: x.aim || '' });
 function factsOf(F, st) {
   const out = [], put = (label, t, more) => { if (t || (more && more.none)) out.push(Object.assign({ label: label, t: t || '' }, more)); };
-  const pj = st.proj && Rec.get('project', null, st.proj), am = st.aim && Rec.get('aim', null, st.aim);
+  const pj = st.proj && g.Rec.get('project', null, st.proj), am = st.aim && g.Rec.get('aim', null, st.aim);
   put('Date', st.due || st.at ? whenLabel(st.due, st.at) : '', { id: 'date', none: 'No date' });
   put('Repeats', st.rep ? repLabel(st.rep) : F.rep ? '' : F.again);
   put('Priority', st.pri ? 'Priority ' + st.pri : '', { id: 'pri', none: 'None' });
@@ -681,7 +681,7 @@ const nowMins = () => { const n = new Date(); return n.getHours() * 60 + n.getMi
 const nextBlock = items => { const mins = nowMins(); return items.map(x => x.blk).filter(b => b && b.s != null && b.s > mins).sort((a, b) => a.s - b.s)[0]; };
 function blockOf(b, d, next) {
   const timed = b.s != null, s = b.s || 0, end = s + (b.dur || 0), today = d === T(), mins = nowMins();
-  const on = !!(b.actId && Rec.has('tick', d, b.actId));
+  const on = !!(b.actId && g.Rec.has('tick', d, b.actId));
   const now = timed && today && mins >= s && mins < end, past = timed && today && mins >= end, meta = [];
   if (timed) meta.push({ t: clock12(hm(s)) + (b.dur ? ' to ' + clock12(hm(end)) : ''), ic: 'timer', cls: now ? 'soon' : '' });
   if (b.why) meta.push({ t: b.why });
@@ -817,10 +817,10 @@ function reviewTodos() {
   });
   Object.keys(due).forEach(u => {
     const s = due[u].s, k = 'aimrev-' + u + '-' + s;
-    if (Rec.get('note', s, k) || Rec.tombstone('note', s, k)) return;
-    Rec.set('note', s, k, { kind: 'todo', src: 'goals', aimrev: u, t: Date.now(), made: s,
+    if (g.Rec.get('note', s, k) || g.Rec.tombstone('note', s, k)) return;
+    g.Rec.set('note', s, k, { kind: 'todo', src: 'goals', aimrev: u, t: Date.now(), made: s,
       text: 'Review your ' + due[u].hs.map(h => h.one).join(' and ') + ' main quests',
-      at: null, dur: null, ord: Rec.all('note', { date: s }).length, done: 0, cancelled: 0,
+      at: null, dur: null, ord: g.Rec.all('note', { date: s }).length, done: 0, cancelled: 0,
       due: s, pri: 0, proj: null, rep: null });
     Journal.publishNotes(s, 'quest');
   });
@@ -828,16 +828,16 @@ function reviewTodos() {
 /* The morning brief's action items as todos due that day, each written once:
    a deleted one stays deleted. `brief` is in the root brief's table. */
 function briefTodos() {
-  const t = T(), b = Rec.get('brief', t, '');
+  const t = T(), b = g.Rec.get('brief', t, '');
   if (!b || !Array.isArray(b.todo)) return;
   let wrote = 0;
   b.todo.forEach((it, i) => {
     const text = String((it && it.text) || it || '').trim();
     if (!text) return;
     const k = 'brief-' + t + '-' + i;
-    if (Rec.get('note', t, k) || Rec.tombstone('note', t, k)) return;
-    Rec.set('note', t, k, { kind: 'todo', src: 'brief', text: text, t: Date.now(), made: t,
-      at: null, dur: null, ord: Rec.all('note', { date: t }).length, done: 0, cancelled: 0,
+    if (g.Rec.get('note', t, k) || g.Rec.tombstone('note', t, k)) return;
+    g.Rec.set('note', t, k, { kind: 'todo', src: 'brief', text: text, t: Date.now(), made: t,
+      at: null, dur: null, ord: g.Rec.all('note', { date: t }).length, done: 0, cancelled: 0,
       due: t, pri: 0, proj: null, rep: null });
     wrote++;
   });

@@ -1001,3 +1001,20 @@ Tom: "Why are the numbers middle aligned". Google centres them over bars that fi
 ## 1.0.182, 2026-12-31: a line can be whole day
 
 The LOG CALENDAR line sheet has the "Whole day" switch LOG's box has, saved by `Journal.lineTimes`. Rules in `log/CLAUDE.md`, Whole day.
+
+## 1.0.183, 2026-12-31: cards told apart, late tasks in red
+
+Tom, after swapping one TODAY card for another: "We need to distuiguish better between widgets, especially ones from the same module", and "It's 9:35, I'd like these tasks to show up in red".
+
+- **Both were the same widget**, one kept short. They are now TODAY'S SCHEDULE and TODAY IN SHORT, and + WIDGET offers each.
+- **No two names alike, and no two cards of one app with one drawing.** Each card wears its own drawing in its app's colour, short ones too; the app's own picture is off the cards. `widgetFaults` fails a clash or a card with no drawing. The twelve cards Main Menu.exe draws have name and drawing in `Cards.FACE` and `Cards.nameOf` (`shared/cards.js`); the rest in `nm` and `WIC`.
+- **Red (`.row.late`, `--late`)** is an unticked task whose time has gone, time and words. An entry or event is never late. The minute timer redraws when one more goes late.
+[TESTED] demo board with his four lines at 9:35pm: 7:20am, 8:05am and 1:00pm red, the 9:41am entry plain, a 9:36pm task turned red by itself.
+
+## 1.0.184, 2026-12-31: NEXT 3 TASKS is the next three, and a task opens
+
+Tom: "what it's actually supposed to do is to show just literally the next 3 to do items". This replaces 1.0.156's picking.
+
+- `Cards.next`: the first three open tasks in QUESTS's order. His own picks for today lead, then today's by the clock and priority, then overdue, newest first, then what is coming. No PICK, no swap, no tomorrow's three at 6pm, no daily quests fold. Late ones red (1.0.183). `cfg.n` 1 shows one.
+- **A press on a task on any card opens it whole in QUESTS** (`Cards.goOf`); the box still ticks it. A Claude-written task carries one line of what it is (`gistOn`).
+[TESTED] his real rows, web and Main Menu.exe in Wine at 1920 x 1080.
