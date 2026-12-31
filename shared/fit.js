@@ -239,22 +239,43 @@ function day(lanes, c, gap) {
   return out;
 }
 
+/* Moves for that date written after BLOCK last published: a routine's start, a
+   block's time or length, the hour he got up (`shift` rows, shared/block.js).
+   BLOCK publishes only while it is open, so a routine dragged in CAL would
+   otherwise stand still on every other screen until then. `n` how many differ. */
+function shifted(f, date) {
+  const get = k => g.Rec.get('shift', date, k), dur = {}, top = get('fit') || {};
+  let n = 0;
+  const l = f.l.map(L => {
+    const r = get(L.id), st = r && isHM(r.start) ? mins(r.start) : null;
+    if (st != null && st !== L.start) n++;
+    return Object.assign({}, L, st == null ? {} : { start: st, moved: 1 }, { items: L.items.map(it => {
+      const b = get('b|' + it.id);
+      if (!b || !(isHM(b.at) || +b.dur)) return it;
+      if ((isHM(b.at) && b.at !== it.at) || (+b.dur && +b.dur !== it.dur)) n++;
+      if (+b.dur) dur[it.id] = +b.dur;
+      return Object.assign({}, it, isHM(b.at) ? { at: b.at, pin: 1 } : {}, +b.dur ? { dur: +b.dur } : {});
+    }) });
+  });
+  return { n: n, dur: dur, f: Object.assign({}, f, { l: l }, top.up ? { up: top.up } : {}, top.off ? { off: 1 } : {}) };
+}
+
 /** BLOCK's published plan for a day with its times fitted. A plan published
     before this carries no `fit` and comes back as it is */
 function plan(date) {
   const p = g.Rec.get('plan', date, 'routine');
   if (!p || !p.fit || !p.fit.l) return p;
-  const f = p.fit;
+  const mv = shifted(p.fit, date), f = mv.f;
   const c = ctx(date, { off: f.off, up: f.up, busy: f.busy || [],
     acts: (p.blocks || []).map(b => b.actId), names: f.l.map(L => L.name).concat((p.blocks || []).map(b => b.name)) });
-  if (c.off) return p;
+  if (c.off && !mv.n) return p;
   const at = {}, d = day(f.l, c, f.gap);
   f.l.forEach(L => {
     if (L.start == null) return;
     const w = d[L.id];
     lane(L.items, w ? w.start : L.start, f.gap, w ? w.busy : null, w ? w.base : null).forEach(r => { at[L.id + '|' + r.id] = r.s; });
   });
-  const blocks = (p.blocks || []).map(b => { const s = at[b.lid + '|' + b.id]; return s == null ? b : Object.assign({}, b, { s: s }); });
+  const blocks = (p.blocks || []).map(b => { const s = at[b.lid + '|' + b.id]; return s == null ? b : Object.assign({}, b, { s: s }, mv.dur[b.id] ? { dur: mv.dur[b.id] } : {}); });
   blocks.sort((a, b) => (a.s == null ? 1e6 : a.s) - (b.s == null ? 1e6 : b.s));
   return Object.assign({}, p, { blocks: blocks });
 }
