@@ -1011,7 +1011,19 @@ Tom, after swapping one TODAY card for another: "We need to distuiguish better b
 - **Red (`.row.late`, `--late`)** is an unticked task whose time has gone, time and words. An entry or event is never late. The minute timer redraws when one more goes late.
 [TESTED] demo board with his four lines at 9:35pm: 7:20am, 8:05am and 1:00pm red, the 9:41am entry plain, a 9:36pm task turned red by itself.
 
-## 1.0.184, 2026-12-31: ELEMENT DOSES' grams look like a box
+## 1.0.184, 2026-12-31: HALF-LIFE says its days
+
+Tom: "Half life widget should have a better sense of date and time frame". The dates sat under the last strip only, and on a full card that chart is the first thing left off (`cutCards`), so no chart had any. Now every chart has a line at each midnight and its days named under it ("Mon 28", with the month when there is room, every 2, 3 or 7 days when there is not), counted back from today. The axis runs to the end of today, so a day is always one width. The title says the time frame ("7 days, Dec 25 to today"; a card under 4 wide says only "7 days"). A last dose says how many days ago. "now" beside it is gone: it read as part of the last dose. No strip is taller than before.
+[TESTED] headless Chromium, made-up doses: 7, 14 and 30 days at 3, 5 and 8 wide, a hovered point, and 390 wide.
+
+## 1.0.185, 2026-12-31: TODAY'S SCHEDULE says the top task once, bullets where he wants
+
+Tom: "Top task appears twice" and "How can I configure if I want bullets to appear before/after tasks or in chronological order".
+
+- **The task in the band (NOW, NEXT, STILL TO DO) is left out of the list** while the band is shown; with Now and next off it is in the list as before. It still counts in the ring and the header. The band carries its routine and length, which only the row said.
+- **Card menu, Bullets:** In time order (the default), Before tasks, After tasks (`cfg.notes`: none, `before`, `after`). After means after the open tasks; done ones stay last. Not offered on the short card or with entries, events and ideas switched off.
+
+## 1.0.186, 2026-12-31: ELEMENT DOSES' grams look like a box
 
 Tom: "This widget could be a lot better, the number inputs don't even look like they're editable". The short card and the native one drew the box's edge only on hover. Both now draw it always (`.mixq .mb-input`; the `grams` style in `Board.cs`). A closed drink is a small table (`lines` from `Cards.doses`), one powder a line, its grams under the boxes' own; when that would leave a drink off the card, every closed drink goes back to one line (`.mixq.tight`, `DoseRows(d, true)`). The drink's time sits beside its name open or closed. Rule: a box he can type in looks like one before the mouse is on it.
-[TESTED] Main Menu.exe under Wine with made-up rows: click, type, Enter, open another drink (the typed amount stays), tick (the `dose` row is written), at heights 13, 10, 8 and 7. Web in headless Chromium; `_review.html` 278/278 at 1280, 294/294 at 390. [UNTESTED] WebKit.
+[TESTED] Main Menu.exe under Wine with made-up rows: click, type, Enter, open another drink (the typed amount stays), tick (the `dose` row is written), at heights 13, 10, 8 and 7. Web in headless Chromium; `_review.html` 278/278 at 1280, 294/294 at 390. WebKit on the PC 294/294.
