@@ -1017,3 +1017,8 @@ Tom, after swapping one TODAY card for another: "We need to distuiguish better b
 - **No two names alike, and no two cards of one app with one drawing.** Each card wears its own drawing in its app's colour, short ones too; the app's own picture is off the cards. `widgetFaults` fails a clash or a card with no drawing. The twelve cards Main Menu.exe draws have name and drawing in `Cards.FACE` and `Cards.nameOf` (`shared/cards.js`); the rest in `nm` and `WIC`.
 - **Red (`.row.late`, `--late`)** is an unticked task whose time has gone, time and words. An entry or event is never late. The minute timer redraws when one more goes late.
 [TESTED] demo board with his four lines at 9:35pm: 7:20am, 8:05am and 1:00pm red, the 9:41am entry plain, a 9:36pm task turned red by itself.
+
+## 1.0.184, 2026-12-31: HALF-LIFE says its days
+
+Tom: "Half life widget should have a better sense of date and time frame". The dates sat under the last strip only, and on a full card that chart is the first thing left off (`cutCards`), so no chart had any. Now every chart has a line at each midnight and its days named under it ("Mon 28", with the month when there is room, every 2, 3 or 7 days when there is not), counted back from today. The axis runs to the end of today, so a day is always one width. The title says the time frame ("7 days, Dec 25 to today"; a card under 4 wide says only "7 days"). A last dose says how many days ago. "now" beside it is gone: it read as part of the last dose. No strip is taller than before.
+[TESTED] headless Chromium, made-up doses: 7, 14 and 30 days at 3, 5 and 8 wide, a hovered point, and 390 wide.
