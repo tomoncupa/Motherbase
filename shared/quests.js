@@ -19,8 +19,8 @@
    ══════════════════════════════════════════════════════════════════════ */
 (function (g) {
 'use strict';
-const Rec = g.Rec, Day = g.Day, Journal = g.Journal, Tasks = g.Tasks;
-const S = { get: (k, d) => { const v = Rec.setting('quest', k); return v == null ? d : v; } };
+const Day = g.Day, Journal = g.Journal, Tasks = g.Tasks;
+const S = { get: (k, d) => { const v = g.Rec.setting('quest', k); return v == null ? d : v; } };
 const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /* "Dec 30", written out here: the engine in the Windows programs has no
    month names of its own */
@@ -297,8 +297,8 @@ function parseQuest(raw, ignore) {
 
 /* ══════════════ THE TODOS ══════════════ */
 /* one todo's words by its key, for a subtask shown away from its task */
-const wordsOf = k => { const r = Rec.all('note').find(r => r.key === k); return r && r.payload ? r.payload.text : ''; };
-const quests = () => Rec.all('note')
+const wordsOf = k => { const r = g.Rec.all('note').find(r => r.key === k); return r && r.payload ? r.payload.text : ''; };
+const quests = () => g.Rec.all('note')
   .filter(r => r.payload && r.payload.kind === 'todo' && !r.payload.cancelled)
   .map(r => Object.assign({ key: r.key, date: r.date }, r.payload));
 /* A row from before QUESTS has no `due`: it is due the day it was written,
@@ -338,31 +338,31 @@ const srcOf = x => x.src || (('pri' in x && 'proj' in x && 'rep' in x) ? 'quest'
 const srcName = x => { const s = srcOf(x); return SRC_NAME[s] || String(s).toUpperCase(); };
 const durTxt = m => (m >= 60 ? Math.floor(m / 60) + 'h' : '') + (m % 60 ? (m % 60) + (m >= 60 ? '' : 'm') : '');
 
-const projects = () => Object.entries(Rec.map('project'))
+const projects = () => Object.entries(g.Rec.map('project'))
   .map(e => Object.assign({ key: e[0] }, e[1])).sort((a, b) => (a.ord || 0) - (b.ord || 0));
-const projName = k => { const p = k && Rec.get('project', null, k); return p ? p.name : (k || ''); };
+const projName = k => { const p = k && g.Rec.get('project', null, k); return p ? p.name : (k || ''); };
 function ensureProject(key, name) {
-  if (!key || Rec.get('project', null, key)) return;
+  if (!key || g.Rec.get('project', null, key)) return;
   const n = projects().length;
-  Rec.set('project', null, key, { name: name || key, slot: (n % 6) + 1, ord: n });
+  g.Rec.set('project', null, key, { name: name || key, slot: (n % 6) + 1, ord: n });
 }
 
 /* ══════════════ MAIN QUESTS, as a todo names one ══════════════ */
-const aims = () => Object.entries(Rec.map('aim'))
+const aims = () => Object.entries(g.Rec.map('aim'))
   .map(e => Object.assign({ key: e[0] }, e[1]))
   .sort((a, b) => (a.ord || 0) - (b.ord || 0) || String(a.made || '').localeCompare(String(b.made || '')));
 const openAims = () => aims().filter(a => !a.state);
 const aimByTag = t => openAims().find(a => a.tag === t) || null;
-const aimName = k => { const a = k && Rec.get('aim', null, k); return a ? a.tag : ''; };
+const aimName = k => { const a = k && g.Rec.get('aim', null, k); return a ? a.tag : ''; };
 /* A todo serves a goal if it says so, or if its project does. */
-const aimOf = x => x.aim || (x.proj && (Rec.get('project', null, x.proj) || {}).aim) || '';
+const aimOf = x => x.aim || (x.proj && (g.Rec.get('project', null, x.proj) || {}).aim) || '';
 
 /* ══════════════ WRITING ══════════════ */
 /* Every change re-reads the row and merges into it (root brief, many
    writers): STATUS keeps fields this app never shows, and a rebuilt payload
    would drop them. */
 function saveRow(x, patch) {
-  const cur = Rec.get('note', x.date, x.key) || Journal.bare(x);
+  const cur = g.Rec.get('note', x.date, x.key) || Journal.bare(x);
   /* Rescheduled to a later day: it stays as > on the day it sat on and the
      day it was moved from, and not on the days it skips (Tom, 2026-09-14).
      Journal.movedAfter, the rule Move to tomorrow uses. */
@@ -371,7 +371,7 @@ function saveRow(x, patch) {
   if (patch.proj) ensureProject(patch.proj, patch.projName);
   const next = Object.assign({}, cur, patch);
   delete next.projName;
-  Rec.set('note', x.date, x.key, next);
+  g.Rec.set('note', x.date, x.key, next);
   Journal.publishNotes(x.date, 'quest');
 }
 
@@ -438,6 +438,24 @@ function bySection(list) {
     .concat(Object.keys(by).sort(Tasks.sectionRank(rest)).map(s => ({ id: 's:' + s, title: s || 'No section', items: by[s], tree: true })));
 }
 const treed = groups => groups.map(g => g.over ? g : Object.assign(g, { tree: true }));
+/* ── what stands folded ──
+   Tom, 2026-12-31: "quest has become a garbled overwhelming mess", with 39
+   overdue tasks above the 16 for today. A fold is one line that says how many
+   are in it; pressing it opens it for the rest of that day, on every device. */
+const foldRow = () => { const f = S.get('fold', null); return f && typeof f === 'object' ? f : {}; };
+const isOpen = id => foldRow()[id] === T();
+function flip(id) {
+  const t = T(), was = foldRow(), next = {};
+  Object.keys(was).forEach(k => { if (was[k] === t && k !== id) next[k] = t; });
+  if (was[id] !== t) next[id] = t;
+  g.Rec.setting('quest', 'fold', next);
+}
+/* Overdue as one line on Today and Upcoming. What slipped yesterday is named
+   on it, or a task missed last night is lost among November's. */
+function late(items) {
+  const y = Day.shift(T(), -1), n = items.filter(x => dueOf(x) === y).length;
+  return { id: 'over', title: 'Overdue', over: true, items: items, fold: true, shut: !isOpen('over'), hint: n ? n + ' from yesterday' : '' };
+}
 /* `calDay` is the day open on the Calendar, if any */
 function viewInfo(v, calDay) {
   const t = T(), all = mine(), open = all.filter(x => !x.done), live = open.filter(x => !SHELF[x.key]);
@@ -464,7 +482,7 @@ function viewInfo(v, calDay) {
   if (v === 'inbox') return { title: 'Inbox', groups: treed(byDate(live.filter(x => !x.proj))), due: '', proj: '', showProj: false, off: open.filter(x => !x.proj && SHELF[x.key]).length };
   if (v === 'upcoming') {
     const over = open.filter(x => dueOf(x) && dueOf(x) < t), groups = [];
-    if (over.length) groups.push({ id: 'over', title: 'Overdue', over: true, items: over });
+    if (over.length) groups.push(late(over));
     for (let i = 0; i < 14; i++) {
       const d = Day.shift(t, i), items = open.filter(x => dueOf(x) === d).concat(movedFrom(d));
       if (items.length || i < 2) groups.push({ id: d, title: dayTitle(d), day: d, items: items });
@@ -491,15 +509,26 @@ function viewInfo(v, calDay) {
   const over = over0.filter(shows), now = now0.filter(x => shows(x) && !is3(x));
   const done = all.filter(x => x.done && x.doneOn === t && shows(x) && !is3(x));
   const groups = [];
-  if (three.length) groups.push({ id: 'three', title: 'Your three', items: three });
-  if (over.length) groups.push({ id: 'over', title: 'Overdue', over: true, items: over });
   /* What BLOCK planned for today. Tom, 2026-09-14: "Daily tasks, and whats
      next from BLOCK is what QUEST is for." Read from BLOCK's published plan,
-     never written. Tom, 2026-09-22: "QUEST should not group by source, instead
-     in chronological order for the day", so the blocks sit among the todos. */
-  const plan = g.Fit ? g.Fit.plan(t) : Rec.get('plan', t, 'routine');
-  const blks = S.get('showPlan', 1) !== 0 && plan ? (plan.blocks || []).map(b => ({ blk: b })) : [];
-  groups.push({ id: t, title: dayTitle(t), day: t, mixed: true, items: now.concat(blks, movedFrom(t).filter(shows)) });
+     never written. The one on now and the next five stand in the list; the
+     rest of the day's wait under Later in BLOCK, or 47 blocks at breakfast
+     stand above every task with no time. Tom, 2026-09-22: "QUEST should not group by source, instead
+     in chronological order for the day", so the blocks sit among the todos.
+     A block ticked or whose time has gone waits in Earlier today; a todo
+     never does. */
+  const plan = g.Fit ? g.Fit.plan(t) : g.Rec.get('plan', t, 'routine');
+  const blks = S.get('showPlan', 1) !== 0 && plan ? plan.blocks || [] : [], next = nextBlock(blks.map(b => ({ blk: b })));
+  const gone = b => { const s = blockOf(b, t, next); return s.on || s.past; };
+  const still = blks.filter(b => !gone(b)).map(b => ({ blk: b })).sort(sortDay), ahead = still.slice(0, 6), rest = still.slice(6), was = blks.filter(gone).map(b => ({ blk: b }));
+  /* `lead` is what the screen is for: the day itself, first, down the left of
+     a wide window. Everything else stands beside it, or under it. */
+  if (three.length) groups.push({ id: 'three', title: 'Your three', items: three, lead: true });
+  groups.push({ id: t, title: 'To do', day: t, mixed: true, lead: true, items: now.concat(ahead, movedFrom(t).filter(shows)),
+    none: 'Nothing left for today' });
+  if (rest.length) groups.push({ id: 'blocks', title: 'Later in BLOCK', day: t, mixed: true, items: rest, fold: true, shut: !isOpen('blocks') });
+  if (over.length) groups.push(late(over));
+  if (was.length) groups.push({ id: 'earlier', title: 'Earlier today', day: t, mixed: true, items: was, fold: true, shut: !isOpen('earlier') });
   if (done.length && S.get('showDone', 1) !== 0) groups.push({ id: 'done', title: 'Completed', items: done, quiet: true });
   return { title: 'Today', sub: DAYNAME[Day.dow(t)].slice(0, 3) + ', ' + monDay(t),
     groups: groups, due: t, proj: '', showProj: true,
@@ -530,28 +559,118 @@ function tagsInUse() {
 }
 
 /* ══════════════ WHAT A ROW SAYS ══════════════
-   The small line under a todo's words, as pieces: `ic` an icon role, `mark`
-   a # ^ or @ before the words (`slot` its theme colour), `cls` late, soon,
-   src, pj or inp. The page and Main Menu.exe each draw the pieces. */
-function metaOf(x, info, isSub) {
-  const out = [], put = (t, o) => out.push(Object.assign({ t }, o)), due = dueOf(x);
-  if (due) put(whenLabel(due), { ic: 'calendar', cls: !x.done && due < T() ? 'late' : due === T() ? 'soon' : '' });
-  if (x.rep) put(repLabel(x.rep), { ic: 'repeat' });
-  else if (x.td && x.td.rec) put(x.td.rec, { ic: 'repeat' });
-  /* what ticks it, or what did (shared/tasks.js) */
-  const pr = !x.done && x.rep ? Tasks.says(Tasks.rule(x)) : '';
-  if (pr) put('Ticks itself: ' + pr, { ic: 'done' });
-  if (x.done && x.proof) put('Ticked by ' + x.proof);
+   One line: the words, then what is worth knowing at a glance, quiet, on the
+   right. The page and Main Menu.exe each draw the pieces. A piece has `k` what
+   it is (link, tag, aim, proj, rep), `t` its words, `ic` an icon role and
+   `mark` a # or @ before it (`slot` its theme colour). Everything else about
+   a task (where it came from, its notes, what ticks it) is `full`, one press
+   away. Tom, 2026-12-31. `grp` is the group it stands in: a row never repeats
+   the day its heading already says. */
+const LINKED = /\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\((https?:\/\/[^\s)]+)\)/g;
+/* a name written as [words](address), as Todoist's share button does, shows
+   its words; the address is a piece beside it */
+const sayOf = x => String(x.text || '').replace(LINKED, '$1').replace(/\*\*(.+?)\*\*/g, '$1');
+/* and new words put back round the address they carried */
+function relink(was, words) {
+  let out = words;
+  String(was.text || '').replace(LINKED, (all, w, u) => { out = out.indexOf(w) > -1 ? out.replace(w, () => all) : out + ' [' + hostOf(u) + '](' + u + ')'; });
+  return out;
+}
+const webOf = x => { const m = new RegExp(LINKED.source).exec(String(x.text || '')); return m ? m[2] : ''; };
+const hostOf = u => (/^https?:\/\/(?:www\.)?([^\/?#:]+)/i.exec(u) || [])[1] || u;
+/* The notes as lines of runs: {h} a heading, {p} a point, `r` the runs, each
+   {t, b bold, l its address}. A question Claude wrote for SPEAK is a block of
+   JSON; only its words are read out. */
+function noteLines(desc) {
+  const src = String(desc || '').replace(/\r/g, '').replace(/```ask\s*([\s\S]*?)(```|$)/g, (m, j) => {
+    try { const o = JSON.parse(j); return [o.context, o.why, (o.options || []).map(v => '- ' + (typeof v === 'string' ? v : v.label || v.text || '')).join('\n')].filter(Boolean).join('\n\n'); }
+    catch (e) { return j; }
+  }).replace(/^```.*$/gm, '');
+  const runs = l => {
+    const out = [], re = /\[((?:[^\[\]]|\[[^\[\]]*\])+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"']+)|\*\*([^*]+)\*\*/g;
+    let i = 0, m;
+    while ((m = re.exec(l))) {
+      if (m.index > i) out.push({ t: l.slice(i, m.index) });
+      out.push(m[4] ? { t: m[4], b: 1 } : { t: m[1] || m[3], l: m[2] || m[3] });
+      i = re.lastIndex;
+    }
+    if (i < l.length) out.push({ t: l.slice(i) });
+    return out;
+  };
+  return src.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const m = /^(#+|[-*•])\s+(.*)$/.exec(l);
+    return { h: !!m && m[1][0] === '#', p: !!m && m[1][0] !== '#', r: runs(m ? m[2] : l) };
+  });
+}
+/* The first plain sentence of the notes: what the task is, for a name that
+   does not say. Claude writes the notes, so cutting them at the sentence cuts
+   nothing Tom wrote. */
+function gistOf(x) {
+  const l = noteLines(x.td && x.td.desc).find(l => !l.h);
+  if (!l) return '';
+  const s = l.r.map(r => r.t).join('').replace(/^what it is:\s*/i, '');
+  let m = /^(.+?[.!?])(?:\s|$)/.exec(s), out = m ? m[1] : s;
+  if (out.length > 90) { const c = /^(.{24,90}?)(?:\s[—–-]\s|[;:]\s|\s\()/.exec(out); if (c) out = c[1]; }
+  return cap(out).replace(/\.$/, '');
+}
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const repOf = x => x.rep ? repLabel(x.rep) : x.td && x.td.rec ? cap(x.td.rec) : '';
+function rowOf(x, info, grp, isSub) {
+  const facts = [], due = dueOf(x), g2 = grp || {}, web = webOf(x), r = repOf(x), ak = aimOf(x);
+  if (web) facts.push({ k: 'link', t: hostOf(web), ic: 'link', link: web });
+  /* every label but the one you are already standing in */
+  (x.tags || []).forEach(t2 => { if (info.tag !== t2) facts.push({ k: 'tag', t: t2, mark: '@' }); });
+  const am = ak && g.Rec.get('aim', null, ak);
+  if (am) facts.push({ k: 'aim', t: am.text, ic: 'goal' });
+  if (x.proj && info.showProj) facts.push({ k: 'proj', t: projName(x.proj), mark: '#', slot: (g.Rec.get('project', null, x.proj) || {}).slot || 1 });
+  if (r) facts.push({ k: 'rep', t: r, ic: 'repeat' });
   const pa = !isSub && Tasks.parent(x), pt = pa && wordsOf(pa);
-  if (pt) put('In: ' + pt, { cls: 'inp' });
-  if (x.td && x.td.desc && !info.fed) put('Has notes');
-  if (!info.fed) put(srcName(x), { cls: 'src' });
-  const ak = aimOf(x);
-  if (ak && aimName(ak)) put(aimName(ak), { cls: 'pj', mark: '^' });
-  if (x.proj && info.showProj) put(projName(x.proj), { cls: 'pj', mark: '#', slot: (Rec.get('project', null, x.proj) || {}).slot || 1 });
-  /* Every label the line carries, except the one you are already standing in:
-     a list of @phone jobs does not need @phone written on each of them. */
-  (x.tags || []).forEach(t2 => { if (info.tag !== t2) put(t2, { cls: 'pj', mark: '@' }); });
+  return { say: sayOf(x), facts: facts, due: due || '',
+    /* the day, unless the heading has said it; `late` where no heading says that either */
+    date: due && !(g2.day === due) && !x.done ? whenLabel(due) : '', late: !!due && !x.done && due < T() && !g2.over,
+    under: pt ? 'In: ' + sayOf({ text: pt }) : x.done && x.proof ? 'Ticked by ' + x.proof : x.done || info.fed ? '' : gistOf(x) };
+}
+
+/* ══════════════ ALL OF ONE TASK ══════════════
+   Tom, 2026-12-31: "I should be able to open the task from the widget and get
+   a full context view of the quest". What the task's own screen says, in
+   QUESTS, from HOME, and in Main Menu.exe. Null when the row is gone. */
+function full(date, key) {
+  const p = g.Rec.get('note', date, key);
+  if (!p) return null;
+  const x = Object.assign({ key: key, date: date }, p), all = quests(), pa = Tasks.parent(x), up = pa && all.find(q => q.key === pa);
+  const pj = x.proj ? g.Rec.get('project', null, x.proj) || {} : null, ak = aimOf(x), aim = ak && g.Rec.get('aim', null, ak);
+  const w = x.t ? new Date(x.t) : null, said = d => d ? dayWord(d) : '';
+  const one = q => ({ d: q.date, k: q.key, t: sayOf(q), done: !!q.done });
+  return { d: date, k: key, text: x.text || '', say: sayOf(x), web: webOf(x) || (/^https?:/.test(x.link || '') ? x.link : ''), done: !!x.done, pri: x.pri || 0,
+    up: up ? one(up) : null, notes: noteLines(x.td && x.td.desc),
+    kids: all.filter(q => Tasks.parent(q) === key).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || sortQ(a, b)).map(one),
+    due: dueOf(x) || '', at: x.at || null, rep: x.rep || null, when: dueOf(x) || x.at ? whenLabel(dueOf(x), x.at) : '', late: !x.done && !!dueOf(x) && dueOf(x) < T(), again: repOf(x),
+    proj: x.proj || '', projName: pj ? pj.name || x.proj : '', slot: pj ? pj.slot || 1 : 0, section: Tasks.section(x) || '',
+    aim: x.aim || '', aimText: aim ? aim.text : '', tags: x.tags || [],
+    auto: !x.done && x.rep ? Tasks.says(Tasks.rule(x)) : '',
+    from: srcName(x) + (w ? ', ' + said(ymd(w.getFullYear(), w.getMonth(), w.getDate())) : ''), doneOn: x.done && x.doneOn ? said(x.doneOn) + (x.proof ? ', ticked by ' + x.proof : '') : '',
+    todoist: x.td && x.td.id ? 'https://app.todoist.com/app/task/' + x.td.id : '' };
+}
+/* What it is set to, a line each, as `st` has it (what the screen has changed
+   and not saved yet): `id` what a press changes, `web` an address it opens,
+   `none` what stands where nothing is set. */
+const setOf = x => ({ due: dueOf(x) || '', at: x.at || null, rep: x.rep || null, pri: x.pri || 0, proj: x.proj || '', projName: '', aim: x.aim || '' });
+function factsOf(F, st) {
+  const out = [], put = (label, t, more) => { if (t || (more && more.none)) out.push(Object.assign({ label: label, t: t || '' }, more)); };
+  const pj = st.proj && g.Rec.get('project', null, st.proj), am = st.aim && g.Rec.get('aim', null, st.aim);
+  put('Date', st.due || st.at ? whenLabel(st.due, st.at) : '', { id: 'date', none: 'No date' });
+  put('Repeats', st.rep ? repLabel(st.rep) : F.rep ? '' : F.again);
+  put('Priority', st.pri ? 'Priority ' + st.pri : '', { id: 'pri', none: 'None' });
+  put('Project', st.proj ? st.projName || projName(st.proj) : '', { id: 'proj', none: 'Inbox', slot: st.proj ? (pj || {}).slot || 1 : 0 });
+  if (st.proj === F.proj) put('Section', F.section);
+  if (st.aim || openAims().length) put('Main quest', am ? am.text : !st.aim && F.aimText ? F.aimText + ' (from its project)' : '', { id: 'aim', none: 'None' });
+  put('Labels', F.tags.map(t => '@' + t).join(', '));
+  put('Ticks itself', cap(F.auto || ''));
+  put('Done', F.doneOn);
+  put('From', F.from);
+  if (F.web) put('Link', F.web.replace(/^https?:\/\/(www\.)?/, ''), { web: F.web });
+  if (F.todoist) put('Todoist', 'Open in Todoist', { web: F.todoist });
   return out;
 }
 /* A block of BLOCK's plan on day `d`: {on, now, past, meta}. A block with no
@@ -562,13 +681,12 @@ const nowMins = () => { const n = new Date(); return n.getHours() * 60 + n.getMi
 const nextBlock = items => { const mins = nowMins(); return items.map(x => x.blk).filter(b => b && b.s != null && b.s > mins).sort((a, b) => a.s - b.s)[0]; };
 function blockOf(b, d, next) {
   const timed = b.s != null, s = b.s || 0, end = s + (b.dur || 0), today = d === T(), mins = nowMins();
-  const on = !!(b.actId && Rec.has('tick', d, b.actId));
+  const on = !!(b.actId && g.Rec.has('tick', d, b.actId));
   const now = timed && today && mins >= s && mins < end, past = timed && today && mins >= end, meta = [];
   if (timed) meta.push({ t: clock12(hm(s)) + (b.dur ? ' to ' + clock12(hm(end)) : ''), ic: 'timer', cls: now ? 'soon' : '' });
   if (b.why) meta.push({ t: b.why });
   if (now) meta.push({ t: 'Now', cls: 'soon mk-dot' });
   else if (next === b) meta.push({ t: 'Next' });
-  meta.push({ t: 'BLOCK' + (b.lane ? ' \u00b7 ' + b.lane : ''), cls: 'src' });
   return { on, now, past: past && !on, meta };
 }
 /* What the add line would write. `picked` is what was chosen from its menus
@@ -591,11 +709,19 @@ function compose(text, ignore, picked, at) {
 }
 /* A todo's new words, read like a new line: a day, time, priority or project
    typed in them wins over `st`, what the row holds or a menu picked. Null
-   when no words are left. */
-function reworded(text, st) {
+   when no words are left. `was` is the todo as it stands: words he did not
+   touch are not read again, or changing the day of "Weekly: content audit"
+   would take Weekly off its name and make it repeat. */
+function reworded(text, st, was) {
+  if (was && text.trim() === sayOf(was).trim()) {
+    const same = { due: st.due, at: st.at, rep: st.rep, pri: st.pri, proj: st.proj, aim: st.aim };
+    if (st.projName) same.projName = st.projName;
+    if (st.rep && !st.rep.from) same.rep = Object.assign({}, st.rep, { from: st.due });
+    return same;
+  }
   const p = parseQuest(text);
   if (!p.text) return null;
-  const patch = { text: p.text, due: st.due, at: st.at, rep: st.rep, pri: st.pri, proj: st.proj, aim: p.aim || st.aim };
+  const patch = { text: was ? relink(was, p.text) : p.text, due: st.due, at: st.at, rep: st.rep, pri: st.pri, proj: st.proj, aim: p.aim || st.aim };
   if (p.due) { patch.due = p.due; patch.at = p.at || null; patch.rep = p.rep || null; }
   else if (p.at) patch.at = p.at;
   if (p.at) patch.dur = p.dur || null;
@@ -691,10 +817,10 @@ function reviewTodos() {
   });
   Object.keys(due).forEach(u => {
     const s = due[u].s, k = 'aimrev-' + u + '-' + s;
-    if (Rec.get('note', s, k) || Rec.tombstone('note', s, k)) return;
-    Rec.set('note', s, k, { kind: 'todo', src: 'goals', aimrev: u, t: Date.now(), made: s,
+    if (g.Rec.get('note', s, k) || g.Rec.tombstone('note', s, k)) return;
+    g.Rec.set('note', s, k, { kind: 'todo', src: 'goals', aimrev: u, t: Date.now(), made: s,
       text: 'Review your ' + due[u].hs.map(h => h.one).join(' and ') + ' main quests',
-      at: null, dur: null, ord: Rec.all('note', { date: s }).length, done: 0, cancelled: 0,
+      at: null, dur: null, ord: g.Rec.all('note', { date: s }).length, done: 0, cancelled: 0,
       due: s, pri: 0, proj: null, rep: null });
     Journal.publishNotes(s, 'quest');
   });
@@ -702,16 +828,16 @@ function reviewTodos() {
 /* The morning brief's action items as todos due that day, each written once:
    a deleted one stays deleted. `brief` is in the root brief's table. */
 function briefTodos() {
-  const t = T(), b = Rec.get('brief', t, '');
+  const t = T(), b = g.Rec.get('brief', t, '');
   if (!b || !Array.isArray(b.todo)) return;
   let wrote = 0;
   b.todo.forEach((it, i) => {
     const text = String((it && it.text) || it || '').trim();
     if (!text) return;
     const k = 'brief-' + t + '-' + i;
-    if (Rec.get('note', t, k) || Rec.tombstone('note', t, k)) return;
-    Rec.set('note', t, k, { kind: 'todo', src: 'brief', text: text, t: Date.now(), made: t,
-      at: null, dur: null, ord: Rec.all('note', { date: t }).length, done: 0, cancelled: 0,
+    if (g.Rec.get('note', t, k) || g.Rec.tombstone('note', t, k)) return;
+    g.Rec.set('note', t, k, { kind: 'todo', src: 'brief', text: text, t: Date.now(), made: t,
+      at: null, dur: null, ord: g.Rec.all('note', { date: t }).length, done: 0, cancelled: 0,
       due: t, pri: 0, proj: null, rep: null });
     wrote++;
   });
@@ -719,7 +845,7 @@ function briefTodos() {
 }
 
 g.Quests = {
-  metaOf, nextBlock, blockOf, compose, reworded, side, tree,
+  rowOf, full, setOf, factsOf, noteLines, gistOf, sayOf, isOpen, flip, nextBlock, blockOf, compose, reworded, side, tree,
   parse: parseQuest, view: viewInfo, save: saveRow, add: addQuest, shelf,
   nowHHMM, pad, T, ymd, partsOf, lastDay, asDate, addMonths, nextDow, weekStart, DOWN, DAYNAME,
   clock12, dayWord, whenLabel, firstDue, repLabel, hm, slug, wordsOf, quests, dueOf, mine,

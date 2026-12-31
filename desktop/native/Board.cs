@@ -114,8 +114,8 @@ function _line(r){var p=r.payload,m=Journal.timeText(p);return {kind:p.kind,text
 var _typed={};
 function _type(id,g){_typed[Day.today()+id]=g}
 var DRAW={
-  today:function(c){var M=Cards.today(c),f=function(r){return {name:r.name,link:r.link||'',kind:r.kind,at:r.at,late:r.late||0,act:r.act,say:r.say}};return {top:M.top?f(M.top):null,none:M.none,rows:M.rows.map(f),times:M.times,foot:M.foot}},
-  next:function(c){var M=Cards.next(c,true);return {none:M.none,rows:M.rows.map(function(x){return x.k!='bullet'?x:{k:'bullet',grp:x.grp,act:x.act,offer:x.offer||0,line:_line(x.r),btns:x.btns}})}},
+  today:function(c){var M=Cards.today(c),f=function(r){return {name:r.name,link:r.link||'',kind:r.kind,at:r.at,late:r.late||0,act:r.act,say:r.say,go:r.go||null,gist:r.gist||''}};return {top:M.top?f(M.top):null,none:M.none,rows:M.rows.map(f),times:M.times,foot:M.foot}},
+  next:function(c){var M=Cards.next(c);return {none:M.none,sub:M.sub,rows:M.rows.map(function(x){return {act:x.act,go:x.go,late:x.late,when:x.when,gist:x.gist,line:Object.assign(_line(x.r),{text:x.say,link:''})}})}},
   flow:function(){var f=Flow.openFlow(),h=f&&Flow.here(f);return f?{fid:f,face:Flow.face(f),sub:h.box?'at '+h.box.name:h.free?'off the flow':'not started'}:{none:1,sub:'none set up'}},
   lockedin:function(c){var M=Cards.consistency(c),n=c.days||7;M.sub={7:'1 week',14:'2 weeks',30:'1 month',90:'3 months',182:'6 months',365:'1 year'}[n]||n+' days';return M},
   bodyheat:function(c){var M=Body.bodyCard(c);M.sub='working sets \u00b7 last '+(c.days||7)+' days';if(M.fig)M.body=Body.bodyFig(M.heat,M.rec,c.pose);return M},weight:_weight,
@@ -414,7 +414,7 @@ partial class Board : Grid
     public Board()
     {
         string[] apps = Apps();
-        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat", "filter", "settings", "rest", "energy", "add", "minus", "edit", "photo", "delete", "drag", "log", "chart", "eat", "water", "map", "body", "weight" };
+        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat", "link", "filter", "settings", "rest", "energy", "add", "minus", "edit", "photo", "delete", "drag", "log", "chart", "eat", "water", "map", "body", "weight" };
         foreach (string a in apps) roles.Add("svg:app." + a);
         wears = roles.ToArray(); Look.Load("block", wears);
         Resources = Styles();
@@ -567,12 +567,11 @@ partial class Board : Grid
         minute.Interval = TimeSpan.FromSeconds(60.05 - n.Second - n.Millisecond / 1000.0);
         if (IsVisible) minute.Start();
         if (!ready || !IsVisible) return;
-        /* midnight turns every card; at 6pm NEXT 3 TASKS asks for tomorrow's */
-        string d = n.ToString("yyyyMMdd") + (n.Hour >= 18 ? "pm" : "");
-        /* CAL's icon has the date on it (Look.Load keeps one answer a day) */
-        if (dayWas != "" && d.Substring(0, 8) != dayWas.Substring(0, 8)) { Look.Load("block", wears); if (dockApps.Count > 0) Docks(dockApps); }
+        /* midnight turns every card, and CAL's icon, which has the date on it (Look.Load keeps one answer a day) */
+        string d = n.ToString("yyyyMMdd");
+        if (dayWas != "" && d != dayWas) { Look.Load("block", wears); if (dockApps.Count > 0) Docks(dockApps); }
         if (d != dayWas) { dayWas = d; Refresh(); }
-        else for (int i = 0; i < spots.Count; i++) if (spots[i].S("t") == "today" || spots[i].S("t") == "bodyheat" && n.Minute % 10 == 0) One(i);    /* how long is left */
+        else for (int i = 0; i < spots.Count; i++) if (spots[i].S("t") == "today" || spots[i].S("t") == "next" || spots[i].S("t") == "bodyheat" && n.Minute % 10 == 0) One(i);    /* how long is left */
     }
     public void Refresh()
     {
@@ -1035,7 +1034,7 @@ partial class Board : Grid
             DockPanel.SetDock(k, Dock.Left); p.Children.Add(k);
             if (d.B("times")) { var t = Paint.Say(x.S("at"), 12, Look.Brush(x.B("late") ? "--danger" : "--text-2"), Look.Display, FontWeights.Medium); t.Margin = new Thickness(10, 0, 0, 0); DockPanel.SetDock(t, Dock.Right); p.Children.Add(t); }
             var n = Paint.Wrap(Words(x.S("name"), x.S("link"), 14, Look.Brush(x.B("late") ? "--danger" : "--text-1")), 18); n.Margin = new Thickness(10, 8, 0, 8);
-            p.Children.Add(n);
+            p.Children.Add(Opens(n, x));
             list.Add(Ruled(p, true));
         }
         FrameworkElement head;
@@ -1055,18 +1054,20 @@ partial class Board : Grid
             /* the largest that keeps to two lines, breaks no word and leaves
                every row under it on the card (index.html, bigTop) */
             string[] words = t.S("name").Split(' ');
-            double px = 54, low = Look.Px("--f-5");
+            double px = 54, low = Look.Px("--f-5"), gist = t.S("gist") != "" ? Paint.High(Paint.Wrap(Paint.Say(t.S("gist"), 14, Brushes.White), 21), tw) : 0;
             for (; px > low; px -= 2)
             {
                 Paint.Wrap(big, px * 1.25); big.FontSize = px;
                 double high = Paint.High(big, tw);
-                if (high > px * 1.25 * 2.2 || 18 + high + under > room) continue;
+                if (high > px * 1.25 * 2.2 || 18 + high + gist + under > room) continue;
                 bool broken = false;
                 foreach (string s in words) { var one = Paint.Say(s, px, Brushes.White, null, FontWeights.SemiBold); TextOptions.SetTextFormattingMode(one, TextFormattingMode.Ideal); if (Paint.Wide(one) > tw) { broken = true; break; } }
                 if (!broken) break;
             }
             if (px <= low) { big.FontSize = low; Paint.Wrap(big, low * 1.25); }
-            col.Children.Add(big); row.Children.Add(col);
+            col.Children.Add(Opens(big, t));
+            if (t.S("gist") != "") { var gs = Paint.Wrap(Paint.Say(t.S("gist"), 14, Look.Brush("--text-2")), 21); col.Children.Add(gs); }
+            row.Children.Add(col);
             head = row;
         }
         else head = Quiet(d.S("none"));
@@ -1084,45 +1085,43 @@ partial class Board : Grid
     FrameworkElement Next(Bag d, double w, double h)
     {
         if (d.S("none") != "") return Quiet(d.S("none"));
-        var rows = new List<FrameworkElement>(); var heads = new HashSet<FrameworkElement>();
-        foreach (Bag x in d.L("rows"))
+        /* All three stand, whatever the card's height: what the notes say goes
+           first, then a long name keeps to one line. */
+        for (int slim = 0; ; slim++)
         {
-            if (x.S("k") == "group")
-            {
-                var p = new DockPanel { Margin = new Thickness(0, rows.Count == 0 ? 0 : 12, 0, 4) };
-                if (x.S("tail") != "") { var t = Paint.Label(x.S("tail"), 12, .06, Look.Brush("--text-2")); DockPanel.SetDock(t, Dock.Right); p.Children.Add(t); }
-                p.Children.Add(Paint.Say(x.S("text"), 12, Look.Brush("--text-2")));
-                rows.Add(p); heads.Add(p);
-                continue;
-            }
-            string a = x.Json("act");
-            if (x.S("k") == "fold") { rows.Add(Ruled(Fold(x.S("text"), x.B("open"), () => Act(a)), true)); continue; }
-            Bag l = x.O("line");
-            bool offer = x.B("offer"), done = l.B("done");
-            var r = new DockPanel { MinHeight = offer ? 52 : 44 };
-            var box = new Border { Width = 13, Height = 13, CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1.5), BorderBrush = Look.Brush(done ? "--text-muted" : "--data-5"), Background = done ? Look.Brush("--text-muted") : null };
-            var k = Press(box, (done ? "Untick " : "Tick ") + l.S("text"), () => Act(a)); k.Width = k.Height = 44; k.Margin = new Thickness(-8, 0, 0, 0);
-            DockPanel.SetDock(k, Dock.Left); r.Children.Add(k);
-            foreach (Bag v in Turned(x.L("btns")))
-            {
-                /* an offer has PICK alone, as the card keeps it (`.offer .n3x`) */
-                if (offer && v.S("icon") != "") continue;
-                string go = v.Json("act");
-                var b = Press(v.S("icon") != "" ? (object)Look.Icon(v.S("icon"), 14, Look.Brush("--text-2")) : Paint.Label(v.S("label"), 12, .1, Look.Brush("--accent")), v.S("say"), () => Act(go));
-                b.Height = 44; b.MinWidth = 44; b.HorizontalContentAlignment = v.S("icon") != "" ? HorizontalAlignment.Center : HorizontalAlignment.Right;
-                DockPanel.SetDock(b, Dock.Right); r.Children.Add(b);
-            }
-            var tx = Words(l.S("text"), l.S("link"), 14, Look.Brush(done ? "--text-muted" : "--text-1"));
-            Paint.Wrap(tx, 22.4); tx.Margin = new Thickness(10, 0, 8, 0);
-            if (l.S("at") != "") tx.Inlines.Add(new Run("  " + l.S("at")) { FontFamily = Paint.Mono, FontSize = 12, Foreground = Look.Brush("--accent") });
-            if (done || l.B("cancelled")) foreach (Inline n in tx.Inlines) n.TextDecorations = TextDecorations.Strikethrough;
-            r.Children.Add(tx);
-            if (done) r.Opacity = .5;
-            rows.Add(Ruled(r, true));
+            var rows = new List<FrameworkElement>(); double high = 0;
+            foreach (Bag x in d.L("rows")) { var r = Ruled(NextRow(x, slim), rows.Count > 0); high += Paint.High(r, w); rows.Add(r); }
+            if (slim == 2 || high <= h) return Fit(rows, null, w, h, " more in QUESTS");
         }
-        return Fit(rows, heads, w, h, " more in QUESTS");
     }
-    static IEnumerable<Bag> Turned(List<Bag> l) { for (int i = l.Count - 1; i >= 0; i--) yield return l[i]; }
+    FrameworkElement NextRow(Bag x, int slim)
+    {
+        string a = x.Json("act"); Bag l = x.O("line"); Brush ink = x.B("late") ? Look.Brush("--danger") : null;
+        var r = new DockPanel { MinHeight = 44 };
+        var box = new Border { Width = 13, Height = 13, CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1.5), BorderBrush = Look.Brush("--data-5") };
+        var k = Press(box, "Tick " + l.S("text"), () => Act(a)); k.Width = k.Height = 44; k.Margin = new Thickness(-8, 0, 0, 0); k.VerticalAlignment = VerticalAlignment.Top;
+        DockPanel.SetDock(k, Dock.Left); r.Children.Add(k);
+        string when = (l.S("at") + "  " + x.S("when")).Trim();
+        var tx = Paint.Say(l.S("text"), 14, ink ?? Look.Brush("--text-1"));
+        if (slim < 2) { tx.Text = ""; tx.Inlines.Clear(); tx.Inlines.Add(new Run(l.S("text"))); if (when != "") tx.Inlines.Add(new Run("  " + when) { FontFamily = Paint.Mono, FontSize = 12, Foreground = ink ?? Look.Brush("--accent") }); Paint.Wrap(tx, 22.4); }
+        else
+        {
+            Paint.Trim(tx);
+            if (when != "") { var t = Paint.Say(when, 12, ink ?? Look.Brush("--accent"), Paint.Mono); t.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(t, Dock.Right); r.Children.Add(t); }
+        }
+        var col = new StackPanel { Margin = new Thickness(6, 10, 0, 10), VerticalAlignment = VerticalAlignment.Center }; col.Children.Add(tx);
+        if (slim == 0 && x.S("gist") != "") col.Children.Add(Paint.Wrap(Paint.Say(x.S("gist"), 12, Look.Brush("--text-2")), 19.2));
+        r.Children.Add(Opens(col, x));
+        return r;
+    }
+    /* a press on a task opens all of it (Tom, 2026-12-31) */
+    FrameworkElement Opens(FrameworkElement e, Bag x)
+    {
+        if (!x.Has("go")) return e;
+        string to = x.Json("go"); var b = new Border { Child = e, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+        b.MouseLeftButtonUp += (o, v) => { if (v.Handled) return; v.Handled = true; Go(to); };
+        return b;
+    }
 
     /* ══ THIS WEEK ══ */
     FrameworkElement Week(Bag d, double w, double h)
