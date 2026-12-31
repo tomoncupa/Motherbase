@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.189, 2026-12-31">
+<meta name="mb-version" content="1.0.190, 2026-12-31">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -930,12 +930,19 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
 .mixw .mixmore{grid-column:1/-1;font-size:var(--f-1);color:var(--dim2);padding-top:var(--s-1)}
 .row.mixr .n small{display:block;font-size:var(--f-1);color:var(--dim2);font-variant-numeric:tabular-nums}
 .mixq{grid-template-columns:minmax(0,1fr);gap:0}
-.mixq .mixt{padding:0}
+.mixq .mixt{padding:var(--s-1) 0 0}
 .mixq .mixt .n{font-size:var(--f-2);white-space:normal}
 .mixq .mixt .n small,.mixq .mixt .u{display:block}
-.mixq .mixt .mb-input{width:4.6em;border-color:transparent;background:transparent}
-.mixq .mixt .mb-input:hover,.mixq .mixt .mb-input:focus{border-color:var(--line)}
-.mixq .mixlab{display:flex;align-items:center;justify-content:space-between;min-height:var(--s-6,32px);color:var(--txt)}
+/* the grams box always looks like a box: with its edge drawn only on hover,
+   Tom read it as plain text (2026-12-31, "the number inputs don't even look
+   like they're editable") */
+.mixq .mixt .mb-input{width:4.6em;border-color:var(--border-strong);background:var(--surface-3)}
+.mixq .mixt .mb-input:hover{border-color:var(--dim2)}
+.mixq .mixt .mb-input:focus{border-color:var(--acc)}
+.mixq .mixt .u,.mixq .qfold .u{flex:0 0 auto;width:.8em;text-align:right;text-decoration:none}
+.mixq .mixlab{min-height:var(--s-6,32px);padding-top:var(--s-2);color:var(--txt)}
+.mixq .mixlab small{display:inline;margin-left:var(--s-2)}
+.mixq .mixt + .qfold{margin-top:var(--s-2)}
 /* A card kept short (`cfg.q`): the title steps back so what is in the card
    comes first, the side note goes, and colour is left to what is live. */
 #grid > .w.short > .w-head{color:var(--dim);font-size:var(--f-1);box-shadow:none;padding:var(--s-4) var(--s-4) var(--s-2)}
@@ -972,7 +979,21 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
 .mixq .qfold > span{flex:1;min-width:0}
 .mixq .qfold > span small{margin-left:var(--s-2);letter-spacing:0;color:var(--dim)}
 .mixq .qfold em{display:block;margin-top:var(--s-1);font-family:var(--f2);font-style:normal;font-size:var(--f-1);letter-spacing:0;color:var(--dim)}
-.mixq .qfold em span{white-space:nowrap}
+.mixq .qfold{align-items:flex-start}
+/* a closed drink: one line a powder, its grams under the boxes' own */
+.mixq .qfold em span{display:flex;gap:var(--s-1);line-height:20px;font-size:var(--f-2);white-space:nowrap}
+.mixq .qfold em b{flex:1;font-weight:var(--w-normal,400)}
+.mixq .qfold em i{padding-right:calc(var(--s-1) + var(--border-width,1px));font-style:normal;color:var(--txt);font-variant-numeric:tabular-nums}
+.mixq .qfold em .u{color:var(--dim2);font-size:var(--f-1)}
+.mixq .qfold > span{position:relative}
+.mixq .qfold > svg{margin-left:-22px}
+/* a card too short for that says it on one line (cutCards) */
+.mixq.tight .qfold{padding:var(--s-1) 0}
+.mixq.tight .mixlab{min-height:var(--s-5,24px);padding-top:0}
+.mixq.tight .mixt + .qfold{margin-top:var(--s-1)}
+.mixq.tight .qfold em span{display:inline;font-size:var(--f-1);line-height:inherit}
+.mixq.tight .qfold em :is(b,i,.u){padding:0;color:inherit;font-size:inherit}
+.mixq.tight .qfold em span:not(:last-child)::after{content:','}
 @media (hover:hover) and (pointer:fine){ .qfold:hover{color:var(--txt)} }
 .row.qgoal{background:none}
 .qgn{flex:1;min-width:0;overflow-wrap:anywhere;line-height:var(--lh-body,1.4)}
@@ -3356,7 +3377,7 @@ const WIDGETS = {
           const f = foldLine(x.text, x.open, () => Cards.act(x.act));
           if (x.grp) {
             /* what is still to go in it, not a count (Tom, 2026-12-30) */
-            f.firstChild.innerHTML = short(x) + '<em>' + ((x.holds || []).map(h => '<span>' + esc(h) + '</span>').join(', ') || esc(x.tail)) + '</em>';
+            f.firstChild.innerHTML = short(x) + '<em>' + ((x.lines || []).map(h => '<span><b>' + esc(h.text) + '</b> <i>' + h.g + '</i> <u class="u">g</u></span>').join(' ') || esc(x.tail)) + '</em>';
             f.dataset.grp = x.grp;
           }
           list.appendChild(f);
@@ -7983,6 +8004,9 @@ function cutCards(nodes) {
         e.classList.add('sz-cut');
       });
     };
+    /* ELEMENT DOSES closes its little tables up before a drink is left off */
+    const dq = body.querySelector('.mixq');
+    if (dq) { dq.classList.remove('tight'); dq.classList.toggle('tight', dq.getBoundingClientRect().bottom > bottom); }
     walk(body);
     cutInOrder(body, bottom);
     /* a group heading with none of its rows left under it goes too */
