@@ -133,6 +133,31 @@ file never undoes dots Tom has checked. His own file, sent from his phone to his
 desk, is recognised by its sender id, or by asking once. **Both**: a later COACH
 app can read these same rows.
 
+## The screens since 1.0.17 (2026-12-31)
+
+Tom: CHECK IN "can be improved and pulled up to par". His backup that night
+held no check-in at all, his or a client's, so starting one is the thing to
+keep easy. Drawn on: `juxtapose` and `img-comparison-slider` (the slider),
+`body-align` (lining two photos up on the shoulders and hips), GhostCam (3 and
+10 second timer), BodyTrack (one chart for any measure).
+
+- **One filled button**, Take photos, `startActs`. With no photo yet, Add old
+  photos stands beside it on every tab, so PROGRESS works on day one.
+- **A tab shows only what has something in it.** No empty Compare, list or
+  timelapse player. The pose chips show from two poses up.
+- **An empty slot shows last time's photo faintly**, and a number says its last
+  value beside the box, never in it.
+- **A rating is one line**, and pressing the lit number takes it back.
+- **CHANGE** (`drawChange`) charts any one number over time; the block chosen in
+  PROGRESS narrows it. Which one is the setting `checkin.chart`.
+- **Slider** (`wipePair`) uses the timelapse's own `transforms`. Side by side is
+  still what it opens on (`checkin.cmp`).
+- **Timer** in the camera, off, 3 or 10 seconds (`checkin.timer`), for when the
+  body finder cannot fire the shutter.
+- **Lists use `thumb()`**, a 160px copy made when the row is in sight. Never
+  put a stored photo straight into a list row.
+- Three columns from 1400px, two from 900px.
+
 ## Send to coach, straight to COACH (1.0.12, 2026-09-30)
 
 Signed in, a check-in goes into the coach's in-tray through this phone's
