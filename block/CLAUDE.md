@@ -251,3 +251,12 @@ devices could never agree on it. `S.log` reads the same as before; only the
 day that changed is written (`writeLog`). The old setting is still read for a
 date with no row, and `splitLog` moves the rest over once `Rec.whole` says the
 store is all there. Wiping the history takes both.
+
+## 1.0.55, 2026-12-31: a routine has a colour
+
+Tom: "assigned colors to the blocks themselves so it's clear when I look at it on a calendar from a macro view". Blocks already had one. Rules that stand:
+
+- **Colour** is on a routine's right-click menu, on the Day and on Plan's calendar: the ten a block picks from, and Same as its blocks. It is `color` on the `lane` row, the same on every day the routine runs. Same as its blocks writes '', never a deleted key.
+- **Picking one never touches its blocks' colours.** Not picked, the routine looks as it always did and Plan takes the colour most of its blocks wear (`laneCol`).
+- Picked, it colours the routine's head on the Day, its bar in Plan, and a square by its name in the Week, in Main Menu.exe too.
+- **The published plan carries it** as `blocks[].lcolor`, picked or worked out. CALENDAR reads that and nothing else of BLOCK's.
