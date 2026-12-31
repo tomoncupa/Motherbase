@@ -1180,7 +1180,7 @@ partial class Board : Grid
             string k = x.S("k");
             if (k == "drink")
             {
-                var p = new StackPanel { Orientation = Orientation.Horizontal, Height = tight ? 24 : 32, Margin = new Thickness(0, tight ? 0 : 4, 0, 0) };
+                var p = new StackPanel { Orientation = Orientation.Horizontal, Height = tight ? 20 : 32, Margin = new Thickness(0, tight ? 0 : 4, 0, 0) };
                 p.Children.Add(Paint.Label(x.S("text"), 12, .06, Look.Brush("--text-1")));
                 if (x.S("when") != "") { var t = Paint.Say(x.S("when"), 12, Look.Brush("--accent"), Look.Display, FontWeights.Medium); t.Margin = new Thickness(8, 0, 0, 0); p.Children.Add(t); }
                 foreach (FrameworkElement e in p.Children) e.VerticalAlignment = VerticalAlignment.Center;
@@ -1199,11 +1199,11 @@ partial class Board : Grid
                     var both = new StackPanel(); both.Children.Add(says);
                     if (tight)
                     {
-                        var t = Paint.Wrap(Paint.Say(string.Join(", ", holds.ConvertAll(v => v.Replace(' ', '\u00a0'))), 12, Look.Brush("--text-2")), 16); t.Margin = new Thickness(0, 4, 0, 0);
+                        var t = Paint.Wrap(Paint.Say(string.Join(", ", holds.ConvertAll(v => v.Replace(' ', '\u00a0'))), 12, Look.Brush("--text-2")), 16); t.Margin = new Thickness(0, 2, 0, 0);
                         both.Children.Add(t);
                     }
                     var f = Fold(x.S("text") + ", " + string.Join(", ", holds), x.B("open"), () => Act(a), both);
-                    f.Height = double.NaN; f.MinHeight = 44; f.Padding = new Thickness(0, tight ? 4 : 8, 0, tight ? 4 : 8);
+                    f.Height = double.NaN; f.MinHeight = 44; f.Padding = new Thickness(0, tight ? 3 : 8, 0, tight ? 3 : 8);
                     var inside = (DockPanel)f.Content; var arrow = (FrameworkElement)inside.Children[1];
                     inside.Children.Clear(); DockPanel.SetDock(arrow, Dock.Right); inside.Children.Add(arrow); inside.Children.Add(both); inside.LastChildFill = true;
                     if (!tight)
@@ -1228,7 +1228,7 @@ partial class Board : Grid
                 }
                 else rows.Add(Ruled(Fold(x.S("text"), x.B("open"), () => Act(a), says, x.S("tail")), true));
             }
-            else { rows.Add(Dose(x)); boxes = true; }
+            else { var one = Dose(x); if (tight) one.Margin = new Thickness(0, 2, 0, 0); rows.Add(one); boxes = true; }
         }
         return rows;
     }
