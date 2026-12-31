@@ -57,6 +57,7 @@ const FACE = {
 function nameOf(cfg) {
   const t = cfg.t;
   if (t === 'today' && cfg.q) return 'TODAY IN SHORT';
+  if (t === 'next' && cfg.n === 1) return 'NEXT TASK';
   if (t === 'logweek' && cfg.days === 3) return 'LOG 3 DAYS';
   if (t === 'weight' && cfg.v === 'avg') return 'AVG WEIGHT \u00b7 ' + String(zoomDaysName(WEIGHT_DAYS, cfg.days || 7)).toUpperCase();
   if (t === 'weight') return weightName(zoomDays(cfg, cfg.days || 90));
@@ -77,6 +78,8 @@ const MONEY = ['in', 'out', 'net'];
 const RETIRED = {
   protein: { to: 'macros' }, calories: { to: 'macros' }, arcw: { to: 'todo' },
   calendar: { to: 'logcal' }, log: { to: 'today' }, projects: { to: 'projtasks' }, year: {}, apps: {},
+  next1: { to: 'next', set: () => ({ n: 1 }) },
+  drinks: { to: 'toweigh', set: c => ({ off: (c.off || []).filter(k => k === 'sub') }) },
   streaks: { to: 'ticks', set: () => ({ onrun: 1 }) },
   moneyin: { to: 'money', set: c => ({ off: without(c, ['in'], MONEY) }) },
   moneyout: { to: 'money', set: c => ({ off: without(c, ['out'], MONEY) }) },
