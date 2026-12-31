@@ -208,6 +208,14 @@ if os.path.isfile(iojs) and 'cloud.js' in DROP_SHARED:
     txt = txt.replace(mark, "  return;   /* client build: no live sync, see tools/build-client.py */", 1)
     io.open(iojs, 'w', encoding='utf-8').write(txt)
 
+# LOG opens on done tasks only for Tom; a client's shows every task until they
+# press the switch (2026-12-31).
+logjs = os.path.join(DEST, 'shared', 'log.js')
+txt = io.open(logjs, encoding='utf-8', newline='').read()
+if txt.count("const TASKS_START = 'done';") != 1:
+    fail('log.js TASKS_START has changed shape - clients would open on done tasks only')
+io.open(logjs, 'w', encoding='utf-8', newline='').write(txt.replace("const TASKS_START = 'done';", "const TASKS_START = 'all';"))
+
 # ── themes ────────────────────────────────────────────────────────────────
 sj = os.path.join(DEST, 'shared', 'skins.json')
 data = json.load(io.open(sj, encoding='utf-8'))

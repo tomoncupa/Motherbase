@@ -1228,7 +1228,7 @@ own brief since 2026-09-22.
 | `flow/` | FLOW, the day followed on the phone, one press a step: his BLOCK routines, or a chart from BLOCK's Flow tab. Phone, client build. Brief: `flow/CLAUDE.md`. |
 | `bullet/` | Not an app since 2026-12-31 (Tom: "remove bullet"). The note an old Home Screen icon opens: sends what was written there, points at STATUS. Stays in the client build. Brief: `bullet/CLAUDE.md`. |
 | `review/` | REVIEW, the belief database: claims about training and nutrition, the studies for and against each, every study's shortcomings, a PRESENT mode. Tom only, desktop; read-only on a phone. Brief: `review/CLAUDE.md`. |
-| `sheet/` | CHARACTER SHEET. Feats from TRAIN and STATUS as NOTICE windows, with a history; the pixel character is paused. Held out of the client build for now. Brief: `sheet/CLAUDE.md`. |
+| `sheet/` | CHARACTER SHEET. BUDDIES, a creature game played by sets and ticks logged elsewhere, and feats from TRAIN and STATUS as NOTICE windows, with a history; the pixel character is paused. Held out of the client build for now. Brief: `sheet/CLAUDE.md`. |
 | `kitchen/` | KITCHEN, the shelf, groceries and receipts, the week of meals and targets and gaps. Client build. Brief: `kitchen/CLAUDE.md`. |
 | `calcount/` | CALCOUNT, a Filipino calorie tracker sold to strangers. A guest here, not a Motherbase app: loads nothing from `shared/`, shares no data. Brief: `calcount/CLAUDE.md`. |
 | `codex/` | CODEX, Tom's Skool bracket database as a game. Belongs to his SKOOL project, not Main Menu. Tom only, a guest like CALCOUNT. Brief: `codex/CLAUDE.md`. |

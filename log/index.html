@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.61, 2026-12-31">
+<meta name="mb-version" content="1.0.62, 2026-12-31">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -86,6 +86,17 @@ body.pane .nopane.nopane{display:none}
 .yr b{font-family:var(--font-display);font-size:var(--f-4);font-weight:var(--w-bold);
   min-width:calc(var(--s-10) * 1.5);text-align:center;white-space:nowrap}
 .yr button:disabled{opacity:.35;cursor:default}
+/* which tasks show: always on the header, one press (Tom, 2026-12-31) */
+#tasks{display:flex;align-items:center;gap:var(--s-2)}
+/* lit on the button itself: its padding changes with the window */
+#tasks .ind{display:none}
+#tasks .mb-seg button.on{background:var(--bg);border-radius:var(--radius-sm)}
+@media (max-width: 1480px){ header{gap:var(--s-1)} #tasks>.quiet{display:none} }
+@media (max-width: 1379px){ #tasks .mb-seg button{padding-left:var(--s-2);padding-right:var(--s-2)} .yr b{min-width:0}
+  header:has(#spanBtn:not([hidden])) :is(.mb-btn,.mb-seg button){padding-left:var(--s-2);padding-right:var(--s-2)} }
+@media (max-width: 1620px){ header:has(#spanBtn:not([hidden])) .logo,header:has(#spanBtn:not([hidden])) #tasks>.quiet{display:none} header:has(#spanBtn:not([hidden])){gap:var(--s-1)} }
+.tkh{display:block;width:100%;text-align:left;min-height:var(--tap);padding:0 var(--s-6);border:0;background:none;color:var(--text-muted);font:inherit;font-size:var(--f-2);cursor:pointer}
+.tkh:hover{color:var(--text-1)}
 .quiet{font-size:var(--f-2);color:var(--text-muted)}
 .quiet:empty{display:none}
 
@@ -796,6 +807,8 @@ body.ph #ph{--pw:var(--f-4);--pl:calc(var(--pw) * var(--lh-tight));--pcol:calc(v
 .phi{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:var(--tap);min-height:var(--tap);
   border:0;background:none;color:var(--text-2);cursor:pointer;font:inherit}
 .phi:disabled{opacity:.3}
+.phi.lit{color:var(--accent)}
+.phhid{display:block;min-height:var(--tap);padding:0;border:0;background:none;color:var(--text-muted);font:inherit;font-size:var(--f-2);cursor:pointer}
 .phi.td{font-family:var(--font-display);font-weight:var(--w-bold);font-size:var(--f-1);letter-spacing:var(--track-cap);color:var(--accent)}
 /* the days, slid with a thumb */
 .phs{flex:0 0 auto;display:flex;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;background:var(--surface-1);
@@ -936,6 +949,7 @@ body.ph .mb-toast{bottom:calc(var(--tap) * 2 + var(--s-7) + var(--safe-b) + var(
   <div id="levels" class="nopane"></div>
   <div id="apart" class="nopane"></div>
   <button id="calModeBtn" class="mb-btn mb-press mb-tap nopane" onclick="calModeMenu(this)" title="Month, week or day" hidden></button>
+  <div id="tasks" class="nopane" role="group" aria-label="Tasks"><span class="quiet">Tasks</span></div>
   <button id="filterBtn" class="mb-btn mb-press mb-tap" aria-label="Filters" aria-expanded="false" data-icon="filter"></button>
   <button class="mb-btn go mb-press mb-tap" onclick="addPress()">ADD</button>
   <button id="spanBtn" class="mb-btn mb-press mb-tap nopane" onclick="spanDialog(null, { from: tlFocus() })" title="Something that ran over several days" hidden>NEW CONTEXT</button>
@@ -956,6 +970,7 @@ body.ph .mb-toast{bottom:calc(var(--tap) * 2 + var(--s-7) + var(--safe-b) + var(
     <button type="button" class="phi" id="phPrev" aria-label="Earlier month" data-icon="prev"></button>
     <button type="button" class="phi" id="phNext" aria-label="Later month" data-icon="next"></button>
     <button type="button" class="phi td" id="phToday">TODAY</button>
+    <button type="button" class="phi" id="phTasks" data-icon="done"></button>
     <button type="button" class="phi" id="phSet" aria-label="Settings" data-icon="settings"></button>
   </div>
   <div class="phs" id="phStrip" aria-label="Days"></div>
@@ -1134,10 +1149,10 @@ const setPerView = (key, v) => LogBook.setPerView(viewId(), key, v);
 let byDay = new Map(), byKey = new Map(), firstMin = new Map(), lineCount = 0, doneBy = new Map(), doneRow = new Map();
 
 let indexedFor = '';
-const indexKey = () => shown().join() + '|' + sortMode();
+const indexKey = () => shown().join() + '|' + sortMode() + '|' + LogBook.tasksSet();
 function indexJournal() {
   indexedFor = indexKey();
-  ({ byDay, byKey, firstMin, doneBy, doneRow, count: lineCount } = LogBook.index(shown(), sortMode()));
+  ({ byDay, byKey, firstMin, doneBy, doneRow, count: lineCount } = LogBook.index(shown(), sortMode(), LogBook.tasksSet()));
 }
 
 /* ══════════════════════ THE DAY GRAPH ══════════════════════
@@ -1331,12 +1346,14 @@ function dayHTML(p, page) {
   /* Tom, 2026-10-18: "Put the bullets below." In the notebook the date band
      comes first, then a line per column, then the bullets, so the day's
      cell is drawn in two halves and the bullets go last. */
+  const hidN = LEVELS[level].far || LEVELS[level].tl ? '' : LogBook.hidSays(viewId(), p.from);
   const gm = groupMode(), todos = list.filter(x => x.kind === 'todo'), notes = list.filter(x => x.kind !== 'todo');
   const grp = (cls, name, xs) => '<div class="bg ' + cls + '"><span class="bgn">' + name + '</span>' + xs.map(bulletHTML).join('') + '</div>';
   const bulletsHTML = '<div class="bw">' + graphHTML(p.from) +
     (gm !== 'none' && todos.length && notes.length
       ? '<div class="bls grouped ' + gm + '">' + grp('bt', 'Todos', todos) + grp('bn', 'Notes', notes) + '</div>'
-      : '<div class="bls">' + list.map(bulletHTML).join('') + '</div>') + '</div>';
+      : '<div class="bls">' + list.map(bulletHTML).join('') + '</div>') +
+    (hidN ? '<button type="button" class="tkh">' + hidN + '</button>' : '') + '</div>';
   const cells = visibleX().map(k => {
     if (k === 'd' && book) return '';
     if (k === 'd') {
@@ -1881,6 +1898,7 @@ function render(force) {
     flows = [];
   }
   $('state').textContent = !lineCount ? 'No journal lines' : !shown().length ? 'No bullet types selected' : '';
+  drawTasks();
 }
 
 /* Every different day name on the timeline, so the date column is as wide
@@ -2279,6 +2297,29 @@ function drawLevels() {
   }, true);
   box.appendChild(levelSeg);
 }
+/* TASKS: Done, None or All, for every view (LogBook.tasks). */
+let taskSeg = null, taskSync = false;
+function drawTasks() {
+  if (PANE) return;
+  if (!taskSeg) {
+    taskSeg = UI.segmented(LogBook.TASKS, LogBook.tasks(viewId()), v => { if (!taskSync) pickTasks(v); });
+    taskSeg.querySelectorAll('button').forEach((b, i) => { b.title = LogBook.TASKS[i].says; });
+    $('tasks').appendChild(taskSeg);
+    return;
+  }
+  taskSync = true; taskSeg.select(LogBook.tasks(viewId())); taskSync = false;
+}
+function pickTasks(v) { LogBook.setTasks(v); Mobile.feedback('toggle'); }
+function tasksMenu(b) {
+  const r = b.getBoundingClientRect();
+  UI.menu(r.left, r.bottom + 4, LogBook.TASKS.map(t => ({ label: t.says, on: t.id === LogBook.tasksSet(), fn: () => pickTasks(t.id) })), { title: 'Tasks' });
+}
+/* A todo written while they are hidden would vanish as it is saved. */
+function sayHidden(kind) {
+  const v = isPhone() ? '' : viewId();
+  if (kind !== 'todo' || LogBook.tasks(v) === 'all') return;
+  UI.toast('Saved. Open tasks are hidden', { action: { label: 'SHOW', fn: () => pickTasks('all') } });
+}
 /* Calendar and Timeline: a press opens one, a press on the one that is open
    goes back to the view before it. Calendar opens CAL. */
 function drawApart() {
@@ -2466,7 +2507,8 @@ function drawBar() {
     const g = UI.el('div', 'grp');
     g.appendChild(UI.el('span', 'k', 'Show'));
     const kinds = NOTE_KINDS.map(k => k.id);
-    NOTE_KINDS.forEach(k => g.appendChild(toggleEl(k.plural, shown().indexOf(k.id) > -1,
+    /* todos have the switch in the header */
+    NOTE_KINDS.filter(k => k.id !== 'todo').forEach(k => g.appendChild(toggleEl(k.plural, shown().indexOf(k.id) > -1,
       on => { setPerView('show', orNone(kinds.filter(v => v === k.id ? on : shown().indexOf(v) > -1))); })));
     bar.appendChild(g);
   }
@@ -2531,7 +2573,7 @@ function drawBar() {
   $('spanBtn').hidden = !(L.tl && !PANE);
   markFilters();
 }
-const markFilters = () => $('filterBtn').classList.toggle('on', shown().length < NOTE_KINDS.length ||
+const markFilters = () => $('filterBtn').classList.toggle('on', NOTE_KINDS.some(k => k.id !== 'todo' && shown().indexOf(k.id) < 0) ||
   (!!LEVELS[level].tl && (tlParts().length < TL_PARTS.length || tlHidden().some(k => periods().some(p => p.key === k)))));
 function openFilters(on) {
   /* the calendar's filters are its side panel, where there is room for one */
@@ -2823,6 +2865,7 @@ function noteDialog(x, d, opts) {
     if (typed != null) pri = typed;
     reveal = r.day;
     Mobile.feedback(again ? 'tick' : 'success');
+    if (isNew || x.kind !== kind) sayHidden(kind);
     if (again) { ta.value = ''; UI.focusSoon(ta, true); }
     else h.close();
   };
@@ -2870,6 +2913,7 @@ function tick(x) {
   if (!res) return;
   reveal = res.done ? TODAY : x.date;
   Mobile.feedback(res.done ? 'tick' : 'untick');
+  if (!res.done && !res.round && LogBook.tasks(isPhone() ? '' : viewId()) === 'done') UI.undo('Unticked, so it is hidden', res.undo);
   if (res.round) UI.undo('next round ' + (res.next || ''), res.undo);
 }
 
@@ -2895,6 +2939,8 @@ const bulletOf = el => byKey.get(el.dataset.d + '|' + el.dataset.k);
    line and the text columns take the cursor themselves. */
 $('cal').addEventListener('click', e => {
   if (Date.now() - heldAt < 800) return;
+  const tkh = e.target.closest('.tkh');
+  if (tkh) { tasksMenu(tkh); return; }
   if (isGrid()) { gridClick(e); return; }
   const lrow = e.target.closest('.lrow');
   if (lrow) { listPick(lrow.dataset.d); return; }
@@ -3907,7 +3953,10 @@ function phShow(top) {
   $('phPrev').disabled = phMonth <= FIRST.slice(0, 7);
   const off = mo ? focus !== TODAY || phMonth !== TODAY.slice(0, 7) : phTab === 'day' && focus !== TODAY;
   $('phToday').style.display = off ? '' : 'none';
-  $('phSet').style.display = mo && off && innerWidth < 375 ? 'none' : '';
+  const tk = LogBook.tasksSet();
+  $('phTasks').classList.toggle('lit', tk !== 'all');
+  $('phTasks').setAttribute('aria-label', 'Tasks: ' + LogBook.TASKS.find(t => t.id === tk).says);
+  $('phSet').style.display = mo && off && innerWidth < 430 ? 'none' : '';
   $('phTitle').textContent = mo ? phMonthName(phMonth) : phTab === 'day' ? phMonthName(focus.slice(0, 7)) : PH_TABS.find(t => t.id === phTab).name;
   $('phStrip').hidden = phTab !== 'day';
   if (phTab === 'day') phStrip(top);
@@ -3945,6 +3994,8 @@ const phAbout = d => { const h = phCtxHTML(d) + phTrainHTML(d); return h ? '<div
    the words, and a line through the words stops at the words */
 const phLine = x => bulletHTML(x).replace('<i class="at', '<i class="phg"></i><i class="at');
 const phLinesHTML = d => { const l = phLinesOf(d); return l.length ? l.map(x => phLine(x).replace(/<\/div>$/, PH_MORE + '</div>')).join('') : '<div class="phn">No lines</div>'; };
+/* tasks held back on the day on screen; a press picks which show */
+const phHidHTML = d => { const s = LogBook.hidSays('d1', d); return s ? '<button type="button" class="phhid">' + s + '</button>' : ''; };
 /* what he trained, Calendar's own reading (Muscles.trained); a press lists the lifts */
 const phTrainHTML = d => { const t = trainedDay(d); return t ? '<button type="button" class="phtr" data-act="trn" data-day="' + d + '">' + Icons.svg('train', { size: 18 }) + '<span>' + esc(t.parts.map(g => g.name).join(', ')) + '</span></button>' : ''; };
 function phTrainShow(d) {
@@ -3966,7 +4017,7 @@ function phDayHTML(d) {
     const v = xValue(def, d);
     if (v) nums += '<span>' + esc(colName(k)) + '<b>' + esc(v) + (def.unit && v !== '✓' ? ' ' + esc(def.unit) : '') + '</b></span>';
   });
-  return '<div class="pday" data-from="' + d + '">' + phAbout(d) + phLinesHTML(d) + (nums ? '<div class="phv">' + nums + '</div>' : '') + texts + '</div>';
+  return '<div class="pday" data-from="' + d + '">' + phAbout(d) + phLinesHTML(d) + phHidHTML(d) + (nums ? '<div class="phv">' + nums + '</div>' : '') + texts + '</div>';
 }
 
 /* ── the past weeks ── his week groups, 1 to 7, 8 to 14 and so on, each with
@@ -4052,7 +4103,7 @@ function phMonthHTML() {
     return '<button type="button" data-d="' + d + '" class="' + (d.slice(0, 7) !== phMonth ? 'out' : '') + (d === TODAY ? ' today' : '') + (d === focus ? ' on' : '') + '" aria-label="' + attr(longDay(d)) + '"><span class="n">' + +d.slice(8) + '</span>' + phDots(d) + (bars ? '<span class="cx">' + bars + '</span>' : '') + '</button>';
   };
   return '<div class="phm">' + Day.range(a, Day.shift(a, 6)).map(d => '<span>' + Day.label(d, { weekday: 'short' }) + '</span>').join('') + Day.range(a, z).map(cell).join('') + '</div>' +
-    '<div class="phsel">' + esc(phSay(focus)) + '</div>' + phAbout(focus) + phLinesHTML(focus) +
+    '<div class="phsel">' + esc(phSay(focus)) + '</div>' + phAbout(focus) + phLinesHTML(focus) + phHidHTML(focus) +
     '<button type="button" class="mb-btn mb-press phnew" data-act="ctx">NEW CONTEXT</button>';
 }
 
@@ -4083,6 +4134,7 @@ function phAdd() {
   }
   const key = Journal.add(on, phKind, text, ex, APP.id);
   Mobile.feedback('success');
+  sayHidden(phKind);
   phWrote();
   phDraw();
   const el = [...phBody.querySelectorAll('.bl')].find(b => b.dataset.k === key);
@@ -4116,6 +4168,8 @@ $('phTabs').addEventListener('click', e => {
 });
 $('phToday').addEventListener('click', () => { rollDay(); phGo(TODAY); });
 $('phSet').addEventListener('click', () => openSettings());
+$('phTasks').addEventListener('click', e => tasksMenu(e.currentTarget));
+phBody.addEventListener('click', e => { const b = e.target.closest('.phhid'); if (b) tasksMenu(b); });
 const phTurn = k => { const m = monthOn(phMonth + '-01', k).slice(0, 7); if (m < FIRST.slice(0, 7)) return; phMonth = m; phShow(); };
 $('phPrev').addEventListener('click', () => phTurn(-1));
 $('phNext').addEventListener('click', () => phTurn(1));

@@ -11,8 +11,8 @@
    at({today, first})    the day it is and the first day there is, told by
                          whoever draws, so a screen left open past midnight
                          turns over once and everywhere
-   index(show, sort)     the journal by day: {byDay, byKey, firstMin, doneBy,
-                         doneRow, count}. The rest reads the last one made
+   index(show, sort, tasks)  the journal by day: {byDay, byKey, firstMin, doneBy,
+                         doneRow, count, hid}. The rest reads the last one made
    graph()               the readings, meals and purchases by day
    timeline(a, z)        the years, quarters, months, week groups and days
    year(T, desc)         every week and what he wrote about it
@@ -214,6 +214,34 @@ const perView = (view, key, dflt) => { const m = S.get(key + 'v', null); return 
 const setPerView = (view, key, v) => S.set(key + 'v', Object.assign({}, S.get(key + 'v', null) || {}, { [view]: v }));
 /* Month, Quarter and Year draw no bullets, so no kind can be switched off there. */
 const shown = view => { if ((LEVELS[LV(view)] || {}).far) return NOTE_KINDS.map(k => k.id); const v = perView(view, 'show', null); return Array.isArray(v) ? v.filter(k => k !== 'none') : NOTE_KINDS.map(k => k.id); };
+/* Tom, 2026-12-31: "in general when I'm looking at log I don't really want to
+   see open tasks or forwarded tasks or sometimes tasks at all , let that be an
+   easy access toggle". One pick for every view and device. Only what is drawn:
+   no row is touched, and `hid` counts what each day holds back. A view whose
+   Todos were switched off before this reads as None.
+   tools/build-client.py turns the next line to 'all': clients see everything
+   until they press it. */
+const TASKS_START = 'done';
+const TASKS = [{ id: 'done', name: 'Done', says: 'Done tasks only' }, { id: 'none', name: 'None', says: 'No tasks' }, { id: 'all', name: 'All', says: 'All tasks' }];
+const tasksSet = () => { const v = S.get('tasks', TASKS_START); return TASKS.some(t => t.id === v) ? v : TASKS_START; };
+const tasks = view => view && shown(view).indexOf('todo') < 0 ? 'none' : tasksSet();
+function setTasks(v) {
+  if (v !== 'none') {
+    const back = l => Array.isArray(l) && l.indexOf('todo') < 0 ? l.filter(k => k !== 'none').concat('todo') : l;
+    const m = S.get('showv', null), one = S.get('show', null);
+    if (m && Object.keys(m).some(k => back(m[k]) !== m[k])) S.set('showv', Object.keys(m).reduce((o, k) => { o[k] = back(m[k]); return o; }, {}));
+    if (back(one) !== one) S.set('show', back(one));
+  }
+  S.set('tasks', v);
+}
+/* What is held back: a number for a day whose lines are drawn, a word on the
+   Timeline and in Month (None empties What got done), nothing where the view draws no tasks anyway. */
+function hidSays(view, day) {
+  const L = LEVELS[LV(view)] || {}, n = hid.get(day) || 0;
+  if (L.far) return L.yr ? '' : tasksSet() === 'none' && hid.done && visibleX().indexOf('done') > -1 ? 'Tasks hidden' : '';
+  if (L.tl) return hid.size ? 'Tasks hidden' : '';
+  return n ? n + (n === 1 ? ' task hidden' : ' tasks hidden') : '';
+}
 const sortMode = view => perView(view, 'sort', 'time');
 const SORTS = [{ id: 'time', name: 'By time' }, { id: 'manual', name: 'As arranged' }, { id: 'newest', name: 'Latest first' },
   { id: 'kind', name: 'By kind' }, { id: 'az', name: 'A to Z' }];
@@ -228,6 +256,7 @@ let byDay = new Map();
 let byKey = new Map();
 let firstMin = new Map();
 let lineCount = 0;
+let hid = new Map();
 /* The todos ticked on each day, for What got done. Tom, 2026-10-25, picked
    from a count of his own log: 57 todos ticked on 23 days, the column typed
    on 12. Read off the journal every draw and never written, so a tick or an
@@ -236,7 +265,9 @@ let lineCount = 0;
 let doneBy = new Map(), doneRow = new Map();
 /* Time order is the start, the same as STATUS: Journal.sortClock. */
 function sortClock(p) { return Journal.sortClock(p); }
-function index(show, mode) {
+function index(show, mode, only) {
+  hid = new Map(); hid.done = 0;
+  const hide = d => hid.set(d, (hid.get(d) || 0) + 1);
   byDay = new Map(); byKey = new Map(); firstMin = new Map(); doneBy = new Map(); doneRow = new Map(); lineCount = 0;
   Rec.all('note', {}).forEach(r => {
     const p = r.payload;
@@ -259,7 +290,7 @@ function index(show, mode) {
     if (open && Journal.fed(p)) return;
     const day = kind === 'todo' && p.done ? (p.doneOn || r.date) : (open && p.due ? Journal.dueNow(p, r.date) : r.date);
     if (!day || !DATE_OK.test(day)) return;
-    if (kind === 'todo' && p.done && !alice && !p.cancelled && String(p.text || '').trim()) {
+    if (kind === 'todo' && p.done && !alice && !p.cancelled && String(p.text || '').trim() && (only !== 'none' || !++hid.done)) {
       if (!doneBy.has(day)) doneBy.set(day, []);
       const y = { key: r.key, date: r.date, day, kind, open: false, p };
       doneBy.get(day).push(y);
@@ -270,11 +301,15 @@ function index(show, mode) {
       const m = Math.floor(c / 100) * 60 + c % 100;
       if (!firstMin.has(day) || m < firstMin.get(day)) firstMin.set(day, m);
     }
-    if (show.indexOf(kind) < 0) return;
+    if (show.indexOf(kind) < 0) { if (kind === 'todo') hide(day); return; }
+    const off = kind === 'todo' && (only === 'none' || (only === 'done' && (!p.done || p.cancelled)));
+    if (off) hide(day);
     const x = { key: r.key, date: r.date, day, kind, open, p };
-    byKey.set(r.date + '|' + r.key, x);
-    if (!byDay.has(day)) byDay.set(day, []);
-    byDay.get(day).push(x);
+    if (!off) {
+      byKey.set(r.date + '|' + r.key, x);
+      if (!byDay.has(day)) byDay.set(day, []);
+      byDay.get(day).push(x);
+    }
     /* A todo moved to another day still shows on the days it was moved from,
        as > at the bottom, the way STATUS shows it (Tom, 2026-09-14). The
        spans are `moved`, written by Journal.moveToTomorrow. */
@@ -285,6 +320,7 @@ function index(show, mode) {
          (Tom, 2026-09-14) */
       for (let dd = m.from, n = 0; dd <= m.to && n < 400; dd = Day.shift(dd, 1), n++) {
         if (dd === day || (p.due && dd >= p.due) || (p.done && p.doneOn === dd)) continue;
+        if (only === 'none' || only === 'done') { hide(dd); continue; }
         if (!byDay.has(dd)) byDay.set(dd, []);
         if (byDay.get(dd).some(y => y.key === r.key && y.movedAway)) continue;
         byDay.get(dd).push({ key: r.key, date: r.date, day: dd, kind, open: false, p, movedAway: true });
@@ -302,7 +338,7 @@ function index(show, mode) {
   };
   byDay.forEach(list => list.sort(cmp));
   doneBy.forEach(list => list.sort((a, b) => String(a.p.doneAt || '').localeCompare(String(b.p.doneAt || '')) || (a.p.t || 0) - (b.p.t || 0)));
-  return { byDay, byKey, firstMin, doneBy, doneRow, count: lineCount };
+  return { byDay, byKey, firstMin, doneBy, doneRow, count: lineCount, hid };
 }
 /* What a day's row in the list says while the day line is hidden: its events,
    what got done and its entries, three at most. An open todo is left out. */
@@ -908,7 +944,7 @@ g.LogBook = {
   OFFERABLE, APART, viewsOn, viewOn, onStrip, nearestView, openLevel, COL_NAMES, COL_KIND,
   hiddenSide, toggleSide, desc, X_EXTRA, xDefs, freshCols, xDef, xKeys, defaultName, colName,
   isXOn, xOrder, visibleX, myCols, NOTE_KINDS, MARK, parseLine, hhmm, clockLabel, durLabel,
-  publishNotes, perView, setPerView, shown, sortMode, SORTS, GROUPS, groupMode, sortClock,
+  publishNotes, perView, setPerView, shown, TASKS, tasks, tasksSet, setTasks, hidSays, sortMode, SORTS, GROUPS, groupMode, sortClock,
   index, dayHolds, graph, evList, minuteOf, xValue, firstRecord, startDate, WEEK_STARTS,
   LABEL_PARTS, labelParts, labelTotals, weekMode, labelKey, isoWeek, dayLabel, timeline,
   WEEK_FROM, weekFrom, unitStart, nextStart, weekDays, pairDays, stepDay, oneSay, span,
