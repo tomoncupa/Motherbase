@@ -5350,6 +5350,23 @@ async function run() {
     ok('cards: a closed drink says what is still to go in it, in grams', (C.doses({}).rows || []).filter(x => x.k === 'fold' && x.grp).every(x => Array.isArray(x.holds) && x.holds.every(h => / \d+\.\d{3} g$/.test(h))));
   }
 
+  /* ---- widgets taken off (shared/cards.js, RETIRED, 2026-12-31): one level under
+     "a card vanished": every one that has a stand-in lands on it, set to show
+     what the old card showed, and two that become one add up ---- */
+  {
+    const r = l => Cards.retire(l.map(c => typeof c === 'string' ? { t: c, x: 3, w: 8 } : c));
+    const chain = Object.keys(Cards.RETIRED).filter(k => { const to = Cards.RETIRED[k].to; return to && Cards.RETIRED[to]; });
+    ok('cards: a widget taken off never lands on another one taken off', !chain.length, chain.join());
+    const m = r(['moneyin', 'moneynet']);
+    ok('cards: MONEY IN and NET become one MONEY showing both, in the first one\'s spot', m.length === 1 && m[0].t === 'money' && m[0].x === 3 && m[0].off.join() === 'out', JSON.stringify(m));
+    ok('cards: all three together hide nothing', r(['moneyin', 'moneyout', 'moneynet'])[0].off === undefined);
+    ok('cards: a card already on the board is not doubled', r(['logcal', 'calendar']).length === 1);
+    ok('cards: AVG WEIGHT stands beside a WEIGHT, still the average', r(['weight', 'avgweight']).map(c => c.t + (c.v || '')).join() === 'weight,weightavg');
+    ok('cards: a card this build does not know is left alone', r(['from-a-newer-build'])[0].t === 'from-a-newer-build');
+    const src = [{ t: 'moneyin', off: ['last'] }]; Cards.retire(src);
+    ok('cards: the saved board is not touched by reading it', JSON.stringify(src) === '[{"t":"moneyin","off":["last"]}]');
+  }
+
   /* ---- the 3440 board's start, WEIGHT and the body map (shared/cards.js, shared/body.js, 2026-12-30) ---- */
   {
     const C = window.Cards, std = [{ t: 'today', x: 1, y: 1, w: 6, h: 13 }, { t: 'eat', x: 7, y: 1, w: 18, h: 13 }, { t: 'next', x: 1, y: 14, w: 24, h: 9 }], was = JSON.stringify(std);
