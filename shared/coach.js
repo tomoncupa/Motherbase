@@ -52,7 +52,18 @@ const people = () => Rec.map('cperson');
 const clientsIn = box => Object.entries(people())
   .filter(([, p]) => (p.box || 'one') === box)
   .sort((a, b) => (a[1].slot == null ? 999 : a[1].slot) - (b[1].slot == null ? 999 : b[1].slot) || String(a[1].name).localeCompare(String(b[1].name)));
-const own = (type, pid) => Rec.all(type).filter(r => String(r.key).indexOf(pid + '|') === 0);
+/* a type's rows sorted into clients once, and again only after one changes */
+const sorted = {};
+const own = (type, pid) => {
+  if (!Rec.turn) return Rec.all(type).filter(r => String(r.key).indexOf(pid + '|') === 0);
+  const turn = Rec.turn([type]);
+  let s = sorted[type];
+  if (!s || s.turn !== turn) {
+    s = sorted[type] = { turn: turn, by: Object.create(null) };
+    Rec.all(type).forEach(r => { const k = String(r.key), i = k.indexOf('|'); if (i >= 0) { const p = k.slice(0, i); (s.by[p] || (s.by[p] = [])).push(r); } });
+  }
+  return (s.by[pid] || []).slice();
+};
 /* TRAIN's rule (`TRAIN.counts`, TRAIN 1.0.78): a set TRAIN suggested
    (`plan`) is not training until ticked or UPDATEd, on any day. Tom presses
    Next for a 1:1 and the suggestions are guides; one left untouched must not

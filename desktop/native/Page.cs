@@ -44,7 +44,8 @@ partial class Board
     void PaperTo(string app, string show)
     {
         if (!ready) return; if (paper == null) { paper = new Grid { Visibility = Visibility.Collapsed }; Grid.SetRow(paper, Grid.GetRow(scroll)); ((Panel)scroll.Parent).Children.Add(paper); }
-        PaperApp p; if (!papers.TryGetValue(app, out p)) { p = papers[app] = new PaperApp(app, paper.ActualWidth > 0 ? paper.ActualWidth : scroll.ActualWidth, scroll.ActualHeight > 0 ? scroll.ActualHeight : paper.ActualHeight, PaperOut); if (app.StartsWith("train?")) p.Wrote = s => { if (s.Contains("\"cset\"")) Billed(); }; p.Idle = () => { if (pOn == p) return; papers.Remove(app); paper.Children.Remove(p.View); p.Close(); }; paper.Children.Add(p.View); }
+        PaperApp p; if (!papers.TryGetValue(app, out p)) { p = papers[app] = new PaperApp(app == "log" && !string.IsNullOrEmpty(show) ? "log?show=" + (show == "tl" ? show : "mc") : app, ActualWidth, RowDefinitions[Grid.GetRow(scroll)].ActualHeight, PaperOut);      /* never a hidden part's size: that is 0, and the page then opened as a phone's and drew itself twice */
+            if (app.StartsWith("train?")) p.Wrote = s => { if (s.Contains("\"cset\"")) Billed(); }; p.Idle = () => { if (pOn == p) return; papers.Remove(app); paper.Children.Remove(p.View); p.Close(); }; paper.Children.Add(p.View); }
         if (pOn != p) { UIElement was = p.Drawn ? null : pOn != null ? pOn.View : qOn || sOn || bOn || cOn || lOn ? (UIElement)Host : scroll; Unghost(); Leave(); pOn = p; scroll.Visibility = Visibility.Collapsed; paper.Visibility = Visibility.Visible; foreach (UIElement x in paper.Children) x.Visibility = x == p.View ? Visibility.Visible : Visibility.Collapsed; p.Seen(true); Docks(dockApps); if (was != null) { Ghost(was); p.View.First = () => { p.Drawn = true; if (pOn == p) Unghost(); }; } }
         p.View.Focus(); if (!string.IsNullOrEmpty(show)) p.Show(show);
     }

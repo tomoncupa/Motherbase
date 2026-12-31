@@ -257,7 +257,16 @@ const inOrder = Object.create(null);
 const byDate = (a, b) => a.date === b.date ? 0 : (a.date || '') < (b.date || '') ? -1 : 1;
 const placed = (a, b) => byDate(a, b) || a.key.localeCompare(b.key);
 function orderOf(type) {
-  return inOrder[type] || (inOrder[type] = idsOf(type).map(id => rows[id]).sort(placed).map(r => r.id));
+  if (inOrder[type]) return inOrder[type];
+  /* day by day: sorting the days, then each day's few rows, asks a third of
+     the questions that sorting them all at once does */
+  const days = byDay[type] || {}, out = [], byKey = (a, b) => rows[a].key.localeCompare(rows[b].key);
+  Object.keys(days).sort().forEach(d => {
+    const ids = Object.keys(days[d]);
+    if (ids.length > 1) ids.sort(byKey);
+    for (let i = 0; i < ids.length; i++) out.push(ids[i]);
+  });
+  return (inOrder[type] = out);
 }
 /* the first of `ids` dated `from` or later */
 function firstFrom(ids, from) {

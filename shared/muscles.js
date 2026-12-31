@@ -237,7 +237,14 @@
 
   /* What a movement trains: the first rule its name matches, or null. The
      main muscle is its biggest share; a tie goes to the one written first. */
+  /* one answer a name: a list of lifts asks the same few hundred on every draw */
+  var asked = Object.create(null);
   function of(name) {
+    var k = String(name == null ? '' : name);
+    if (!(k in asked)) asked[k] = ruleOf(name);
+    return asked[k] && Object.assign({}, asked[k]);
+  }
+  function ruleOf(name) {
     var s = norm(name);
     for (var i = 0; i < RULES.length; i++) {
       if (RULES[i].re.test(s)) {
