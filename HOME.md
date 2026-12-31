@@ -997,3 +997,7 @@ Tom, third time that day: "I still seem unable to move widgets around", his scre
 ## 1.0.177, 2026-12-30: LOG CALENDAR's dates at the left
 
 Tom: "Why are the numbers middle aligned". Google centres them over bars that fill the square; these lines start at the left, so the date and weekday do too. Dots, in a narrow card, stay centred.
+
+## 1.0.182, 2026-12-31: a line can be whole day
+
+The LOG CALENDAR line sheet has the "Whole day" switch LOG's box has, saved by `Journal.lineTimes`. Rules in `log/CLAUDE.md`, Whole day.
