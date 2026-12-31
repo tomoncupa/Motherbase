@@ -29,6 +29,13 @@ in `LAYERS` plus where it is drawn. No drawing goes in it.
 ## Rules
 
 - **Summaries, events and contexts to begin with. Everything else is a pick.**
+  Except Trained, on to begin with in CAL and not on HOME's card (`own` in
+  `LAYERS`; `myOn`, never `on`, answers for CAL). Tom, 2026-12-31: *"I want to
+  see what muscle group I trained in calendar view."* On the phone the groups
+  stand in the day's own square, three lines at most, the rest in the list.
+- **A day to come takes any bullet**, entries and ideas included (Tom,
+  2026-12-31: *"let me put bullets on future dates"*). Only a done todo cannot.
+- **Days of the month before and after show what is on them**, muted dates only.
   Tom: *"I should be able to right click the calendar widget and pick what's
   shown on it currently."* A right click (or a hold) opens the picks and they
   stay open while he picks; the press that closes them does nothing else.

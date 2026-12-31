@@ -45,8 +45,9 @@ window starts the desktop. The desktop views get no phone-width fixes.
   writes. The header has the year, since the months name themselves.
 - **One box at the bottom** writes to the day on screen (today, on Week and Year). It is
   never redrawn, so a sync cannot wipe a half-typed line. It starts as an Entry.
-  A day to come takes an event or a todo only, `cal: 1`, a todo written today
-  and due then, as Calendar does.
+  A day to come takes any bullet (Tom, 2026-12-31: "let me put bullets on
+  future dates"), starting as an Event, `cal: 1`, a todo written today and due
+  then, as CAL does.
 
 **How it is drawn** (LOG 1.0.45). Tom, 2026-12-29: *"take into account actual
 user interface practices ... The kerning, the spacing, the relevance, the
@@ -95,9 +96,9 @@ visible without reading anything.
   written in LOG and a line written in STATUS are the same kind of row, visible
   in both and on the home screen's day log.
 - **A planner, outside Calendar.** The future is not a record, and every view
-  but Calendar ends at today. Calendar alone takes a day to come, and only an
-  open todo (its `due`), an event (its own date) or a span; entries and ideas
-  are refused there (2026-12-29).
+  but Calendar ends at today. CAL takes a day to come: an open todo (its
+  `due`), an event, an entry or an idea (its own date), or a context. Only a
+  done todo is refused (2026-12-31).
 - **A scoreboard.** No streaks, no scores, no "you did X so Y went up". Root
   brief, psychology section: state the behaviour, show the number, let him join
   them. An empty day is simply empty, never a warning.
