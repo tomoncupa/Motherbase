@@ -924,6 +924,10 @@ let idbSlow = false, baseDone = false;
 let bigState = 0, bigWhy = '';          /* 0 waiting, 1 answered, -1 failed */
 const wholeQ = [];
 function checkWhole() {
+  for (const t in LZ) {
+    const z = LZ[t];
+    if (z.big && z.landQ) { const l = z.landQ; z.landQ = null; l.forEach(f => f(z.big === 1)); }
+  }
   if (!wholeQ.length) return;
   if (bigState === 0) return;
   let ok = bigState === 1, why = bigWhy;
@@ -977,7 +981,9 @@ function hydrate() {
     bigSettled(-1, 'indexeddb unavailable: ' + ((e && (e.message || e.name)) || 'no reason given'));
   });
 }
-function baseIn() { baseDone = true; maybeReady(); }
+let baseGo = null;
+const baseP = new Promise(res => { baseGo = res; });
+function baseIn() { baseDone = true; maybeReady(); baseGo(); }
 /* Rec.ready fires once the big half has answered AND every kept-out type
    something asked for before then has arrived, so an app that read sets while
    it booted gets them by ready, as it always did. */
@@ -1090,6 +1096,25 @@ const FIRST = (() => {
   try { l = g.MB_FIRST; } catch (e) {}
   return l && typeof l === 'object' && g.IDBKeyRange ? l : null;
 })();
+/* ── A WINDOW ON A KEPT-OUT TYPE (2026-12-31) ──
+
+   Tom: "Train just took 10 seconds to open on my phone". His iPhone had
+   painted at 0.2 s and then read 13,700 sets, and 18,000 rows of every other
+   app, before Rec.ready. STATUS, which names its types, was ready in 1.6 s on
+   the same phone in the same minute.
+
+   A number of days in MB_FIRST for a LAZY type opens a window on it: those
+   days stay in the fast half, so the first paint has them, and Rec.ready
+   waits for them and not for the rest. The rest comes in behind, in pages, a
+   tap getting in between, and Rec.need(type) or Rec.loaded(type) says when.
+   So an open costs what the window holds, however long the log gets.
+   Until then a read of the type is only its window: a page must not write
+   anything worked out from the whole of it, or call a gap "none". */
+const winFrom = Object.create(null);      /* type -> the first day of its window */
+if (FIRST) for (const t in FIRST) if (LAZY[t] && FIRST[t]) winFrom[t] = localDate(Date.now() - FIRST[t] * 864e5);
+const windowed = t => winFrom[t] !== undefined;
+/* `local|<type>|<date>|<key>`, with or without the storage prefix */
+const inWindow = id => { const p = id.split('|'); return windowed(p[1]) && p[2] >= winFrom[p[1]]; };
 let looked = false;
 function firstLook() {
   if (!FIRST || looked) return Promise.resolve();
@@ -1103,7 +1128,24 @@ function firstLook() {
       keep(r); serial[r.id] = JSON.stringify(r.payload); fresh[r.id] = 1; n++;
     });
     if (n) { repairDates(fresh); announce([], false); }
+    /* the next open paints the window from the fast half */
+    setTimeout(() => { try { putWindow(); } catch (e) {} }, 1500);
   }).catch(e => { console.warn('[records] first look', e); });
+}
+function putWindow() {
+  for (const t in winFrom) {
+    const ids = idsOf(t).filter(inWindow).sort().reverse();       /* newest first, if there is only room for some */
+    for (let i = 0; i < ids.length; i++) {
+      const k = PREFIX + ids[i], j = JSON.stringify(rows[ids[i]]);
+      if (j.length > LS_MAX || Store.get(k) != null) continue;
+      try { Store.set(k, j); }
+      catch (e) {
+        if (!spare(100000)) return;
+        try { Store.set(k, j); } catch (e2) { return; }
+      }
+      fastSize += k.length + j.length;
+    }
+  }
 }
 /* never a reason to fail: a fast half still full leaves the row where it is */
 function putBack() {
@@ -1129,7 +1171,8 @@ function restLoad() {
   const z = LZ['*'] = { state: 1, early: false, q: [], big: 0 };
   const byT = Object.create(null);
   Store.keys().forEach(k => { const t = keyType(k); if (pageOut(t)) (byT[t] || (byT[t] = [])).push(k); });
-  const run = list => list.filter(pageOut).reduce((p, t) => p.then(() => lazyLoad(t, byT[t] || [])), Promise.resolve());
+  const first = Promise.all(Object.keys(winFrom).map(t => lazyLoad(t)));
+  const run = list => list.filter(pageOut).reduce((p, t) => p.then(() => lazyLoad(t, byT[t] || [])), first);
   restP = new Promise(res => {
     const fin = big => {
       const late = restIn;
@@ -1156,9 +1199,12 @@ function roomAfterRest() {
 }
 function lazyKey(k) {
   if (READS && pageOut(keyType(k))) return true;
-  for (let i = 0; i < LAZY_KEYS.length; i++) if (k.indexOf(LAZY_KEYS[i]) === 0) return true;
+  for (let i = 0; i < LAZY_KEYS.length; i++) if (k.indexOf(LAZY_KEYS[i]) === 0) return !(FIRST && inWindow(k));
   return false;
 }
+/* read from IndexedDB for certain, or given up on: `loaded` is also true after
+   2.5 silent seconds */
+const settledIn = t => loaded(t) && (!isOut(t) || !!LZ[t].big);
 const loaded = t => !isOut(t) || !!(LZ[t] && LZ[t].state === 2);
 /* a read of a type: start loading it if it is kept out */
 function touch(t) {
@@ -1166,7 +1212,7 @@ function touch(t) {
   if (!isOut(t)) return;
   if (!LZ[t]) lazyLoad(t);
   LZ[t].asked = true;
-  if (LZ[t].state !== 2) { missN++; if (!hydrated && !LATER[t]) LZ[t].early = true; }
+  if (LZ[t].state !== 2) { missN++; if (!hydrated && !LATER[t] && !windowed(t)) LZ[t].early = true; }
 }
 const syncTypes = () => lazyTypes().filter(t => LAZY[t] === 1);
 function touchAll(types) {
@@ -1177,7 +1223,7 @@ function touchAll(types) {
 /* `keys` is given by restLoad only: that type's fast-half keys, already found */
 function lazyLoad(type, keys) {
   if (LZ[type]) return LZ[type].p;
-  const z = LZ[type] = { state: 1, early: !hydrated && !keys && !LATER[type], q: [], p: null, big: 0, asked: !keys };
+  const z = LZ[type] = { state: 1, early: !hydrated && !keys && !LATER[type] && !windowed(type), q: [], p: null, big: 0, asked: !keys };
   z.p = new Promise(res => { z.res = res; });
   lazyRead(type, z, keys);
   return z.p;
@@ -1204,9 +1250,19 @@ function lazyRead(type, z, keys) {
   });
   const done = () => {
     if (changed) repairDates(seen);
-    if (z.state === 2) { if (changed) tell(); return; }
-    z.state = 2;
+    if (z.state === 2) { drain(); if (changed) tell(); return; }
     if (!own) TIME.lazy[type] = clock();
+    z.state = 2;
+    drain();
+    z.res();
+    tell();
+    maybeReady();
+  };
+  /* Work held for rows not read yet. When the 2.5 s ran out before IndexedDB
+     answered, a delete or a patch of a row still not here goes on waiting:
+     done now the delete would do nothing, and the patch would write a row of
+     only the changed field over the stored one (2026-12-31). */
+  const drain = () => {
     const q = z.q; z.q = [];
     const merging = [];
     q.forEach(w => {
@@ -1217,17 +1273,20 @@ function lazyRead(type, z, keys) {
       } catch (e) { console.warn('[records] held work', e); }
     });
     if (merging.length) Rec.merge(merging);
-    z.res();
-    tell();
-    maybeReady();
   };
   if (!IDB.available) { z.big = 1; done(); checkWhole(); return; }
-  let settled = false;
-  const slow = setTimeout(() => {
-    if (settled) return;
-    console.warn('[records] indexeddb has not answered for ' + type + ' in ' + IDBWAIT + 'ms; carrying on with what localStorage had');
-    done();
-  }, IDBWAIT);
+  let settled = false, slow = null;
+  /* counted from the last page that came, so a long log on a slow phone is
+     not mistaken for a store that has stopped answering */
+  const waitOn = () => {
+    clearTimeout(slow);
+    slow = setTimeout(() => {
+      if (settled) return;
+      console.warn('[records] indexeddb has not answered for ' + type + ' in ' + IDBWAIT + 'ms; carrying on with what localStorage had');
+      done();
+    }, IDBWAIT);
+  };
+  if (!windowed(type)) waitOn();
   /* On a page with its own list the read is cut into pages and its costly
      half, one stringify a row, is done as each page lands. The rows still go
      in all at once below, so nothing ever sees part of a type. */
@@ -1235,11 +1294,13 @@ function lazyRead(type, z, keys) {
   const got = () => {
     if (!READS) return IDB.range(lazyLo(type), lazyHi(type));
     const all = [];
-    return IDB.pages(lazyLo(type), lazyHi(type), 1000, l => l.forEach(r => {
-      if (r && r.id) { js[r.id] = JSON.stringify(r.payload); all.push(r); }
-    })).then(() => all);
+    return IDB.pages(lazyLo(type), lazyHi(type), windowed(type) ? 500 : 1000, l => {
+      waitOn();
+      l.forEach(r => { if (r && r.id) { js[r.id] = JSON.stringify(r.payload); all.push(r); } });
+    }).then(() => all);
   };
-  got().then(list => {
+  /* a windowed type's rest stands behind everything the first screen needs */
+  (windowed(type) && z.state !== 2 ? baseP.then(() => { waitOn(); return got(); }) : got()).then(list => {
     settled = true; clearTimeout(slow);
     const held = Object.create(null);
     (list || []).forEach(r => {
@@ -1249,13 +1310,12 @@ function lazyRead(type, z, keys) {
       if (wins(r, rows[r.id])) { keep(r); serial[r.id] = js[r.id] || JSON.stringify(r.payload); changed++; }
     });
     if (!own) moveOut(inLs, held);
-    done();
-    z.big = 1; checkWhole();
+    z.big = 1; done(); checkWhole();
   }).catch(e => {
     settled = true; clearTimeout(slow);
     console.warn('[records] indexeddb unavailable for ' + type + ', localStorage only', e);
-    done();
     if (z.big !== 1) { z.big = -1; z.bigWhy = 'indexeddb could not read ' + type + ': ' + ((e && (e.message || e.name)) || 'no reason given'); }
+    done();
     checkWhole();
   });
 }
@@ -1265,11 +1325,12 @@ function lazyRead(type, z, keys) {
 function moveOut(inLs, held) {
   const put = [];
   Object.keys(inLs).forEach(id => {
-    if (held[id] != null && held[id] >= inLs[id]) { try { Store.del(PREFIX + id); } catch (e) {} }
+    if (held[id] != null && held[id] >= inLs[id]) { if (!inWindow(id)) try { Store.del(PREFIX + id); } catch (e) {} }
     else if (rows[id]) put.push(rows[id]);
   });
   if (!put.length) return;
   IDB.put(put).then(() => put.forEach(r => {
+    if (inWindow(r.id)) return;
     try {
       const j = Store.get(PREFIX + r.id);
       if (j && (JSON.parse(j).updated_at || '') <= r.updated_at) Store.del(PREFIX + r.id);
@@ -1364,6 +1425,18 @@ const Rec = {
   },
   /** is this type in memory yet: always, unless it is kept out of the open */
   loaded(type) { return loaded(type); },
+  /** the first day of the window MB_FIRST opens on a kept-out type while the
+      rest of it is still coming in; '' once it is all here, or with none */
+  windowOf(type) { return windowed(type) && !(LZ[type] && LZ[type].state === 2 && LZ[type].big === 1) ? winFrom[type] : ''; },
+  /** starts a kept-out type's load and says true once IndexedDB has really
+      handed over all of it, false when it could not. Rec.need answers after
+      2.5 silent seconds with what there is; this one does not guess */
+  landed(type) {
+    if (!isOut(type)) return Rec.whole().then(r => r.ok);
+    lazyLoad(type);
+    const z = LZ[type];
+    return z.big ? Promise.resolve(z.big === 1) : new Promise(res => { (z.landQ || (z.landQ = [])).push(res); checkWhole(); });
+  },
   /** the types kept out of the open */
   get lazy() { return lazyTypes(); },
   /** the kept-out types live sync carries: every one but the device-only recordings */
@@ -1422,8 +1495,8 @@ const Rec = {
   },
   del(type, date, key) {
     /* the row may be stored and simply not read yet: delete it once it is */
-    if (!loaded(type)) { touch(type); LZ[type].q.push(['del', type, date, key]); return null; }
     const id = rowId(type, date, key), prev = rows[id];
+    if (!settledIn(type) && !prev) { touch(type); LZ[type].q.push(['del', type, date, key]); return null; }
     if (!prev || prev.deleted) return null;
     const r = Object.assign({}, prev, { payload: null, deleted: true, updated_at: later(prev), by: me });
     write(r); announce([r], true);
@@ -1441,7 +1514,7 @@ const Rec = {
       made from the changes. Changing nothing writes nothing. */
   patch(type, date, key, changes) {
     /* a patch of a row not read yet would replace every field it never saw */
-    if (!loaded(type)) { touch(type); LZ[type].q.push(['patch', type, date, key, copy(changes)]); return null; }
+    if (!settledIn(type) && !rows[rowId(type, date, key)]) { touch(type); LZ[type].q.push(['patch', type, date, key, copy(changes)]); return null; }
     const was = Rec.get(type, date, key);
     const cur = (was && typeof was === 'object' && !Array.isArray(was)) ? was : {};
     Object.keys(changes || {}).forEach(path => {
