@@ -694,7 +694,12 @@ Each is short here; its story is under the heading named.
   the newest session's total and its change, numbers only. A chip per
   session picks the line a tap or drag reads. (HISTORY.md: Volume By Set (1.0.90, 2026-11-16))
 - **A set's green arrow** shows when it moved more weight x reps than set N
-  last time or its estimated 1RM rose. **Decided, not built**: a session
+  last time or its estimated 1RM rose, **or, at the same weight, its reps were
+  broken up better** (1.0.125, Tom 2026-12-31: "im not seeing arrows when the
+  set segmentation is better": 17 3 after 16 4). That goes by `TRAIN.sr`, the
+  effective reps, because the 1RM counts 12 reps at most and ties above that.
+  HISTORY draws the arrow too since then, each day against the session before
+  it. Records are unchanged. **Decided, not built**: a session
   crossing midnight stays on its start day; a comparison day only within 8
   weeks; total work per lift on the card. (HISTORY.md: The set arrow, and decided not built (2026-10-13))
 - **Session context** is `session.tags` plus `energy`, `pump`, `quality` 1 to
