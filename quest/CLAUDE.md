@@ -147,6 +147,46 @@ the box with a cross that gives those words back to the text.
   every 15th, yearly
 - **"tom" is never tomorrow.** It is his name.
 
+## As good as Todoist (2026-12-31)
+
+Tom: "Right now what I want is 1:1 between the 2. Currently I will still work
+out of todoist but the goal is to slowly phase it out and have QUESTS be the
+better tool". Drawn from todoist-shortcuts (mgsloan) for the keys and
+will-be-done for the drag. Rules are in `shared/quests.js`, drawn by this page
+and `desktop/native/Quests.cs`; add a feature to the rules first, then both.
+
+- **Search** (`look`, view `find`): any words, notes included, and #project,
+  @label, p1 to p4, today, overdue, no date, repeating. It stands for
+  Todoist's filters; nothing is saved by name.
+- **Drag** (`drop`, `dropOn`): a mouse at once, a finger after a hold (a hold
+  let go opens the menu). `dpos` {d, n} is the hand order on that day, `pos`
+  in any other list; a time still goes first on a day. Overdue, Someday and
+  Search take no drop. The order is not sent to Todoist.
+- **Keys** are Todoist's (`KEYS`, shown by `?`). In Main Menu 1 to 4 are the
+  priority only once J or K has picked a row; else they are the dock's.
+- **Every change has Undo** (`did` says what it was).
+- **`menu` and `act`** are the one list of what can be done to a task, for
+  any app that shows one. Never write a second.
+- Left out on purpose: reminders and the phone widget (Todoist keeps those,
+  Tom 2026-10-29), karma, assignees.
+
+**Both ways** (`shared/todoist.js`, `back`): '' ticks, dates and deletes;
+`edits` also names, priority, project, section, labels, notes, subtasks and
+cancelling; `all` also every new task he types, from `backAt` on. Picked in
+Settings. Both sides changed one field: Todoist wins.
+- What an app writes by itself (brief, bills, reviews, Plan the day) is never
+  sent. `toTd: 1` on an older todo sends that one.
+- A task sent takes the key `td-<id>`, dated the day it was sent, so every
+  device files it under one row. An answer that was lost is found again by its
+  words and project (`twin`).
+- A project or section Todoist lacks is made there in the same send.
+- A repeat set here keeps `rep`, or it would stop ticking by itself
+  (`Tasks.run`); `repTd` {s, got, t} is what was sent, what Todoist calls it
+  and when its last round was told. Its tick closes a round there. Changed in
+  Todoist, `rep` goes and Todoist's words rule.
+- On the PC the STATUS strip runs it (`Chores.cs`, which feeds it his open
+  todos too).
+
 ## Calm rows and a task opened whole (2026-12-31)
 
 Tom: "quest has become a garbled overwhelming mess", and "I should be able to
@@ -222,7 +262,8 @@ reflect on quests". He captures with Todoist's iPhone widget and checks it
 daily; QUESTS stays the place he sees and works the list. He picked all three
 of Claude's recommendations:
 
-1. **One way in, ticks back.** Todoist tasks become QUESTS todos. Ticking,
+1. **One way in, ticks back** (until 2026-12-31, see the next section; still
+   what anybody who has not chosen more gets). Todoist tasks become QUESTS todos. Ticking,
    rescheduling or deleting one in QUESTS (or STATUS, LOG, the home screen:
    they all tick through `Journal.tick`) does the same in Todoist. Todos typed
    in QUESTS stay in QUESTS; pushing them would flood Todoist with ARC,
@@ -277,8 +318,8 @@ carry meaning ("Main Quests", "Daily Routines").
   and the row reopens on Todoist's next date. Its words show as the row's
   repeat chip (`td.rec`); QUESTS's own `rep` stays empty.
 - Text, priority, project and labels changed here stay here and are not
-  overwritten until Todoist changes that field (Tom's 1A: only ticks, dates
-  and deletes go back). A moved date keeps a recurring task's words.
+  overwritten until Todoist changes that field, unless he chose more to go
+  back (next section). A moved date keeps a recurring task's words.
 - Runs on `Rec.ready`, on coming back to the page (45s apart at most), every
   5 minutes, and 8s after a write to any `td-` row (after Undo's 6s).
   `navigator.locks` `mb-todoist`; never in the demo. QUESTS's own redraws
