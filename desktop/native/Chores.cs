@@ -131,23 +131,25 @@ function _end(){var o=_ops;_ops=null;_run();return o.length?'{""kind"":""motherb
 
     /* ── Todoist ── */
     const string TD = "type = 'note' and key like 'td-%'";
+    /* tasks Todoist has not got: typed here, or a subtask of one of its own */
+    const string OWN = "(type = 'note' and deleted = 0 and key not like 'td-%' and row like '%\"kind\":\"todo\"%' and row not like '%\"done\":1%')";
     int Todoist(bool told)
     {
         using (var rows = new Rows())
         {
             if (!Ready(rows)) return 60;
-            Func<string> newest = () => rows.One("select max(updated_at) || count(*) from rows where " + TD);
+            Func<string> newest = () => rows.One("select max(updated_at) || count(*) from rows where (" + TD + ") or " + OWN);
             /* some other line changed, not one of Todoist's: its turn comes */
             if (told && newest() == mark) return 0;
             if (rows.One("select count(*) from rows where type = 'setting' and key = 'todoist.key' and deleted = 0 and row not like '%\"v\":\"\"%'") == "0") return 0;
 
-            var r = new Rules("status", "day.js", "records.js", "journal.js", "todoist.js");
+            var r = new Rules("status", "day.js", "records.js", "journal.js", "tasks.js", "quests.js", "todoist.js");
             string body = "";
             r.Give("_http", new Func<string, string, string, string, string, double>((m, u, auth, kind, send) => Http(m, u, auth, kind, send, out body)));
             r.Give("_body", new Func<string>(() => body));
             Days(r, rows);
             r.Run(PAGE);
-            r.Feed(rows, new[] { new[] { TD }, new[] { "type = 'project'" }, new[] { "type = 'activity' and key like 'note-%'" },
+            r.Feed(rows, new[] { new[] { TD }, new[] { OWN }, new[] { "type = 'project'" }, new[] { "type = 'activity' and key like 'note-%'" },
                 new[] { "type = 'setting' and (key like 'todoist.%' or key like 'status.%')" } });
             mark = newest();
             r.Call("_go");

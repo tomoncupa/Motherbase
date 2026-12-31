@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.54, 2026-12-31">
+<meta name="mb-version" content="1.0.55, 2026-12-31">
 <title>QUESTS</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -161,7 +161,7 @@ h1 small{font-family:var(--font-body);font-size:var(--f-2);color:var(--text-mute
   color:var(--text-2);font-size:var(--f-2);cursor:pointer;
 }
 .sug button:hover,.sug button.on{border-color:color-mix(in srgb,var(--data-3) 55%,transparent);color:var(--text-1)}
-.sug .new{color:var(--text-muted)}
+.sug .none{align-self:center;padding:0 var(--s-2);font-size:var(--f-2);color:var(--text-muted)}
 span.at{--mk:var(--data-3);font-family:var(--f1)}
 .chips{display:flex;flex-wrap:wrap;gap:var(--s-2);margin-top:var(--s-2);align-items:center}
 .chip{display:inline-flex;align-items:center;gap:var(--s-1);min-height:var(--tap);
@@ -276,6 +276,18 @@ span.at{--mk:var(--data-3);font-family:var(--f1)}
   .row{padding:var(--s-2) 0;min-height:var(--tap)}
   h1{margin-bottom:var(--s-3)}
 }
+/* ── search, the row the keys are on, and a task in the hand ── */
+.hfind,.find{display:none} @media (max-width:900px){.hfind{display:inline-flex;align-items:center;justify-content:center}}
+#main.findv .add{display:none !important} #main.findv .find{display:block;margin-bottom:var(--s-6)}
+.row.cur{background:var(--surface-1);box-shadow:inset 2px 0 0 var(--accent)}
+.row.held{opacity:.4} .ghost{position:fixed;z-index:80;pointer-events:none;margin:0;background:var(--surface-3);border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-md);box-shadow:var(--e-2);padding-left:var(--s-3)}
+.row.above{box-shadow:inset 0 2px 0 var(--accent)} .row.below{box-shadow:inset 0 -2px 0 var(--accent)}
+.grp.into>.gh{border-color:var(--accent)} .nav.into{background:color-mix(in srgb,var(--accent) 24%,var(--surface-1));color:var(--text-1)}
+body.dragging,body.dragging *{user-select:none;-webkit-user-select:none;cursor:grabbing}
+@media (pointer:coarse){#list .row{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}}
+.fvadd{display:flex;align-items:center;gap:var(--s-2);margin-top:var(--s-3)} .fvadd input{flex:1;min-width:0}
+.fvn.can{cursor:text} .fvn .lnk{border:0;background:none;min-height:var(--tap);padding:0;color:var(--accent);font-size:var(--f-2);font-weight:var(--w-bold);cursor:pointer} .fvn textarea{width:100%;resize:vertical;min-height:calc(var(--tap) * 3);padding:var(--s-2) var(--s-3);line-height:var(--lh-body)}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:var(--s-2) var(--s-4)} .keys b{font-family:var(--font-mono);font-size:var(--f-2)}
 /* a one-line card on a phone: the week draft and today's goal, tapped for the rest */
 .pline{display:flex;align-items:center;gap:var(--s-2);width:100%;min-height:var(--tap);padding:var(--s-2) var(--s-3);
   margin-bottom:var(--s-2);border-radius:var(--radius-md);border:var(--border-width) solid var(--border);
@@ -570,6 +582,7 @@ button.fact,a.fact{cursor:pointer}
 <header>
   <div class="logo">QUE<b>STS</b></div>
   <div class="spacer"></div>
+  <button class="mb-btn mb-press mb-tap hfind" onclick="go('find')" aria-label="Search" data-icon="search"></button>
   <button class="mb-btn mb-press mb-tap" onclick="openSettings()">SETTINGS</button>
   <button class="mb-btn mb-press mb-tap" onclick="location.href='../index.html'" aria-label="Home" data-icon="app.home"></button>
 </header>
@@ -655,6 +668,12 @@ function openSettings() {
     now.type = 'button';
     now.onclick = () => TD.run(true);
     pane.appendChild(UI.row('Todoist', '<span id="td-state">' + esc(TD.line()) + '</span>', now));
+    const HOW = [['', 'Ticks and dates'], ['edits', 'Edits and subtasks'], ['all', 'Everything']], bk = el('button', 'mb-btn mb-tap');
+    bk.type = 'button';
+    const said = () => { bk.textContent = (HOW.find(h => h[0] === TD.back()) || HOW[0])[1].toUpperCase(); };
+    bk.onclick = () => choose(bk, 'What goes back to Todoist', HOW.map(h => ({ label: h[1], on: h[0] === TD.back(), fn: () => { TD.setBack(h[0]); said(); } })));
+    said();
+    pane.appendChild(UI.row('What goes back to Todoist', 'Edits: names, priority, project, labels, notes and subtasks. Everything: new tasks too.', bk));
   } }], { order: ['quests', 'data'] });
 }
 let seq = 0;
@@ -1306,6 +1325,16 @@ function applyDraft(r, items) {
 
 /* Written by shared/quests.js; the feel of it is here. */
 function saveRow(x, patch) { Quests.save(x, patch); Mobile.feedback('select'); }
+const undoRow = (x, say, keep) => UI.undo(esc(say[0]) + '<b>' + esc(say[1]) + '</b>', () => { Rec.set('note', x.date, x.key, keep); publishNotes(x.date); });
+/* one change he pressed, with its Undo: every menu, the keys and the task's SAVE */
+function change(x, patch) {
+  const keep = Rec.get('note', x.date, x.key);
+  if (!keep) return;
+  const say = Quests.did(Object.assign({}, keep, { key: x.key, date: x.date }), patch);
+  saveRow(x, patch);
+  undoRow(x, say, keep);
+}
+const setDate = x => v => change(x, { due: v.due || '', at: v.at || null, rep: v.rep || null });
 function addQuest(p) { const key = Quests.add(p); Mobile.feedback('success'); return key; }
 
 /* Ticking is Journal.tick in shared/journal.js, the tick STATUS and the home
@@ -1349,7 +1378,11 @@ const viewInfo = v => Quests.view(v, calDay);
    The add bar is built once and never redrawn, so a change arriving from
    STATUS in another tab cannot wipe a line half typed. Only the list and
    the side redraw. */
-function go(v) { VIEW = v; S.set('view', v); draw(); }
+let FROM = 'today';
+function go(v) {
+  if (v === 'find') { if (VIEW !== 'find') { FROM = VIEW; Quests.look(''); } VIEW = v; draw(); const i = $('#find'); i.value = Quests.look(); i.focus(); return; }
+  VIEW = v; CUR = ''; S.set('view', v); draw();
+}
 /* The home screen's TODO title opens a view here: postMessage({lifeos:1,
    show:'today'}). Tom, 2026-09-22. */
 addEventListener('message', e => {
@@ -1380,6 +1413,7 @@ function drawSide() {
       '<span class="ic">' + mark + '</span><span class="nm">' + esc(n.name) + '</span><span class="ct">' + (n.n || '') + '</span>');
     b.onclick = () => { if (window.mbNative && !/^(cal|goals|board)$/.test(n.id)) { mbHome(['quest', n.id]); return; }   /* Main Menu draws the lists itself */ if (n.id === 'cal') { calDay = ''; calMonth = T().slice(0, 7); } go(n.id); };
     b.setAttribute('aria-current', VIEW === n.id ? 'page' : 'false');
+    if (/^(today|inbox|[pt]:.*)$/.test(n.id)) b.dataset.v = n.id;
     side.appendChild(b);
     if (n.mark !== '#') return;
     const p = projects().find(p2 => 'p:' + p2.key === n.id);
@@ -2563,7 +2597,7 @@ function quickSheet(x) {
     row('Date', [[ico('today') + ' Today', due === t, () => setDue(t)], ['Tomorrow', due === Day.shift(t, 1), () => setDue(Day.shift(t, 1))],
       ['This weekend', due === sat, () => setDue(sat)], ['Next week', due === mon, () => setDue(mon)], ['No date', !due, () => setDue('')],
       [ico('calendar') + ' Pick a day', false, () => dateMenu({ x: innerWidth / 2, y: innerHeight / 2 }, { due: due || '', at: x.at, rep: x.rep },
-        v => saveRow(x, { due: v.due || '', at: v.at || null, rep: v.rep || null }))]]);
+        setDate(x))]]);
     row('Priority', [['P1', x.pri === 1, () => setPri(1), 'p1'], ['P2', x.pri === 2, () => setPri(2), 'p2'], ['P3', x.pri === 3, () => setPri(3), 'p3'], ['None', !x.pri, () => setPri(0)]]);
     const acts = el('div', 'qacts');
     const act = (icon, label, rt, fn, cls) => {
@@ -2573,9 +2607,9 @@ function quickSheet(x) {
     };
     const mid = { x: innerWidth / 2, y: innerHeight / 2 };
     act('<span class="hash">#</span>', 'Move to', x.proj ? projName(x.proj) : 'Inbox', () =>
-      choose(mid, 'Move to', projItems(x.proj, pr => saveRow(x, pr ? { proj: pr.key, projName: pr.name } : { proj: '' }))));
+      choose(mid, 'Move to', projItems(x.proj, pr => change(x, pr ? { proj: pr.key, projName: pr.name } : { proj: '' }))));
     if (x.aim || openAims().length) act(ico('goal'), 'Serves a main quest', aimName(x.aim), () =>
-      choose(mid, 'Serves a main quest', aimItems(x.aim, k => saveRow(x, { aim: k }))));
+      choose(mid, 'Serves a main quest', aimItems(x.aim, k => change(x, { aim: k }))));
     act(ico('edit'), 'Open', '', () => editSheet(x));
     act(ico('done'), x.done ? 'Mark not done' : 'Complete', '', () => tick(x));
     act(ico('more'), 'More', '', () => rowMenu(x, mid));
@@ -2604,6 +2638,7 @@ function draw() {
   if (fa && fa.closest && fa.closest('.wkd input')) { DRAW_HELD = true; return; }
   /* a card in the hand: the drop draws */
   if (BCARD) return;
+  if (Mobile.dragging()) { DRAG_DRAW = true; return; }
   SHELF = Quests.shelf();
   briefTodos();
   reviewTodos();
@@ -2621,6 +2656,7 @@ function draw() {
   const list = $('#list');
   list.innerHTML = '';
   /* Goals are made on their own screen, not typed into the task line. */
+  $('#main').classList.toggle('findv', VIEW === 'find');
   $('#main').classList.toggle('goalsv', VIEW === 'goals' || VIEW === 'speak' || VIEW === 'someday');
   if (VIEW === 'board') { drawBoard(list); fit(list); return; }
   if (VIEW.indexOf('p:') === 0) {
@@ -2662,12 +2698,15 @@ function draw() {
   info.groups.forEach(g => {
     if (!g.items.length && g.id !== T() && !g.day) return;
     const box = el('section', 'grp' + (g.shut ? ' shut' : '') + (g.lead ? ' first' : '') + (g.quiet ? ' quiet' : '')), n = g.items.filter(x => !x.movedAway).length;
+    if (Quests.lands(g)) box.dataset.g = g.id;
     const head = el('div', 'gh' + (g.over ? ' over' : ''), '<b>' + esc(g.title) + '</b><span class="n">' + (n || '') + '</span>' +
-      (g.hint && g.shut ? '<span class="when">' + esc(g.hint) + '</span>' : ''));
+      (g.hint && (g.shut || g.found) ? '<span class="when">' + esc(g.hint) + '</span>' : ''));
     if (g.over && !g.shut) {
       const r = el('button', 'lnk', 'Reschedule');
       r.onclick = e => { e.stopPropagation(); dateMenu(r, { due: null, at: null, rep: null, bulk: true }, v => {
-        g.items.forEach(x => saveRow(x, { due: v.due == null ? '' : v.due }));
+        const L = g.items.filter(x => !x.movedAway), was = L.map(x => Rec.get('note', x.date, x.key)), to = v.due == null ? '' : v.due;
+        L.forEach(x => saveRow(x, { due: to }));
+        UI.undo('<b>' + L.length + (L.length === 1 ? ' task' : ' tasks') + '</b> moved to ' + (to ? dayWord(to) : 'No date'), () => L.forEach((x, i) => { Rec.set('note', x.date, x.key, was[i]); publishNotes(x.date); }));
       }); };
       head.appendChild(r);
       const ob = el('button', 'lnk ob', 'One by one');
@@ -2687,7 +2726,7 @@ function draw() {
       const next = Quests.nextBlock(g.items);
       g.items.slice().sort(sortDay).forEach(x => box.appendChild(x.blk ? blockRow(x.blk, g.day, next) : rowEl(x, info, false, g)));
     } else if (g.tree) treeRows(box, g.items, info, g);
-    else g.items.slice().sort(sortQ).forEach(x => box.appendChild(rowEl(x, info, false, g)));
+    else (g.found ? g.items : g.items.slice().sort(Quests.sortOf(g))).forEach(x => box.appendChild(rowEl(x, info, false, g)));
     if (!g.items.length && g.none) box.appendChild(el('div', 'empty sm', info.hidden ? 'Every task today is hidden by the filter.' : g.none));
     (g.lead ? lead : aside).appendChild(box);
   });
@@ -2696,8 +2735,9 @@ function draw() {
     s.type = 'button'; s.onclick = () => go('someday');
     list.appendChild(s);
   }
-  if (!any && VIEW !== 'today') list.appendChild(el('div', 'empty', 'No tasks'));
+  if (!any && VIEW !== 'today') list.appendChild(el('div', 'empty', info.none || 'No tasks'));
   fit(list);
+  mark();
 }
 /* ── subtasks under their task ──
    Todoist's parent, 188 of them on 2026-12-19, drawn flat until then. Folded,
@@ -3017,6 +3057,9 @@ function rowEl(x, info, isSub, grp) {
      QUESTS's own sits around it: the due day, the repeat, where it came
      from, the project and the buttons. */
   const r = el('div', 'row mb-bullet' + (x.pri ? ' p' + x.pri : '') + (x.done && !x.movedAway ? ' done' : ''));
+  r.dataset.k = x.key; r.dataset.d = x.date;
+  /* its place in the list is his to give: not a subtask's, nor a timed one's on a day */
+  if (grp && !isSub && !x.done && !x.movedAway && !(grp.day && x.at)) r.dataset.n = '1';
   const tk = el('button', 'k', Journal.markHTML('todo', !!x.movedAway));
   tk.type = 'button';
   tk.setAttribute('aria-label', x.done ? 'Mark not done' : 'Complete');
@@ -3038,17 +3081,105 @@ function rowEl(x, info, isSub, grp) {
     acts.appendChild(b);
   };
   if (x.pri) act(ico('pin'), 'Priority ' + x.pri, 'wide p' + x.pri, b =>
-    choose(b, 'Priority', priItems(x.pri, n => saveRow(x, { pri: n }))));
+    choose(b, 'Priority', priItems(x.pri, n => change(x, { pri: n }))));
   act(R.date ? esc(R.date) : ico('calendar'), 'Due date' + (R.date ? ', ' + R.date : ''), 'wide' + (R.date ? ' dt' : '') + (R.late ? ' late' : ''), b =>
-    dateMenu(b, { due: due || '', at: x.at, rep: x.rep }, v => saveRow(x, { due: v.due || '', at: v.at || null, rep: v.rep || null })));
+    dateMenu(b, { due: due || '', at: x.at, rep: x.rep }, setDate(x)));
   act(ico('more'), 'More', '', b => rowMenu(x, b));
   r.appendChild(tk); r.appendChild(body); r.appendChild(acts);
   /* a review todo is about the goals, so it opens them */
-  r.onclick = () => x.aimrev ? go('goals') : editSheet(x);
+  r.onclick = () => { if (Date.now() - DROPPED < 400) return; CUR = x.key; mark(); if (x.aimrev) go('goals'); else editSheet(x); };
   r.oncontextmenu = e => { e.preventDefault(); rowMenu(x, { x: e.clientX, y: e.clientY }); };
-  holdMenu(r, pt => r._menu ? r._menu(pt) : PHONE() ? quickSheet(x) : rowMenu(x, pt));
+  const menu = pt => r._menu ? r._menu(pt) : PHONE() ? quickSheet(x) : rowMenu(x, pt);
+  if (grp && !x.done && !x.movedAway) lift(r, x, menu); else holdMenu(r, menu);
   return r;
 }
+/* ── a task in the hand ──
+   Todoist's drag: a mouse picks a row up by moving it, a finger by holding it
+   first. It lands above another, in another section or day, or on a list down
+   the side. A hold let go without moving opens the menu it always did. What a
+   drop means is Quests.drop. */
+let HELD = false, DROPPED = 0, DRAG_DRAW = false;
+function lift(r, x, menu) {
+  let timer = null, at = null;
+  const go = (e, tap) => {
+    let ghost = null, on = null, target = null, roll = null, my = 0;
+    const main = $('main');
+    const clear = () => { if (on) on.classList.remove('above', 'below', 'into'); on = null; target = null; };
+    const show = (n, cls, t) => { on = n; n.classList.add(cls); target = t; };
+    const aim = d => {
+      clear();
+      const hit = document.elementFromPoint(d.x, d.y);
+      if (!hit) return;
+      const nav = hit.closest('.nav[data-v]');
+      if (nav) return show(nav, 'into', { v: nav.dataset.v });
+      const g = hit.closest('.grp[data-g]');
+      if (!g) return;
+      const row = hit.closest('.row[data-n]');
+      if (!row || row === r) return row ? 0 : show(g, 'into', { g: g.dataset.g, before: '' });
+      const b = row.getBoundingClientRect(), low = d.y > b.top + b.height / 2;
+      let nx = row;
+      if (low) do nx = nx.nextElementSibling; while (nx && (!nx.dataset.n || nx === r));
+      show(row, low ? 'below' : 'above', { g: g.dataset.g, before: nx ? nx.dataset.k : '' });
+    };
+    const end = () => {
+      clear(); clearInterval(roll); HELD = false;
+      if (ghost) ghost.remove();
+      r.classList.remove('held'); document.body.classList.remove('dragging');
+    };
+    const after = () => { if (DRAG_DRAW) { DRAG_DRAW = false; draw(); } };
+    Mobile.drag(e, {
+      slop: tap ? 10 : 5,
+      start: (ev, d) => {
+        const b = r.getBoundingClientRect();
+        ghost = r.cloneNode(true); ghost.className = 'row mb-bullet ghost'; ghost.style.width = b.width + 'px'; ghost.style.left = b.left + 'px'; ghost.style.top = b.top + 'px';
+        my = b.top - d.y0;
+        document.body.appendChild(ghost); r.classList.add('held'); document.body.classList.add('dragging');
+        const s = getSelection(); if (s) s.removeAllRanges();
+        roll = setInterval(() => {
+          const m = main.getBoundingClientRect(), v = d.y < m.top + 48 ? -12 : d.y > Math.min(m.bottom, innerHeight) - 48 ? 12 : 0;
+          if (v && d.x > m.left) { main.scrollTop += v; aim(d); }
+        }, 16);
+      },
+      move: (ev, d) => { ghost.style.top = (my + d.y) + 'px'; ghost.style.transform = 'translateX(' + (d.x - d.x0) + 'px)'; aim(d); },
+      drop: () => {
+        const t = target; end(); DROPPED = Date.now();
+        const did = t && (t.v ? Quests.dropOn({ d: x.date, k: x.key }, t.v) : Quests.drop(VIEW, { d: x.date, k: x.key }, t.g, t.before));
+        if (did) { Mobile.feedback('select'); UI.undo(esc(did.say[0]) + '<b>' + esc(did.say[1]) + '</b>', did.undo); }
+        after(); if (did) draw();
+      },
+      tap: () => { end(); if (tap) { DROPPED = Date.now(); setTimeout(() => menu(at), 30); } after(); },
+      cancel: () => { end(); after(); },
+    });
+  };
+  r.addEventListener('pointerdown', e => {
+    if (e.target.closest('button,a')) return;
+    if (e.pointerType === 'mouse') { if (e.button === 0) go(e, false); return; }
+    at = { x: e.clientX, y: e.clientY };
+    clearTimeout(timer);
+    timer = setTimeout(() => { timer = null; HELD = true; Mobile.haptic('select'); go(e, true); }, 450);
+  });
+  const stop = e => {
+    if (!timer || (e.type === 'pointermove' && at && Math.hypot(e.clientX - at.x, e.clientY - at.y) < 10)) return;
+    clearTimeout(timer); timer = null;
+  };
+  ['pointermove', 'pointerup', 'pointercancel'].forEach(n => r.addEventListener(n, stop));
+}
+
+/* ── the keys' row ── */
+let CUR = '';
+const rowsOn = () => [].slice.call(document.querySelectorAll('#list .row[data-k]'));
+function mark() { rowsOn().forEach(n => n.classList.toggle('cur', n.dataset.k === CUR)); }
+function step(by) {
+  const L = rowsOn(), i = L.findIndex(n => n.dataset.k === CUR);
+  if (!L.length) return;
+  const n = L[i < 0 ? 0 : Math.max(0, Math.min(L.length - 1, i + by))];
+  CUR = n.dataset.k; mark();
+  n.scrollIntoView({ block: 'nearest' });
+}
+function keysHelp() {
+  UI.dialog({ title: 'KEYS', width: 420, body: b => b.appendChild(el('div', 'keys', Quests.KEYS.map(k => '<b>' + esc(k[0]) + '</b><span>' + esc(k[1]) + '</span>').join(''))), actions: [{ label: 'DONE' }] });
+}
+
 /* ── a block from BLOCK's plan ──
    Ticking one writes the shared tick, which any app may, so it is ticked in
    BLOCK and on the home screen too. */
@@ -3339,7 +3470,18 @@ function ensureAddBar() {
   const sug = el('div', 'sug');
   box.appendChild(q); box.appendChild(sug); box.appendChild(chips);
   const list = el('div'); list.id = 'list';
-  m.appendChild(box); m.appendChild(list);
+  const find = el('div', 'find'), fi = UI.field('search', { placeholder: 'Search' });
+  fi.id = 'find'; fi.setAttribute('aria-label', 'Search'); fi.setAttribute('enterkeyhint', 'search');
+  fi.oninput = () => { Quests.look(fi.value); draw(); };
+  fi.onkeydown = e => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); go(FROM); }
+    if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); fi.blur(); step(0); }
+  };
+  find.appendChild(fi);
+  m.appendChild(box); m.appendChild(find); m.appendChild(list);
+  /* a held task is in the hand: the page must not scroll under it. A phone
+     decides at touchstart, so this listens from the start. */
+  list.addEventListener('touchmove', e => { if (HELD) e.preventDefault(); }, { passive: false });
 
   let ignore = [], set = {}, view = {};
   const words = (p, kinds) => p.spans.filter(s => kinds.indexOf(s.kind) > -1).map(s => s.word);
@@ -3362,77 +3504,29 @@ function ensureAddBar() {
     }
     chips.appendChild(c);
   }
-  /* The @word the caret is sitting in, or null. Read off the caret rather than
-     off the whole line, so typing a second label does not offer suggestions
-     for the first one. */
-  function tagBeingTyped(v) {
-    const caret = inp.selectionStart == null ? v.length : inp.selectionStart;
-    const before = v.slice(0, caret);
-    const m = /(^|\s)@([^\s@]*)$/.exec(before);
-    if (!m) return null;
-    return { word: m[2], start: caret - m[2].length };
-  }
-
-  /* The ^word the caret is in: the goals there are, narrowed as you type.
-     A goal is made on the Goals screen, so nothing here offers a new one. */
-  function aimBeingTyped(v) {
-    const caret = inp.selectionStart == null ? v.length : inp.selectionStart;
-    const m = /(^|\s)\^([^\s^]*)$/.exec(v.slice(0, caret));
-    return m ? { word: m[2], start: caret - m[2].length, caret: caret } : null;
-  }
+  /* what the #project, @label or ^main quest being typed could be (Quests.suggest) */
   function paintSug(v) {
     sug.innerHTML = '';
-    const g = aimBeingTyped(v);
-    if (g) {
-      const typed = slug(g.word);
-      const near = openAims().filter(a => !typed || a.tag.indexOf(typed) === 0).slice(0, 8);
-      near.forEach(a => {
-        const b = el('button', '', '<span class="hat">^</span> ' + esc(a.tag) + ' &middot; ' + esc(hzOf(a.h).name));
-        b.type = 'button';
-        b.onmousedown = e => {
-          e.preventDefault();
-          inp.value = v.slice(0, g.start) + a.tag + v.slice(g.caret) + ' ';
-          inp.focus();
-          const end = g.start + a.tag.length + 1;
-          try { inp.setSelectionRange(end, end); } catch (er) {}
-          paint();
-        };
-        sug.appendChild(b);
-      });
-      if (!near.length) sug.appendChild(el('button', 'new', esc(openAims().length ? 'No main quest starts ^' + typed : 'No main quests yet: make one on Main quests')));
-      return;
-    }
-    const t = tagBeingTyped(v);
-    if (!t) return;
-    const typed = slug(t.word);
-    const already = (parseQuest(v, ignore).tags) || [];
-    /* What he already uses, narrowed by what he has typed so far, and never
-       offering one this line already carries. */
-    const near = tagsInUse()
-      .filter(x => already.indexOf(x) < 0)
-      .filter(x => !typed || x.indexOf(typed) === 0)
-      .slice(0, 8);
-    const put = (label, cls, onPick) => {
-      const b = el('button', cls || '', label);
+    if (document.activeElement !== inp) return;
+    const g = Quests.suggest(v, inp.selectionStart, ignore);
+    if (!g) return;
+    g.items.forEach(it => {
+      const b = el('button', '', '<span class="' + (it.mark === '#' ? 'hash" style="--mk:var(--data-' + it.slot + ')' : it.mark === '@' ? 'at' : 'hat') + '">' + it.mark + '</span> ' +
+        esc(it.t) + (it.note ? ' &middot; ' + esc(it.note) : ''));
       b.type = 'button';
-      /* mousedown, not click: a click would land after the input has already
-         lost focus and the caret position this reads would be gone. */
-      b.onmousedown = e => { e.preventDefault(); onPick(); };
+      /* mousedown, not click: a click lands after the input has lost focus
+         and the caret this reads would be gone */
+      b.onmousedown = e => {
+        e.preventDefault();
+        inp.value = v.slice(0, g.from) + it.put + ' ' + v.slice(g.to).replace(/^\s/, '');
+        inp.focus();
+        const end = g.from + it.put.length + 1;
+        try { inp.setSelectionRange(end, end); } catch (er) {}
+        paint();
+      };
       sug.appendChild(b);
-    };
-    near.forEach(x => put('<span class="at">@</span> ' + esc(x), '', () => {
-      const caret = inp.selectionStart == null ? v.length : inp.selectionStart;
-      inp.value = v.slice(0, t.start) + x + v.slice(caret) + ' ';
-      inp.focus();
-      const end = t.start + x.length + 1;
-      try { inp.setSelectionRange(end, end); } catch (e) {}
-      paint();
-    }));
-    /* Only once there is something typed, and only when it is genuinely new.
-       Saying "new label" over an empty @ would be noise on every single @. */
-    if (typed && tagsInUse().indexOf(typed) < 0) {
-      put('<span class="at">@</span> ' + esc(typed) + ' &middot; new label', 'new', () => { inp.focus(); });
-    }
+    });
+    if (g.none) sug.appendChild(el('span', 'none', esc(g.none)));
   }
 
   function paint() {
@@ -3513,13 +3607,15 @@ function rowMenu(x, anchor) {
   choose(anchor, x.text, [
     { label: 'Open', icon: ico('edit'), fn: () => editSheet(x) },
     { label: 'Due date', icon: ico('calendar'), rt: whenLabel(dueOf(x), x.at), fn: () =>
-      dateMenu(anchor, { due: dueOf(x) || '', at: x.at, rep: x.rep }, v => saveRow(x, { due: v.due || '', at: v.at || null, rep: v.rep || null })) },
+      dateMenu(anchor, { due: dueOf(x) || '', at: x.at, rep: x.rep }, setDate(x)) },
     { label: 'Priority', icon: ico('pin'), rt: x.pri ? 'P' + x.pri : '', fn: () =>
-      choose(anchor, 'Priority', priItems(x.pri, n => saveRow(x, { pri: n }))) },
+      choose(anchor, 'Priority', priItems(x.pri, n => change(x, { pri: n }))) },
     { label: 'Move to', icon: '<span class="hash">#</span>', rt: x.proj ? projName(x.proj) : 'Inbox', fn: () =>
-      choose(anchor, 'Move to', projItems(x.proj, pr => saveRow(x, pr ? { proj: pr.key, projName: pr.name } : { proj: '' }))) },
+      choose(anchor, 'Move to', projItems(x.proj, pr => change(x, pr ? { proj: pr.key, projName: pr.name } : { proj: '' }))) },
+    { label: 'Labels', icon: '<span class="at">@</span>', rt: (x.tags || []).length || '', fn: () => labelMenu(anchor, x.tags, l => change(Object.assign({}, x, Rec.get('note', x.date, x.key)), { tags: l })) },
+    ...(x.done ? [] : [{ label: 'Add a subtask', icon: ico('add'), fn: () => editSheet(x, null, 1) }]),
     ...(x.aim || openAims().length ? [{ label: 'Serves a main quest', icon: ico('goal'), rt: aimName(x.aim), fn: () =>
-      choose(anchor, 'Serves a main quest', aimItems(x.aim, k => saveRow(x, { aim: k }))) }] : []),
+      choose(anchor, 'Serves a main quest', aimItems(x.aim, k => change(x, { aim: k }))) }] : []),
     ...(x.proj ? [{ label: 'Section', icon: ico('rows'), rt: Tasks.section(x) || 'None', fn: () => sectionMenu(x, anchor) }] : []),
     ...(x.rep ? [{ label: 'Ticks itself', icon: ico('done'), rt: Tasks.says(Tasks.rule(x)) || 'Off', fn: () => autoMenu(x, anchor) }] : []),
     ...(!x.done && !x.rep && !Journal.fed(x) ? [SHELF[x.key] ? { label: 'Back on the list', icon: ico('shelf'), fn: () => shelve(x, false) }
@@ -3530,17 +3626,39 @@ function rowMenu(x, anchor) {
     { label: 'Delete', icon: ico('delete'), cls: 'bad', kind: 'bad', fn: () => removeQuest(x) },
   ]);
 }
+/* Its labels: press to put one on or take it off, or type a new one. It stays
+   open; `pick` gets the list as it stands each time. */
+function labelMenu(anchor, cur, pick) {
+  let have = (cur || []).slice();
+  const box = el('div', 'fpick'), inp = UI.field('text', { placeholder: 'New label' }), lst = el('div');
+  inp.setAttribute('aria-label', 'New label');
+  const set = t2 => { const i = have.indexOf(t2); if (i > -1) have.splice(i, 1); else have.push(t2); pick(have.slice()); paint(); };
+  const paint = () => {
+    const typed = slug(inp.value), all = have.concat(tagsInUse().filter(t2 => have.indexOf(t2) < 0)).filter(t2 => !typed || t2.indexOf(typed) > -1);
+    lst.innerHTML = '';
+    all.forEach(t2 => {
+      const on = have.indexOf(t2) > -1, b = el('button', 'pick' + (on ? ' on' : ''), '<span class="ic">' + (on ? ico('done') : '') + '</span><span class="nm">@' + esc(t2) + '</span>');
+      b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.onclick = () => set(t2);
+      lst.appendChild(b);
+    });
+  };
+  inp.oninput = paint;
+  inp.onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); const t2 = slug(inp.value); if (!t2) return; inp.value = ''; if (have.indexOf(t2) < 0) set(t2); else paint(); };
+  box.append(inp, lst); paint();
+  if (narrow()) { UI.dialog({ title: 'LABELS', width: 420, body: b => b.appendChild(box), actions: [{ label: 'DONE' }] }); return; }
+  openPop(anchor, box, 'list'); inp.focus();
+}
 /* the project's sections, Todoist's and his own; the move stays in QUESTS */
 function sectionMenu(x, anchor) {
   const L = mine().filter(q => !q.done && q.proj === x.proj), cur = Tasks.section(x);
   const names = [...new Set(L.map(Tasks.section))].filter(Boolean).sort(Tasks.sectionRank(L));
-  choose(anchor, 'Section', [{ label: 'No section', on: !cur, fn: () => saveRow(x, Tasks.toSection(x, '')) }]
-    .concat(names.map(s => ({ label: s, on: s === cur, fn: () => saveRow(x, Tasks.toSection(x, s)) })), [{ label: 'New section', icon: ico('add'), fn: () => {
+  choose(anchor, 'Section', [{ label: 'No section', on: !cur, fn: () => change(x, Tasks.toSection(x, '')) }]
+    .concat(names.map(s => ({ label: s, on: s === cur, fn: () => change(x, Tasks.toSection(x, s)) })), [{ label: 'New section', icon: ico('add'), fn: () => {
       UI.dialog({ title: 'NEW SECTION', width: 420, focus: true, body: (b, h) => {
         const i = UI.field('text', { placeholder: 'Section name' });
         b.appendChild(i);
-        i.onkeydown = e => { if (e.key === 'Enter' && i.value.trim()) { e.preventDefault(); saveRow(x, Tasks.toSection(x, i.value.trim())); h.close(); } };
-      }, actions: [{ label: 'CANCEL' }, { label: 'ADD', kind: 'go', fn: h => { const v = h.body.querySelector('input').value.trim(); if (!v) return false; saveRow(x, Tasks.toSection(x, v)); } }] });
+        i.onkeydown = e => { if (e.key === 'Enter' && i.value.trim()) { e.preventDefault(); change(x, Tasks.toSection(x, i.value.trim())); h.close(); } };
+      }, actions: [{ label: 'CANCEL' }, { label: 'ADD', kind: 'go', fn: h => { const v = h.body.querySelector('input').value.trim(); if (!v) return false; change(x, Tasks.toSection(x, v)); } }] });
     } }]));
 }
 /* what ticks a repeating task by itself: read off its words, or picked here */
@@ -3596,18 +3714,18 @@ function projectMenu(p, anchor) {
    task here, its words on HOME, or a day on the Calendar. What it says is
    Quests.full. Opened to read, so no keyboard comes up. Anything new typed into
    the words is read out of them on SAVE; words left alone are not. */
-function editSheet(x, kept) {
+function editSheet(x, kept, sub) {
   const cur = Rec.get('note', x.date, x.key);
   if (!cur) return;
   x = Object.assign({ key: x.key, date: x.date }, cur);
-  const st = kept || Quests.setOf(x);
-  const F = Quests.full(x.date, x.key), first = JSON.stringify(st);
+  const st = Object.assign(Quests.setOf(x), kept);
+  const F = Quests.full(x.date, x.key), first = JSON.stringify(Quests.setOf(x));
   let input = null;
   const save = () => {
     if (input.value.trim() === F.say.trim() && JSON.stringify(st) === first) return true;
     const patch = Quests.reworded(input.value, st, x);
     if (!patch) { UI.toast('A task needs a name', { bad: true }); return false; }
-    saveRow(x, patch);
+    change(x, patch);
     return true;
   };
   UI.dialog({
@@ -3627,23 +3745,46 @@ function editSheet(x, kept) {
       top.append(box(F.done, F.say, () => { h.close(); tick(x); }), input);
       left.appendChild(top);
       setTimeout(tall, 0);
-      if (F.kids.length) {
-        const n = F.kids.filter(k => !k.done).length;
-        left.appendChild(el('div', 'fvh', (n ? n + ' of ' + F.kids.length : 'All ' + F.kids.length) + (n ? ' subtasks left' : ' subtasks done')));
-        F.kids.forEach(k => {
+      /* its parts, ticked and added to where they stand */
+      const parts = el('div'), drawParts = () => {
+        const K = (Quests.full(x.date, x.key) || F).kids, n = K.filter(k => !k.done).length;
+        parts.innerHTML = '';
+        if (K.length) parts.appendChild(el('div', 'fvh', (n ? n + ' of ' + K.length : 'All ' + K.length) + (n ? ' subtasks left' : ' subtasks done')));
+        K.forEach(k => {
           const l = el('div', 'fvk mb-bullet' + (k.done ? ' done' : '')), nm = el('button', 'nm', esc(k.t));
           nm.type = 'button'; nm.onclick = () => other(k);
-          l.append(box(k.done, k.t, () => { const q = quests().find(q => q.key === k.k && q.date === k.d); if (!q) return; tick(q); h.close(); editSheet(x, st); }), nm);
-          left.appendChild(l);
+          l.append(box(k.done, k.t, () => { const q = quests().find(q => q.key === k.k && q.date === k.d); if (q) tick(q); drawParts(); }), nm);
+          parts.appendChild(l);
         });
+      };
+      drawParts(); left.appendChild(parts);
+      if (!F.done) {
+        const ad = el('div', 'fvadd'), ai = UI.field('text', { placeholder: 'Add a subtask' }); ai.setAttribute('aria-label', 'Add a subtask'); ai.setAttribute('enterkeyhint', 'done');
+        const put = () => { const v = ai.value.trim(); if (!v) return; if (Quests.addSub(x.date, x.key, v)) { ai.value = ''; Mobile.feedback('success'); drawParts(); } };
+        ai.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); put(); } };
+        const ab = el('button', 'mb-btn mb-press mb-tap', 'ADD'); ab.type = 'button'; ab.onclick = () => { put(); ai.focus(); };
+        ad.append(ai, ab); left.appendChild(ad);
+        if (sub) UI.focusSoon(ai);
       }
-      if (F.notes.length) {
-        left.appendChild(el('div', 'fvh', 'Notes'));
-        const n = el('div', 'fvn');
-        F.notes.forEach(l => n.appendChild(el(l.h ? 'h5' : 'p', l.p ? 'pt' : null, l.r.map(t => t.l ? '<a href="' + esc(t.l) + '" target="_blank" rel="noopener">' + esc(t.t) + '</a>'
+      /* its notes: read as they are, and a press on them writes them */
+      const nh = el('div', 'fvh', 'Notes'), n = el('div', 'fvn can');
+      const drawNotes = () => {
+        const lines = Quests.noteLines(st.desc);
+        n.innerHTML = '';
+        lines.forEach(l => n.appendChild(el(l.h ? 'h5' : 'p', l.p ? 'pt' : null, l.r.map(t => t.l ? '<a href="' + esc(t.l) + '" target="_blank" rel="noopener">' + esc(t.t) + '</a>'
           : t.b ? '<b>' + esc(t.t) + '</b>' : esc(t.t)).join(''))));
-        left.appendChild(n);
-      }
+        const e = el('button', 'lnk', lines.length ? 'Edit notes' : 'Add notes'); e.type = 'button'; e.onclick = () => write();
+        n.appendChild(e);
+      };
+      const write = () => {
+        n.innerHTML = '';
+        const ta = document.createElement('textarea'); ta.className = 'mb-input'; ta.value = st.desc || ''; ta.setAttribute('aria-label', 'Notes'); ta.setAttribute('autocapitalize', 'sentences');
+        ta.rows = Math.max(4, Math.min(16, ta.value.split('\n').length + 1));
+        ta.oninput = () => { st.desc = ta.value; };
+        n.appendChild(ta); ta.focus();
+      };
+      n.onclick = e => { if (!e.target.closest('a,button,textarea') && !String(getSelection())) write(); };
+      drawNotes(); left.append(nh, n);
       const paint = () => {
         if (h && h.place) h.place.a = [{ key: x.key, date: x.date }, st];
         right.innerHTML = '';
@@ -3656,6 +3797,7 @@ function editSheet(x, kept) {
           },
           pri: c => choose(c, 'Priority', priItems(st.pri, n => { st.pri = n; paint(); })),
           proj: c => choose(c, 'Project', projItems(st.proj, pr => { st.proj = pr ? pr.key : ''; st.projName = pr ? pr.name : ''; paint(); })),
+          tags: c => labelMenu(c, st.tags, l => { st.tags = l; paint(); }),
           aim: c => choose(c, 'Serves a main quest', aimItems(st.aim, k => { st.aim = k; paint(); })),
         };
         Quests.factsOf(F, st).forEach(m => {
@@ -3680,13 +3822,27 @@ function editSheet(x, kept) {
 }
 
 /* ══════════════ KEYS, AND STARTING ══════════════
-   Q adds, as it does in Todoist. #add on the address opens with the cursor in
+   Todoist's keys, listed by ? (Quests.KEYS). #add on the address opens with the cursor in
    the add box, which is what a shortcut to this page wants. */
+let GKEY = 0;
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
   if (typing || document.querySelector('.mb-sheet.on, .mb-veil.on') || POP) return;
-  if (e.key === 'q' || e.key === 'Q') { e.preventDefault(); if (ADD) ADD.focus(); }
+  const k = e.key.toLowerCase(), go2 = GKEY && Date.now() - GKEY < 1500 ? { t: 'today', u: 'upcoming', i: 'inbox' }[k] : '';
+  GKEY = 0;
+  if (go2) { e.preventDefault(); go(go2); return; }
+  const act = { q: () => { if (VIEW === 'find' || VIEW === 'goals') go('today'); if (ADD) ADD.focus(); }, '/': () => go('find'), f: () => go('find'), '?': keysHelp, g: () => { GKEY = Date.now(); },
+    j: () => step(1), arrowdown: () => step(1), k: () => step(-1), arrowup: () => step(-1) }[k];
+  if (act) { e.preventDefault(); act(); return; }
+  const row = CUR && rowsOn().find(n => n.dataset.k === CUR), x = row && quests().find(q => q.key === CUR && q.date === row.dataset.d);
+  if (!x || t.closest && t.closest('button,a')) return;
+  const next = () => { const L = rowsOn(), i = L.indexOf(row), n = L[i + 1] || L[i - 1]; CUR = n ? n.dataset.k : ''; };
+  const on = { enter: () => editSheet(x), e: () => { next(); tick(x); mark(); }, t: () => dateMenu(row, { due: dueOf(x) || '', at: x.at, rep: x.rep }, setDate(x)),
+    v: () => choose(row, 'Move to', projItems(x.proj, pr => change(x, pr ? { proj: pr.key, projName: pr.name } : { proj: '' }))),
+    l: () => labelMenu(row, x.tags, l => change(Object.assign({}, x, Rec.get('note', x.date, x.key)), { tags: l })), s: () => editSheet(x, null, 1),
+    delete: () => { next(); removeQuest(x); mark(); } }[k] || (/^[1-4]$/.test(k) ? () => change(x, { pri: +k % 4 }) : null);
+  if (on) { e.preventDefault(); on(); }
 });
 
 phoneChrome();

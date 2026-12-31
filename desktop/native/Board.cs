@@ -414,7 +414,7 @@ partial class Board : Grid
     public Board()
     {
         string[] apps = Apps();
-        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat", "link", "filter", "settings", "rest", "energy", "add", "minus", "edit", "photo", "delete", "drag", "log", "chart", "eat", "water", "map", "body", "weight" };
+        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat", "link", "filter", "settings", "rest", "energy", "add", "minus", "edit", "photo", "delete", "drag", "log", "chart", "eat", "water", "map", "body", "weight", "search" };
         foreach (string a in apps) roles.Add("svg:app." + a);
         wears = roles.ToArray(); Look.Load("block", wears);
         Resources = Styles();
@@ -819,6 +819,7 @@ partial class Board : Grid
         if (Keyboard.FocusedElement is TextBox || pOn != null && pOn.View.IsKeyboardFocusWithin) return;
         if ((qOn || lOn || sOn || bOn || cOn) && Host.Children.OfType<Grid>().Any(g => g.Focusable)) return;     /* a box is open over it */
         if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; TakeBack(); return; }
+        if (qOn && qSaid != "" && QuestKey(e)) { e.Handled = true; return; }
         if (bOn && bNow != null && BlockKey(e)) { e.Handled = true; return; }
         if (Keyboard.Modifiers != ModifierKeys.None) return;
         if (lOn && lNow != null && LogKey(e)) { e.Handled = true; return; }

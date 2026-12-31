@@ -170,7 +170,7 @@ function nextTasks(cfg) {
   const place = r => { const d = dueOfRow(r); return d === t ? (r.payload.pick === t ? 0 : 1) : d < t ? 2 : 3; };
   const by = (a, b) => dueOfRow(a) < dueOfRow(b) ? -1 : dueOfRow(a) > dueOfRow(b) ? 1 : 0;
   const L = shown.map(r => ({ r, p: place(r) })).sort((a, b) => a.p - b.p ||
-    (a.p === 2 ? by(b.r, a.r) : a.p === 3 ? by(a.r, b.r) : atMins(a.r) - atMins(b.r)) || nextQ(a.r, b.r)).map(x => x.r);
+    (a.p === 2 ? by(b.r, a.r) : a.p === 3 ? by(a.r, b.r) : atMins(a.r) - atMins(b.r) || g.Tasks.handDay(a.r.payload, b.r.payload)) || nextQ(a.r, b.r)).map(x => x.r);
   const isDue = r => dueOfRow(r) <= t;
   return { list: L, due: L.filter(isDue).length, hidden: all.filter(isDue).length - shown.filter(isDue).length,
     late: r => dueOfRow(r) < t || (dueOfRow(r) === t && atMins(r) < now) };
