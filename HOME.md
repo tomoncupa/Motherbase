@@ -1052,7 +1052,7 @@ Tom: "what it's actually supposed to do is to show just literally the next 3 to 
 Tom: "I want it to just be summaries and events and contexts", "I should be able to right click the calendar widget and pick what's shown on it currently". The card's key is still `logcal`.
 - Summaries, events and contexts to begin with. Everything `CalBook.LAYERS` has but Google Calendar is a tick at the top of the right-click menu (`lead` on a widget: rows put first), saved on that card (`cfg.show`). The menu comes back after each tick, and the press that closes it does nothing else (`picks` in `UI.menu`).
 - **Off the card unless he picks it:** P1 todos and what he trained, both on before. LOG's own Show panel no longer reaches this card. A summary he had taken off (`cfg.off`) stays off.
-- His words are whole: a square shows a line in full or not at all, with "+N" for the rest. Bars wrap too.
+- Bars wrap. A line that does not fit is shortened, never dropped (1.0.192).
 - BLOCK is a strip along the foot of each day, in his colours; a press opens BLOCK's Plan on that date. The title opens CAL.
 - Main Menu.exe draws all of it (`Month` in `Board.cs`).
 [TESTED] headless Chromium at 1920 and 390 wide and Main Menu under Wine at 3440, made-up rows. [UNTESTED] his board.
@@ -1074,3 +1074,10 @@ Tom: "I like this widget, it could be improved. We should also make changing the
 ## 1.0.191, 2026-12-31: one list of apps
 
 Tom: "Remove the division between Tom apps and universal apps for me". The dock had his own apps behind a line since 2026-09-14, and none could cross it. The line and the two groups are gone, here and in Main Menu.exe's dock: one list, any app dragged anywhere. `mine` stays on the roster, since the client build drops those apps by it, so a client's dock is as it was. LINKS keeps its two lists: they are two addresses.
+
+## 1.0.192, 2026-12-31: CAL shows words, not "+1" over an empty square
+
+Tom: "the widgets are sloppy". At 10 by 11 with his rows, 27 of 35 squares read "+1" over nothing: a summary needing three lines in a two-line square was left off whole.
+- The first thing that does not fit shows as many of its lines as do, ending in "…"; "+N" counts only the ones after it (`cut` in `WIDGETS.logcal`, `Short` in `Board.cs`).
+- Short of room, the weeks take turns, a line each, so one long day cannot leave the week under it with no line. Too short for every week's dates, the weeks around today stay.
+[TESTED] his rows, web at 1701 wide and 26 sizes, Main Menu.exe under Wine at 1701. [UNTESTED] Main Menu.exe on Windows; it needs a build.
