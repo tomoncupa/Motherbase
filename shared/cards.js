@@ -116,8 +116,12 @@ function retire(list) {
    missed row never takes the top from what is still ahead. `list` is
    Today.items, or the page's copy of it with its own ticks on. */
 /* a todo opens whole in QUESTS (Tom, 2026-12-31), and what its notes say it is */
-const goOf = x => x.kind === 'todo' && x.key ? ['quest', 'task:' + x.date + '|' + x.key] : null;
-const gistOn = x => { const p = goOf(x) && g.Quests && R().get('note', x.date, x.key); return p ? g.Quests.gistOf(p) : ''; };
+/* A press on a line opens it to be changed (Tom, 2026-12-31: "I should be able
+   to click this bullet entry to modify it"): a task whole in QUESTS, a block
+   in BLOCK, an entry, event or idea in HOME's own small sheet (`edit`). */
+const noteGo = r => ['edit', 'note', r.date, r.key];
+const goOf = x => x.key ? (x.kind === 'todo' ? ['quest', 'task:' + x.date + '|' + x.key] : noteGo(x)) : x.kind === 'block' ? ['block'] : null;
+const gistOn = x => { const p = x.key && x.kind === 'todo' && g.Quests && R().get('note', x.date, x.key); return p ? g.Quests.gistOf(p) : ''; };
 function todayCard(cfg, list) {
   const T = g.Today, now = T.clock(), end = x => x.at + (x.dur || 0);
   const items = (list || T.items()).filter(x => partOn(cfg, x.kind === 'block' ? 'blocks' : x.kind === 'todo' ? 'todos' : 'notes'));
@@ -126,15 +130,17 @@ function todayCard(cfg, list) {
   const ahead = left.filter(x => missed.indexOf(x) < 0);
   const run = ahead.filter(x => x.canTick && x.at != null && x.at <= now)[0];
   const top = run || ahead.filter(x => x.at != null)[0] || ahead[0];
+  /* six, or as many as a taller card has room for: it said '41 more' over an empty half (2026-12-31) */
+  const most = cfg && cfg.h ? Math.max(6, Math.floor((cfg.h * 36 / (cfg.zoom || 1) - 230) / 44)) : 6;
   const rest = ahead.filter(x => x !== top), view = open.today;
-  const part = view === 'missed' && missed.length ? missed : view === 'later' && rest.length > 6 ? rest.slice(6) : rest.slice(0, 6);
+  const part = view === 'missed' && missed.length ? missed : view === 'later' && rest.length > most ? rest.slice(most) : rest.slice(0, most);
   const Q = g.Quests, said = x => x.kind === 'todo' && Q ? Q.sayOf({ text: x.name }) : x.name;
   const row = x => ({ x: x, name: said(x), go: goOf(x), link: linkIn(x), kind: x.kind, at: x.at == null ? '' : MIN2(x.at),
     act: x.canTick ? ['tick', { kind: x.kind, act: x.act, date: x.date, key: x.key, done: x.done, canTick: 1, name: x.name }] : null,
     /* its time has gone and it is not ticked: drawn in red */
     late: missed.indexOf(x) > -1 ? 1 : 0 });
   const foot = [];
-  if (rest.length > 6) foot.push({ text: (rest.length - 6) + ' more', open: view === 'later', act: ['fold', 'today', 'later'] });
+  if (rest.length > most) foot.push({ text: (rest.length - most) + ' more', open: view === 'later', act: ['fold', 'today', 'later'] });
   if (missed.length) foot.push({ text: missed.length + ' missed', open: view === 'missed', late: 1, act: ['fold', 'today', 'missed'] });
   return {
     top: top ? Object.assign(row(top), { gist: gistOn(top), say: run ? 'Now, ' + T.inWords(end(top) - now) + ' left' : top.at != null ? 'Next, in ' + T.inWords(top.at - now) : 'Next' }) : null,
@@ -535,9 +541,11 @@ function weightDraw(c, M) {
   c.yFit(pts.map(p => p.v).concat(plan ? [plan.start, plan.goal] : []), plan ? { include: plan.goal - 0.5 } : undefined);
   c.grid();
   c.timeAxis();
+  /* a card too low for both numbers keeps the one he weighed */
+  const low = plan && last && c.Y(c.lo) - c.Y(last[1]) < 44;
   if (plan) {
     c.line([[plan.from, plan.start], [plan.to, plan.goal]], 'mb-rule');
-    const gl = c.add('text', { x: c.X(plan.to) - 4, y: c.Y(plan.goal) + 16, 'text-anchor': 'end' }, 'mb-lab');
+    const gl = low ? { } : c.add('text', { x: c.X(plan.to) - 4, y: Math.min(c.Y(plan.goal) + 16, c.Y(c.lo) - 4), 'text-anchor': 'end' }, 'mb-lab');
     gl.textContent = plan.goal.toFixed(1);
   }
   if (line.length > 1) { c.area(line); c.line(line); } else if (last) c.dots(line);
@@ -751,7 +759,7 @@ function lineAt(r) {
 }
 /* a day's entries and events, by the clock */
 const dayLines = d => R().all('note', { date: d }).filter(r => { const p = r.payload || {}; return (p.kind === 'entry' || p.kind === 'event') && !p.cancelled && !p.src && String(p.text || '').trim(); })
-  .map(r => ({ text: r.payload.text, at: lineAt(r) })).sort((a, b) => a.at - b.at);
+  .map(r => ({ text: r.payload.text, at: lineAt(r), go: noteGo(r) })).sort((a, b) => a.at - b.at);
 const dayNote = d => D().line ? ((R().get('day', d, '') || {}).note || '').trim() : '';
 const weekNote = from => J().weekText(R().get('recap', from, 'week')).trim();
 /* LOG's saveSummary and its week dialog's save, letter for letter */
@@ -777,7 +785,7 @@ function logweek(cfg) {
     line: !!D().line,
     weeks: few ? [] : days.map(weekOf).filter((w, i, a) => a.indexOf(w) === i).map(w => ({ d: w, lab: weekName(w), text: weekNote(w) })),
     days: days.map(d => ({ d: d, today: d === t, lab: d === t ? 'Today' : D().label(d, { weekday: 'short' }) + ' ' + +d.slice(8), text: dayNote(d),
-      lines: few || !D().line ? dayLines(d).map(x => ({ at: x.at < 0 ? '' : MIN2(x.at), text: x.text })) : [] })),
+      lines: few || !D().line ? dayLines(d).map(x => ({ at: x.at < 0 ? '' : MIN2(x.at), text: x.text, go: x.go })) : [] })),
   };
 }
 
@@ -899,7 +907,7 @@ function act(a) {
 g.Cards = {
   FACE, nameOf, RETIRED, retire,
   open, act, partOn, linkIn, MIN2,
-  today: todayCard, goOf, gistOn, next, nextTasks, nextQ, dueOfRow, openTodo, atMins, thisweek,
+  today: todayCard, goOf, noteGo, gistOn, next, nextTasks, nextQ, dueOfRow, openTodo, atMins, thisweek,
   targets, macroToday, foodServe, logFood, foods, eat, eatLeft,
   drinks, dosesTaken, drinkName, dose, doses, mgPer, doseWrite,
   PERIODS, firstDay, periodOf, periodsDef, workCols, weightDays, wFill, setIsWarm, setCounts, sums, consistency, workdone, startUw,
