@@ -1302,7 +1302,9 @@ TRAIN.logWaits = function () {
 TRAIN.BIG = ['deleteExercise', 'confirmMerge', 'mergeExercise', 'tidyGive', 'tidyNotMove', 'copyDay', 'moveDay', 'deleteHistoryDialog', 'replaceInDay',
   'importPanel', 'sendToCoach',
   /* these fill a lift from the last time it was done, which may be older than the window */
-  'copyWorkout', 'startProgramDay', 'logFromRoutine', 'copyPreviousSets', 'autoFill'];
+  'copyWorkout', 'startProgramDay', 'logFromRoutine', 'copyPreviousSets', 'autoFill',
+  /* a picture carries records and what it was compared with */
+  'shareWorkout', 'shareRecap'];
 TRAIN.holdBig = function () {
   TRAIN.BIG.forEach(function (k) {
     var f = TRAIN[k];
@@ -5092,7 +5094,13 @@ TRAIN.exerciseDialog = function (exId, prefill) {
 function drawTraining(m) {
   if (TRAIN.tab === 'history') return drawHistory(m);
   if (TRAIN.tab === 'graph') return drawGraph(m);
-  return drawTrack(m);
+  drawTrack(m);
+  /* last done before the days that are in: say so, rather than look new */
+  if (TRAIN.logFrom() && !TRAIN.lastSetsOf(TRAIN.exId, TRAIN.date).length) {
+    var lw = UI.el('div', 'empty');
+    lw.textContent = TRAIN.logBad ? TRAIN.LOG_BAD : 'Loading older sessions';
+    m.appendChild(lw);
+  }
 }
 
 function drawTrack(m) {
@@ -12771,7 +12779,10 @@ function deltaChip(d) {
 TRAIN.dayCompare = function (date, off, mode) {
   var groups = TRAIN.dayGroups(date);
   if (!groups.length) return null;
-  var ctx = TRAIN.compareCtx(date);
+  var ctx = TRAIN.compareCtx(date), from = TRAIN.logFrom();
+  /* a lift last done, or a day he picked, before the days that are in: no
+     comparison at all until the older ones land, never one of part of them */
+  var old = !!(from && ctx.sess.vs && ctx.sess.vs < from);
   ctx.move = mode === 'move';
   var out = { byEx: {}, up: 0, down: 0, same: 0, fresh: 0, marks: [], vs: null, vsDays: {}, whyOf: {},
               reps: 0, pctSum: 0, pctN: 0 };
@@ -12786,6 +12797,7 @@ TRAIN.dayCompare = function (date, off, mode) {
       var was = against(s), b = was.b;
       /* the day named is this lift's own, before another lift's */
       if (was.vs && (!row.vs || (alt && !s.as))) { row.vs = was.vs; alt = !!s.as; }
+      if (from && !was.vs && TRAIN.counts(s)) old = true;
       if (!was.vs || !TRAIN.counts(s)) return;
       var d = row.bySet[s.key] = TRAIN.setDelta(s, b, kind);
       d.volUp = TRAIN.volUp(s, b, kind, d);
@@ -12803,6 +12815,11 @@ TRAIN.dayCompare = function (date, off, mode) {
   Object.keys(out.vsDays).forEach(function (d) {
     if (!out.vs || out.vsDays[d] > out.vsDays[out.vs]) out.vs = d;
   });
+  if (old) {
+    groups.forEach(function (g) { if (out.byEx[g.ex]) out.byEx[g.ex] = { vs: null, bySet: {}, up: 0, down: 0, same: 0, reps: 0, pctSum: 0, pctN: 0 }; });
+    out.up = out.down = out.same = out.fresh = out.reps = out.pctSum = out.pctN = 0;
+    out.marks = []; out.vs = null; out.vsDays = {}; out.whyOf = {};
+  }
   return out;
 };
 
@@ -14410,8 +14427,8 @@ TRAIN.openMenu = function () {
   var list = document.getElementById('dlist');
   var foot = document.getElementById('dfoot');
 
-  head.innerHTML = '<b>TRAIN</b><span>' + Rec.count('set').toLocaleString() +
-    ' sets · ' + Object.keys(TRAIN.idx.byDate).length + ' sessions</span>';
+  head.innerHTML = '<b>TRAIN</b><span>' + (TRAIN.logFrom() ? 'Loading your log' : Rec.count('set').toLocaleString() +
+    ' sets · ' + Object.keys(TRAIN.idx.byDate).length + ' sessions') + '</span>';
   head.onclick = function () { closeDrawer(); TRAIN.show('profile'); };
 
   list.innerHTML = '';
@@ -14646,7 +14663,7 @@ TRAIN.settingsPanel = function () {
         var n = UI.el('div', 'empty');
         n.style.marginTop = 'var(--s-3)';
         var have = Object.keys(TRAIN.idx.byDate).length;
-        n.textContent = have
+        n.textContent = TRAIN.logFrom() ? 'Loading your log' : have
           ? Rec.count('set').toLocaleString() + ' sets across ' + have + ' days. Importing a file twice changes nothing.'
           : 'Nothing imported.';
         box.appendChild(n);
