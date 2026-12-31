@@ -300,7 +300,9 @@ function dose(s, x, took) {
    the other; every other drink is a line saying what is still to go in it
    (`holds`), which opens it, and the ones already taken step out of the way.
    Tom, 2026-12-30, of "K 453 mg" over a column of "2 left": "This is unclear
-   to me". `typed(x)` is the grams in a box he has not ticked yet, if any. */
+   to me". A closed drink is a little table since 2026-12-31 (`lines`, a name
+   and its grams), the same words as `holds`, which a card too short for the
+   table shows on one line instead. `typed(x)` is the grams in a box he has not ticked yet, if any. */
 const POWDER = { na: 'Salt', k: 'Potassium', zn: 'Zinc', mg: 'Magnesium' };
 function doses(cfg, typed) {
   const p = drinks(), took = dosesTaken(), left = s => s.doses.filter(x => !took[x.id]).length;
@@ -312,9 +314,10 @@ function doses(cfg, typed) {
   p.forEach(s => {
     if (gone.indexOf(s) > -1 && !open.doseGone) return;
     const n = left(s), nm = drinkName(s, cfg, true);
-    const holds = s.doses.filter(x => !took[x.id]).map(x => { const v = typed && typed(x); return [POWDER[x.nut] || x.name, v != null ? v : x.g]; })
-      .filter(a => a[1] > 0).map(a => a[0] + ' ' + a[1].toFixed(3) + ' g');
-    if (s !== now) { rows.push({ k: 'fold', text: nm.nm, when: nm.when, holds: holds, tail: n ? n + ' left' : 'taken', grp: s.nm, open: false, act: ['show', 'dose', s.id] }); return; }
+    const lines = s.doses.filter(x => !took[x.id]).map(x => { const v = typed && typed(x); return { text: POWDER[x.nut] || x.name, g: v != null ? v : x.g }; })
+      .filter(a => a.g > 0).map(a => ({ text: a.text, g: a.g.toFixed(3) }));
+    const holds = lines.map(a => a.text + ' ' + a.g + ' g');
+    if (s !== now) { rows.push({ k: 'fold', text: nm.nm, when: nm.when, holds: holds, lines: lines, tail: n ? n + ' left' : 'taken', grp: s.nm, open: false, act: ['show', 'dose', s.id] }); return; }
     rows.push({ k: 'drink', text: nm.nm, when: nm.when });
     s.doses.forEach(x => rows.push(dose(s, x, took)));
   });

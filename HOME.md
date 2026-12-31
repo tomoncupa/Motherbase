@@ -997,3 +997,8 @@ Tom, third time that day: "I still seem unable to move widgets around", his scre
 ## 1.0.177, 2026-12-30: LOG CALENDAR's dates at the left
 
 Tom: "Why are the numbers middle aligned". Google centres them over bars that fill the square; these lines start at the left, so the date and weekday do too. Dots, in a narrow card, stay centred.
+
+## 1.0.183, 2026-12-31: ELEMENT DOSES' grams look like a box
+
+Tom: "This widget could be a lot better, the number inputs don't even look like they're editable". The short card and the native one drew the box's edge only on hover. Both now draw it always (`.mixq .mb-input`; the `grams` style in `Board.cs`). A closed drink is a small table (`lines` from `Cards.doses`), one powder a line, its grams under the boxes' own; when that would leave a drink off the card, every closed drink goes back to one line (`.mixq.tight`, `DoseRows(d, true)`). The drink's time sits beside its name open or closed. Rule: a box he can type in looks like one before the mouse is on it.
+[TESTED] Main Menu.exe under Wine with made-up rows: click, type, Enter, open another drink (the typed amount stays), tick (the `dose` row is written), at heights 13, 10 and 7. Web in headless Chromium; `_review.html` 278/278 at 1280, 294/294 at 390. [UNTESTED] WebKit.
