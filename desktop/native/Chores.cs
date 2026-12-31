@@ -131,8 +131,10 @@ function _end(){var o=_ops;_ops=null;_run();return o.length?'{""kind"":""motherb
 
     /* ── Todoist ── */
     const string TD = "type = 'note' and key like 'td-%'";
-    /* tasks Todoist has not got: typed here, or a subtask of one of its own */
-    const string OWN = "(type = 'note' and deleted = 0 and key not like 'td-%' and row like '%\"kind\":\"todo\"%' and row not like '%\"done\":1%')";
+    /* tasks Todoist has not got: typed here, or a subtask of one of its own.
+       The comma or bracket matters: a row also keeps WHEN `done` changed (`ft`),
+       a time starting with 1, and a bare "done":1 took those for finished. */
+    const string OWN = "(type = 'note' and deleted = 0 and key not like 'td-%' and row like '%\"kind\":\"todo\"%' and row not like '%\"done\":1,%' and row not like '%\"done\":1}%')";
     int Todoist(bool told)
     {
         using (var rows = new Rows())
