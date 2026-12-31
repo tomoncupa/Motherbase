@@ -1092,3 +1092,12 @@ Tom: "the widgets are sloppy". At 10 by 11 with his rows, 27 of 35 squares read 
 - The first thing that does not fit shows as many of its lines as do, ending in "…"; "+N" counts only the ones after it (`cut` in `WIDGETS.logcal`, `Short` in `Board.cs`).
 - Short of room, the weeks take turns, a line each, so one long day cannot leave the week under it with no line. Too short for every week's dates, the weeks around today stay.
 [TESTED] his rows, web at 1701 wide and 26 sizes, Main Menu.exe under Wine at 1701. [UNTESTED] Main Menu.exe on Windows; it needs a build.
+
+## 1.0.194, 2026-12-31: a board size is a whole screen
+
+Tom: "when I click a board size I want the window to occupy that much size if it was full screen". A press gave the width and kept the height of his screen, so 1920 on his 3440 x 1440 was 1920 x 1392, and pressing it again changed nothing.
+
+- **The window he sees is that screen:** Small 1280 x 800, 1920 x 1080, 3440 x 1440 (`SizeFor` in `MenuApp.cs`, `WANT_W` and `WANT_H` here). Never taller than the screen he is on.
+- **Wide, or a board as wide as the screen or wider, fills the screen.** It used to leave the window alone when the screen was far too small.
+- **It keeps the side of the screen it is nearest** and sits flush there: Windows' see-through border is not counted (7px of gap before).
+- A window dragged by hand still picks its board, and a browser tab still cannot be resized.

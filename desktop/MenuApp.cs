@@ -377,13 +377,15 @@ class Menu : Form
     /* ── the board button sizes the window (2026-12-01) ──
        Tom, of the home screen's board button: "I expect this to actually
        resize the actual window". The page posts `mbsize:<board>:<css width>`
-       when he picks Small, 1920, 3440 or Wide; the window takes the width that
-       board is drawn at, full height, on the screen it is on. Wide, and
-       1920 on a screen no wider than a 1920 board, maximise. A board the
-       screen cannot hold (Wide on a 1920 screen) leaves the window as it is
-       and the page keeps the board he picked, drawn to fit. CSS pixels are
-       turned into window pixels by the ratio the page and the web view
-       measure right now, so any display scale comes out right. */
+       when he picks Small, 1920, 3440 or Wide.
+       Tom, 2026-12-31: "when I click a board size I want the window to occupy
+       that much size if it was full screen". So the window he sees is exactly
+       the screen that board is for, 1920 x 1080 or 3440 x 1440, taskbar and
+       all, and 1920 is one half of a 3840 screen to the pixel. It keeps the
+       side of the screen it is nearest and never hangs off it. A board as
+       wide as the screen or wider fills the screen. CSS pixels are turned
+       into window pixels by the ratio the page and the web view measure right
+       now, so any display scale comes out right. */
     void Sizer(CoreWebView2 c)
     {
         c.WebMessageReceived += (s, e) =>
@@ -402,20 +404,27 @@ class Menu : Form
         int wide = home != null && home.Visible ? ClientSize.Width : web == null ? 0 : web.Width;
         if (css <= 0 || wide <= 0) return;
         int want = board == "wide" ? 3840 : board == "uw" ? 3440 : board == "std" ? 1920 : board == "tab" ? 1280 : 0;
-        int least = board == "wide" || board == "uw" ? 2880 : board == "std" ? 1440 : 0;
+        int high = board == "uw" ? 1440 : board == "tab" ? 800 : 1080;
         if (want == 0) return;
         double k = wide / (double)css;
         var wa = Screen.FromControl(this).WorkingArea;
-        int edge = Width - ClientSize.Width;
-        int fits = (int)((wa.Width - edge) / k);
-        Log("board " + board + ": screen holds " + fits + " css px");
-        if (fits < least) return;
-        if (board == "wide" || want >= fits) { WindowState = FormWindowState.Maximized; return; }
-        if (WindowState != FormWindowState.Normal) { WindowState = FormWindowState.Normal; edge = Width - ClientSize.Width; }
-        int w = (int)Math.Round(want * k) + edge;
-        int x = Math.Max(wa.Left, Math.Min(Left, wa.Right - w));
-        Bounds = new Rectangle(x, wa.Top, w, wa.Height);
+        int w = (int)Math.Round(want * k), h = Math.Min(wa.Height, (int)Math.Round(high * k));
+        Log("board " + board + ": " + w + " x " + h + " on a screen of " + wa.Width + " x " + wa.Height);
+        if (board == "wide" || w >= wa.Width) { WindowState = FormWindowState.Maximized; return; }
+        bool full = WindowState != FormWindowState.Normal;
+        if (full) WindowState = FormWindowState.Normal;
+        /* Windows keeps a see-through border outside the frame he sees */
+        Box now; int l = 0, t = 0, r = 0, b = 0;
+        if (DwmGetWindowAttribute(Handle, 9, out now, 16) == 0 && now.R > now.L) { l = now.L - Left; t = now.T - Top; r = Right - now.R; b = Bottom - now.B; }
+        int x = Left + l, y = Top + t, end = Right - r;
+        if (full) { x = wa.Left; y = wa.Top; }
+        else if (wa.Right - end < x - wa.Left) x = end - w;
+        x = Math.Max(wa.Left, Math.Min(x, wa.Right - w));
+        y = Math.Max(wa.Top, Math.Min(y, wa.Bottom - h));
+        Bounds = new Rectangle(x - l, y - t, w + l + r, h + t + b);
     }
+    [StructLayout(LayoutKind.Sequential)] struct Box { public int L, T, R, B; }
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out Box box, int size);
 
     Color pageBar = Color.FromArgb(0x08, 0x0B, 0x10);
     void PaintBar(Color bg)
