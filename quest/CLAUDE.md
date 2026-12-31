@@ -295,7 +295,10 @@ carry meaning ("Main Quests", "Daily Routines").
 - Push by reconciling, not on the click: a row whose `done`, `due` or
   tombstone differs from `td` is sent, so a tick from any app goes. Before
   closing a RECURRING task, fetch it and close only if its due still equals
-  `td.due`, or two devices would each advance it a round. `navigator.locks`
+  `td.due`, or two devices would each advance it a round. Two that
+  read before either closed still did (2026-12-31), so the close of one round
+  carries one uuid on every device (`roundId`).
+  `navigator.locks`
   keeps one QUESTS per device syncing (the home screen frames QUESTS too).
 - The key: Todoist, Settings, Integrations, Developer, pasted once in
   QUESTS Settings. Kept as a setting NOT prefixed `quest.` (the sheet push

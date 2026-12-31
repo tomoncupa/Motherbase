@@ -636,6 +636,29 @@ async function run() {
     ok('todoist: a row back from live sync, keys sorted and empties gone, reads as unchanged',
       !!TS && !!TS._same && TS._same(tdRow, back) && !TS._same(tdRow, Object.assign({}, back, { text: 'Smoke 2' })) &&
       !TS._same(tdRow, Object.assign({}, back, { tags: ['a'] })));
+    /* Two devices hear one tick of a repeat and both close it before either
+       sees the new date (2026-12-31: a monthly task skipped a month). The
+       store and Todoist are both stood in for. */
+    {
+    const TW = fr.contentWindow, own = [TW.Rec, TW.fetch], sent = [];
+    const due = { date: '2026-12-01', string: 'every 1st', is_recurring: true };
+    const twice = async (p, kids) => {
+      sent.length = 0;
+      for (let i = 0; i < 2; i++) {
+        const row = { type: 'note', date: '2026-11-01', key: 'td-x', payload: JSON.parse(JSON.stringify(p)) };
+        TW.Rec = { setting: () => '', set: () => {}, get: () => null, tombstones: () => [], all: () => [row].concat(kids || []) };
+        await TS._push({ items: [{ id: 'x', content: 'Smoke', due: due }], projects: [], sections: [] });
+      }
+      return sent.length === 2 && sent.every(c => c.type === 'item_close') && sent[0].uuid === sent[1].uuid && /2026-12-01/.test(sent[0].uuid);
+    };
+    TW.fetch = (u, o) => { sent.push(...JSON.parse(new URLSearchParams(o.body).get('commands'))); return Promise.resolve(new Response('{}')); };
+    const tdx = { raw: '2026-12-01', due: '2026-12-01', rec: 'every 1st', done: 0 };
+    const theirs = await twice({ kind: 'todo', text: 'Smoke', done: 1, due: '2026-12-01', td: tdx });
+    const ours = await twice({ kind: 'todo', text: 'Smoke', done: 0, due: '2027-01-01', rep: { txt: 'every 1st' }, repTd: { s: 'every 1st', t: 1 }, td: tdx },
+      [{ date: '2026-12-31', key: 'c', payload: { of: 'td-x', done: 1, t: 2 } }]);
+    TW.Rec = own[0]; TW.fetch = own[1];
+    ok('todoist: two devices closing one round of a repeat send it under one name', theirs && ours);
+    }
     fr.remove();
     await Rec.need('set');
     Rec.del('set', lzD, lzA); Rec.del('set', lzD, lzB);
