@@ -208,6 +208,26 @@ open the task from the widget and get a full context view of the quest".
   in `rowOf` or `factsOf`, never in one of the two. An icon the program has not
   drawn before must be on `roles` in `desktop/native/Board.cs` or it is blank.
 
+## One main quest step a day (2027-01-01)
+
+Tom, passed on in Claude's words: "Tom says they haven't really been progressing
+on their main quests, and asks that you assign only 1 quest a day, as a
+starting point."
+
+- **One in all, not one a quest**, chosen for him and first on Today, as
+  "Today's main quest". `Tasks.step(day)` picks it; `shared/tasks.js` has the
+  order. HOME's GOALS THIS WEEK leads with the same one, and Main Menu.exe.
+- **Worked out from the rows, never stored**, so every device says the same.
+  The setting `quest.step` is written only when he presses Swap or picks
+  "Make it today's main quest" on a task's menu, and holds for that day.
+- **A step is one sitting.** Never a repeat, a result ("Sub 200 again"), a wait,
+  a later day's task, or a parent with parts still open: its first part is.
+- **Nothing is said about a missed one.** No streak, no red, no count. Done, it
+  stays ticked for the day and no second one takes its place.
+- A task due today in a main quest wins, so another project hands one in by
+  giving a single task that day's date.
+- With no step to give, Today shows the main quest line it did before.
+
 ## Screens
 
 Inbox (no date), Today (Overdue with Reschedule, then today), Upcoming, and one

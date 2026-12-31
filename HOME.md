@@ -1114,3 +1114,7 @@ Tom: "when I click a board size I want the window to occupy that much size if it
 - **It keeps the side of the screen it is nearest** and sits flush there: Windows' see-through border is not counted (7px of gap before).
 - A window dragged by hand still picks its board, and a browser tab still cannot be resized.
 [TESTED] hidden Main Menu on Windows, 3440 x 1440: all sizes from a window, maximised, near the right edge and from his own 7px off; a second press moves nothing. Safari check 306 of 306.
+
+## 1.0.198, 2027-01-01: GOALS THIS WEEK leads with today's main quest
+
+Tom asked for only one main quest a day. The card's first row is that step (`Cards.step`, from `Tasks.step`): a tick, the name, Swap. A press opens it in QUESTS. Kept short, each goal no longer says its own "Next:", so there is one thing to do on the card, not four; with no step to give, the lines come back. All three goals still fit his 9 x 8 card. NEXT 3 TASKS is untouched.

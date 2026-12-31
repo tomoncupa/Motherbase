@@ -1624,6 +1624,20 @@ async function run() {
     const ids = Quests.menu(t, 'a').map(x => x.id), r = Quests.act(t, 'a', 'proj', 'tm-brand'), at = rows.note[0].payload.proj; r.undo();
     return p.items[0].put === 'tm-brand' && l.items[0].put === 'phone' && n === null && ['open', 'tick', 'date', 'pri', 'proj', 'tags', 'kid', 'tom', 'cancel', 'del'].every(i => ids.indexOf(i) > -1) && at === 'tm-brand' && !rows.note[0].payload.proj && Quests.act(t, 'gone', 'pri', 1) === null;
   }));
+  ok('tasks: one main quest step a day, from the quest stood still longest, a result or a repeat never it', taskRun((t, rows, todo) => {
+    const saved = {}; Rec.setting = (a, k, v) => v === undefined ? saved[a + k] || null : (saved[a + k] = v);
+    rows.aim.push({ key: 'oa', date: null, payload: { text: 'Under 200', h: '3m', made: t, by: Day.shift(t, 40), state: '' } }, { key: 'ob', date: null, payload: { text: 'Fill the club', h: '3m', made: t, by: Day.shift(t, 90), state: '' } });
+    todo('or', 9, { text: 'Sub 200 again', aim: 'oa' });
+    todo('oe', 0, { text: 'Weigh in', aim: 'oa', due: t, rep: every('day', t) });
+    todo('o2', 3, { text: 'Call the printer', aim: 'ob' });
+    todo('o1', 2, { text: 'Write the offer', aim: 'ob', pri: 1 });
+    const a = Tasks.step(t), v = Quests.view('today', t), G = v.groups[0], c = Cards.thisweek().step;
+    const first = a && a.x.key === 'o1' && a.quest === 'Fill the club' && G.id === 'step' && G.items[0].key === 'o1' && c.r.key === 'o1' && v.groups.filter(g => g.items.some(x => x.key === 'o1')).length === 1;
+    const s = Tasks.stepSwap(), b = Tasks.step(t); s.undo(); const u = Tasks.step(t);
+    Rec.patch('note', Day.shift(t, -2), 'o1', { done: 1, doneOn: t });
+    const d = Tasks.step(t);
+    return first && b.x.key === 'o2' && u.x.key === 'o1' && d.x.key === 'o1' && d.done === true;
+  }));
   ok('cards: NEXT 3 TASKS is the next three in his day: today by the clock, then late, newest first', taskRun((t, rows, todo) => {
     todo('late1', 9, { due: Day.shift(t, -9), pri: 1 }); todo('late2', 2, { due: Day.shift(t, -2) }); todo('soon', 0, { due: Day.shift(t, 1) }); todo('none', 0, { due: '' }); todo('five', 0, { due: t, at: '00:00' });
     const M = Cards.next({}), k = M.rows.map(x => x.act[2]).join(), one = Cards.next({ n: 1 }).rows.length;

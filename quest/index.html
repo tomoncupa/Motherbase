@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.55, 2026-12-31">
+<meta name="mb-version" content="1.0.56, 2027-01-01">
 <title>QUESTS</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -647,7 +647,7 @@ function openSettings() {
       UI.toggle(S.get(k, 1) !== 0, v => { S.set(k, v ? 1 : 0); draw(); })));
     sw('BLOCK’s plan on Today', 'What BLOCK planned for today, among your tasks by time', 'showPlan');
     sw('Finished tasks on Today', 'What you ticked today, at the bottom', 'showDone');
-    sw('A main quest on Today', 'One of your main quests, a different one each day', 'showAim');
+    sw('Today’s main quest', 'One step for one main quest, first on Today', 'showAim');
     /* Todoist: the key is pasted once and reaches every signed-in device. A
        password box, so it is never on screen for a camera or a share. */
     const k = UI.field('text', { placeholder: 'Todoist key', label: 'Todoist key', value: TD.key() });
@@ -2685,7 +2685,8 @@ function draw() {
     quietOffer(list);
     const tops = el('div', 'tops');
     drawBrief(tops);
-    if (S.get('showAim', 1) !== 0) drawAimCard(tops);
+    /* its step leads the list; the quest itself only when it has none */
+    if (S.get('showAim', 1) !== 0 && !info.groups.some(g => g.step)) drawAimCard(tops);
     /* the week draft comes to Today on Sunday and Monday, and lives on Upcoming */
     if (Day.dow(T()) < 2) { drawDraft(tops, false); drawFive(tops); }
     lead = el('div', 'lead'); aside = el('div', 'aside');
@@ -2699,7 +2700,7 @@ function draw() {
     if (!g.items.length && g.id !== T() && !g.day) return;
     const box = el('section', 'grp' + (g.shut ? ' shut' : '') + (g.lead ? ' first' : '') + (g.quiet ? ' quiet' : '')), n = g.items.filter(x => !x.movedAway).length;
     if (Quests.lands(g)) box.dataset.g = g.id;
-    const head = el('div', 'gh' + (g.over ? ' over' : ''), '<b>' + esc(g.title) + '</b><span class="n">' + (n || '') + '</span>' +
+    const head = el('div', 'gh' + (g.over ? ' over' : ''), '<b>' + esc(g.title) + '</b><span class="n">' + (g.step ? '' : n || '') + '</span>' +
       (g.hint && (g.shut || g.found) ? '<span class="when">' + esc(g.hint) + '</span>' : ''));
     if (g.over && !g.shut) {
       const r = el('button', 'lnk', 'Reschedule');
@@ -2712,6 +2713,12 @@ function draw() {
       const ob = el('button', 'lnk ob', 'One by one');
       ob.onclick = e => { e.stopPropagation(); oneByOne(g.items.filter(x => !x.movedAway)); };
       head.appendChild(ob);
+    }
+    if (g.swap) {
+      const r = el('button', 'lnk', 'Swap');
+      r.type = 'button'; r.setAttribute('aria-label', 'Swap for another main quest step');
+      r.onclick = () => { const res = Tasks.stepSwap(); draw(); if (res) UI.undo(esc(res.say[0]) + '<b>' + esc(res.say[1]) + '</b>', () => { res.undo(); draw(); }); };
+      head.appendChild(r);
     }
     if (g.fold) {
       const flip = () => { Quests.flip(g.id); draw(); };

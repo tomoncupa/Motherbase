@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.197, 2026-12-31">
+<meta name="mb-version" content="1.0.198, 2027-01-01">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -554,6 +554,7 @@ body.dragging #cardframes{z-index:0}
 /* the QUESTS cards' lines: the first sits flush, the box wears the card's colour */
 .rowlist.qrows > .row:first-child{border-top:0}
 .rowlist.qrows > .row .k{color:var(--c,var(--acc))}
+.qstep .gist{display:inline-block;width:100%}
 /* a row that opens its task whole (openTask), and what the task's notes say it is */
 .opens{cursor:pointer}
 @media (hover:hover) and (pointer:fine){ .row.opens:hover .tx,.row.opens:hover > .n,.qtopw.opens:hover .qtopn,.nname.opens:hover,.lwln.opens:hover span,.rtext.opens:hover,.empty.opens:hover,.twn.opens:hover{text-decoration:underline;text-decoration-color:var(--dim2);text-underline-offset:3px} }
@@ -4310,8 +4311,24 @@ const WIDGETS = {
     /* The short THIS WEEK: what needs work first, a line for each goal and
        where it stands and the one step after it. The weeks, the if-then and the calls are on the
        goal's own page, one press away. */
+    /* the day's one main quest step, on top of the goals (Cards.step) */
+    step(M) {
+      if (!M) return null;
+      const press = a => { const res = Cards.act(a); drawHome(); if (res) UI.undo(res.say.map((w, i) => i === 1 ? '<b>' + esc(w) + '</b>' : esc(w)).join(''), () => { res.undo(); drawHome(); }); };
+      const n = bulletRow(M.r, M.r.date, () => press(M.act));
+      n.classList.add('wraps', 'qstep'); n.dataset.key = n.dataset.grp = M.r.key;
+      n.querySelector('.tx').insertAdjacentHTML('afterbegin', '<span class="gist">Today’s main quest</span>');
+      if (M.swap) {
+        const b = el('button', 'twfixb', 'Swap'); b.type = 'button';
+        b.setAttribute('aria-label', 'Swap for another main quest step');
+        b.onclick = e => { e.stopPropagation(); press(M.swap); };
+        n.appendChild(b);
+      }
+      return n;
+    },
     brief(body) {
-      const M = Cards.thisweek(), list = el('div', 'rowlist ruled qrows');
+      const M = Cards.thisweek(), list = el('div', 'rowlist ruled qrows'), one = WIDGETS.thisweek.step(M.step);
+      if (one) list.appendChild(one);
       M.rows.forEach(x => {
         const r = el('button', 'row qpick qgoal mb-press');
         r.type = 'button';
@@ -4340,7 +4357,8 @@ const WIDGETS = {
         body.appendChild(set);
         return;
       }
-      const wrap = el('div', 'twlist');
+      const wrap = el('div', 'twlist'), one = WIDGETS.thisweek.step(Cards.step());
+      if (one) { const l = el('div', 'rowlist qrows'); l.appendChild(one); wrap.appendChild(l); }
       A.forEach(a => {
         const h = Goals.health(a, L), nx = Goals.next(a, L);
         const g = el('div', 'twg');
@@ -8670,7 +8688,7 @@ const ABOUT = {
   life: 'Your life as a square a year, with your age marked.',
   links: 'Every app’s web address, to copy or open.',
   upcoming: 'Todos with a date coming up.',
-  thisweek: 'Each goal’s call for the week, its one fix, and Plan the week.',
+  thisweek: 'Today’s one main quest step, each goal’s call for the week, its one fix, and Plan the week.',
   newchapter: 'One button that starts a new chapter, then takes itself off.',
   brief: 'The morning brief from your PC, and its todos.',
   rhythms: 'BLOCK’s Every blocks and Habits: owed, due, coming up and this period’s count, tickable.',

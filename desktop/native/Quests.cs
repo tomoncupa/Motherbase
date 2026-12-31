@@ -152,10 +152,10 @@ function _quest(v){
     else if(g.mixed){var nx=Quests.nextBlock(it);rows=it.sort(Quests.sortDay).map(function(x){if(!x.blk)return _qrow(x,info,g);var b=x.blk;return {blk:b.actId||'',name:b.name,link:b.link||'',is:Quests.blockOf(b,g.day,nx)}})}
     else if(g.tree)rows=Quests.tree(it,_qo).map(function(o){return _qrow(o.x,info,g,o.depth,o.kids)});
     else rows=it.sort(Quests.sortOf(g)).map(function(x){return _qrow(x,info,g)});
-    return {title:g.title,over:!!g.over,id:g.id||'',fold:!!g.fold,shut:!!g.shut,hint:g.hint||'',found:!!g.found,lands:Quests.lands(g),lead:!!g.lead,none:g.items.length?'':info.hidden&&g.none?'Every task today is hidden by the filter.':g.none||'',n:g.items.filter(function(x){return !x.movedAway}).length,rows:rows}});
+    return {title:g.title,over:!!g.over,id:g.id||'',fold:!!g.fold,shut:!!g.shut,swap:!!g.swap,hint:g.hint||'',found:!!g.found,lands:Quests.lands(g),lead:!!g.lead,none:g.items.length?'':info.hidden&&g.none?'Every task today is hidden by the filter.':g.none||'',n:g.step?0:g.items.filter(function(x){return !x.movedAway}).length,rows:rows}});
   if(v=='today'){var b=Rec.get('brief',t,'');if(b&&b.text)more.push({ic:'info',t:'Today\u2019s brief',to:'today'});
     if(Day.dow(t)<2){more.push({ic:'schedule',t:'Plan the week',to:'week'});if(Tasks.five(Quests.quests(),_sh).length)more.push({ic:'shelf',t:'From the Someday shelf',to:'someday'})}
-    var am=Rec.setting('quest','showAim')===0?null:Quests.aimForToday();if(am){var hl=Goals.health(am,Quests.quests());more.push({ic:'goal',t:am.text,n:hl&&hl.v?Goals.NAME[hl.v]:Quests.hzOf(am.h).name,mk:hl&&hl.v?{on:'--success',adj:'--warn',off:'--danger'}[hl.v]:'',to:'goals'})}}
+    var am=Rec.setting('quest','showAim')===0?null:info.groups.some(function(g){return g.step})?null:Quests.aimForToday();if(am){var hl=Goals.health(am,Quests.quests());more.push({ic:'goal',t:am.text,n:hl&&hl.v?Goals.NAME[hl.v]:Quests.hzOf(am.h).name,mk:hl&&hl.v?{on:'--success',adj:'--warn',off:'--danger'}[hl.v]:'',to:'goals'})}}
   if(v=='upcoming')more.push({ic:'schedule',t:'Plan the week',to:'week'})
   return JSON.stringify({id:v,title:info.title,sub:info.sub||'',mark:info.hash?'#':info.at?'@':'',side:Quests.side(v),groups:groups,off:info.off||0,more:more,add:v!='speak'&&v!='someday'&&v!='find',find:v=='find',
     note:v=='speak'?'Claude writes these in Todoist and SPEAK asks them. They are not in your lists or counts.':v=='someday'?'Tasks with no date, untouched for 90 days.':'',
@@ -199,6 +199,7 @@ function _qkeep(l){var w=l.map(function(r){return [r[0],r[1],Rec.get('note',r[0]
 function _qfull(d,k,st){var F=Quests.full(d,k);if(!F)return '{}';F.st=Object.assign(Quests.setOf(_x(d,k)),JSON.parse(st));F.facts=Quests.factsOf(F,F.st);return JSON.stringify(F)}
 function _qact(j){
   var a=JSON.parse(j),k=a[0],d=a[1],id=a[2],T=Day.today(),say=null,x;_undo=null;
+  if(k=='swap'){var w=Tasks.stepSwap();if(!w)return '';_undo=w.undo;return JSON.stringify({say:w.say})}
   if(k=='kids'){_qo[d]=!_qo[d];return ''}
   if(k=='fold'){Quests.flip(d);return ''}
   if(k=='blk'){if(Rec.has('tick',T,d))Rec.del('tick',T,d);else Rec.set('tick',T,d,{src:'quest'});return ''}
@@ -541,6 +542,10 @@ partial class Board
             var late = new List<Bag>(); foreach (Bag r in g.L("rows")) if (!r.B("moved")) late.Add(r);
             var one = Press(Paint.Say("One by one", 14, Look.Brush("--accent"), null, FontWeights.Bold), "Give each its own day", () => OneByOne(late)); one.Height = 44; one.Padding = new Thickness(8, 0, 8, 0); one.Margin = new Thickness(12, 0, 0, 0); one.ToolTip = null; DockPanel.SetDock(one, Dock.Right);
             p.Children.Add(move); p.Children.Add(one);
+        }
+        if (g.B("swap"))
+        {
+            var s = Press(Paint.Say("Swap", 14, Look.Brush("--accent"), null, FontWeights.Bold), "Swap for another main quest step", () => QAct("swap")); s.Height = 44; s.Padding = new Thickness(8, 0, 8, 0); s.ToolTip = null; DockPanel.SetDock(s, Dock.Right); p.Children.Add(s);
         }
         if (g.B("over"))
         {
