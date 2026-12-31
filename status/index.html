@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.156, 2026-12-31">
+<meta name="mb-version" content="1.0.157, 2027-01-01">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -25,8 +25,8 @@
 <script>
 window.MB_READS = ['setting', 'field', 'ev', 'day', 'food', 'meal', 'spend', 'acct', 'shot', 'note', 'screen', 'deskon',
   'recap', 'session', 'sesh', 'tick', 'activity', 'project', 'chapter', 'skin', 'device', 'brief', 'dose',
-  'flow', 'fbox', 'farrow', 'fwalk', 'phone', 'pplace', 'papp', 'conflict'];
-window.MB_LATER = ['take', 'plan'];
+  'flow', 'fbox', 'farrow', 'fwalk', 'phone', 'pplace', 'papp', 'conflict', 'routine'];
+window.MB_LATER = ['take', 'plan', 'shift'];
 </script>
 <script src="../shared/records.js"></script>
 <script src="../shared/journal.js"></script>
@@ -956,6 +956,7 @@ body.checking .deskx { display: none; }
   color: var(--nw-ink); background: var(--nw-panel2);
   border: 1px solid var(--nw-line); cursor: pointer;
 }
+.nwscale.pick button { font-size: clamp(14px, 2.6vmin, 24px); padding: var(--s-2); overflow-wrap: anywhere; }
 .nwscale button.on {
   background: var(--nw-acc); border-color: var(--nw-acc);
   color: var(--nw-bg-a); box-shadow: 0 0 clamp(6px, 2vmin, 22px) var(--nw-glow);
@@ -7896,6 +7897,9 @@ let checkMorn = [];
    from 4am on, read from `deskon` (the bedtime rule DESK TIME uses). No
    record of yesterday at all is a PC that was off, so that counts too. */
 const deskMorning = () => DESK ? Check.morning(DK.span) : [];
+/* the phone's first check of the day asks only the day's type; the rest of a
+   morning is the desk's, and answering here never closes it there */
+const newDay = () => DESK && checkMorn.length > 0;
 let checkDoing = '';     /* "what are you doing now", as typed */
 /* Tom, 2026-11-16: "sometimes I'm gonna input my weight on my phone before I
    even sit down, and I'd like for the weight on PC to not come up anymore".
@@ -7909,7 +7913,7 @@ Rec.on(() => {
   const now = checkFields().map(f => f.id);
   if (checkShown.some(id => now.indexOf(id) < 0 && checkVals[id] == null)) checkDraw();
   /* the day's brief landing after the morning check went up */
-  else if (checkMorn.length && !checkBrief && Rec.get('brief', Day.today(), '') && !document.querySelector('#statuscheck .nwdoing:focus')) checkDraw();
+  else if (newDay() && !checkBrief && Rec.get('brief', Day.today(), '') && !document.querySelector('#statuscheck .nwdoing:focus')) checkDraw();
 });
 
 /* ── the only way out is through ──
@@ -7926,11 +7930,11 @@ function checkDraw() {
   const win = el('div', 'nwin');
   win.appendChild(el('div', 'nwhead', esc(Notice.bracket(st, 'STATUS CHECK'))));
   win.appendChild(el('div', 'nwrule'));
-  win.appendChild(el('div', 'nwask', checkOnly || checkMorn.length ? 'New day.' : 'How are you?'));
+  win.appendChild(el('div', 'nwask', checkOnly || newDay() ? 'New day.' : 'How are you?'));
   /* Tom, 2026-11-16: "I'd also love for the morning check to show my brief
      for the day." The daemon's `brief` row for today, read only: headings,
      points and its action items. Nothing shows on a day with no brief. */
-  const br = checkMorn.length ? Rec.get('brief', Day.today(), '') : null;
+  const br = newDay() ? Rec.get('brief', Day.today(), '') : null;
   checkBrief = !!br;
   if (br && (br.text || (br.todo && br.todo.length))) {
     win.appendChild(el('div', 'nwlabel', "TODAY'S BRIEF"));
@@ -7966,11 +7970,11 @@ function checkDraw() {
       win.appendChild(i);
       return;
     }
-    const row = el('div', 'nwscale');
+    const row = el('div', 'nwscale' + (f.measure === 'pick' ? ' pick' : ''));
     /* Done or not is two answers; a scale is its own range, with his words. */
     const opts = Check.options(f).map(o => [o[0], o[1] + (o[2] ? '<small>' + esc(o[2]) + '</small>' : '')]);
     /* one row up to seven, two rows past that */
-    const cols = opts.length <= 7 ? opts.length : Math.ceil(opts.length / 2);
+    const cols = f.measure === 'pick' ? Math.min(opts.length, 3) : opts.length <= 7 ? opts.length : Math.ceil(opts.length / 2);
     row.style.gridTemplateColumns = 'repeat(' + cols + ', 1fr)';
     opts.forEach(([n, lbl]) => {
       const btn = el('button', checkVals[f.id] === n ? 'on' : '', lbl);
@@ -8174,7 +8178,8 @@ function lookEnd() { const done = lookOn && lookOn.done; lookOn = null; if (done
 function checkOpen(only) {
   checkOn = true;
   checkOnly = only || null;
-  checkVals = {};
+  if (!DESK) checkMorn = only ? [] : Check.dayType();
+  checkVals = Check.start(checkMorn);
   checkDoing = '';
   /* Nothing to ask means nothing to hold him with: both scales switched off in
      TRACK is a legitimate state and must not leave a screen he cannot leave. */
@@ -8221,7 +8226,8 @@ function checkSave() {
      not a stream: answering the night one is what closes the night. It used to
      be walking away that closed it, and walking away is no longer something
      this can be done to. */
-  const morning = !!(checkMorn.length || deskFirst);
+  const morning = !!(newDay() || deskFirst);
+  if (!morning) checkMorn = [];
   Check.answered(deskAskedNight, morning);
   deskAskedNight = '';
   if (morning) { checkMorn = []; deskFirst = false; }

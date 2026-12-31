@@ -260,15 +260,69 @@ function shifted(f, date) {
   return { n: n, dur: dur, f: Object.assign({}, f, { l: l }, top.up ? { up: top.up } : {}, top.off ? { off: 1 } : {}) };
 }
 
+/* ── what type of day a date is ──
+   Tom, 2027-01-01: "Status check should ask me what type of day it will be".
+   A type is one of BLOCK's days ("Ideal Normal Day"). BLOCK gives a date one
+   by its weekday; a pick for one date is a `shift` row, dated, key `day`,
+   `{vid}`, and beats that. STATUS's check and BLOCK's day menu both write it
+   through `setDay`. BLOCK keeps every type's blocks, days not yet applied, in
+   an undated `plan` row `day|<vid>`, so a pick made on the phone moves every
+   screen with BLOCK closed. Ticks are filed by name and routine and are never
+   touched. */
+const DAYROW = 'day|';
+const typesOn = date => g.Rec.all('routine').filter(r => r.payload && r.payload.name && (!r.payload.date || r.payload.date === date))
+  .sort((a, b) => (a.payload.ord || 0) - (b.payload.ord || 0) || (a.key < b.key ? -1 : 1));
+/** the types a date can be: [{id, name}], in BLOCK's order */
+const days = date => typesOn(date).map(r => ({ id: r.key, name: r.payload.name }));
+/** the type picked for that date, '' with none or one deleted since */
+function picked(date) {
+  const p = g.Rec.get('shift', date, 'day');
+  return p && p.vid && g.Rec.get('routine', null, p.vid) ? p.vid : '';
+}
+/** the type a date runs: picked, else a one-off, else its weekday's, else the usual */
+function runs(date) {
+  const l = typesOn(date), has = id => id && l.some(r => r.key === id) ? id : '', set = k => g.Rec.setting('block', k);
+  const once = l.filter(r => r.payload.date)[0];
+  return picked(date) || (once ? once.key : '') || has((set('week') || [])[g.Day.dow(date)]) || has(set('usual')) || has(set('current'));
+}
+/** that date is this type now. A block moved by hand on the date stays moved
+    on the type's own block of that name; the moves of the other type are kept
+    for a change back. Hands back how to undo it. */
+function setDay(date, vid) {
+  const R = g.Rec, was = R.get('shift', date, 'day'), from = picked(date) || (R.get('plan', date, 'routine') || {}).vid || runs(date), put = [];
+  const rows = id => (R.get('plan', null, DAYROW + id) || {}).blocks || [];
+  if (from && from !== vid) rows(from).forEach(b => {
+    const mv = R.get('shift', date, 'b|' + b.id); if (!mv) return;
+    const to = rows(vid).filter(x => x.actId === b.actId && !R.get('shift', date, 'b|' + x.id))[0];
+    if (to) { R.set('shift', date, 'b|' + to.id, mv); put.push('b|' + to.id); }
+  });
+  R.set('shift', date, 'day', { vid: vid });
+  return () => { put.forEach(k => R.del('shift', date, k)); if (was) R.set('shift', date, 'day', was); else R.del('shift', date, 'day'); };
+}
+/* the plan BLOCK would publish for a type picked since it last did. Every and
+   Habits lines belong to the date, not the type, so they ride along. */
+function published(date) {
+  const p = g.Rec.get('plan', date, 'routine'), vid = (g.Rec.get('shift', date, 'day') || {}).vid;
+  if (!vid || (p && p.vid === vid)) return p;
+  const t = g.Rec.get('plan', null, DAYROW + vid);
+  if (!t) return p;
+  const d = g.Day.dow(date), move = b => g.Rec.get('shift', date, 'b|' + b.id) || {};
+  const on = (t.blocks || []).filter(b => (b.days || [])[d] || move(b).on), live = {};
+  on.forEach(b => { live[b.lid] = 1; });
+  return { date: date, vid: vid, name: t.name, made: 1,
+    blocks: on.map(b => { const o = Object.assign({ s: null }, b); delete o.days; return o; }).concat(((p && p.blocks) || []).filter(b => !b.lid)),
+    fit: { gap: t.gap || 0, off: t.off ? 1 : 0, up: '', busy: (p && p.fit && p.fit.busy) || [], l: (t.l || []).map(L => Object.assign({}, L, { runs: !!live[L.id] })) } };
+}
+
 /** BLOCK's published plan for a day with its times fitted. A plan published
     before this carries no `fit` and comes back as it is */
 function plan(date) {
-  const p = g.Rec.get('plan', date, 'routine');
+  const p = published(date);
   if (!p || !p.fit || !p.fit.l) return p;
   const mv = shifted(p.fit, date), f = mv.f;
   const c = ctx(date, { off: f.off, up: f.up, busy: f.busy || [],
     acts: (p.blocks || []).map(b => b.actId), names: f.l.map(L => L.name).concat((p.blocks || []).map(b => b.name)) });
-  if (c.off && !mv.n) return p;
+  if (c.off && !mv.n && !p.made) return p;
   const at = {}, d = day(f.l, c, f.gap);
   f.l.forEach(L => {
     if (L.start == null) return;
@@ -280,5 +334,6 @@ function plan(date) {
   return Object.assign({}, p, { blocks: blocks });
 }
 
-g.Fit = { wakeOf: wakeOf, wake: wake, plans: plans, ctx: ctx, lane: lane, day: day, isFixed: isFixed, plan: plan };
+g.Fit = { wakeOf: wakeOf, wake: wake, plans: plans, ctx: ctx, lane: lane, day: day, isFixed: isFixed, plan: plan,
+  DAYROW: DAYROW, days: days, picked: picked, runs: runs, setDay: setDay };
 })(typeof window !== 'undefined' ? window : this);

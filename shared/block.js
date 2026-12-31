@@ -622,8 +622,12 @@ const isOneOff = v => !!(v && v.date);
 /* the templates, which are the only things a weekday can be assigned */
 const templates = () => S.variants.filter(v => !isOneOff(v));
 const oneOffFor = key => S.variants.filter(v => v.date === key)[0] || null;
-/** which day runs on a date: a one-off pinned to it, else the weekday's template */
+/* the day picked for one date (shared/fit.js, setDay), by STATUS's check or a day's menu */
+const pickFor = key => { const r = Rec.get('shift', key, 'day'); return r && variant(r.vid) ? r.vid : ''; };
+/** which day runs on a date: the one picked for it, else a one-off pinned to it, else the weekday's template */
 function dayForDate(key) {
+  const pick = pickFor(key);
+  if (pick) return pick;
   const one = oneOffFor(key);
   if (one) return one.id;
   const d = new Date(key + 'T12:00:00');
@@ -1000,7 +1004,7 @@ function shareTick(it, col) {
   } catch (e) {}
 }
 /** which routine is meant to run on a date: the week assignment wins, else whatever is open */
-const routineForDate = key => dayForDate(key) || S.current;
+const routineForDate = key => dayForDate(key) || (variant(S.usual) ? S.usual : S.current);
 const routineForToday = () => routineForDate(todayKey());
 /** blocks in a routine that actually apply on a date */
 function pairsFor(vid, key) {
@@ -1094,7 +1098,9 @@ function logDay(k) {
   k = k || todayKey();
   S.log = S.log || {};
   const all = pairsFor(routineForDate(k), k);
-  if (!all.length) return;
+  /* another type of day picked: what was ticked before it is kept, the rest is not owed */
+  const pick = pickFor(k), was = pick && S.log[k];
+  if (!all.length) { if (was) was.t = was.d.slice(); return; }
   const e = S.log[k] || (S.log[k] = { t: [], d: [] });
   /* A skipped block never enters the scheduled set, so it is not something the
      day owed you. That is the whole mechanism: the streak asks whether
@@ -1103,6 +1109,7 @@ function logDay(k) {
      out rather than merely un-ticked. */
   e.s = [...new Set(all.filter(({ it }) => isSkipped(it)).map(({ it, l }) => tickKey(it, l)))];
   e.t = [...new Set(all.filter(({ it }) => !isSkipped(it)).map(({ it, l }) => tickKey(it, l)))];
+  if (pick) e.t = [...new Set(e.t.concat(e.d))];
   const ticked = new Set(e.d);
   all.forEach(({ it, l }) => { if (it.done && !isSkipped(it)) ticked.add(tickKey(it, l)); });
   e.d = [...ticked].filter(n => e.t.includes(n));
@@ -1659,7 +1666,7 @@ function newDay(once) {
     const v = seedVariant(n.trim());
     S.lanes.forEach(l => v.items[l.id] = []);
     v.routines = [];
-    if (once) v.date = key;
+    if (once) { v.date = key; Rec.del('shift', key, 'day'); }
     S.variants.push(v); S.current = v.id; render();
     toast(once
       ? '<b>' + esc(n.trim()) + '</b> runs on ' + dateLabel(key) + ' only. Add the routines it needs.'
@@ -1700,6 +1707,7 @@ function dropDay(v) {
   sure('Delete day "' + v.name + '"?', () => {
     snap(); S.variants = S.variants.filter(z => z.id !== v.id);
     S.week = S.week.map(w => w === v.id ? null : w);
+    if (S.usual === v.id) S.usual = '';
     if (S.current === v.id) S.current = S.variants[0].id;
     render();
   });
@@ -1723,6 +1731,17 @@ function blankBlock(L) {
 }
 
 /* ══ the menus, as lists: {label, k, check, sub, danger, fn}, {head}, {sep}, {pal} ══ */
+/** this day on the date on screen and no other; pressed again on a picked one, back to what the date had */
+function runDay(v) {
+  const key = viewKey(), was = Rec.get('shift', key, 'day');
+  save(); flush();
+  let back;
+  if (pickFor(key) === v.id) { Rec.del('shift', key, 'day'); back = () => Rec.set('shift', key, 'day', was); }
+  else back = Fit.setDay(key, v.id);
+  const show = () => { showDay(key); if (key === todayKey()) logToday(); save(); render(); };
+  show();
+  ui.undo('<b>' + esc((variant(routineForDate(key)) || v).name) + '</b> runs ' + (key === todayKey() ? 'today' : 'on ' + dateLabel(key)), () => { back(); show(); });
+}
 function dayMenu(v) {
   const runs = weekOrd().filter(d => S.week[d] === v.id);
   return ([
@@ -1752,6 +1771,7 @@ function dayMenu(v) {
           k: S.week[d] && S.week[d] !== v.id ? (variant(S.week[d]) || {}).name : '',
           fn: () => { snap(); S.week[d] = S.week[d] === v.id ? null : v.id; render(); } })),
       ] },
+    ...(S.variants.length > 1 && (!v.date || v.date === viewKey()) ? [{ label: 'Run it ' + (viewCol().isToday ? 'today' : 'on ' + dateLabel(viewKey())), check: routineForDate(viewKey()) === v.id, fn: () => runDay(v) }] : []),
     { sep: 1 },
     { label: 'Rename…', fn: () => renameDay(v) },
     { label: 'Duplicate this day', fn: () => dupVariant(v) },
@@ -2228,7 +2248,26 @@ function publishDay(key, quiet, log) {
   else LifeOS.publishToday(plan);
 }
 
+/* every type of day with its blocks, so a type picked in STATUS's check runs on
+   every screen before BLOCK is next open (shared/fit.js, `published`). Undated
+   and written only when it changed: one row a type, not one a date. */
+function publishTypes() {
+  if (showingDemo || !window.Fit) return;
+  const t = todayKey(), last = Day.shift(t, PUBLISH_AHEAD - 1), want = {};
+  const l = S.variants.filter(v => !v.date || (v.date >= t && v.date <= last));
+  if (l.length > 1) l.forEach(v => { want[Fit.DAYROW + v.id] = withVariant(v.id, () => ({
+    name: v.name, gap: S.gap || 0, off: S.fit === false ? 1 : 0,
+    blocks: S.lanes.flatMap(L => { const hue = laneCol(L, items(L.id).filter(it => !it.hidden)); return items(L.id).map(it => ({
+      id: it.id, lid: L.id, actId: actIdOf(it, L), name: it.name, dur: it.dur, color: it.color, lane: L.name, lcolor: hue,
+      link: it.link || '', note: it.note || '', days: effDays(L, it) })); }),
+    l: LANES().filter(L => L.start != null && items(L.id).length).map(L => ({ id: L.id, name: L.name, start: hm2min(L.start), fix: L.fix == null ? null : L.fix ? 1 : 0,
+      items: items(L.id).map(it => { const o = {}; ['id', 'dur', 'at', 'ongoing', 'timeless', 'hidden'].forEach(k => { if (it[k]) o[k] = it[k]; }); return o; }) })),
+  })); });
+  Rec.all('plan').forEach(r => { if (!r.date && String(r.key).indexOf(Fit.DAYROW) === 0 && !want[r.key]) Rec.del('plan', null, r.key); });
+  Object.keys(want).forEach(k => Rec.set('plan', null, k, want[k]));
+}
 function publishToday() {
+  publishTypes();
   /* The days ahead first and quietly, then today through the shim, so exactly
      one poke goes out and it goes out after everything is written. */
   const log = rhLog();
@@ -2265,7 +2304,24 @@ function pullDone() {
 const tally = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
 const when = col => col.isToday ? 'today' : dateLabel(col.key);
 /** everything worked out before a draw: a new day turned, the rules checked */
-function fresh() { fitMemo = {}; fitCtx = {}; rolloverIfNewDay(); RULECHK = checkRules(S.current); }
+/* The day a date has of its own (picked, a one-off, a weekday's) comes on the
+   board without becoming the usual one: with no weekdays set, the open day is
+   what every other date runs, so `usual` holds it meanwhile. */
+function showDay(key) {
+  const vid = dayForDate(key);
+  if (vid && variant(vid)) { if (S.current !== vid) { S.usual = S.usual || S.current; S.current = vid; } }
+  else if (S.usual) { if (variant(S.usual)) S.current = S.usual; S.usual = ''; }
+}
+/* today's pick, made here or on another device: shown once, then he may look at any tab */
+let pickSeen = '';
+function followPick() {
+  const t = todayKey(), now = t + pickFor(t);
+  if (now === pickSeen) return;
+  pickSeen = now;
+  if (viewKey() === t && (pickFor(t) || (S.usual && !dayForDate(t)))) showDay(t);
+  if (pickFor(t)) { logToday(); saveQuiet(); }
+}
+function fresh() { fitMemo = {}; fitCtx = {}; rolloverIfNewDay(); followPick(); RULECHK = checkRules(S.current); }
 
 /** the day's own answer beside the date: when he got up, and the way back to
     the usual times. Null when there is nothing to say */
@@ -2286,20 +2342,19 @@ function fitSay(key) {
 }
 /** what a date's fit was worked out from, as one string: the board redraws only when it moved */
 const fitMark = key => { const vid = routineForDate(key);
-  return variant(vid) ? key + JSON.stringify([fitRow(key), atDate(key, () => withVariant(vid, () => fitCtxFor(key, fitLanes(key))))]) : key; };
+  return variant(vid) && S.fit !== false ? key + vid + JSON.stringify([fitRow(key), atDate(key, () => withVariant(vid, () => fitCtxFor(key, fitLanes(key))))]) : key + vid; };
 
 /** open a date, and with it whatever day runs there */
 function goDate(key) {
   S.viewDate = key === todayKey() ? null : key;
-  const vid = dayForDate(key);
-  if (vid && variant(vid)) S.current = vid;
+  showDay(key);
   render();
 }
 
 /** the days along the top */
 function tabSay(v) {
   const on = weekOrd().filter(d => S.week[d] === v.id);
-  return { id: v.id, name: v.name, on: v.id === S.current, pip: isOneOff(v) ? dateLabel(v.date) : on.map(d => DLET[d]).join(''),
+  return { id: v.id, name: v.name, on: v.id === S.current, pip: pickFor(viewKey()) === v.id ? (viewKey() === todayKey() ? 'Today' : dateLabel(viewKey())) : isOneOff(v) ? dateLabel(v.date) : on.map(d => DLET[d]).join(''),
     tip: '<b>' + esc(v.name) + '</b>' + (on.length ? ' — runs on ' + on.map(d => DSHORT[d]).join(', ') : ' — not on the week yet') + '<br><b>Right-click</b> to set which weekdays it runs · double-click to rename' };
 }
 
@@ -2550,7 +2605,7 @@ function turnOn(vid, d) { snap(); offBlocks(variant(vid), d).forEach(it => { if 
 /** which day runs on a weekday. Blocks not set to that weekday would silently
     never run, so it offers to turn them on. */
 function setWeekday(d, vid) {
-  snap(); S.week[d] = vid || null; const v = variant(S.week[d]), off = v ? offBlocks(v, d) : [];
+  snap(); S.week[d] = vid || null; weekCols().forEach(c => { if (c.d === d && !c.isPast) Rec.del('shift', c.key, 'day'); }); const v = variant(S.week[d]), off = v ? offBlocks(v, d) : [];
   render();
   if (off.length) ui.sure(v.name + ' now runs on ' + DAYS[d] + ', but ' + off.length + ' of its blocks aren\'t set to run that day.\n\nTurn ' + DSHORT[d] + ' on for them?', () => turnOn(vid, d));
 }
@@ -2564,7 +2619,7 @@ function weekSay() {
 }
 function weekCol(col) {
   /* what actually runs that day, which a one-off can take over */
-  const d = col.d, one = oneOffFor(col.key), vid = one ? one.id : S.week[d], v = variant(vid);
+  const d = col.d, one = oneOffFor(col.key), vid = pickFor(col.key) || (one ? one.id : S.week[d]), v = variant(vid);
   const o = { d, key: col.key, name: DSHORT[d], num: col.date.getDate(), today: col.isToday, past: col.isPast, future: col.isFuture, vid: v ? vid : '', day: v ? v.name : '', sel: 'Which day runs on ' + DAYS[d] + '?', meta: [], groups: [] };
   if (!v) return o;
   const rows = atDate(col.key, () => withVariant(v.id, () => LANES(v.id).map(L => ({ L, sc: schedule(L.id).filter(r => effDays(L, r.it)[d]) })).filter(x => x.sc.length)));
@@ -3468,7 +3523,7 @@ g.BlockBook = {
   SYNCED, TDD, actIdOf, addItem, addLaneMenu, addLaneToDay, adoptRows, anytimeState, applyTemplate,
   atDate, atOf, bShift, binMenu, binSay, blankBlock, blockMenu, blockMin, blockRows,
   blockSay, blockState, blockStats, boardShape, boardSig, boot, bringBack, chFrom, checkRules,
-  clamp, clearDone, clearForNextPass, clearSel, cycleEffort, dateLabel, dayForDate, dayHas, dayItems,
+  clamp, clearDone, clearForNextPass, clearSel, cycleEffort, dateLabel, dayForDate, pickFor, runDay, showDay, dayHas, dayItems,
   dayLanes, dayMenu, daysLabel, daysShort, dkey, dropDay, dropLane, dropLib, dropTemplate,
   dupVariant, dur2s, durOf, durStep, easeLaneStart, effDays, emptyLane, emptySay, energyOf,
   ensureInBin, esc, everyState, findItem, fitCtxFor, fitDay, fitItem, fitLanes, fitMark,
@@ -3478,7 +3533,7 @@ g.BlockBook = {
   laneCount, laneEnd, laneLoad, laneMenu, laneMins, laneOf, laneRuns, laneSay, laneSkipped,
   loadOf, locked, logDay, logToday, makeLib, mkItem, moveBlock, moveLane, newDay,
   newRoutine, normalise, nowMin, oneOffFor, pad, pairsFor, parseTime, parseTrailingDur, placeOrds,
-  plain, pressCheck, priMenu, publishDay, publishFor, publishToday, pullDone, pushLib, putLane,
+  plain, pressCheck, priMenu, publishDay, publishFor, publishToday, pullDone, publishTypes, pushLib, putLane,
   removeItem, removeLaneFromDay, renameBlock, renameDay, repairActIds, repairTickIds, rhAdd, rhDate, rhEvery,
   rhFor, rhLog, rhMade, rhMenu, rhPer, rhPeriod, rhStreak, rhTick, rhTimes,
   rhToggle, rhWeekStart, rhythms, rolloverIfNewDay, routineForDate, routineForToday, rowSnap, ruleText, runsOn,

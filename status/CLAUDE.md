@@ -113,3 +113,10 @@ From the build stories 1.0.66 to 1.0.136, moved to `HISTORY.md` on 2026-12-29. T
 ## Needs from the foundation
 
 Nothing waiting. (Marks floored to 3 to 1 on all four grounds by `skins.js`, 2026-10-22.)
+
+## Day type (1.0.157, 2027-01-01)
+
+Tom: "Status check should ask me what type of day it will be". The first check
+after he gets up, on any device, asks it once (`Check.dayType`), out of BLOCK's
+days with BLOCK's own already pressed, so SAVE alone answers. It never holds
+SAVE back. Three buttons to a row.

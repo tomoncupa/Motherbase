@@ -85,13 +85,26 @@ function tracked(date) {
   const v = (R().get('day', date, '') || {}).tracked;
   return v == null || v === '' || !isFinite(+v) ? null : Math.max(0, Math.min(100, +v));
 }
+/** What type of day it will be, out of BLOCK's days (Tom, 2027-01-01), asked
+    once a day by whichever device's check comes first after he gets up. What
+    BLOCK has for the day is already pressed, so SAVE alone is an answer. A PC
+    says by `morning` that he is up; a phone goes by his Up, or 4am. */
+function dayType() {
+  const d = D().today(), F = g.Fit;
+  if (!F || !F.days || said('check.day', '') === d) return [];
+  const l = F.days(d);
+  if (l.length < 2) return [];
+  if (new Date().getHours() < 4 && F.wake(d) == null) return [];
+  const i = l.findIndex(x => x.id === F.runs(d));
+  return [{ id: 'type@d', yday: 'type', date: d, measure: 'pick', label: 'Day type', days: l, was: i < 0 ? null : i, opt: 1 }];
+}
 /** the day's first check also asks last night and yesterday: sleep, weight,
     yesterday's steps, its summary if it has none and how much of its food was
     tracked. `was` is what a box starts with; a box left at it writes nothing */
 function morning(span) {
   const d = D().today();
   if (said('desk.newday', '') === d || smallHours(new Date()) || !back(span)) return [];
-  const y = D().shift(d, -1), out = ['sleep', 'weight'].map(quick).filter(f => f && !G().logged(d, f.id));
+  const y = D().shift(d, -1), out = dayType().concat(['sleep', 'weight'].map(quick).filter(f => f && !G().logged(d, f.id)));
   const st = quick('steps');
   if (st) {
     const e = (R().get('ev', y, st.id) || {}).e || [], was = e.length ? +e[e.length - 1].v : null;
@@ -104,7 +117,7 @@ function morning(span) {
 /** what the boxes of a morning start with: {id: value} */
 function start(morn) {
   const v = {};
-  morn.forEach(f => { if ((f.fid || f.yday === 'pct') && f.was != null) v[f.id] = f.was; });
+  morn.forEach(f => { if ((f.fid || f.yday === 'pct' || f.yday === 'type') && f.was != null) v[f.id] = f.was; });
   return v;
 }
 /** the questions now: `only` a fixed list, else the morning's and his picks,
@@ -119,6 +132,7 @@ function asks(morn, only) {
 const typed = f => f.measure === 'number' || f.measure === 'amount' || f.measure === 'text';
 /** the answers of one that is pressed: [value, words, small words] */
 function options(f) {
+  if (f.measure === 'pick') return f.days.map((x, k) => [k, x.name, '']);
   if (f.measure === 'check') return [[1, 'YES', ''], [0, 'NOT YET', '']];
   const lo = J().scaleLo(f);
   return Array.from({ length: J().scaleHi(f) - lo + 1 }, (_, k) => [lo + k, String(lo + k), J().scaleName(f, lo + k) || '']);
@@ -131,7 +145,7 @@ function read(f, text) {
   return isFinite(n) ? n : null;
 }
 /** the first one that must be pressed and has not been */
-const missing = (fs, vals) => fs.filter(f => !typed(f) && vals[f.id] == null)[0] || null;
+const missing = (fs, vals) => fs.filter(f => !typed(f) && !f.opt && vals[f.id] == null)[0] || null;
 /** the day's brief: [{head, text}], null with none */
 function brief() {
   const b = R().get('brief', D().today(), '');
@@ -161,6 +175,11 @@ function save(fs, vals, doing) {
   let n = 0;
   fs.forEach(f => {
     const v = vals[f.id];
+    if (f.yday === 'type') {
+      keep('check.day', f.date);
+      if (v != null && v !== f.was && f.days[v]) { g.Fit.setDay(f.date, f.days[v].id); n++; }
+      return;
+    }
     if (v == null) return;
     if ((f.fid || f.id) === 'weight' && !(+v > 0)) return;   /* 0 is no weigh-in (shared/dose.js, `real`) */
     if (f.measure === 'check' && !v) return;   /* NOT YET is asked again */
@@ -525,7 +544,7 @@ function over(held) {
 g.Check = {
   OVER: OVER, SIZES: SIZES, over: over,
   DEF: DEF, cfg: cfg, how: how, style: style, awake: awake, nightKey: nightKey, smallHours: smallHours,
-  quick: quick, pickable: pickable, chosen: chosen, back: back, morning: morning, start: start, asks: asks,
+  quick: quick, pickable: pickable, chosen: chosen, back: back, dayType: dayType, morning: morning, start: start, asks: asks,
   typed: typed, options: options, read: read, missing: missing, brief: brief, save: save, answered: answered, desk: desk,
   look: { week: lookWeek, due: lookDue, read: lookRead, grid: lookGrid, press: lookPress, hint: lookHint, wrote: lookWrote,
           ask: lookAsk, span: lookSpan, need: lookNeed, save: lookSave, skip: lookSkip },

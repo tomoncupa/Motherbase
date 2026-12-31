@@ -240,7 +240,8 @@ class CheckWindow : Window
                 continue;
             }
             var opts = Desk.List(f.Get("opts")).ToList();
-            var grid = new UniformGrid { Columns = opts.Count <= 7 ? opts.Count : (opts.Count + 1) / 2, Margin = new Thickness(0, near, 0, 0) };
+            bool pick = Desk.Yes(f, "pick");          /* names, so fewer to a row and smaller */
+            var grid = new UniformGrid { Columns = pick ? Math.Min(opts.Count, 3) : opts.Count <= 7 ? opts.Count : (opts.Count + 1) / 2, Margin = new Thickness(0, near, 0, 0) };
             double between = V(5, 1.4, 14);
             string val = Desk.Str(f, "val");
             foreach (ObjectInstance o in opts)
@@ -250,7 +251,7 @@ class CheckWindow : Window
                 int col = grid.Children.Count % grid.Columns;
                 b.Margin = new Thickness(between * col / grid.Columns, grid.Children.Count < grid.Columns ? 0 : between, between * (grid.Columns - 1 - col) / grid.Columns, 0);
                 var c = new StackPanel();
-                var big = new TextBlock { Text = Desk.Str(o, "w"), FontFamily = face, FontWeight = FontWeights.Bold, FontSize = V(16, 4.5, 46), HorizontalAlignment = HorizontalAlignment.Center };
+                var big = new TextBlock { Text = Desk.Str(o, "w"), FontFamily = face, FontWeight = FontWeights.Bold, FontSize = pick ? V(16, 2.6, 24) : V(16, 4.5, 46), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
                 c.Children.Add(big);
                 string small = Desk.Str(o, "s");
                 if (small != "") c.Children.Add(new TextBlock { Text = small, FontFamily = face, FontWeight = FontWeights.Medium, FontSize = V(12, 1.9, 16), HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
