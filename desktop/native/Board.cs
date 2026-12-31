@@ -114,7 +114,7 @@ function _line(r){var p=r.payload,m=Journal.timeText(p);return {kind:p.kind,text
 var _typed={};
 function _type(id,g){_typed[Day.today()+id]=g}
 var DRAW={
-  today:function(c){var M=Cards.today(c),f=function(r){return {name:r.name,link:r.link||'',kind:r.kind,at:r.at,act:r.act,say:r.say}};return {top:M.top?f(M.top):null,none:M.none,rows:M.rows.map(f),times:M.times,foot:M.foot}},
+  today:function(c){var M=Cards.today(c),f=function(r){return {name:r.name,link:r.link||'',kind:r.kind,at:r.at,late:r.late||0,act:r.act,say:r.say}};return {top:M.top?f(M.top):null,none:M.none,rows:M.rows.map(f),times:M.times,foot:M.foot}},
   next:function(c){var M=Cards.next(c,true);return {none:M.none,rows:M.rows.map(function(x){return x.k!='bullet'?x:{k:'bullet',grp:x.grp,act:x.act,offer:x.offer||0,line:_line(x.r),btns:x.btns}})}},
   flow:function(){var f=Flow.openFlow(),h=f&&Flow.here(f);return f?{fid:f,face:Flow.face(f),sub:h.box?'at '+h.box.name:h.free?'off the flow':'not started'}:{none:1,sub:'none set up'}},
   lockedin:function(c){var M=Cards.consistency(c),n=c.days||7;M.sub={7:'1 week',14:'2 weeks',30:'1 month',90:'3 months',182:'6 months',365:'1 year'}[n]||n+' days';return M},
