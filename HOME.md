@@ -1015,3 +1015,13 @@ Tom, after swapping one TODAY card for another: "We need to distuiguish better b
 
 Tom: "Half life widget should have a better sense of date and time frame". The dates sat under the last strip only, and on a full card that chart is the first thing left off (`cutCards`), so no chart had any. Now every chart has a line at each midnight and its days named under it ("Mon 28", with the month when there is room, every 2, 3 or 7 days when there is not), counted back from today. The axis runs to the end of today, so a day is always one width. The title says the time frame ("7 days, Dec 25 to today"; a card under 4 wide says only "7 days"). A last dose says how many days ago. "now" beside it is gone: it read as part of the last dose. No strip is taller than before.
 [TESTED] headless Chromium, made-up doses: 7, 14 and 30 days at 3, 5 and 8 wide, a hovered point, and 390 wide.
+
+## 1.0.185, 2026-12-31: LOG CALENDAR is CAL, and a right click picks what it shows
+
+Tom: "I want it to just be summaries and events and contexts", "I should be able to right click the calendar widget and pick what's shown on it currently". The card's key is still `logcal`.
+- Summaries, events and contexts to begin with. Everything `CalBook.LAYERS` has but Google Calendar is a tick at the top of the right-click menu (`lead` on a widget: rows put first), saved on that card (`cfg.show`). The menu comes back after each tick, and the press that closes it does nothing else (`picks` in `UI.menu`).
+- **Off the card unless he picks it:** P1 todos and what he trained, both on before. LOG's own Show panel no longer reaches this card. A summary he had taken off (`cfg.off`) stays off.
+- His words are whole: a square shows a line in full or not at all, with "+N" for the rest. Bars wrap too.
+- BLOCK is a strip along the foot of each day, in his colours; a press opens BLOCK's Plan on that date. The title opens CAL.
+- Main Menu.exe draws all of it (`Month` in `Board.cs`).
+[TESTED] headless Chromium at 1920 and 390 wide and Main Menu under Wine at 3440, made-up rows. [UNTESTED] his board.
