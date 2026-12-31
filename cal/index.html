@@ -411,10 +411,12 @@ function read() {
   byDay.forEach(l => l.sort((x, y) => (x.p.at ? 1 : 0) - (y.p.at ? 1 : 0) || (x.p.at || '').localeCompare(y.p.at || '') || (+x.p.pri === 1 ? 0 : RANK[x.kind]) - (+y.p.pri === 1 ? 0 : RANK[y.kind])));
 }
 const linesOn = d => byDay.get(d) || [];
-let trainAsked = false;
+/* every set he ever logged, asked for once the month is on screen: asked any
+   sooner, Rec.ready waits for them and so does the first drawing */
+let opened = false, trainAsked = false;
 function trained(d) {
   if (!on('trn')) return null;
-  if (!trainAsked && !Rec.loaded('set')) { trainAsked = true; Rec.need('set').then(() => { LogBook.freshTrain(); soon(); }); }
+  if (opened && !trainAsked && !Rec.loaded('set')) { trainAsked = true; Rec.need('set').then(() => { LogBook.freshTrain(); soon(); }); }
   return LogBook.trainedDay(d);
 }
 
@@ -1280,7 +1282,7 @@ function openAt(s) {
 window.addEventListener('message', e => { const m = e.data; if (m && m.lifeos === 1 && m.show) openAt(String(m.show)); });
 const PLACE = Mobile.keepPlace({ id: APP.id, off: !isPhone(), scroll: '#cal', get: () => ({ d: at }), put: (s, age) => { if (age > 1800000) return false; if (s.d) at = s.d; } });
 render();
-Rec.ready(() => { PLACE.settle(); soon(); });
+Rec.ready(() => { PLACE.settle(); soon(); setTimeout(() => { opened = true; if (on('trn') && !Rec.loaded('set')) trained(at); }, 200); });
 </script>
 </body>
 </html>

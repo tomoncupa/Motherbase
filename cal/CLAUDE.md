@@ -33,6 +33,8 @@ in `LAYERS` plus where it is drawn. No drawing goes in it.
   `LAYERS`; `myOn`, never `on`, answers for CAL). Tom, 2026-12-31: *"I want to
   see what muscle group I trained in calendar view."* On the phone the groups
   stand in the day's own square, three lines at most, the rest in the list.
+  Every set is read only after the month is on screen: a read before
+  `Rec.ready` makes the first drawing wait for all of them.
 - **A day to come takes any bullet**, entries and ideas included (Tom,
   2026-12-31: *"let me put bullets on future dates"*). Only a done todo cannot.
 - **Days of the month before and after show what is on them**, muted dates only.
