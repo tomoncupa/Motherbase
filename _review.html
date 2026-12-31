@@ -402,7 +402,15 @@ async function reviewApp(a) {
        while the list is true: a type it reads and does not name is read late,
        after a first paint without it. STATUS must keep a list: Tom has had it
        slow down again after every speed-up (2026-12-29). */
-    if (a.id === 'status' || a.id === 'coach') ok(a.id + ': it names the types an open reads, so other apps cannot slow it', !!(w.MB_READS && w.MB_READS.length) && !!w.Rec.strays);
+    if (a.id === 'status' || a.id === 'coach' || a.id === 'train') ok(a.id + ': it names the types an open reads, so other apps cannot slow it', !!(w.MB_READS && w.MB_READS.length) && !!w.Rec.strays);
+    /* TRAIN opens on its last days and the rest of the log comes in behind
+       (2026-12-31: ten seconds on Tom's iPhone, reading every set first). If
+       ready waits for the whole log again, an open grows with the log. */
+    if (a.id === 'train' && w.Rec && w.Rec.landed) {
+      await w.Rec.landed('set');
+      const t = w.Rec.timing(), d = (w.MB_FIRST || {}).set;
+      ok('train: it opens on its last days and does not wait for the whole log', d > 0 && d <= 120 && t.ready > 0 && t.ready <= t.lazy.set, 'window ' + d + ' days, ready ' + t.ready + ' ms, every set ' + t.lazy.set + ' ms');
+    }
     if (w.MB_READS && w.Rec && w.Rec.strays) {
       const st = w.Rec.strays();
       ok(a.id + ': it reads no type its open list leaves out', !st.length, st.length ? 'add to MB_READS: ' + st.join(', ') : '');

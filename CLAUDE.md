@@ -272,6 +272,10 @@ both halves and moved out of localStorage once IndexedDB holds them.
 `Rec.missed()` counts reads that found a kept-out type not in yet; the home
 screen uses it to say Loading rather than "0 sets".
 
+**TRAIN opens on its last 90 days of sets** (2026-12-31, `MB_FIRST`): the
+older ones land behind the screen. Until `Rec.windowOf('set')` is '', a read
+of sets there is only those days. `shared/CLAUDE.md` has the rules.
+
 **A page can name what its open reads** (2026-12-29, `MB_READS`,
 `shared/CLAUDE.md`). STATUS does, so another app's rows cannot slow it down.
 A new type STATUS shows goes on the list at the top of its file.

@@ -672,6 +672,22 @@ and 2.05 s once TRAIN had opened once; TRAIN's first paint 0.87 s to 0.47 s.
   day, version, screen up, rows in, code arrived, first paint, and `reload`
   when it was one. Code late means the network or sw.js, not the store.
   Seven `list:` smoke checks.
+- **A window on a kept-out type** (2026-12-31, TRAIN, `records.js`, A WINDOW ON
+  A KEPT-OUT TYPE). Tom: "Train just took 10 seconds to open on my phone". His
+  iPhone painted at 0.2 s and was ready at 10.1 s: it read 13,700 sets and
+  18,000 rows of other apps first. A number of days in `MB_FIRST` for `set`
+  keeps those days in the fast half and makes Rec.ready wait for them only.
+  The rest is read behind the screen in 500-row pages.
+  - `Rec.windowOf(type)`: the window's first day while older rows are still
+    coming, '' once all are in. Until then never show or write anything worked
+    out from the whole type.
+  - `Rec.landed(type)`: true once IndexedDB really handed over all of it,
+    false when it could not. Rec.need gives up after 2.5 silent seconds.
+  - A patch or delete of a row not read yet waits until it is, past those
+    2.5 s too. Before, such a patch wrote a row of only the changed field over
+    the stored one.
+  - Five `window:` smoke checks; `_review.html` fails if TRAIN's ready waits
+    for the whole log.
 - **Sets are kept out of the open** (`records.js`, KEPT OUT; the root brief's
   data model has the rules). Rec.ready waits for a kept-out type only when
   something touched it before ready. `cloud.js` 0.2.3 starts nothing until

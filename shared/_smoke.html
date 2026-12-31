@@ -483,10 +483,10 @@ async function run() {
     fr = await lazyFrame(); R = fr.contentWindow.Rec;
     const stale = Object.assign({}, Rec.row('set', lzD, lzB), { payload: { ex: 'smoke', kg: 1, r: 1 }, updated_at: '2001-01-01T00:00:00.000Z' });
     R.merge([stale]);
-    const delHeld = R.del('set', lzD, lzA);
+    R.del('set', lzD, lzA);   /* at once when the row is here already, held when it is not */
     await R.need('set');
     ok('rec: an older copy merged before the sets arrive loses to the stored one', (R.get('set', lzD, lzB) || {}).kg === 70);
-    ok('rec: a delete made before the sets arrive happens when they do', delHeld === null && R.get('set', lzD, lzA) === null && !!R.tombstone('set', lzD, lzA));
+    ok('rec: a delete made before the sets arrive happens when they do', R.get('set', lzD, lzA) === null && !!R.tombstone('set', lzD, lzA));
     fr.remove();
 
     /* a page that reads sets while it boots gets them by ready, as it always did */
@@ -584,6 +584,42 @@ async function run() {
     ok('first: a row the fast half had lost is put back, so the next open paints it at once', !!localStorage.getItem(ftK) && fr.contentWindow.Rec.answered === true);
     fr.remove();
     Rec.clear([ftA, ftB]);
+
+    /* A WINDOW ON THE SETS, 2026-12-31 (TRAIN took ten seconds to open on
+       Tom's iPhone, reading every set he ever logged). The older sets are held
+       back for good here: the page must be ready with its last days all the
+       same, or an open grows with the log again. Then an edit to a set not
+       read yet must wait for it, past the 2.5 s too, and lose no field. */
+    const wd = 'smoke-win-' + stamp, wN = dayOf(2), wO = dayOf(200);
+    Rec.set('set', wN, wd + 'n', { ex: 'smoke', kg: 60, r: 5 }); Rec.set('set', wO, wd + 'o', { ex: 'smoke', kg: 70, r: 3 }); Rec.set('set', wO, wd + 'd', { ex: 'smoke', kg: 80, r: 1 });
+    Rec.set('set', wO, wd + 'e', { ex: 'smoke', kg: 90, r: 1 });
+    await Rec.need('set'); await Rec.saved();
+    /* in IndexedDB alone, as an older set is on his phone */
+    ['o', 'd', 'e'].forEach(x => localStorage.removeItem('mb.r.' + Rec.idOf('set', wO, wd + x)));
+    const wPre = '<scr' + 'ipt>window.MB_READS=["setting","set"];window.MB_FIRST={set:30};' +
+      'var one=IDBObjectStore.prototype.getAll;IDBObjectStore.prototype.getAll=function(r,n){var s=this;if(n!==500||!r||r.lower!=="local|set|"||window.__go===0)return n===undefined?one.call(s,r):one.call(s,r,n);' +
+      'var f={},d=s.transaction.db,m=s.name;window.__go=function(){window.__go=0;var t=one.call(d.transaction(m).objectStore(m),r,n);t.onsuccess=function(){f.result=t.result;f.onsuccess();};};return f;};</scr' + 'ipt>';
+    fr = await lazyFrame('<scr' + 'ipt>Rec.all("set");</scr' + 'ipt>', wPre);   /* read while it boots, as TRAIN does */
+    for (let i = 0; i < 40 && typeof fr.contentWindow.__go !== 'function'; i++) await new Promise(r => setTimeout(r, 25));
+    const W = fr.contentWindow, WR = W.Rec, mineW = () => WR.all('set', { date: wO }).filter(r => r.key.indexOf(wd) === 0).length;
+    ok('window: a page is ready with its last days while every older set is still unread',
+      WR.hydrated && typeof W.__go === 'function' && !!WR.get('set', wN, wd + 'n') && mineW() === 0 && WR.windowOf('set') === dayOf(30), [WR.hydrated, typeof W.__go, !!WR.get('set', wN, wd + 'n'), WR.windowOf('set'), dayOf(30), mineW()].join(' '));
+    let wIn = false; WR.landed('set').then(() => { wIn = true; });
+    WR.patch('set', wO, wd + 'o', { r: 9 }); WR.del('set', wO, wd + 'd'); WR.patch('set', wN, wd + 'n', { r: 6 });
+    ok('window: a set inside it is edited at once', (WR.get('set', wN, wd + 'n') || {}).r === 6);
+    await new Promise(r => setTimeout(r, 2800));
+    ok('window: 2.5 silent seconds are not taken for the whole log', !wIn && WR.windowOf('set') !== '' && !WR.get('set', wO, wd + 'o'));
+    W.__go();
+    for (let i = 0; i < 100 && !wIn; i++) await new Promise(r => setTimeout(r, 30));
+    const wo = WR.get('set', wO, wd + 'o') || {};
+    ok('window: the older sets arrive, and an edit or a delete made before then lands on the whole row',
+      wIn && WR.windowOf('set') === '' && wo.r === 9 && wo.kg === 70 && !WR.get('set', wO, wd + 'd'), JSON.stringify(wo));
+    await new Promise(r => setTimeout(r, 1600));
+    ok('window: its days stay in the fast half for the next first paint, and the older ones do not',
+      !!localStorage.getItem('mb.r.' + Rec.idOf('set', wN, wd + 'n')) && !!WR.get('set', wO, wd + 'e') && !localStorage.getItem('mb.r.' + Rec.idOf('set', wO, wd + 'e')));
+    await WR.saved();
+    fr.remove();
+    [[wN, 'n'], [wO, 'o'], [wO, 'd'], [wO, 'e']].forEach(x => Rec.del('set', x[0], wd + x[1]));
 
     /* todoist.js, 2026-11-16: a Todoist row that has been through live sync
        comes back with its keys sorted and its empty lists and nulls gone. It

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.127, 2026-12-31">
+<meta name="mb-version" content="1.0.128, 2026-12-31">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -15,6 +15,23 @@
 <script src="../shared/skins.js"></script>
 <script src="../shared/boot.js"></script>
 <script src="../shared/day.js"></script>
+<!-- What an open reads (shared/records.js, A PAGE'S OWN LIST and A WINDOW ON
+     A KEPT-OUT TYPE): only TRAIN's own types, and of the sets the last 90
+     days. The rest of the log comes in behind the screen (TRAIN.whenLog). A
+     type TRAIN starts reading goes on the list; _review.html fails until it
+     does. A client's TRAIN reads COACH's copies instead (just below). -->
+<script>
+if (/[?&]client=[^&#]/.test(location.search)) {
+  window.MB_READS = ['setting', 'cset', 'cex', 'cphase', 'csession', 'cexcat', 'csgroup', 'cgoal', 'cprogram', 'cprogday', 'cprogex',
+    'cprog', 'cperson', 'cval', 'skin', 'device', 'conflict'];
+  window.MB_FIRST = { cperson: 0, cexcat: 0, cex: 0, cphase: 0, cset: 42, csession: 42 };
+} else {
+  window.MB_READS = ['setting', 'excat', 'exercise', 'session', 'phase', 'sgroup', 'program', 'progday', 'progex', 'goal',
+    'tick', 'activity', 'ftag', 'field', 'ev', 'skin', 'device', 'conflict'];
+  window.MB_LATER = ['cprog'];
+  window.MB_FIRST = { excat: 0, exercise: 0, phase: 0, set: 90 };
+}
+</script>
 <script src="../shared/records.js"></script>
 <script>
 /* ═══════════════════ A CLIENT'S TRAIN ═══════════════════
@@ -93,7 +110,7 @@
   Rec.tombstones = function (type, since) {
     return T[type] ? raw.tombstones(T[type], since).map(back).filter(Boolean) : raw.tombstones(type, since);
   };
-  Rec.turn = function (types) { return raw.turn(types.concat(types.map(function (t) { return T[t] || t; }))); };
+  Rec.turn = function (types) { return raw.turn(types.map(function (t) { return T[t] || t; })); };
   Rec.export = function (types) {
     return raw.export((types || Object.keys(T)).map(function (t) { return T[t] || t; })).map(back).filter(Boolean);
   };
@@ -1133,7 +1150,8 @@ var APP = {
 
 Skins.load('../shared/skins.json').then(function () { Skins.restore(APP.id); });
 Sfx.init(APP.id);
-Rec.declare(APP.id, APP.types);
+/* on a client his own sets are never read, so they are not asked for */
+Rec.declare(APP.id, APP.types.filter(function (t) { return !Rec.client || t !== 'set'; }));
 /* On a client's profile (see A CLIENT'S TRAIN, at the top) TRAIN never
    registers with the sheet: its rows are COACH's, and COACH sends them. */
 var CLIENT = Rec.client || null;
@@ -1256,6 +1274,48 @@ TRAIN.idx = { byDate: {}, byEx: {}, built: 0 };
 
 /* Opening asked for this four times over the same rows, and it was most of the
    wait. Nothing it reads has changed while the store's count holds. */
+/* ── the log behind the screen (1.0.128) ──
+   Tom, 2026-12-31: "Train just took 10 seconds to open on my phone". The
+   screen waited for every set he ever logged. Now it opens on the last 90
+   days (MB_FIRST, at the top) and the rest comes in a moment later, however
+   long the log gets. Until `logIn`:
+     · a day before `logFrom()`, and any screen that adds up the whole log,
+       says it is loading rather than show part of it as if it were all;
+     · nothing worked out from the whole log is written: records wait here,
+       and so do the actions that move or remove a lift's sets (BIG). */
+TRAIN.logIn = false;
+/* the phone could not hand the older sets over: today still logs, and nothing
+   that needs the whole log runs on part of it */
+TRAIN.logBad = false;
+TRAIN.LOG_BAD = 'Your older sessions did not load. Close TRAIN and open it again';
+TRAIN.logFrom = function () { return TRAIN.logIn ? '' : Rec.windowOf ? Rec.windowOf(CLIENT ? 'cset' : 'set') : ''; };
+TRAIN._logQ = [];
+TRAIN.whenLog = function (fn) { if (TRAIN.logIn) fn(); else TRAIN._logQ.push(fn); };
+TRAIN.WHOLE_LOG = { calendar: 0, analysis: 1, records: 1, goals: 1, profile: 1, tidy: 1 };
+TRAIN.logWaits = function () {
+  var from = TRAIN.logFrom();
+  if (!from) return false;
+  if (TRAIN.WHOLE_LOG[TRAIN.screen]) return true;
+  if (TRAIN.screen === 'training' && (TRAIN.tab === 'history' || TRAIN.tab === 'graph')) return true;
+  return (TRAIN.screen === 'workout' || TRAIN.screen === 'training') && TRAIN.date < from;
+};
+TRAIN.BIG = ['deleteExercise', 'confirmMerge', 'mergeExercise', 'tidyGive', 'tidyNotMove', 'copyDay', 'moveDay', 'deleteHistoryDialog', 'replaceInDay',
+  'importPanel', 'sendToCoach',
+  /* these fill a lift from the last time it was done, which may be older than the window */
+  'copyWorkout', 'startProgramDay', 'logFromRoutine', 'copyPreviousSets', 'autoFill'];
+TRAIN.holdBig = function () {
+  TRAIN.BIG.forEach(function (k) {
+    var f = TRAIN[k];
+    TRAIN[k] = function () {
+      var a = arguments;
+      if (!TRAIN.logFrom()) return f.apply(TRAIN, a);
+      if (TRAIN.logBad) return UI.toast(TRAIN.LOG_BAD, { bad: true });
+      UI.toast('Loading your log');
+      TRAIN.whenLog(function () { f.apply(TRAIN, a); if (TRAIN.redraw) TRAIN.redraw(); });
+    };
+  });
+};
+
 TRAIN.reindex = function () {
   var turn = Rec.turn(['set', 'exercise', 'setting']);
   if (TRAIN.idx.turn === turn) {
@@ -2142,6 +2202,8 @@ TRAIN.volume = function (sets) {
 TRAIN.ACTIVITY = 'training';
 TRAIN.assertTick = function (date) {
   if (!date) return;
+  /* a day whose sets are not in yet would read as untrained */
+  if (date < TRAIN.logFrom()) { TRAIN.whenLog(function () { TRAIN.assertTick(date); }); return; }
   /* a suggestion he has not taken is not training (1.0.78) */
   var n = TRAIN.setsOn(date).filter(TRAIN.counts).length;
   var had = Rec.has('tick', date, TRAIN.ACTIVITY);
@@ -3925,6 +3987,12 @@ function draw() {
   var m = document.getElementById('main');
   m.innerHTML = '';
   motion(m);
+  if (TRAIN.logWaits()) {
+    var lw = UI.el('div', 'empty');
+    lw.textContent = TRAIN.logBad ? TRAIN.LOG_BAD : 'Loading your log';
+    m.appendChild(lw);
+    return;
+  }
   if (TRAIN.screen === 'picker') return drawPicker(m);
   if (TRAIN.screen === 'training') return drawTraining(m);
   if (TRAIN.screen === 'calendar') return drawCalendar(m);
@@ -6906,6 +6974,16 @@ TRAIN.firstDay = function (exId, ver) {
   return (c.ex[ck] = d);
 };
 TRAIN.recomputePRs = function (only) {
+  /* a record is against every set he ever did: it waits for them */
+  if (TRAIN.logFrom()) {
+    var w = TRAIN._prWait;
+    if (!w) { w = TRAIN._prWait = {}; TRAIN.whenLog(function () {
+      TRAIN._prWait = null;
+      if (TRAIN.recomputePRs(w['*'] ? null : Object.keys(w))) draw();
+    }); }
+    if (only && only.length) only.forEach(function (id) { w[id] = 1; }); else w['*'] = 1;
+    return 0;
+  }
   var exs = TRAIN.exercises(), changed = 0;
   var ids = only && only.length ? only.filter(function (id) { return exs[id]; }) : Object.keys(exs);
   /* a set whose comment names another lift is that lift's record, or not */
@@ -12736,6 +12814,7 @@ TRAIN.dayCompare = function (date, off, mode) {
    not a record of anything, and nothing in a movement's first session is
    (Tom, 2026-11-09). A record the same session then beat is dropped. */
 TRAIN.recordHits = function (exId, date) {
+  if (TRAIN.logFrom()) return [];
   var out = hitsOf(exId, date);
   TRAIN.setsOn(date).forEach(function (s) {
     if (s.ex === exId && s.as) out = out.concat(hitsOf(s.as, date).filter(function (h) { return h.s.key === s.key; }));
@@ -12815,6 +12894,8 @@ TRAIN.prKinds = function (exId) {
   if (!c || c.built !== TRAIN.idx.built) c = TRAIN._prK = { built: TRAIN.idx.built, ex: {} };
   if (c.ex[exId]) return c.ex[exId];
   var out = c.ex[exId] = {}, f = TRAIN.fieldsOf(exId);
+  /* before the whole log is in, only the mark the set itself carries */
+  if (TRAIN.logFrom()) { TRAIN.likeOf(exId).forEach(function (s) { if (s.pr) out[s.key] = { life: 1 }; }); return out; }
   if (f[0] !== 'w' || f[1] !== 'r') return out;
   var rd = function (kg) { return Math.round((kg || 0) * TRAIN.PR_SCALE) / TRAIN.PR_SCALE; };
   var work = TRAIN.likeOf(exId).filter(function (x) {
@@ -14783,8 +14864,9 @@ TRAIN.pruneSeeds = function () {
 };
 
 /* ═══════════════════ BOOT ═══════════════════ */
-function boot() {
-  TRAIN.reindex();
+/* `boot` puts the screen up from the last 90 days; `bootLog` is what must see
+   every set, once they are in. */
+function bootLog() {
   /* ── DOCTRINE law 1: ship it full ──
      Seed before the first draw, so the very first thing on screen is a working
      app rather than an invitation to go and build one.
@@ -14803,7 +14885,7 @@ function boot() {
     if (TRAIN.foldSeeds()) TRAIN.recomputePRs();
     /* Only once every device's rows and tombstones are in, or a group deleted
        on another device comes back. */
-    Rec.ready(function () { if ((TRAIN.splitCoarse() + TRAIN.fillCats() + TRAIN.reviveLifts()) && TRAIN.redraw) TRAIN.redraw(); });
+    if ((TRAIN.splitCoarse() + TRAIN.fillCats() + TRAIN.reviveLifts()) && TRAIN.redraw) TRAIN.redraw();
   } else TRAIN.whenWhole(function () {
     /* the rows that just landed are announced a frame later; read them now */
     TRAIN._catC = null; TRAIN._exC = null; TRAIN._musC = null;
@@ -14833,8 +14915,6 @@ function boot() {
       if ((f || v) && TRAIN.redraw) TRAIN.redraw();
     }, 800);
   });
-  TRAIN.restRestore();
-  TRAIN.wake();
   /* Records are worked out again once under the rule that counts a split
      set by its effective reps (3, 1.0.70; 2 kept split sets apart), and
      never again unless something changes. 4 (1.0.83): an assisted lift's
@@ -14845,10 +14925,21 @@ function boot() {
     TRAIN.recomputePRs();
     Rec.setting(APP.id, 'prRule', 7);
   }
+  if (!CLIENT && !Rec.setting(APP.id, 'seen') && !Rec.count('set')) {
+    Rec.setting(APP.id, 'seen', 1);
+    setTimeout(TRAIN.firstRun, 400);
+  }
+}
+
+function boot() {
+  TRAIN.reindex();
+  TRAIN.restRestore();
+  TRAIN.wake();
   /* back where he was; the first paint may have put it back already */
   if (!TRAIN.placed && !TRAIN.placeTouched) TRAIN.placeBack();
   draw();
-  TRAIN.placeSettle();
+  if (Rec.drawn) Rec.drawn();
+  if (TRAIN.logWaits()) TRAIN.whenLog(function () { TRAIN.placeSettle(); }); else TRAIN.placeSettle();
   SHEET_PLACE.settle();
   /* Tom, 2026-09-25: TRAIN opens on the first exercise of today's session
      that still has a set waiting, so at the gym the first tap is the set. A
@@ -14861,10 +14952,6 @@ function boot() {
     TRAIN.openExercise(g.ex);
     if (Rec.setting(APP.id, 'autoNext') !== 0) TRAIN.selectNextOpen();
   });
-  if (!CLIENT && !Rec.setting(APP.id, 'seen') && !Rec.count('set')) {
-    Rec.setting(APP.id, 'seen', 1);
-    setTimeout(TRAIN.firstRun, 400);
-  }
   /* COACH's IMPORT THEIR LOG opens this same file over the client's profile
      with &import=1 on the end, so the panel is up rather than three folds
      into Settings. The importer is not copied and not moved: the adapter at
@@ -14993,7 +15080,24 @@ setTimeout(function () {
   TRAIN.reindex();
   if (!TRAIN.placeBack()) draw();
 }, 0);   /* was 300: the start screen now leaves at 0.15 s (boot.js EARLY) */
-Rec.ready(function () { trainBooted = true; boot(); });
+TRAIN.holdBig();
+Rec.ready(function () {
+  trainBooted = true;
+  boot();
+  Rec.landed(CLIENT ? 'cset' : 'set').then(function (all) {
+    if (!all) { TRAIN.logBad = true; if (TRAIN.logWaits()) draw(); return; }
+    var late = TRAIN.idx.turn !== Rec.turn(['set', 'exercise', 'setting']);
+    TRAIN.logIn = true;
+    /* worked out from part of the log, or while it was coming in */
+    TRAIN._first = null; TRAIN._prK = null;
+    TRAIN.reindex();
+    TRAIN.idx.cmp = {};
+    var q = TRAIN._logQ; TRAIN._logQ = [];
+    bootLog();
+    q.forEach(function (f) { try { f(); } catch (e) { console.warn('[train] after the log', e); } });
+    if (late) draw();
+  });
+});
 /* Every write announces, and one SAVE is up to four writes: the set, its
    record flag, the workout timer and the rest timer. Reindexing every set four
    times per tap is the slowest thing on a Galaxy A10, so the redraw waits for

@@ -90,6 +90,23 @@ not build FitNotes' Body Tracker.
 
 ---
 
+## The log behind the screen (1.0.128)
+
+Tom, 2026-12-31: "Train just took 10 seconds to open on my phone". An open
+reads only the types in `MB_READS` (top of the file) and the last 90 days of
+sets; the rest of the log lands a moment later (`Rec.landed`, then `bootLog`).
+So an open costs what 90 days cost, however long the log gets.
+
+- A new type TRAIN reads goes in `MB_READS`; `_review.html` fails until it does.
+- Until `TRAIN.logIn`, `TRAIN.logFrom()` is the first day that is here. A
+  screen that adds up the whole log goes in `WHOLE_LOG` and says "Loading your
+  log". Work that needs every set goes through `TRAIN.whenLog(fn)`.
+- An action that moves, deletes, or copies from older sets goes in `TRAIN.BIG`,
+  which holds the press until the log is in. Ignore its return value.
+- Never write a record, a seed or a fold before the log is in.
+- If the phone cannot read the older sets (`logBad`), today still logs and
+  nothing in `BIG` runs.
+
 ## The tick
 
 Logging a workout writes a shared `tick` for the activity `training`, so BLOCK,
