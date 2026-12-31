@@ -1001,3 +1001,12 @@ Tom: "Why are the numbers middle aligned". Google centres them over bars that fi
 ## 1.0.182, 2026-12-31: a line can be whole day
 
 The LOG CALENDAR line sheet has the "Whole day" switch LOG's box has, saved by `Journal.lineTimes`. Rules in `log/CLAUDE.md`, Whole day.
+
+## 1.0.183, 2026-12-31: cards told apart, late tasks in red
+
+Tom, after swapping one TODAY card for another: "We need to distuiguish better between widgets, especially ones from the same module", and "It's 9:35, I'd like these tasks to show up in red".
+
+- **Both were the same widget**, one kept short. They are now TODAY'S SCHEDULE and TODAY IN SHORT, and + WIDGET offers each.
+- **No two names alike, and no two cards of one app with one drawing.** Each card wears its own drawing in its app's colour, short ones too; the app's own picture is off the cards. `widgetFaults` fails a clash or a card with no drawing. The twelve cards Main Menu.exe draws have name and drawing in `Cards.FACE` and `Cards.nameOf` (`shared/cards.js`); the rest in `nm` and `WIC`.
+- **Red (`.row.late`, `--late`)** is an unticked task whose time has gone, time and words. An entry or event is never late. The minute timer redraws when one more goes late.
+[TESTED] demo board with his four lines at 9:35pm: 7:20am, 8:05am and 1:00pm red, the 9:41am entry plain, a 9:36pm task turned red by itself.
