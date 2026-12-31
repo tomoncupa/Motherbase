@@ -1047,7 +1047,17 @@ Tom: "what it's actually supposed to do is to show just literally the next 3 to 
 - **NEXT TASK** is NEXT 3 TASKS with "How many, Only the next one" (`n: 1`). A board with both keeps the three.
 - **NEXT DRINKS** is ELEMENT DOSES, which lists every drink still to take with its grams. `Cards.drinks()` still feeds that card.
 
-## 1.0.189, 2026-12-31: ELEMENT DOSES' grams look like a box
+## 1.0.189, 2026-12-31: LOG CALENDAR is CAL, and a right click picks what it shows
+
+Tom: "I want it to just be summaries and events and contexts", "I should be able to right click the calendar widget and pick what's shown on it currently". The card's key is still `logcal`.
+- Summaries, events and contexts to begin with. Everything `CalBook.LAYERS` has but Google Calendar is a tick at the top of the right-click menu (`lead` on a widget: rows put first), saved on that card (`cfg.show`). The menu comes back after each tick, and the press that closes it does nothing else (`picks` in `UI.menu`).
+- **Off the card unless he picks it:** P1 todos and what he trained, both on before. LOG's own Show panel no longer reaches this card. A summary he had taken off (`cfg.off`) stays off.
+- His words are whole: a square shows a line in full or not at all, with "+N" for the rest. Bars wrap too.
+- BLOCK is a strip along the foot of each day, in his colours; a press opens BLOCK's Plan on that date. The title opens CAL.
+- Main Menu.exe draws all of it (`Month` in `Board.cs`).
+[TESTED] headless Chromium at 1920 and 390 wide and Main Menu under Wine at 3440, made-up rows. [UNTESTED] his board.
+
+## 1.0.190, 2026-12-31: ELEMENT DOSES' grams look like a box
 
 Tom: "This widget could be a lot better, the number inputs don't even look like they're editable". The short card and the native one drew the box's edge only on hover. Both now draw it always (`.mixq .mb-input`; the `grams` style in `Board.cs`). A closed drink is a small table (`lines` from `Cards.doses`), one powder a line, its grams under the boxes' own; when that would leave a drink off the card, every closed drink goes back to one line (`.mixq.tight`, `DoseRows(d, true)`). The drink's time sits beside its name open or closed. Rule: a box he can type in looks like one before the mouse is on it.
 [TESTED] Main Menu.exe under Wine with made-up rows: click, type, Enter, open another drink (the typed amount stays), tick (the `dose` row is written), at heights 13, 10, 8 and 7. Web in headless Chromium; `_review.html` 278/278 at 1280, 294/294 at 390. WebKit on the PC 294/294.

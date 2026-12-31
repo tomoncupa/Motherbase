@@ -285,6 +285,7 @@ const runUndo = (u, msg) => {
    card on a laptop. Without mobile.js these fall back to the plain versions,
    so nothing that already calls UI breaks. */
 const M = () => g.Mobile;
+let menuEsc = null;
 let menuAway = null;   /* the listener that closes an open desktop menu */
 const buzz = (kind, opts) => { const m = M(); if (m) m.feedback(kind, opts); else if (g.Sfx) g.Sfx.play(kind === 'warn' ? 'error' : 'drop'); };
 
@@ -676,13 +677,21 @@ const UI = {
     const away = e => {
       if (e.target && e.target.closest && e.target.closest('.mb-menu')) return;
       UI.closeMenus();
+      /* a list several things are picked from (`picks`) ends on a press that
+         does only that, or pressing away from it opened what was under it */
+      if (opts && opts.picks && e.button === 0) {
+        const eat = ev => { ev.stopPropagation(); ev.preventDefault(); };
+        document.addEventListener('click', eat, { capture: true, once: true });
+        setTimeout(() => document.removeEventListener('click', eat, true), 500);
+      }
     };
-    menuAway = away;
-    setTimeout(() => { if (menuAway === away) document.addEventListener('pointerdown', away); }, 0);
+    const esc1 = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); UI.closeMenus(); } };
+    menuAway = away; menuEsc = esc1;
+    setTimeout(() => { if (menuAway === away) { document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc1, true); } }, 0);
     return box;
   },
   closeMenus() {
-    if (menuAway) { document.removeEventListener('pointerdown', menuAway); menuAway = null; }
+    if (menuAway) { document.removeEventListener('pointerdown', menuAway); document.removeEventListener('keydown', menuEsc, true); menuAway = null; }
     document.querySelectorAll('.mb-menu').forEach(n => n.remove());
   },
 
@@ -1342,7 +1351,7 @@ const SPOTS = [
   ['status', 'STATUS', [['check', 'Status check'], ['now', 'Today'], ['food', 'Food'], ['money', 'Money'], ['trends', 'Report']]],
   ['quest', 'QUESTS', [['today', 'Today'], ['inbox', 'Inbox'], ['upcoming', 'Upcoming']]],
   ['kitchen', 'KITCHEN', [['shelf', 'Shelf'], ['plan', 'Plan'], ['guide', 'Guide']]],
-  ['train', 'TRAIN'], ['checkin', 'CHECK IN'], ['block', 'BLOCK'], ['log', 'LOG'], ['bullet', 'BULLET'],
+  ['train', 'TRAIN'], ['checkin', 'CHECK IN'], ['block', 'BLOCK'], ['log', 'LOG'], ['cal', 'CAL', [['month', 'Month'], ['week', 'Week'], ['day', 'Day']]], ['bullet', 'BULLET'],
   ['mix', 'ELEMENT'], ['speak', 'SPEAK'], ['coach', 'COACH'], ['forge', 'FORGE'], ['loadout', 'TOOLS'], ['wealth', 'WEALTH'],
   ['arc', 'ARC'], ['portion', 'FOODDÉX'], ['sheet', 'SHEET'], ['system', 'NOTICE'], ['form', 'FORM'],
   ['style', 'STYLE'], ['receipts', 'RECEIPTS'],

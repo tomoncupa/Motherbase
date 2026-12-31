@@ -89,6 +89,11 @@ log/index.html     the journal module: STATUS's entries en masse. One timeline
                    mood, energy and caffeine graph per day.
                    Desktop. In the client build since 2026-09-14.
 log/CLAUDE.md      LOG's own brief, governs log/ only
+cal/index.html     CAL, every date on one calendar: LOG's calendar given its own
+                   app, with BLOCK's plan in his block colours, todos, goals and
+                   STATUS's figures a right click away. Owns no rows. What
+                   stands on a day is shared/cal.js. In the client build.
+cal/CLAUDE.md      CAL's own brief, governs cal/ only
 checkin/index.html CHECK IN, physique check-ins for Tom and his clients: a goal
                    photo, a front photo and any pose added, each measured on the
                    device into three neutral ratios, a camera that lines this

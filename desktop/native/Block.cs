@@ -312,10 +312,11 @@ partial class Board
     string bView = "day", bSeek = "";
     void Block(string view = "")
     {
-        if (!ready) return; view = view == "summary" ? "sum" : view; if (view == "every" || view == "anytime" || view == "habits") { bSeek = view; view = "week"; } bView = view == "schedule" ? "week" : view == "week" || view == "sum" || view == "plan" || view == "flow" ? view : "day";
+        if (!ready) return; string on = Regex.IsMatch(view, @"^\d{4}-\d\d-\d\d$") ? view : ""; if (on != "") view = "plan";      /* a date opens Plan on it */
+        view = view == "summary" ? "sum" : view; if (view == "every" || view == "anytime" || view == "habits") { bSeek = view; view = "week"; } bView = view == "schedule" ? "week" : view == "week" || view == "sum" || view == "plan" || view == "flow" ? view : "day";
         if (block == null) BlockFrame();
         if (!bOn) { Leave(); bOn = true; scroll.Visibility = Visibility.Collapsed; block.Visibility = Visibility.Visible; Docks(dockApps); BPublish(); }
-        BlockAgain();
+        if (on != "") BAct("pl", 0, "on", 0, on, 0); else BlockAgain();
     }
     /* typing, a menu, a box or something in the hand: what is on screen stays put until it is over */
     bool BBusy { get { return bMenu || dragEnds != null || block.Children.OfType<Grid>().Any(g => g.Focusable) || BTyping; } }

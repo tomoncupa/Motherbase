@@ -320,7 +320,7 @@ twice. It is not a browser and holds only what these apps use.
 - **The camera and the microphone** are not in it. Asking for one opens that
   app's web page in the same window and lets the native copy go.
 - **The apps drawn by hand use it for the rest of themselves** (`Rest`): their
-  settings, LOG's Calendar and Timeline, QUESTS' Board, Calendar and Main
+  settings, LOG's Timeline, QUESTS' Board, Calendar and Main
   quests. Closing the settings goes back to the hand-drawn app.
 - **A client's TRAIN** (`ClientTrain`) is the page at `train?client=<id>`. In it
   `parent` is a stand-in that passes COACH's close on and swallows the store's
