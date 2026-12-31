@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.126, 2026-12-31">
+<meta name="mb-version" content="1.0.127, 2026-12-31">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -441,6 +441,15 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
   .tset.hasphan .phan span{position:relative}
   .tset.hasphan .phan .below{position:absolute;right:100%;margin-right:var(--s-1)}
   .tset.hasphan .col.w:not(:empty) + .col.r{margin-left:var(--s-2)}
+}
+/* today's comment beside two phantoms: a line of its own, full width */
+.tset.hasphan.two > .mb-swipe-face:has(.tnote:not(:empty)){flex-wrap:wrap}
+.tset.hasphan.two .tnote:not(:empty){order:9;flex:1 0 100%;padding:0 0 var(--s-1) var(--s-6)}
+.tset.hasphan.two .tnote:not(:empty) ~ .phan{margin-left:auto}
+/* and on a phone beside one, where there is no room between the numbers */
+@media (max-width:719px){
+  .tset.hasphan > .mb-swipe-face:has(.tnote:not(:empty)){flex-wrap:wrap}
+  .tset.hasphan .tnote:not(:empty){order:9;flex:1 0 100%;padding:0 0 var(--s-1) var(--s-6)}
 }
 @media (max-width:379px){
   .tset.hasphan .col.w .u{display:none}
@@ -5566,7 +5575,7 @@ function lastShownItems() {
 }
 function trainingSetRow(s, n, date, showChk, delta, suSaid, ghost, phan) {
   var row = UI.el('div', 'tset' + (TRAIN.sel === s.key ? ' sel' : '') + (s.warm ? ' warm' : '') +
-    (TRAIN.pending(s) ? ' plan' : '') + (phan && phan.length ? ' hasphan' : ''));
+    (TRAIN.pending(s) ? ' plan' : '') + (phan && phan.length ? ' hasphan' + (phan.length > 1 ? ' two' : '') : ''));
   row.dataset.key = s.key;
 
   var bub = UI.el('button', 'bub nohold mb-tap' + (s.note || s.rir != null || s.q ? ' on' : ''));
@@ -5582,11 +5591,11 @@ function trainingSetRow(s, n, date, showChk, delta, suSaid, ghost, phan) {
   /* The comment and the setup, in the gap between the number and the
      weight. Tom, 2026-10-18: "Put comments and setup in this blank space,
      smaller but readable font". Never cut off: see fitNotes. */
-  /* With phantoms on, that gap is last time's numbers and the comment is
-     behind its bubble and in HISTORY (Tom, 2026-12-31: "comments will remain
-     in history view"). A set with nothing to show from last time keeps it. */
+  /* A phantom replaces LAST TIME's comment, which stays in HISTORY. Today's
+     own always prints (Tom, 2026-12-31: "Why are my comments not visible",
+     after 1.0.123 hid both). */
   phan = phan || [];
-  var said = [phan.length ? '' : String(s.note || '').trim(), suSaid || ''].filter(Boolean).join(' · ');
+  var said = [String(s.note || '').trim(), suSaid || ''].filter(Boolean).join(' · ');
   var tn = UI.el('span', 'tnote');
   if (ghost && !phan.length) {
     /* last session's words, faded and slanted so they never read as today's */

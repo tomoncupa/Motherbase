@@ -996,7 +996,7 @@ const APP = {
 Skins.load('../shared/skins.json').then(() => { Skins.restore(APP.id);
   if (window.Icons) Icons.paint(null, { force: true });
   /* A theme changes the font, and the font changes how tall a line is. */
-  measure(); applySizes(); if (!touched) toToday(); });
+  if (deskUp && !settledIn()) { measure(); applySizes(); if (!touched) toToday(); } });
 if (window.Icons) Icons.paint();
 Sfx.init(APP.id);
 Rec.declare(APP.id, APP.types);
@@ -1888,9 +1888,14 @@ function render(force) {
 /* Every different day name on the timeline, so the date column is as wide
    as the widest one the chosen label actually makes. */
 let measuredLabel = '';
+/* In Main Menu the theme and its fonts are in before the first draw, so there
+   is nothing to measure again. Off with the first change of look. */
+const lookKey = () => { const c = getComputedStyle(document.body); return ['--bg', '--f-3', '--s-3', '--font-body', '--font-display'].map(k => c.getPropertyValue(k)).join('|'); };
+let measuredLook = '';
+const settledIn = () => !!window.mbNative && measuredLook === lookKey();
 const labelSamples = () => T ? [...new Set(Day.range(FIRST, TODAY).map(dayLabel))] : ['Wed 30'];
 function measure() {
-  measuredLabel = labelKey();
+  measuredLabel = labelKey(); measuredLook = lookKey();
   const pr = $('probe');
   const near = inner => '<div class="cal near"><div class="day"><div class="xd"><div class="hd" style="display:grid">' + inner + '</div></div></div></div>';
   const hd = '<span class="lab">Wed 30</span><input class="sum" value="Line">';
@@ -3772,7 +3777,9 @@ deskUp = true;
 indexJournal();
 indexGraph();
 FIRST = startDate(); LogBook.at({ first: FIRST });
-level = PANE ? LV('d1') : openLevel();
+/* Main Menu opens the page on one view, and names it, so no other is drawn first */
+const named = /[?&]show=(mc|tl)\b/.exec(location.search);
+level = PANE ? LV('d1') : named ? LV(named[1]) : openLevel();
 if (!LEVELS[level].apart) lastStrip = level;
 placeSplit();
 setWindow(focus);
@@ -3796,7 +3803,7 @@ if (!PANE) addEventListener('message', e => {
   const d = e.source === parent && e.data && e.data.lifeos === 1 ? e.data.show : '';
   /* Main Menu's own LOG opens the page for these three */
   if (d === 'settings') { openSettings(); return; }
-  if (d === 'mc' || d === 'tl') { if (T && !isPhone()) setLevel(LV(d)); return; }
+  if (d === 'mc' || d === 'tl') { if (T && !isPhone() && level !== LV(d)) setLevel(LV(d)); return; }
   if (!/^\d{4}-\d\d-\d\d$/.test(d || '')) return;
   if (isPhone()) { phGo(d, 'day'); return; }
   if (!T) return;
@@ -3828,7 +3835,7 @@ Rec.on(list => {
       !list.some(r => r && (DRAWS.test(r.type) || (r.type === 'setting' && /^log\./.test(r.key || ''))))) return;
   soon();
 });
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (isPhone()) return; measure(); applySizes(); if (!touched) toToday(); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (isPhone() || settledIn()) return; measure(); applySizes(); if (!touched) toToday(); });
 let tlWas = 0;
 if (window.ResizeObserver) new ResizeObserver(() => {
   if (isPhone() || !T) return;
