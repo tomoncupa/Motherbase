@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.187, 2026-12-31">
+<meta name="mb-version" content="1.0.188, 2026-12-31">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -58,6 +58,7 @@ html.wmode #cardframes, html.wmode #over:empty { display: none; }
 <script src="shared/e1rm.js"></script>
 <script src="shared/goals.js"></script>
 <script src="shared/tasks.js"></script>
+<script src="shared/quests.js"></script>
 <script src="shared/measure.js"></script>
 <script src="shared/chart.js"></script>
 <script src="shared/muscles.js"></script>
@@ -536,16 +537,10 @@ body.dragging #cardframes{z-index:0}
 /* the QUESTS cards' lines: the first sits flush, the box wears the card's colour */
 .rowlist.qrows > .row:first-child{border-top:0}
 .rowlist.qrows > .row .k{color:var(--c,var(--acc))}
-/* NEXT 3 TASKS: the count at the end of each heading, the row's own buttons,
-   and the daily quests side by side where the card is wide enough */
-.n3 > .rgrp .d{margin-left:auto;font-family:var(--f1);letter-spacing:.06em;color:var(--dim)}
-.n3x{flex:0 0 auto;min-width:var(--tap,44px);min-height:var(--tap,44px);display:inline-flex;align-items:center;justify-content:center;
-  padding:0;background:none;border:0;color:var(--dim);cursor:pointer}
-@media (hover:hover) and (pointer:fine){ .n3x:hover{color:var(--txt)} }
-.rowlist.n3{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));column-gap:var(--s-3)}
-.n3 > :not(.dq){grid-column:1/-1}
-/* air between one PICK and the next */
-.n3 > .row.offer{padding-block:var(--s-1)}
+/* a row that opens its task whole (openTask), and what the task's notes say it is */
+.row.opens,.qtopw.opens,.nname.opens{cursor:pointer}
+@media (hover:hover) and (pointer:fine){ .row.opens:hover .tx,.row.opens:hover > .n,.qtopw.opens:hover .qtopn,.nname.opens:hover{text-decoration:underline;text-decoration-color:var(--dim2);text-underline-offset:3px} }
+.gist{display:block;font-size:var(--f-2);font-weight:var(--w-body,400);line-height:var(--lh-body,1.5);color:var(--dim)}
 /* a row is a plate in its own colour, the way a block is in BLOCK: drawHome
    puts mb-plate on it, and --c is the block's colour or the widget's app's */
 .row{display:flex;align-items:center;gap:10px;padding:8px 9px;min-height:var(--tap,44px);
@@ -657,6 +652,7 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
 .nowband.late .nname,.nowband.late .nname b,.nowband.late .nlab i,.qfold.late{color:var(--late)}
 .row.late:not(.done) .chk:not(.jk){border-color:var(--late)}
 .row.late:not(.done) .chk.jk{color:var(--late)}
+  .row.late:not(.done) .tx .gist{color:var(--text-2)}
 /* EVERY & ANYTIME: an owed block says so in the same colour */
 .row.owed:not(.done) .d{color:var(--warn,var(--acc))}
 .row.done .n{text-decoration:line-through;text-decoration-color:var(--dim2);color:var(--dim)}
@@ -949,11 +945,8 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
 #grid > .w.short > .w-body{padding:0 var(--s-4) var(--s-4)}
 .w.short .row{padding-left:0;padding-right:0}
 .w.short .row .d{color:var(--dim)}
-.w.short .n3 .tbtn.go{border-color:transparent;background:transparent;color:var(--acc)}
-.w.short .n3 .offer .n3x{display:none}
 /* its box under TODAY's circle, one column of ticks down the board */
 .w.short .n3 > .row .k{margin-left:calc(var(--s-2) * -1)}
-.w.short .n3 .tbtn.go{padding-right:0}
 .w.short table.wd tbody tr:first-child td{border-top:0}
 .w.short table.wd td{padding-top:var(--s-2);padding-bottom:var(--s-2)}
 .w.short table.wd td.few{color:var(--dim2)}
@@ -969,7 +962,7 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
   font:inherit;font-size:var(--f-2);text-align:left;cursor:pointer}
 .qfold > svg{flex:0 0 auto}
 .qfold > i{margin-left:auto;font-style:normal;font-size:var(--f-1)}
-.mixq .qfold,.n3 > .qfold{border-top:var(--border-width,1px) solid var(--line)}
+.mixq .qfold{border-top:var(--border-width,1px) solid var(--line)}
 .mixq .qfold > span{font-family:var(--f1);font-size:var(--f-1);letter-spacing:.06em}
 .mixq .qfold{padding:var(--s-2) 0}
 .mixq .qfold > span{flex:1;min-width:0}
@@ -1921,6 +1914,18 @@ function tickTodo(r) { Journal.tick(r.date, r.key, { day: LifeOS.day(), publish:
    Otherwise it is the mark and nothing more, the way LOG draws one: a button
    that lit up on hover and did nothing sat on every idea, event and past
    line. */
+/* a press anywhere on a task but its box opens the whole of it in QUESTS; a
+   link in its words still goes where it says */
+function opens(node, to, name) {
+  if (!to) return node;
+  node.classList.add('opens');
+  node.setAttribute('role', 'button'); node.tabIndex = 0; node.setAttribute('aria-label', 'Open ' + name);
+  const hit = e => e.target.closest('a,button') !== null && e.target.closest('a,button') !== node;
+  node.addEventListener('click', e => { if (!hit(e)) goTo(to); });
+  node.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !hit(e)) { e.preventDefault(); goTo(to); } });
+  return node;
+}
+const taskAt = r => ['quest', 'task:' + r.date + '|' + r.key];
 function bulletRow(r, day, tick) {
   const p = r.payload || {};
   const row = el('div', 'row mb-bullet' +
@@ -1933,8 +1938,9 @@ function bulletRow(r, day, tick) {
   } else k.setAttribute('aria-hidden', 'true');
   k.innerHTML = Journal.markHTML(p.kind, day !== r.date || !!p.movedAway);
   row.appendChild(k);
-  row.appendChild(el('span', 'tx', Journal.textHTML(p, day)));
-  return row;
+  const say = p.kind === 'todo' ? Quests.sayOf(p) : p.text;
+  row.appendChild(el('span', 'tx', Journal.textHTML(say === p.text ? p : Object.assign({}, p, { text: say }), day)));
+  return p.kind === 'todo' && r.key ? opens(row, taskAt(r), say) : row;
 }
 
 /* IDEAS and EVENTS: newest first, the words wrapping so a phone shows all
@@ -2526,6 +2532,8 @@ const WIDGETS = {
         const h = el('div', 'qtop'), w = el('div', 'qtopw');
         w.appendChild(el('div', 'qtopl', M.top.say));
         w.appendChild(el('div', 'qtopn', words(M.top)));
+        if (M.top.gist) w.appendChild(el('span', 'gist', esc(M.top.gist)));
+        opens(w, M.top.go, M.top.name);
         if (M.top.act) h.appendChild(tick(M.top));
         h.appendChild(w);
         body.appendChild(h);
@@ -2538,7 +2546,7 @@ const WIDGETS = {
         else r.appendChild(el('span', 'kmark', typeof Journal !== 'undefined' ? Journal.markHTML(x.kind) : ''));
         r.appendChild(el('div', 'n', words(x)));
         if (M.times) r.appendChild(el('div', 'd', x.at));
-        list.appendChild(r);
+        list.appendChild(opens(r, x.go, x.name));
       });
       list.dataset.cutOrder = 'more';
       const more = el('div', 'empty sz-cut'); more.dataset.more = '1'; list.appendChild(more);
@@ -2559,7 +2567,7 @@ const WIDGETS = {
          The ring says how much of the day is done, which is a summary. A
          summary is what you want at the END of a day. During one you want to
          be told what to do, so that goes first and the ring goes under it. */
-      const nn = nowNext(tasks);
+      const nn = nowNext(tasks), said = x => x.kind === 'todo' ? Quests.sayOf({ text: x.name }) : x.name;
       if (nn && partOn(cfg, 'now')) {
         const band = el('div', 'nowband' + (nn.state === 'running' ? ' live' : nn.missed ? ' late' : ''));
         if (nn.state === 'done') {
@@ -2570,13 +2578,14 @@ const WIDGETS = {
           const when = nn.state === 'running' ? inWords(nn.mins) + ' left'
             : nn.state === 'next' ? 'in ' + inWords(nn.mins)
             : (nn.missed ? nn.missed + ' behind' : '');
-          const bhref = linkIn(nn.it);
+          const bhref = linkIn(nn.it), gist = Cards.gistOn(nn.it);
           band.innerHTML =
             '<div class="nlab">' + lab + (when ? '<i>' + esc(when) + '</i>' : '') + '</div>' +
             '<div class="nname">' + (nn.it.at != null ? '<b>' + MIN2(nn.it.at) + '</b> ' : '') +
-            (bhref ? UI.linkHTML(bhref, esc(nn.it.name), 'rlink') : esc(nn.it.name)) +
+            (bhref ? UI.linkHTML(bhref, esc(said(nn.it)), 'rlink') : esc(said(nn.it))) + (gist ? '<span class="gist">' + esc(gist) + '</span>' : '') +
             /* its row is not in the list under it, so what the row said is here */
             (nn.it.tag || nn.it.dur ? '<span class="nsub">' + esc([nn.it.tag, nn.it.dur ? DUR(nn.it.dur) : ''].filter(Boolean).join(', ')) + '</span>' : '') + '</div>';
+          opens(band.querySelector('.nname'), Cards.goOf(nn.it), said(nn.it));
           /* The band is the tick target too, so following the day never means
              hunting for the right row in the list under it. */
           if (nn.it.tick) {
@@ -2679,7 +2688,8 @@ const WIDGETS = {
         /* Two targets, two meanings, the same split as everywhere else: the
            box ticks it, the words take you to the thing. */
         const href = linkIn(x);
-        r.appendChild(el('div', 'n', href ? UI.linkHTML(href, esc(x.name), 'rlink') : esc(x.name)));
+        r.appendChild(el('div', 'n', href ? UI.linkHTML(href, esc(said(x)), 'rlink') : esc(said(x))));
+        opens(r, Cards.goOf(x), said(x));
         if (x.dur) r.appendChild(el('div', 'd', DUR(x.dur)));
         if (x.tick) {
           /* Tom, 2026-09-17: "Today widget has the check at the right, why not
@@ -3621,48 +3631,28 @@ const WIDGETS = {
      NEXT TASK and NEXT 3 TASKS follow QUESTS's Today filter
      (Journal.filterShows) unless the menu says not to; PROJECT TASKS is its
      own filter. Small and hover-free: ROOM's wallpaper frames the board.
-     NEXT 3 TASKS since 2026-12-28 (Tom: "Build it there"): his three for
-     the day (shared/tasks.js, three), picked here, the daily quests under
-     them, and from 6pm, or once the three are done, tomorrow's three. */
+     NEXT 3 TASKS since 2026-12-31 is the next three and nothing else (Tom:
+     "show just literally the next 3 to do items"); from 2026-12-28 it asked
+     him to pick. What is next is `Cards.nextTasks`. */
   next: {
     nm: Cards.FACE.next[0], w: 4, h: 5, app: 'quest', to: ['quest', 'today'],
-    rows(cfg) {
-      const t = LifeOS.day(), F = partOn(cfg, 'qf') ? Journal.todayFilter() : {};
-      const all = noteRows().filter(r => openTodo(r) && dueOfRow(r) && dueOfRow(r) <= t);
-      const shown = all.filter(r => Journal.filterShows(r.payload, F));
-      return { list: nextOrder(shown), hidden: all.length - shown.length };
-    },
     menu: (cfg, redraw) => [partToggle(cfg, 'qf', 'Follow the QUESTS filter', redraw)],
-    three: (day, cfg) => Cards.three(day, cfg),
-    evening: () => Cards.evening(),
-    sub: cfg => {
-      if (cfg && cfg.n === 1) return WIDGETS.next1.sub(cfg);
-      const P = WIDGETS.next.three(LifeOS.day(), cfg).picked, h = WIDGETS.next.rows(cfg).hidden;
-      return (P.length ? P.filter(x => x.done).length + ' of ' + P.length + ' done' : 'none picked today') + (h ? ', ' + h + ' hidden by the filter' : '');
-    },
+    sub: cfg => Cards.next(cfg).sub,
     draw(body, cfg) {
-      /* a NEXT card from the day it took a count from its menu keeps it */
-      if (cfg && cfg.n === 1) return WIDGETS.next1.draw(body, cfg);
-      const M = Cards.next(cfg, isShort(cfg));
+      const M = Cards.next(cfg);
       if (M.none) { body.appendChild(el('div', 'empty', M.none)); return; }
       const wrap = el('div', 'rowlist ruled qrows n3');
       /* a card too short for all of it says how many it left off (cutInOrder) */
-      wrap.dataset.cutOrder = M.cut;
-      /* every press can be taken back (Cards.act) */
+      wrap.dataset.cutOrder = 'count';
+      /* every tick can be taken back (Cards.act) */
       const press = a => { const res = Cards.act(a); drawHome(); if (res) UI.undo(res.say.map((w, i) => i === 1 ? '<b>' + esc(w) + '</b>' : esc(w)).join(''), () => { res.undo(); drawHome(); }); };
-      M.rows.forEach(x => {
-        if (x.k === 'group') { const h = el('div', 'rgrp', '<span>' + x.text + '</span>'); if (x.tail) h.appendChild(el('span', 'd', x.tail)); wrap.appendChild(h); return; }
-        if (x.k === 'fold') { wrap.appendChild(foldLine(x.text, x.open, () => Cards.act(x.act))); return; }
+      /* a NEXT card from the day it took a count from its menu keeps it */
+      M.rows.slice(0, cfg && cfg.n === 1 ? 1 : 3).forEach(x => {
         const n = bulletRow(x.r, x.r.date, () => press(x.act));
-        n.classList.add('wraps'); n.dataset.key = x.r.key; n.dataset.grp = x.grp;
-        if (x.offer) n.classList.add('offer');
-        if (x.quest) n.classList.add('dq');
-        x.btns.forEach(v => {
-          const b = el('button', v.icon ? 'n3x' : 'tbtn go', v.icon ? Icons.svg(v.icon, { size: 14 }) : v.label);
-          b.type = 'button'; b.title = v.say; b.setAttribute('aria-label', v.say + ': ' + x.r.payload.text);
-          b.onclick = e => { e.stopPropagation(); press(v.act); };
-          n.appendChild(b);
-        });
+        n.classList.add('wraps'); n.dataset.key = x.r.key;
+        if (x.late) n.classList.add('late');
+        if (x.gist) n.querySelector('.tx').appendChild(el('span', 'gist', esc(x.gist)));
+        if (x.when) n.appendChild(el('span', 'd', esc(x.when)));
         wrap.appendChild(n);
       });
       const more = el('div', 'empty sz-cut'); more.dataset.more = '1'; wrap.appendChild(more);
@@ -3672,18 +3662,8 @@ const WIDGETS = {
   next1: {
     nm: 'NEXT TASK', w: 3, h: 2, app: 'quest', to: ['quest', 'today'],
     menu: (cfg, redraw) => WIDGETS.next.menu(cfg, redraw),
-    sub: cfg => {
-      const R = WIDGETS.next.rows(cfg), n = R.list.length;
-      return (n ? n + ' due today' : 'nothing due') + (R.hidden ? ', ' + R.hidden + ' hidden by the filter' : '');
-    },
-    draw(body, cfg) {
-      const R = WIDGETS.next.rows(cfg);
-      if (!R.list.length) {
-        body.appendChild(el('div', 'empty', R.hidden ? 'Every task today is hidden by the QUESTS filter.' : 'Nothing due today.'));
-        return;
-      }
-      body.appendChild(taskRows(R.list.slice(0, 1)));
-    },
+    sub: cfg => WIDGETS.next.sub(cfg),
+    draw: (body, cfg) => WIDGETS.next.draw(body, Object.assign({}, cfg, { n: 1 })),
   },
   projtasks: {
     nm: 'PROJECT TASKS', w: 3, h: 4, app: 'quest', to: ['quest'],
@@ -8351,8 +8331,8 @@ const ABOUT = {
   lockedin: 'How consistent you are: training sessions a week, meals tracked a day, calorie deficit or surplus, and steps, averaged over the weeks you pick, beside the stretch before.',
   workdone: 'What got done and what your numbers averaged, over 7 and 30 days and longer.',
   todo: 'Open todos, what is due first, tickable, each naming where it came from.',
-  next: 'Your three tasks for today, your daily quests, and from 6pm the three for tomorrow. Follows the QUESTS filter.',
-  next1: 'Only the next task due today or late, in QUESTS order. Follows the QUESTS filter.',
+  next: 'The next three tasks: today’s by the clock, then late ones, then what comes after. Follows the QUESTS filter.',
+  next1: 'Only the next task: today’s by the clock, then late ones. Follows the QUESTS filter.',
   projtasks: 'Open tasks in one QUESTS project, picked from the card’s menu: due today first, then by date.',
   sticky: 'A note you type straight onto the board.',
   clock: 'The time and the date.',
@@ -9234,10 +9214,9 @@ LifeOS.ready(() => {
 clock(); setInterval(clock, 20000);
 /* midnight: today rolls over, so the home screen must too */
 setInterval(() => {
-  /* and at 6pm, when NEXT 3 TASKS starts asking for tomorrow's three */
   if (document.hidden || view !== 'home') return;
   /* and when a task's time goes by, so it turns red then and not at the next press */
-  const now = Today.clock(), d = LifeOS.day() + (WIDGETS.next.evening() ? ' pm' : '') + ' ' + Today.items().filter(x => Today.missed(x, now)).length;
+  const now = Today.clock(), d = LifeOS.day() + ' ' + Today.items().filter(x => Today.missed(x, now)).length;
   if (view === 'home' && $('#home').dataset.d !== d) { $('#home').dataset.d = d; redrawHome(); refreshDataBtn(); }
 }, 60000);
 </script>
