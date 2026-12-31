@@ -616,8 +616,10 @@ function viewInfo(v, calDay) {
   const F = Journal.todayFilter(), shows = x => Journal.filterShows(x, F);
   const over0 = open.filter(x => dueOf(x) && dueOf(x) < t), now0 = open.filter(x => dueOf(x) === t);
   /* the three he picked for today in BLOCK's PLAN stand on top, filter or not */
-  const three = all.filter(x => x.pick === t && (x.done ? x.doneOn === t : dueOf(x) === t)), is3 = x => three.indexOf(x) > -1;
-  const over = over0.filter(shows), now = now0.filter(x => shows(x) && !is3(x));
+  /* the day's one main quest step (Tasks.step), first and in no other group */
+  const st = S.get('showAim', 1) !== 0 ? Tasks.step(t) : null;
+  const three = all.filter(x => x.pick === t && !(st && x.key === st.x.key) && (x.done ? x.doneOn === t : dueOf(x) === t)), is3 = x => three.indexOf(x) > -1 || (st && x.key === st.x.key);
+  const over = over0.filter(x => shows(x) && !is3(x)), now = now0.filter(x => shows(x) && !is3(x));
   const done = all.filter(x => x.done && x.doneOn === t && shows(x) && !is3(x));
   const groups = [];
   /* What BLOCK planned for today. Tom, 2026-09-14: "Daily tasks, and whats
@@ -634,6 +636,7 @@ function viewInfo(v, calDay) {
   const still = blks.filter(b => !gone(b)).map(b => ({ blk: b })).sort(sortDay), ahead = still.slice(0, 6), rest = still.slice(6), was = blks.filter(gone).map(b => ({ blk: b }));
   /* `lead` is what the screen is for: the day itself, first, down the left of
      a wide window. Everything else stands beside it, or under it. */
+  if (st) groups.push({ id: 'step', title: 'Today\u2019s main quest', step: true, swap: st.more && !st.done, lead: true, quest: st.quest, items: [all.find(x => x.key === st.x.key) || st.x] });
   if (three.length) groups.push({ id: 'three', title: 'Your three', items: three, lead: true });
   groups.push({ id: t, title: 'To do', day: t, mixed: true, lead: true, items: now.concat(ahead, movedFrom(t).filter(shows)),
     none: 'Nothing left for today' });
@@ -643,7 +646,7 @@ function viewInfo(v, calDay) {
   if (done.length && S.get('showDone', 1) !== 0) groups.push({ id: 'done', title: 'Completed', items: done, quiet: true });
   return { title: 'Today', sub: DAYNAME[Day.dow(t)].slice(0, 3) + ', ' + monDay(t),
     groups: groups, due: t, proj: '', showProj: true,
-    hidden: over0.length + now0.filter(x => !is3(x)).length - over.length - now.length, pool: over0.concat(now0) };
+    hidden: over0.filter(x => !is3(x)).length + now0.filter(x => !is3(x)).length - over.length - now.length, pool: over0.concat(now0) };
 }
 function counts() {
   const t = T(), open = mine().filter(x => !x.done), c = { inbox: 0, today: 0, upcoming: 0, someday: 0, speak: fedOpen().length };
@@ -733,7 +736,7 @@ function rowOf(x, info, grp, isSub) {
   if (web) facts.push({ k: 'link', t: hostOf(web), ic: 'link', link: web });
   /* every label but the one you are already standing in */
   (x.tags || []).forEach(t2 => { if (info.tag !== t2) facts.push({ k: 'tag', t: t2, mark: '@' }); });
-  const am = ak && g.Rec.get('aim', null, ak);
+  const am = g2.step && g2.quest ? { text: g2.quest } : ak && g.Rec.get('aim', null, ak);
   if (am) facts.push({ k: 'aim', t: am.text, ic: 'goal' });
   if (x.proj && info.showProj) facts.push({ k: 'proj', t: projName(x.proj), mark: '#', slot: (g.Rec.get('project', null, x.proj) || {}).slot || 1 });
   if (r) facts.push({ k: 'rep', t: r, ic: 'repeat' });
@@ -896,6 +899,7 @@ function menu(d, k) {
   put('tags', 'Labels', 'pin', { rt: (x.tags || []).map(t => '@' + t).join(' ') });
   if (x.aim || openAims().length) put('aim', 'Main quest', 'goal', { rt: x.aim ? aimName(x.aim) : '', items: [{ label: 'No main quest', on: !x.aim, arg: '' }].concat(openAims().map(a => ({ label: a.text, on: a.key === x.aim, arg: a.key }))) });
   if (!x.done) put('kid', 'Add a subtask', 'add');
+  if (live && !x.rep && !(x.td && x.td.rec) && openAims().length) { const s = Tasks.step(T()); if (!s || s.x.key !== k) put('step', 'Make it today\u2019s main quest', 'goal'); }
   if (live) put('tom', 'Move to tomorrow', 'next');
   if (!x.done && !x.rep && !Journal.fed(x)) { const on = !!shelf()[k]; put('shelf', on ? 'Back on the list' : 'Put on the Someday shelf', 'shelf', { arg: on ? 0 : 1 }); }
   put('cancel', x.cancelled ? 'Put it back' : 'Cancel it', x.cancelled ? 'undo' : 'cancel', { arg: x.cancelled ? 0 : 1 });
@@ -915,6 +919,7 @@ function act(d, k, id, arg, src) {
   if (id === 'pri' || id === 'proj' || id === 'tags' || id === 'aim') return set({ [id]: arg });
   if (id === 'sec') return set(Tasks.toSection(x, arg));
   if (id === 'text') { const q = reworded(arg, setOf(x), x); return q ? set(q) : null; }
+  if (id === 'step') return Tasks.stepTo(d, k);
   if (id === 'tom') return { undo: Journal.moveToTomorrow(d, k, by), say: ['Moved to tomorrow: ', t, ''] };
   if (id === 'cancel') return { undo: Journal.cancel(d, k, !!arg, by), say: [arg ? 'Cancelled ' : 'Put back ', t, ''] };
   if (id === 'shelf') {

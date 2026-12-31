@@ -23,6 +23,12 @@
    five(sunday)           the five offered back that week.
    three(day)             {picked, offer}: what he accepted for that day
                           (`pick` on the row), and what to suggest next.
+   step(day)              the one main quest step for that day: {x, say, up, aim,
+                          quest, done, his, more}. Tom, 2027-01-01, "only 1
+                          quest a day, as a starting point". Worked out from
+                          the rows, so every device says the same and nothing
+                          is written until he swaps it (`stepSwap`) or picks
+                          one himself (`stepTo`).
    section(x), parent(x)  Todoist's section and parent, or his own move
                           (`sec: {v, was}`, which gives way when Todoist
                           itself moves the task).
@@ -124,6 +130,89 @@
   }
   const pickFor = (x, day) => ({ due: day, pick: day, moved: J().movedAfter(x, x.date, day, D().today()) });
 
+  /* ── one main quest step a day ──
+     One in all, not one a quest. The quest nothing has been finished on for
+     longest goes first, then the one with the nearest date. Its step, in order:
+       due that day (how he, or another project of his, hands one in), started,
+       the top of the named list planned last (three or more tasks, the newest
+       added in the last 30 days), then priority, late ones, and list order.
+     A task with open parts gives its first part, so the step is one sitting.
+     Never a repeat, another app's, one for a later day, one on the shelf, or
+     words that name a result ("Sub 200 again") or a wait.
+     What was ticked that day still counts, so a step done stays that day's
+     step and no second one takes its place.
+     A project named in the quest's words ("Skool at 100 Paying Members")
+     serves it here and nowhere else, or his Skool list would feed nothing. */
+  const RESULT = /^(sub|under|over|hit|reach|weigh|get (down )?(to|under))\s+[\d$\u20b1]/i, WAIT = /^wait(ing)?\b/i;
+  const stepRow = day => { const s = R().setting('quest', 'step'); return s && typeof s === 'object' && s.day === day ? s : {}; };
+  function stepPool(day) {
+    const all = todos().filter(x => !J().fed(x)), aims = g.Goals ? g.Goals.aims() : [], on = shelf(all), by = {}, kids = {};
+    if (!aims.length) return [];
+    const live = x => !x.done || x.doneOn === day, proj = {};
+    all.forEach(x => { by[x.key] = x; if (live(x) && parent(x)) (kids[parent(x)] = kids[parent(x)] || []).push(x); });
+    R().all('project').forEach(r => {
+      const n = slug((r.payload || {}).name || r.key), a = n.length > 3 && aims.find(a => ('-' + slug(a.text) + '-').indexOf('-' + n + '-') > -1);
+      if (a) proj[r.key] = a.key;
+    });
+    const top = x => { let r = x, n = 0; while (by[parent(r)] && n++ < 20) r = by[parent(r)]; return r; };
+    const open = {}; aims.forEach(a => { open[a.key] = a; });
+    const of = x => { const k = g.Goals.of(x) || g.Goals.of(top(x)) || proj[x.proj || ''] || ''; return open[k] ? k : ''; };
+    const once = x => !x.rep && !(x.td && x.td.rec) && !x.of && !MACHINE[x.src];
+    /* the last day a step, not a daily, was finished on each */
+    const last = {};
+    all.forEach(x => { if (x.done && once(x) && x.doneOn && x.doneOn < day) { const k = of(x); if (k && x.doneOn > (last[k] || '')) last[k] = x.doneOn; } });
+    const date = a => (a.cp || []).map(c => c && c.d).filter(d => d && d >= day).concat(a.by || '9999').sort()[0];
+    const quests = aims.slice().sort((a, b) => (last[a.key] || a.made || '').localeCompare(last[b.key] || b.made || '') || date(a).localeCompare(date(b)));
+    const can = x => live(x) && once(x) && !on[x.key] && !RESULT.test(x.text) && !WAIT.test(x.text) && (x.done || !(due(x) && due(x) > day));
+    const roots = all.filter(x => can(x) && !(by[parent(x)] && live(by[parent(x)])));
+    const lists = {};
+    roots.forEach(x => { const s = section(x), k = s && (x.proj || '') + '|' + s; if (k) { const l = lists[k] = lists[k] || { n: 0, at: '' }; l.n++; if ((x.made || x.date || '') > l.at) l.at = x.made || x.date; } });
+    const plan = x => { const l = lists[(x.proj || '') + '|' + section(x)]; return section(x) && l && l.n > 2 && D().diff(day, l.at) <= 30 ? l.at : ''; };
+    const rank = (a, b) => ((due(b) === day) - (due(a) === day)) || ((b.stage === 'doing') - (a.stage === 'doing')) || plan(b).localeCompare(plan(a)) ||
+      (plan(a) ? 0 : ((a.pri || 4) - (b.pri || 4)) || (due(b) ? 1 : 0) - (due(a) ? 1 : 0)) || hand(a, b) || (a.ord || 0) - (b.ord || 0) || (a.t || 0) - (b.t || 0) || a.key.localeCompare(b.key);
+    /* down to the part to do now; none when all that is left is a wait */
+    const leaf = x => { let r = x, n = 0; while (r && kids[r.key] && !r.done && n++ < 9) r = kids[r.key].filter(can).sort((a, b) => hand(a, b) || (a.ord || 0) - (b.ord || 0) || (a.t || 0) - (b.t || 0))[0]; return r; };
+    const out = [];
+    quests.forEach(q => roots.filter(x => of(x) === q.key).sort(rank).forEach(x => { const l = leaf(x); if (l) out.push({ x: l, up: l === x ? null : x, aim: q }); }));
+    return out;
+  }
+  function step(day) {
+    day = day || D().today();
+    const s = stepRow(day), pool = stepPool(day), skip = s.skip || {}, words = t => g.Quests ? g.Quests.sayOf({ text: t }) : t;
+    let at = null, his = false;
+    if (s.k) {
+      const p = R().get('note', s.d || null, s.k), x = p && Object.assign({ key: s.k, date: s.d }, p);
+      if (x && !x.cancelled && (x.done ? x.doneOn === day : !(due(x) && due(x) > day))) {
+        const k = g.Goals ? g.Goals.of(x) : '', up = R().all('note').find(r => r.key === parent(x) && r.payload);
+        at = pool.find(p2 => p2.x.key === x.key) || { x: x, up: up ? Object.assign({ key: up.key, date: up.date }, up.payload) : null, aim: k ? Object.assign({ key: k }, R().get('aim', null, k)) : null };
+        his = true;
+      }
+    }
+    if (!at) at = pool.find(p => !skip[p.x.key]) || pool[0];
+    if (!at) return null;
+    return { x: at.x, say: (at.up ? words(at.up.text) + ': ' : '') + words(at.x.text), up: at.up, aim: at.aim, quest: at.aim ? at.aim.text : '', done: !!at.x.done, his: his, more: pool.length > 1 };
+  }
+  /** another one for the day, in the same order; back to the first after the last */
+  function stepSwap(day) {
+    day = day || D().today();
+    const now = step(day), pool = stepPool(day), was = R().setting('quest', 'step') || null;
+    if (!now || now.done || pool.length < 2) return null;
+    let skip = Object.assign({}, stepRow(day).skip); skip[now.x.key] = 1;
+    let next = pool.find(p => !skip[p.x.key] && !p.x.done);
+    if (!next) { skip = {}; skip[now.x.key] = 1; next = pool.find(p => !skip[p.x.key] && !p.x.done); }
+    if (!next) return null;
+    R().setting('quest', 'step', { day: day, d: next.x.date, k: next.x.key, skip: skip });
+    return { undo: () => R().setting('quest', 'step', was || {}), say: ['Now: ', step(day).say, ''] };
+  }
+  /** one he picks himself */
+  function stepTo(d, k, day) {
+    day = day || D().today();
+    const was = R().setting('quest', 'step') || null;
+    R().setting('quest', 'step', { day: day, d: d, k: k, skip: stepRow(day).skip || {} });
+    const s = step(day);
+    return { undo: () => R().setting('quest', 'step', was || {}), say: ['Today\u2019s main quest: ', s ? s.say : '', ''] };
+  }
+
   /* ── a quest his data answers ── */
   const FIELDS = () => Object.entries(R().map('field') || {}).filter(e => e[1] && e[1].on !== 0 && e[1].label)
     .map(e => Object.assign({}, e[1], { id: e[1].id || e[0] }));
@@ -208,7 +297,7 @@
   g.Tasks = {
     AGE: AGE, MACHINE: MACHINE, todos: todos, due: due,
     section: section, toSection: toSection, sectionRank: sectionRank, parent: parent, hand: hand, handDay: handDay, family: family,
-    shelf: shelf, touched: touched, five: five, sunday: sunday, three: three, pickFor: pickFor,
+    shelf: shelf, touched: touched, five: five, sunday: sunday, three: three, step: step, stepSwap: stepSwap, stepTo: stepTo, pickFor: pickFor,
     guess: guess, rule: rule, says: says, proof: proof, run: run, start: start, fields: FIELDS,
   };
 })(typeof window !== 'undefined' ? window : this);

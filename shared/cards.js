@@ -187,15 +187,28 @@ function next(cfg) {
     }) };
 }
 
+/* The day's one main quest step (Tasks.step, the one QUESTS leads Today with),
+   on top of GOALS THIS WEEK: drawn like a line of NEXT 3 TASKS, `swap` when
+   there is another to give. Null when no quest has one. */
+function step() {
+  const s = R().setting('quest', 'showAim') === 0 ? null : g.Tasks.step();
+  if (!s) return null;
+  const p = Object.assign({}, s.x, { text: s.say });
+  delete p.key; delete p.date;
+  return { r: { date: s.x.date, key: s.x.key, payload: p }, late: 0, when: '', say: s.say, quest: s.quest, done: s.done,
+    act: ['todo', s.x.date, s.x.key], go: ['quest', 'task:' + s.x.date + '|' + s.x.key], swap: s.more && !s.done ? ['step'] : null };
+}
+
 /* ══════════════ THIS WEEK, kept short ══════════════
-   What needs work first, a line for each goal and where it stands and the
-   one step after it. */
+   What needs work first, a line for each goal and where it stands. The day's
+   one step leads, so the goals name no next step of their own; with none they
+   do. */
 function thisweek() {
-  const G = g.Goals, A = G.aims(), L = G.todos(), rank = { off: 0, adj: 1, on: 3 };
-  return { none: A.length ? '' : 'No goals', cut: 'more', rows: A.map(a => ({ a: a, h: G.health(a, L), nx: G.next(a, L) }))
+  const G = g.Goals, A = G.aims(), L = G.todos(), one = step(), rank = { off: 0, adj: 1, on: 3 };
+  return { none: A.length ? '' : 'No goals', step: one, cut: 'more', rows: A.map(a => ({ a: a, h: G.health(a, L), nx: G.next(a, L) }))
     .sort((x, y) => (x.h.v ? rank[x.h.v] : 2) - (y.h.v ? rank[y.h.v] : 2))
     .map(x => ({ k: 'goal', text: x.a.text, grp: x.a.text,
-      small: [x.h.line, x.nx.kind === 'next' || x.nx.kind === 'sched' ? 'Next: ' + x.nx.x.text : x.h.line ? '' : 'No task yet'].filter(Boolean),
+      small: [x.h.line, one && x.h.line ? '' : x.nx.kind === 'next' || x.nx.kind === 'sched' ? 'Next: ' + x.nx.x.text : x.h.line ? '' : 'No task yet'].filter(Boolean),
       tint: x.h.v ? G.MK[x.h.v] : 'var(--dim2)', call: x.h.v ? G.NAME[x.h.v] : 'New', go: ['quest', 'goals'] })) };
 }
 
@@ -959,6 +972,7 @@ function act(a) {
     const was = R().get('note', a[1], a[2]), res = J().tick(a[1], a[2], { day: t, publish: false });
     return res ? { say: [res.done ? 'Done: ' : 'Not done: ', (was && was.text) || '', ''], undo: res.undo } : null;
   }
+  if (k === 'step') return g.Tasks.stepSwap();
   if (k === 'food') {
     const fd = R().get('food', null, a[1]);
     return fd ? { say: ['', fd.name, ' logged, ' + foodServe(fd).label], undo: logFood(Object.assign({}, fd, { id: a[1] })) } : null;
@@ -975,7 +989,7 @@ function act(a) {
 g.Cards = {
   FACE, nameOf, RETIRED, retire,
   open, act, partOn, linkIn, MIN2,
-  today: todayCard, goOf, noteGo, menuOf, menuDo, gistOn, next, nextTasks, nextQ, dueOfRow, openTodo, atMins, thisweek,
+  today: todayCard, goOf, noteGo, menuOf, menuDo, gistOn, next, nextTasks, nextQ, dueOfRow, openTodo, atMins, thisweek, step,
   targets, macroToday, foodServe, logFood, foods, eat, eatLeft,
   drinks, dosesTaken, drinkName, dose, doses, mgPer, doseWrite,
   PERIODS, firstDay, periodOf, periodsDef, workCols, weightDays, wFill, setIsWarm, setCounts, sums, consistency, workdone, startUw,

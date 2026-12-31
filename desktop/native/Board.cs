@@ -119,7 +119,7 @@ var DRAW={
   flow:function(){var f=Flow.openFlow(),h=f&&Flow.here(f);return f?{fid:f,face:Flow.face(f),sub:h.box?'at '+h.box.name:h.free?'off the flow':'not started'}:{none:1,sub:'none set up'}},
   lockedin:function(c){var M=Cards.consistency(c),n=c.days||7;M.sub={7:'1 week',14:'2 weeks',30:'1 month',90:'3 months',182:'6 months',365:'1 year'}[n]||n+' days';return M},
   bodyheat:function(c){var M=Body.bodyCard(c);M.sub='working sets \u00b7 last '+(c.days||7)+' days';if(M.fig)M.body=Body.bodyFig(M.heat,M.rec,c.pose);return M},weight:_weight,
-  thisweek:function(){return Cards.thisweek()},eat:function(c){return Cards.eat(c,true)},
+  thisweek:function(){var M=Cards.thisweek(),s=M.step;if(s)M.step={act:s.act,go:s.go,swap:s.swap,done:s.done,line:Object.assign(_line(s.r),{text:s.say,link:''})};return M},eat:function(c){return Cards.eat(c,true)},
   toweigh:function(c){return Cards.doses(c,function(x){return _typed[Day.today()+x.id]})},workdone:function(c){return Cards.workdone(c)},logweek:function(c){return Cards.logweek(c)},
   logcal:function(c,off){if(!_tr&&Cards.calIs(c)('trn'))_tr=Muscles.trained(Rec);var M=Cards.month(off,c,_tr);
     M.weeks.forEach(function(w){w.days.forEach(function(d){d.lines=d.lines.map(Cards.calLine);d.rib.forEach(function(x){x.color=CalBook.colour(x.color)})});w.bars=w.bars.map(function(b){return {name:b.p.name,key:b.p.key,slot:b.p.slot,from:b.p.from,say:b.p.name+', '+Day.short(b.p.from)+' to '+Day.short(b.p.to),a:b.a,n:b.n,l:b.l,cl:b.more[0],cr:b.more[1]}})});return M}};
@@ -1121,12 +1121,25 @@ partial class Board : Grid
             if (slim == 2 || high <= h) return Fit(rows, null, w, h, " more in QUESTS", 0, true);
         }
     }
-    FrameworkElement NextRow(Bag x, int slim)
+    /* the day's one main quest step, on top of the goals (Cards.step) */
+    FrameworkElement StepRow(Bag x)
+    {
+        var p = new DockPanel();
+        if (x.Has("swap"))
+        {
+            string a = x.Json("swap");
+            var s = Press(Paint.Say("Swap", 12, Look.Brush("--accent"), null, FontWeights.Bold), "Swap for another main quest step", () => Act(a)); s.ToolTip = null; s.Height = 44; s.Padding = new Thickness(8, 0, 0, 0); s.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(s, Dock.Right); p.Children.Add(s);
+        }
+        p.Children.Add(NextRow(x, 0, "Today\u2019s main quest"));
+        return p;
+    }
+    FrameworkElement NextRow(Bag x, int slim, string over = "")
     {
         string a = x.Json("act"); Bag l = x.O("line"); Brush ink = x.B("late") ? Look.Brush("--danger") : null;
         var r = new DockPanel { MinHeight = 44 };
-        var box = new Border { Width = 13, Height = 13, CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1.5), BorderBrush = Look.Brush("--data-5") };
-        var k = Press(box, "Tick " + l.S("text"), () => Act(a)); k.Width = k.Height = 44; k.Margin = new Thickness(-8, 0, 0, 0); k.VerticalAlignment = VerticalAlignment.Center;
+        var box = new Border { Width = 13, Height = 13, CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1.5), BorderBrush = Look.Brush("--data-5"), Background = l.B("done") ? Look.Brush("--data-5") : null };
+        var k = Press(box, (l.B("done") ? "Untick " : "Tick ") + l.S("text"), () => Act(a)); k.Width = k.Height = 44; k.Margin = new Thickness(-8, 0, 0, 0); k.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(k, Dock.Left); r.Children.Add(k);
         string when = (l.S("at") + "  " + x.S("when")).Trim();
         var tx = Paint.Say(l.S("text"), 14, ink ?? Look.Brush("--text-1"));
@@ -1136,7 +1149,10 @@ partial class Board : Grid
             Paint.Trim(tx);
             if (when != "") { var t = Paint.Say(when, 12, ink ?? Look.Brush("--accent"), Paint.Mono); t.Margin = new Thickness(8, 0, 0, 0); DockPanel.SetDock(t, Dock.Right); r.Children.Add(t); }
         }
-        var col = new StackPanel { Margin = new Thickness(6, 10, 0, 10), VerticalAlignment = VerticalAlignment.Center }; col.Children.Add(tx);
+        var col = new StackPanel { Margin = new Thickness(6, 10, 0, 10), VerticalAlignment = VerticalAlignment.Center };
+        if (over != "") col.Children.Add(Paint.Say(over, 12, Look.Brush("--text-2")));
+        if (l.B("done")) { tx.TextDecorations = TextDecorations.Strikethrough; tx.Opacity = .7; }
+        col.Children.Add(tx);
         if (slim == 0 && x.S("gist") != "") col.Children.Add(Paint.Wrap(Paint.Say(x.S("gist"), 12, Look.Brush("--text-2")), 19.2));
         r.Children.Add(Opens(col, x));
         return r;
@@ -1201,6 +1217,7 @@ partial class Board : Grid
             s.Children.Add(b); return s;
         }
         var rows = new List<FrameworkElement>();
+        if (d.Has("step")) rows.Add(StepRow(d.O("step")));
         foreach (Bag x in d.L("rows"))
         {
             var p = new DockPanel { Margin = new Thickness(0, 8, 0, 8) };
