@@ -6,6 +6,42 @@ popped as NOTICE windows, kept as a history. The avatar half is paused (Tom,
 Everywhere (phone first). Meant for the client build, HELD BACK from it
 (`DROP_APPS` in `tools/build-client.py`) until Tom has used it. Dock label SHEET.
 
+## Buddies (SHEET 1.0.9, 2026-12-31)
+
+Tom, 2026-12-31: "Can we somehow combine fitocracy and habitica and make
+something that fits perfectly with what we already have? This would be
+superflous and cutesy and only have 1 way input". It lives here because SHEET
+is the one silly app, already reads TRAIN and STATUS, and levels are allowed.
+Two tabs now: BUDDIES (opens first) and FEATS (everything that was here).
+
+- **Our reading of "1 way input", unconfirmed:** it only reads what the other
+  apps record. Nothing is logged here and no other app's row is written.
+- **Fitocracy's half:** a working set is 10 points, a record 30 more
+  (`workSets`, `recDays`). Points take HP off the wild one; at 0 it is caught.
+  TRAINER LV is a level per 1,000 points over the whole log. It is not the
+  avatar's LV (his real age, Decisions below).
+- **Habitica's half:** a done todo, a `tick` (not TRAIN's own) or a day logged
+  in STATUS warms the egg by 1; 30 hatch it.
+- **Growing:** a creature grows after 2,500 points walked with him and again
+  at 7,000 (a tick is 10 there). Raichu and the like only come by growing.
+- **Nothing is lost.** The wild one and the egg wait: no week, no damage to
+  him, no streak. `opened` is a floor, so a deleted set takes nothing back.
+- **Played fresh from the rows each draw** from `START` (2026-12-07, a
+  constant so devices agree with nothing saved). Order is `WILD` and `EGGS`,
+  the same for everyone; past the end they come again recoloured. **Never
+  reorder, shorten or re-price those lists, or the box he has changes.**
+- **Settings only:** `opened` {w, e, v}, `buddy`, `tab`, each on his press.
+- **Paced to his log:** about 50 sets and 35 ticks a week, so about two a
+  week; the lists last about nine months.
+- Creatures are `shared/creatures.js`; `creature()` fills the cells its bead
+  patterns left empty inside a body with white. The meadow, egg and ball are
+  drawn here, by the clock. No timer runs: CSS moves them, and a store write
+  that changes nothing on it does not redraw (`DREW`).
+- Looked at: Habitica (bosses, eggs, pets), Fitocracy (points, levels), and
+  on GitHub fitgotchi, Taskomon, symbiont and HollowHunter.
+- [TESTED Chromium 390x844 touch and 1920x1080, on the demo and on his 31
+  December backup: 13,284 sets draw in under 60 ms.] Not on his iPhone.
+
 ## Feats (built)
 
 Tom, 2026-09-25: "my STATUS and TRAIN data to be detected, as well as my
