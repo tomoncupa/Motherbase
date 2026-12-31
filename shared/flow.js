@@ -13,7 +13,7 @@
      fbox    key fid|bid, undated    {name, kind, x, y, at, floor}
      farrow  key fid|aid, undated    {a, b, label, gap, sleep}
      fwalk   key fid, dated the day the walk began
-                                     {steps: [{box, arrow, t, j, jd, free}]}
+                                     {steps: [{box, arrow, t, j, jd, free, k, nm}]}
 
    kind is g (toward his goals), r (away from them), t (a trigger) or
    d (down time). `at` is a fixed time, 'HH:MM'. `gap` is minutes after the
@@ -23,6 +23,7 @@
    smallest day that still counts. `j` and `jd` are the STATUS entry the
    step wrote, so undo removes it. `free` is words he typed for something
    off the flow (0.6.0): that step has no box, and the ways back follow it.
+   `k` is the ticks the step wrote (0.7.0), `nm` a routine block's name.
 
    Facts land on the day they happen: a tick and a STATUS entry are dated
    the moment of the pick, whatever day the walk began on.
@@ -51,7 +52,7 @@ function list() {
   return R().all('flow').map(r => Object.assign({ id: r.key }, r.payload))
     .sort((a, b) => (a.ord || 0) - (b.ord || 0) || String(a.name).localeCompare(String(b.name)));
 }
-const get = fid => { const p = R().get('flow', null, fid); return p ? Object.assign({ id: fid }, p) : null; };
+const get = fid => { if (fid === MINE) return mine().length ? { id: MINE, name: 'My routines' } : null;  const p = R().get('flow', null, fid); return p ? Object.assign({ id: fid }, p) : null; };
 function part(type, fid) {
   const pre = fid + '|';
   return R().all(type).filter(r => String(r.key).indexOf(pre) === 0)
@@ -59,9 +60,71 @@ function part(type, fid) {
 }
 const boxes = fid => part('fbox', fid);
 const arrows = fid => part('farrow', fid);
-const box = (fid, bid) => { const p = R().get('fbox', null, fid + '|' + bid); return p ? Object.assign({ id: bid }, p) : null; };
+const box = (fid, bid) => { if (fid === MINE) return mine().find(b => b.id === bid) || null;  const p = R().get('fbox', null, fid + '|' + bid); return p ? Object.assign({ id: bid }, p) : null; };
 const arrow = (fid, aid) => { const p = R().get('farrow', null, fid + '|' + aid); return p ? Object.assign({ id: aid }, p) : null; };
 const outOf = (fid, bid, all) => (all || arrows(fid)).filter(a => a.a === bid);
+
+/* ── his own routines, followed with nothing drawn (0.7.0, 2026-12-31) ──
+   `Flow.MINE` is a flow with no rows of its own: its boxes are the blocks
+   BLOCK published for today, so it is there the first time FLOW is opened and
+   moves whenever BLOCK does. It is never in `list()`: BLOCK draws charts, and
+   there is no chart here. Only his steps are kept, as an `fwalk` row. Ticked
+   blocks are never offered, wherever they were ticked. */
+const MINE = 'my-routines';
+function planned(day) {
+  const p = g.Fit ? g.Fit.plan(day) : R().get('plan', day, 'routine');
+  return p && Array.isArray(p.blocks) ? p.blocks : [];
+}
+/** today's blocks, routine by routine in the order they start; one with no
+    time goes last */
+function mine(day) {
+  day = day || D().today();
+  const by = {}, ls = [];
+  planned(day).forEach((b, i) => {
+    if (!b.actId) return;
+    const lid = String(b.lid || b.lane || '');
+    let L = by[lid]; if (!L) { L = by[lid] = { s: null, i: i, bs: [] }; ls.push(L); }
+    if (b.s != null && (L.s == null || b.s < L.s)) L.s = b.s;
+    L.bs.push({ id: String(b.id), name: b.name, kind: 'g', color: b.color || '', act: b.actId, lid: lid, lane: b.lane || '', s: b.s == null ? null : b.s, dur: b.dur || 0, link: b.link || '',
+      done: !!R().get('tick', day, b.actId) });
+  });
+  ls.sort((a, b) => (a.s == null ? 1e6 : a.s) - (b.s == null ? 1e6 : b.s) || a.i - b.i);
+  return ls.reduce((a, L) => a.concat(L.bs), []);
+}
+/** The three ways on from a block of his routines (none: from the clock): the
+    next one, the one after it, and the first of the next routine. When a later
+    routine should be running by now, its first block leads. Routines he passed
+    fill what is left. */
+function mineWays(from, now) {
+  const all = mine(), lids = [], out = [], d = new Date(now || Date.now()), m = d.getHours() * 60 + d.getMinutes();
+  all.forEach(b => { if (lids.indexOf(b.lid) < 0) lids.push(b.lid); });
+  if (!lids.length) return out;
+  const cur = from ? all.findIndex(b => b.id === from) : -1;
+  const open = (lid, after) => all.filter((b, i) => b.lid === lid && !b.done && b.id !== from && !(after && i < cur));
+  let nowL = 0;
+  lids.forEach((l, i) => { const b = all.find(x => x.lid === l && x.s != null); if (b && b.s <= m) nowL = i; });
+  const at = cur > -1 ? lids.indexOf(all[cur].lid) : nowL;
+  const add = b => { if (b && out.indexOf(b) < 0) out.push(b); };
+  const first = i => { for (; i < lids.length; i++) { const b = open(lids[i])[0]; if (b) return b; } return null; };
+  const rest = open(lids[at], cur > -1);
+  if (nowL > at) add(first(nowL));
+  add(rest[0]);
+  if (out.length < 2) add(rest[1]);
+  add(first((nowL > at ? nowL : at) + 1));
+  for (let i = at + 1; i < lids.length && out.length < 3; i++) add(open(lids[i])[0]);
+  for (let i = at; i >= 0 && out.length < 3; i--) open(lids[i]).forEach(b => { if (out.length < 3) add(b); });
+  return out.slice(0, 3).map(b => ({ id: null, a: from || null, b: b.id, to: b }));
+}
+const minClock = m => { m = ((m % 1440) + 1440) % 1440; const h = Math.floor(m / 60); return (h % 12 || 12) + (m % 60 ? ':' + pad(m % 60) : '') + (h < 12 ? 'am' : 'pm'); };
+const lasts = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ' hr' + (m % 60 ? ' ' + m % 60 + ' min' : '');
+/** boxes whose name holds these words, undone ones first, then the ones that
+    begin with them */
+function find(fid, text, most) {
+  const q = slug(text); if (!String(text || '').trim() || q === 'x') return [];
+  return (fid === MINE ? mine() : boxes(fid)).map((b, i) => ({ b: b, i: i, k: slug(b.name) })).filter(x => x.k.indexOf(q) > -1)
+    .sort((a, b) => (a.b.done ? 1 : 0) - (b.b.done ? 1 : 0) || (a.k === q ? 0 : 1) - (b.k === q ? 0 : 1) || (a.k.indexOf(q) ? 1 : 0) - (b.k.indexOf(q) ? 1 : 0) || a.i - b.i)
+    .slice(0, most || 3).map(x => x.b);
+}
 
 /* ── writing the plan ── */
 function make(name) {
@@ -107,13 +170,14 @@ function walk(fid, date) { const p = R().get('fwalk', date, fid); return p && Ar
 function active(fid, now) {
   now = now || Date.now();
   const t = D().of(now), all = arrows(fid);
-  for (const d of [t, D().shift(t, -1)]) {
+  /* his routines are one day's, so their walk is too */
+  for (const d of fid === MINE ? [t] : [t, D().shift(t, -1)]) {
     const s = walk(fid, d);
     if (!s.length) continue;
     const last = s[s.length - 1];
     if (now - last.t > OPEN_HOURS * 3600e3) continue;
     if (last.free != null) return { date: d, steps: s, box: null, free: last, left: leftBox(s), over: false };
-    return { date: d, steps: s, box: last.box, over: !outOf(fid, last.box, all).length };
+    return { date: d, steps: s, box: last.box, over: fid !== MINE && !outOf(fid, last.box, all).length };
   }
   return null;
 }
@@ -126,6 +190,12 @@ function leftBox(steps) {
 function here(fid, now) {
   const f = get(fid); if (!f) return null;
   const w = active(fid, now), all = arrows(fid);
+  if (fid === MINE) {
+    const last = w && w.steps[w.steps.length - 1], b = w && w.box;
+    /* a block taken out of BLOCK since he reached it keeps its name here */
+    return { flow: f, walk: w, box: b ? box(fid, b) || { id: b, name: last.nm || '', kind: 'g', gone: 1 } : null,
+      free: w && w.free || undefined, left: w && w.free && w.left ? box(fid, w.left) : null, ways: mineWays(w && (w.box || w.left), now) };
+  }
   if (w && w.free) return { flow: f, walk: w, box: null, free: w.free, left: w.left ? box(fid, w.left) : null, ways: waysBack(fid, now) };
   if (!w || w.over) return { flow: f, walk: w, box: null, start: f.start ? box(fid, f.start) : null, ways: [] };
   return { flow: f, walk: w, box: box(fid, w.box), ways: outOf(fid, w.box, all).map(a => Object.assign({}, a, { to: box(fid, a.b) })).filter(a => a.to) };
@@ -143,8 +213,12 @@ function reach(fid, bid, aid, now) {
   const a = aid ? arrow(fid, aid) : null;
   const step = { box: bid, arrow: aid || null, t: now };
   const day = D().of(now);
-  if (b.kind === 'g') R().set('tick', day, slug(b.name), { src: 'flow' });
-  if (entries() && g.Journal && g.Journal.add) {
+  /* only what this step ticked, so taking it back leaves a tick made elsewhere */
+  if (b.kind === 'g') step.k = acts(b, day, now).filter(k => !R().get('tick', day, k));
+  (step.k || []).forEach(k => R().set('tick', day, k, { src: 'flow' }));
+  if (fid === MINE) step.nm = b.name;
+  /* a block of his routines is a tick and no entry, as it is ticked anywhere else */
+  else if (entries() && g.Journal && g.Journal.add) {
     const text = b.name + (a && a.label ? ' (' + a.label + ')' : '');
     try { step.j = g.Journal.add(day, 'entry', text, { at: hhmm(now), parsed: 1, src: 'flow' }, 'flow'); step.jd = day; } catch (e) {}
   }
@@ -152,13 +226,26 @@ function reach(fid, bid, aid, now) {
   R().set('fwalk', date, fid, { steps: steps });
   return () => undo(fid, date, now);
 }
+/** What a box ticks. A block of his routines, its own tick. A drawn box, the
+    block of that name in today's plan, filed the way BLOCK reads it
+    ("brush-teeth.morning-routine"); with the name in two routines, the undone
+    one nearest the clock. No such block: the name's own slug. */
+function acts(b, day, now) {
+  if (b.act) return [b.act];
+  const k = slug(b.name), d = new Date(now), m = d.getHours() * 60 + d.getMinutes();
+  const same = planned(day).filter(x => x.actId && slug(x.name) === k), far = x => x.s == null ? 1e6 : Math.abs(x.s - m);
+  const open = same.filter(x => !R().get('tick', day, x.actId));
+  const p = (open.length ? open : same).sort((a, c) => far(a) - far(c))[0];
+  return [p ? p.actId : k];
+}
 function undo(fid, date, t) {
   const steps = walk(fid, date).slice();
   const i = steps.findIndex(s => s.t === t);
   if (i < 0) return;
   const s = steps.splice(i, 1)[0];
   const b = box(fid, s.box), day = D().of(s.t);
-  if (b && b.kind === 'g' && !reachedOn(day, b.name, s.t)) R().del('tick', day, slug(b.name));
+  if (s.k) { if (fid === MINE || !b || !reachedOn(day, b.name, s.t)) s.k.forEach(k => R().del('tick', day, k)); }
+  else if (b && b.kind === 'g' && !reachedOn(day, b.name, s.t)) R().del('tick', day, slug(b.name));
   if (s.j) { R().del('note', s.jd || day, s.j); if (g.Journal && g.Journal.publishNotes) try { g.Journal.publishNotes(s.jd || day, 'flow'); } catch (e) {} }
   if (steps.length) R().set('fwalk', date, fid, { steps: steps }); else R().del('fwalk', date, fid);
 }
@@ -197,6 +284,7 @@ function frees(fid, days, end) {
 function waysBack(fid, now) {
   now = now || Date.now();
   const w = active(fid, now); if (!w || !w.free) return [];
+  if (fid === MINE) return mineWays(w.left, now);
   const all = arrows(fid), bs = {}; boxes(fid).forEach(b => { bs[b.id] = b; });
   const out = [], seen = {};
   const add = (b, id, why) => { if (!b || !bs[b] || seen[b]) return; seen[b] = 1; out.push({ id: id || null, a: w.left, b: b, why: why, to: bs[b] }); };
@@ -413,7 +501,7 @@ const CARD_CSS = `
   border-radius:50%;background:var(--accent,Highlight);box-shadow:0 0 0 var(--s-1,4px) color-mix(in srgb,var(--accent,Highlight) 25%,transparent)}
 .flc-ways{display:flex;flex-direction:column;gap:var(--s-3,12px);padding:var(--s-6,32px) 0 0 var(--s-6,32px);position:relative;z-index:1}
 .flc-way{min-height:var(--s-8,64px);padding:var(--s-2,8px) var(--s-4,16px)}
-.flc-way .w{display:block;font-family:var(--font-body,inherit);font-weight:var(--w-body,500);font-size:var(--f-1,12px);color:var(--text-2,CanvasText);margin-top:var(--s-1,4px)}
+.flc-way .w,.flc-top>.w{display:block;font-family:var(--font-body,inherit);font-weight:var(--w-body,500);font-size:var(--f-1,12px);color:var(--text-2,CanvasText);margin-top:var(--s-1,4px)}
 .flc-way.sug{outline:2px solid var(--accent,Highlight);outline-offset:2px}
 .flc-say{font-size:var(--f-1,12px);color:var(--text-muted,GrayText)}
 .flc-ways .flc-say{padding:var(--s-2,8px) 0}
@@ -421,6 +509,9 @@ const CARD_CSS = `
 .flc-wires path{fill:none;stroke:var(--border-strong,GrayText);stroke-width:2;stroke-linejoin:round}
 .flc-wires .hd{fill:var(--border-strong,GrayText);stroke:none}
 .flc-top.off{background:var(--surface-1,Canvas);border:2px dashed var(--accent,Highlight);box-shadow:none}
+.flc-back{align-self:flex-start;max-width:100%;min-height:var(--tap,44px);display:flex;align-items:center;gap:var(--s-2,8px);padding:0 var(--s-3,12px) 0 0;margin-bottom:var(--s-2,8px);
+  border:0;background:none;color:var(--text-2,CanvasText);font:inherit;font-size:var(--f-2,14px);text-align:left;cursor:pointer}
+.flc-back svg{flex:0 0 auto}
 .flc-ghost{position:absolute;pointer-events:none;z-index:5;margin:0}
 @media (hover:hover){.flc-way:hover{filter:brightness(1.1)}}
 `;
@@ -590,21 +681,29 @@ function card(host, o) {
     each with a `why` line or ''; `say` when there is nowhere to go. */
 function face(fid) {
   const h = here(fid); if (!h) return null;
-  const bs = {}; boxes(fid).forEach(b => { bs[b.id] = b; });
+  const own = fid === MINE, all = own ? mine() : null;
+  const bs = {}; (all || boxes(fid)).forEach(b => { bs[b.id] = b; });
   const cur = h.box, off = !cur && h.free ? h : null, start = !cur && !off && h.start;
   const last = (cur || off) && h.walk.steps[h.walk.steps.length - 1];
   const notes = (last && last.n || []).map(x => R().get('note', x.d, x.k)).filter(x => x && x.text).slice(-3).map(x => x.text);
-  let ways = cur ? arrows(fid).filter(a => a.a === cur.id && bs[a.b]) : off ? off.ways : start ? [{ id: null, b: start.id }] : [];
+  let ways = own ? h.ways : cur ? arrows(fid).filter(a => a.a === cur.id && bs[a.b]) : off ? off.ways : start ? [{ id: null, b: start.id }] : [];
   const sug = cur ? suggest(fid) : null;
   if (sug) ways = [ways.find(w => w.id === sug.arrow.id)].concat(ways.filter(w => w.id !== sug.arrow.id)).filter(Boolean);
+  const tm = own ? {} : times(fid), part = own && cur && cur.lid ? all.filter(b => b.lid === cur.lid) : [];
+  const steps = h.walk ? h.walk.steps : [], prev = steps[steps.length - 2];
   return {
-    top: cur ? { name: cur.name, kind: cur.kind, notes: notes } : off ? { name: off.free.free, off: 1, notes: notes } : null,
+    /* where taking the last step back lands him, '' for the start */
+    back: steps.length ? { name: prev ? prev.free != null ? prev.free : (box(fid, prev.box) || {}).name || prev.nm || '' : '', t: last ? last.t : steps[steps.length - 1].t } : null,
+    top: cur ? { name: cur.name, kind: cur.kind, notes: notes, color: cur.color || '', link: cur.link || '',
+      sub: part.length ? cur.lane + ' \u00b7 ' + part.filter(b => b.done).length + ' of ' + part.length : '' } : off ? { name: off.free.free, off: 1, notes: notes } : null,
     ways: ways.map(w => {
       const s = !!(sug && sug.arrow.id === w.id);
-      return { id: w.id || null, b: w.b, name: bs[w.b].name, kind: bs[w.b].kind, sug: s,
+      return { id: w.id || null, b: w.b, name: bs[w.b].name, kind: bs[w.b].kind, sug: s, color: bs[w.b].color || '',
+        /* the clock and the length, for a caller that asks for them */
+        when: own ? [cur && cur.lid === bs[w.b].lid ? '' : bs[w.b].lane, bs[w.b].s == null ? '' : minClock(bs[w.b].s), bs[w.b].dur ? lasts(bs[w.b].dur) : ''].filter(Boolean).join(' \u00b7 ') : tm[w.b] ? clock(tm[w.b]) : '',
         why: s ? 'Slept ' + hours(sug.hours) : w.why === 'floor' ? 'Floor, not done today' : w.why === 'before' ? 'What you did after this before' : '' };
     }),
-    say: ways.length ? '' : cur ? 'Nothing comes after this block.' : off ? 'No way back yet. Type what you do next.' : 'This flow has no start block yet.',
+    say: ways.length ? '' : own ? 'Everything is done.' : cur ? 'Nothing comes after this block.' : off ? 'No way back yet. Type what you do next.' : 'This flow has no start block yet.',
   };
 }
 
@@ -619,21 +718,24 @@ function face(fid) {
 function paint(host, fid, st, o) {
   host.innerHTML = '';
   const F = face(fid), T = F.top;
+  if (o.back && F.back) host.appendChild(backRow(host, fid, o, F.back));
   const stage = E('div', 'flc-stage');
   host.appendChild(stage);
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'flc-wires');
   stage.appendChild(svg);
-  const top = !T ? E('div', 'flc-dot') : E('div', 'flc-b flc-top ' + (T.off ? 'off' : 'mb-plate'), '<span class="n">' + X(T.name) + '</span>' +
+  const top = !T ? E('div', 'flc-dot') : E('div', 'flc-b flc-top ' + (T.off ? 'off' : 'mb-plate'), '<span class="n">' + (o.when && T.link && g.UI && g.UI.linkHTML ? g.UI.linkHTML(T.link, X(T.name)) : X(T.name)) + '</span>' +
+    (o.when && T.sub ? '<span class="w">' + X(T.sub) + '</span>' : '') +
     (T.notes.length ? '<span class="flc-notes">' + T.notes.map(x => '<span class="flc-note">' + X(x) + '</span>').join('') + '</span>' : ''));
-  if (T && !T.off) { top.style.setProperty('--c', kvar(T.kind)); top.style.setProperty('--k', kvar(T.kind)); }
+  if (T && !T.off) { top.style.setProperty('--c', T.color || kvar(T.kind)); top.style.setProperty('--k', T.color || kvar(T.kind)); }
   top.dataset.top = '1';
   stage.appendChild(top);
   const list = E('div', 'flc-ways');
   if (F.say) list.appendChild(E('div', 'flc-say', F.say));
   F.ways.forEach(w => {
-    const m = E('button', 'flc-b flc-way mb-plate mb-press' + (w.sug ? ' sug' : ''), '<span class="n">' + X(w.name) + '</span>' + (w.why ? '<span class="w">' + X(w.why) + '</span>' : ''));
+    const why = [w.why, o.when ? w.when : ''].filter(Boolean).join(' \u00b7 ');
+    const m = E('button', 'flc-b flc-way mb-plate mb-press' + (w.sug ? ' sug' : ''), '<span class="n">' + X(w.name) + '</span>' + (why ? '<span class="w">' + X(why) + '</span>' : ''));
     m.type = 'button'; m.title = w.name; m.dataset.id = w.b;
-    m.style.setProperty('--c', kvar(w.kind)); m.style.setProperty('--k', kvar(w.kind));
+    m.style.setProperty('--c', w.color || kvar(w.kind)); m.style.setProperty('--k', w.color || kvar(w.kind));
     m.onclick = () => go(host, fid, st, o, w, m);
     list.appendChild(m);
   });
@@ -657,6 +759,23 @@ function paint(host, fid, st, o) {
   if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(draw); else draw();
   o.quiet = false;
 }
+/* The step before, always there (0.7.0): a press takes the last step back, its
+   tick and its entry with it, however long ago it was. Undo puts it back at
+   the time it had. For a caller that asks for `back`; it stands in for the
+   Undo bar on each pick, which sat over the box he types in. */
+function backRow(host, fid, o, B) {
+  const b = E('button', 'flc-back mb-press', (g.Icons && g.Icons.svg ? g.Icons.svg('back') : '') + '<span class="n">' + X(B.name || 'The start') + '</span>');
+  b.type = 'button'; b.setAttribute('aria-label', 'Back to ' + (B.name || 'the start'));
+  b.onclick = () => {
+    const w = active(fid); if (!w) return;
+    const s = w.steps[w.steps.length - 1];
+    undo(fid, w.date, s.t);
+    const draw = () => { delete CS[fid]; if (o.onPick) o.onPick(); card(host, o); };
+    draw();
+    if (g.UI && g.UI.undo) g.UI.undo('Took it back', () => { if (s.free != null) free(fid, s.free, s.t); else reach(fid, s.box, s.arrow, s.t); draw(); });
+  };
+  return b;
+}
 /* one line where it fits, from max down to min; under min it wraps */
 function fitName(n, max, min) {
   if (!n) return;
@@ -672,11 +791,14 @@ function wires(stage, svg, top, list, grow) {
   const o = stage.getBoundingClientRect();
   if (!o.width) return;
   const R2 = e => { const r = e.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height }; };
+  /* where a way rests, not where its drop has got to: measured mid-drop, every
+     arrowhead landed 16px high */
+  const rest = w => ({ x: list.offsetLeft + w.offsetLeft, y: list.offsetTop + w.offsetTop, w: w.offsetWidth, h: w.offsetHeight });
   const t = R2(top), ways = [...list.querySelectorAll('.flc-way')].filter(w => w.offsetHeight);   /* HOME leaves off what does not fit */
   if (!ways.length) { svg.innerHTML = ''; return; }
-  const x0 = R2(ways[0]).x / 2, y0 = t.y + t.h, rad = 6, hd = 5, d = [], heads = [];
+  const x0 = rest(ways[0]).x / 2, y0 = t.y + t.h, rad = 6, hd = 5, d = [], heads = [];
   ways.forEach(w => {
-    const r = R2(w), y = r.y + r.h / 2, x1 = r.x - 2;
+    const r = rest(w), y = r.y + r.h / 2, x1 = r.x - 2;
     d.push('M' + x0 + ',' + y0 + ' L' + x0 + ',' + (y - rad) + ' Q' + x0 + ',' + y + ' ' + (x0 + rad) + ',' + y + ' L' + (x1 - hd) + ',' + y);
     heads.push('M' + x1 + ',' + y + ' L' + (x1 - hd * 1.6) + ',' + (y - hd) + ' L' + (x1 - hd * 1.6) + ',' + (y + hd) + 'Z');
   });
@@ -725,11 +847,11 @@ function go(host, fid, st, o, w, from) {
     setTimeout(end, 700);             /* a page not being drawn never finishes an animation */
     drop(host);
   }
-  if (un && g.UI && g.UI.undo) g.UI.undo('At ' + X(b ? b.name : ''), () => { un(); delete CS[fid]; card(host, o); if (o.onPick) o.onPick(); });
+  if (un && !o.back && g.UI && g.UI.undo) g.UI.undo('At ' + X(b ? b.name : ''), () => { un(); delete CS[fid]; card(host, o); if (o.onPick) o.onPick(); });
 }
 
 g.Flow = {
-  VERSION: '0.6.1', card: card, face: face, free: free, waysBack: waysBack, frees: frees, offers: offers, takeOffer: takeOffer, dropOffer: dropOffer, fit: fit, note: note, sample: sample, openFlow: openFlow, ink: ink, KINDS: KINDS, TYPES: ['flow', 'fbox', 'farrow', 'fwalk'],
+  VERSION: '0.7.0', MINE: MINE, mine: mine, find: find, card: card, face: face, free: free, waysBack: waysBack, frees: frees, offers: offers, takeOffer: takeOffer, dropOffer: dropOffer, fit: fit, note: note, sample: sample, openFlow: openFlow, ink: ink, KINDS: KINDS, TYPES: ['flow', 'fbox', 'farrow', 'fwalk'],
   list: list, get: get, boxes: boxes, arrows: arrows, box: box, arrow: arrow, outOf: outOf,
   make: make, patchFlow: patchFlow, delFlow: delFlow,
   addBox: addBox, patchBox: patchBox, delBox: delBox,
