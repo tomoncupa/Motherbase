@@ -26,8 +26,8 @@ var _lx='',_lt=null,_ltk='',_lfirst='',_ltr=[];
 function _lready(v){
   var t=Day.today(),s=LogBook.S.get('start',''),f=s&&LogBook.DATE_OK.test(s)&&s<=t?s:_lfirst&&_lfirst<t?_lfirst:t,k=t+f+LogBook.labelKey();
   if(k!=_ltk){LogBook.at({today:t,first:f});_lt=LogBook.timeline(f,t);_ltk=k;_lx=''}
-  var x=v+LogBook.shown(v).join()+LogBook.sortMode(v);
-  if(x!=_lx){LogBook.freshCols();_lix=LogBook.index(LogBook.shown(v),LogBook.sortMode(v));var G=LogBook.graph();_ltr.forEach(function(d){G.trained.add(d)});_lx=x}
+  var x=v+LogBook.shown(v).join()+LogBook.sortMode(v)+LogBook.tasksSet();
+  if(x!=_lx){LogBook.freshCols();_lix=LogBook.index(LogBook.shown(v),LogBook.sortMode(v),LogBook.tasksSet());var G=LogBook.graph();_ltr.forEach(function(d){G.trained.add(d)});_lx=x}
   return t}
 var _lix=null;
 function _lneed(){return LogBook.visibleX().some(function(k){var d=LogBook.xDef(k),f=d&&d.f;return f&&f.measure=='check'&&(f.id=='trained'||/^train/i.test(f.id))})?'1':''}
@@ -56,7 +56,7 @@ function _log(v,focus){
   var t=_lready(v),F=_lt.first;if(!focus||focus>t)focus=t;if(focus<F)focus=F;
   var L=LogBook.LEVELS[LogBook.LV(v)],TX={normal:[16,18,12,16],large:[18,20,14,18],larger:[20,24,16,20]},x=TX[LogBook.S.get('text','large')]||TX.large;
   var o={id:v,day:focus,today:t,first:F,desc:LogBook.desc(),px:{b:x[0],s:x[2],l:x[3]},strip:LogBook.viewsOn().map(function(i){return {id:i,name:LogBook.LEVELS[LogBook.LV(i)].name}}),
-    nav:_lnavs(v,focus),cols:_lcols(v),far:!!L.far,filtered:!L.far&&LogBook.shown(v).length<LogBook.NOTE_KINDS.length,none:_lix.count?LogBook.shown(v).length?'':'No bullet types selected':'No journal lines',wide:_lt.dayList.slice(-62).map(function(p){return _llab(p.label)})};
+    nav:_lnavs(v,focus),cols:_lcols(v),far:!!L.far,tasks:LogBook.tasks(v),taskl:LogBook.TASKS,hid:LogBook.hidSays(v,focus),filtered:!L.far&&LogBook.NOTE_KINDS.some(function(k){return k.id!='todo'&&LogBook.shown(v).indexOf(k.id)<0}),none:_lix.count?LogBook.shown(v).length?'':'No bullet types selected':'No journal lines',wide:_lt.dayList.slice(-62).map(function(p){return _llab(p.label)})};
   if(v=='d1')o.page=_lday(focus,v,true);
   if(v=='w1'){o.rows=LogBook.weekDays(focus).map(function(d){var p=_lt.dayList[Day.diff(d,F)],n=Day.line?LogBook.noteOf(d):LogBook.dayHolds(d);return {d:d,name:p.label,text:n,on:d==focus,today:d==t}});o.page=_lday(focus,v,true)}
   if(v=='m'){var hid=LogBook.hiddenSide('m'),cw=(LogBook.S.get('colwv',null)||{}).m||LogBook.S.get('colw',null)||{};o.sides=['m','w'].filter(function(k){return hid.indexOf(k)<0}).map(function(k){return {k:k,name:LogBook.COL_NAMES[k],w:cw[k]||0}})}
@@ -76,7 +76,7 @@ function _lsum(kind,from,to,p0,name){
     text:kind=='day'?LogBook.noteOf(from):LogBook.recapOf(kind,p0,to),why:lk&&lk.why||'',fix:lk&&lk.fix||''})}
 function _lfil(v){
   var L=LogBook.LEVELS[LogBook.LV(v)],out=[],one=function(head,k,l,cur){out.push({head:head,items:l.map(function(x){return {k:k,v:x.id,t:x.name,on:cur==x.id}})})};
-  if(!L.far){var s=LogBook.shown(v);out.push({head:'Show',items:LogBook.NOTE_KINDS.map(function(k){return {k:'show',v:k.id,t:k.plural,on:s.indexOf(k.id)>-1}})});
+  if(!L.far){var s=LogBook.shown(v);out.push({head:'Show',items:LogBook.NOTE_KINDS.filter(function(k){return k.id!='todo'}).map(function(k){return {k:'show',v:k.id,t:k.plural,on:s.indexOf(k.id)>-1}})});
     one('Sort','sort',LogBook.SORTS,LogBook.sortMode(v));one('Group','group',LogBook.GROUPS,LogBook.groupMode(v))}
   if(v!='d1'){var d={head:'Days',items:[{k:'desc',v:'',t:v=='y'?'Newest at the top':'Newest day at the top',on:LogBook.desc()}]};
     if(L.wk)LogBook.WEEK_FROM.forEach(function(w){d.items.push({k:'weekFrom',v:w.id,t:w.name,on:LogBook.weekFrom()==w.id})});out.push(d)}
@@ -89,12 +89,12 @@ function _lwas(type,d,k){var w=Rec.get(type,d,k);return function(){if(w)Rec.set(
 function _lact(j){
   var a=JSON.parse(j),k=a[0],d=a[1],id=a[2],T=Day.today(),r,p;_undo=null;_lready(a[a.length-1]);
   var x=function(){p=Rec.get('note',d,id);return p&&{key:id,date:d,day:a[3]||d,kind:p.kind=='para'?'entry':p.kind,p:p}},say=function(s){return JSON.stringify({say:s})},bad=function(s){return JSON.stringify({bad:s})};
-  if(k=='tick'){r=Journal.tick(d,id,{day:T,src:'log'});if(!r)return '';_undo=r.undo;return r.round?say(['Next round ',r.next||'','']):''}
+  if(k=='tick'){r=Journal.tick(d,id,{day:T,src:'log'});if(!r)return '';_undo=r.undo;return r.round?say(['Next round ',r.next||'','']):!r.done&&LogBook.tasks(a[a.length-1])=='done'?say(['Unticked, so it is hidden','','']):''}
   if(k=='cell'){_undo=id=='sum'||id=='why'?_lwas('day',d,''):_lwas('cell',d,id);LogBook.saveCell(d,id,a[3]);return ''}
   if(k=='got'){var y={key:id,date:d};if(!a[3]){r=LogBook.removeLine(y);if(!r)return '';_undo=r.undo;return say(['Removed ',r.text,''])}_undo=_lwas('note',d,id);LogBook.saveDone(y,a[3]);return ''}
   if(k=='recap'){var o=id;if(o.kind=='day'){_undo=_lwas('day',o.from,'');LogBook.saveSummary(o.from,a[3])}else{_undo=_lwas('recap',LogBook.recapRow(o.kind,o.p0,o.to),o.kind);LogBook.saveRecap(o.kind,o.p0,o.to,a[3])}return ''}
   if(k=='line'){var l=id?x():null;if(id&&!l)return bad('That line is gone');if(id)_undo=_lwas('note',d,id);r=LogBook.saveLine(l,d,a[4]);if(r.error){_undo=null;return bad(r.error)}
-    if(!id){var dk=r.key;_undo=function(){Rec.del('note',d,dk);LogBook.publishNotes(d)}}var tp=LogBook.readPri(String(a[4].raw)).pri;return JSON.stringify({ok:1,pri:tp==null?+a[4].pri||0:tp})}
+    if(!id){var dk=r.key;_undo=function(){Rec.del('note',d,dk);LogBook.publishNotes(d)}}var tp=LogBook.readPri(String(a[4].raw)).pri;var o1={ok:1,pri:tp==null?+a[4].pri||0:tp};if(a[4].kind=='todo'&&(!l||l.kind!='todo')&&LogBook.tasks(a[a.length-1])!='all')o1.say=['Saved. Open tasks are hidden','',''];return JSON.stringify(o1)}
   if(k=='del'){r=LogBook.removeLine({key:id,date:d});if(!r)return '';_undo=r.undo;return say(['Removed ',r.text,''])}
   if(k=='patch'){_undo=_lwas('note',d,id);LogBook.patchLine({key:id,date:d},a[4]);return ''}
   if(k=='tom'){_undo=Journal.moveToTomorrow(d,id,'log',a[3]);return say(['Moved to tomorrow','',''])}
@@ -102,6 +102,7 @@ function _lact(j){
   if(k=='cancel'){_undo=Journal.cancel(d,id,!!a[4],'log');return say([a[4]?'Cancelled':'Put back','',''])}
   var v=a[a.length-1];
   if(k=='show'){var s=LogBook.shown(v),all=LogBook.NOTE_KINDS.map(function(q){return q.id});LogBook.setPerView(v,'show',LogBook.orNone(all.filter(function(q){return q==d?s.indexOf(q)<0:s.indexOf(q)>-1})));return ''}
+  if(k=='tasks'){LogBook.setTasks(d);return ''}
   if(k=='sort'||k=='group'){LogBook.setPerView(v,k,d);return ''}
   if(k=='desc'){LogBook.S.set('desc',!LogBook.desc());return ''}
   if(k=='weekFrom'){LogBook.S.set('weekFrom',d);return ''}
@@ -169,7 +170,7 @@ function _lact(j){
 partial class Board
 {
     Grid log, lBody; bool lOn, lHeld; int lAsk, lNavs; string lView = "", lDay = "", lToday = "", lFirst = "", lSaid = "", lPrev = "", lNext = "", lBar = "", lLook = "", lDrawn = "";
-    TextBlock lName; Button lBack, lFore, lFilter; StackPanel lStrip; ScrollViewer lScroll; Bag lNow; double lLeft, lRight, lb = 18, ls = 14, ll = 18;
+    TextBlock lName; Button lBack, lFore, lFilter; StackPanel lStrip, lTasks; TextBlock lHid; string lTask = ""; ScrollViewer lScroll; Bag lNow; double lLeft, lRight, lb = 18, ls = 14, ll = 18;
     Dictionary<string, FrameworkElement> lRows = new Dictionary<string, FrameworkElement>();
     readonly DispatcherTimer lPress = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
 
@@ -233,8 +234,13 @@ partial class Board
         DockPanel.SetDock(strip, Dock.Left); bar.Children.Add(strip);
         put(cap("CALENDAR"), "Calendar", () => Go("[\"cal\",\"" + lDay + "\"]"), 0);
         put(cap("TIMELINE"), "Timeline", () => Rest("log", "tl"), 0);
+        /* which tasks show, one press, in every view: LogBook.tasks (Tom, 2026-12-31) */
+        lTasks = new StackPanel { Orientation = Orientation.Horizontal, Height = 44 };
+        var tasks = new Border { Child = lTasks, Height = 50, Background = Look.Brush("--surface-2"), CornerRadius = new CornerRadius(6), Padding = new Thickness(2, 3, 2, 3), Margin = new Thickness(0, 0, 8, 0) };
+        DockPanel.SetDock(tasks, Dock.Left); bar.Children.Add(tasks);
         lFilter = put(Look.Icon("filter", 16, Look.Brush("--text-1")), "Filters", null, 52); lFilter.Click += (o, e) => LogFilter(lFilter);
         var add = put(Paint.Label("ADD", 12, .08, Look.Brush("--accent"), true), "Add a line", () => LineBox(null, lView == "d1" ? lDay : lToday), 0); add.BorderBrush = Look.Brush("--accent"); add.Background = Look.Brush("--surface-2");
+        lHid = Paint.Say("", 14, Look.Brush("--text-muted")); lHid.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(lHid, Dock.Left); bar.Children.Add(lHid);
         var set = put(Look.Icon("settings", 16, Look.Brush("--text-1")), "Settings", () => Rest("log", "settings"), 52); DockPanel.SetDock(set, Dock.Right); set.Margin = new Thickness(0);
         log.Children.Add(new Border { Child = bar, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(0, 0, 0, 1) });
         lBody = new Grid { Background = Look.Brush("--bg") }; SetRow(lBody, 1); log.Children.Add(lBody);
@@ -248,6 +254,21 @@ partial class Board
             var l = lNow.L("strip"); int i = l.FindIndex(x => x.S("id") == lView) + go; e.Handled = true; if (i >= 0 && i < l.Count) LogTo(l[i].S("id"), lDay);
         };
         SetRow(log, 1); Children.Insert(Children.IndexOf(scroll), log);
+    }
+    /* Done, None, All side by side; in a narrow window one button that goes to the next */
+    void TasksShow(Bag b)
+    {
+        string now = b.S("tasks"); bool slim = ActualWidth < 1480; if (now + slim == lTask) return; lTask = now + slim;
+        if (lTasks.IsKeyboardFocusWithin) Focus();
+        lTasks.Children.Clear(); var l = b.L("taskl"); int at = l.FindIndex(x => x.S("id") == now);
+        Action<string, string, string, bool> put = (name, says, to, on) =>
+        {
+            var k = Press(Paint.Label(name, 12, .08, Look.Brush(on ? "--text-1" : "--text-muted"), true), "Tasks: " + says, () => LAct("", "tasks", to)); k.ToolTip = says; k.Height = 44; k.Padding = new Thickness(12, 0, 12, 0);
+            if (on && !slim) k.Background = Look.Brush("--bg"); lTasks.Children.Add(k);
+        };
+        if (slim) { put("TASKS: " + l[at].S("name").ToUpperInvariant(), l[at].S("says"), l[(at + 1) % l.Count].S("id"), true); return; }
+        var cap = Paint.Label("TASKS", 12, .08, Look.Brush("--text-2"), true); cap.Margin = new Thickness(12, 0, 4, 0); lTasks.Children.Add(cap);
+        foreach (Bag x in l) put(x.S("name").ToUpperInvariant(), x.S("says"), x.S("id"), x.S("id") == now);
     }
     void LogStep(int dir) { if (lView == "y") { YearStep(dir); return; } string to = dir < 0 ? lPrev : lNext; if (to != "" && to != lDay) LogTo(lView, to); }
     void LogNav(Bag n)
@@ -282,6 +303,7 @@ partial class Board
                 if (on) k.Background = Look.Brush("--bg"); lStrip.Children.Add(k);
             }
         }
+        lHid.Text = b.S("hid"); TasksShow(b);
         lFilter.BorderBrush = Look.Brush(b.B("filtered") ? "--accent" : "--border");
         if (lView != "m") LogNav(b.O("nav"));
         /* a day's name, its number held to the right of its slot, so every row lines up */
