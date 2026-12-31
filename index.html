@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.184, 2026-12-31">
+<meta name="mb-version" content="1.0.186, 2026-12-31">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -631,6 +631,7 @@ body.dragging #cardframes{z-index:0}
 .nowband .nname{flex:1;min-width:0;font-size:15px;line-height:1.25;
   overflow:hidden;text-overflow:ellipsis}
 .nowband .nname b{font-variant-numeric:tabular-nums;color:var(--dim);font-weight:400}
+.nowband .nsub{display:block;font-size:var(--f-1);color:var(--dim);margin-top:2px}
 .nowband .nchk{flex:none;width:var(--tap,44px);height:var(--tap,44px);
   border-radius:var(--radius-md);border:1px solid var(--line);
   background:transparent;color:var(--acc);font-size:16px;cursor:pointer}
@@ -2480,8 +2481,13 @@ const WIDGETS = {
       return done + ' / ' + it.length + ' done';
     },
     nmFor: cfg => Cards.nameOf({ t: 'today', q: isShort(cfg) }),
+    /* where the entries, events and ideas sit among the tasks (Tom,
+       2026-12-31). The short card is tasks first and has no such choice. */
+    menu: (cfg, redraw) => (isShort(cfg) || !partOn(cfg, 'notes') ? [] : [{ label: 'Bullets', sub:
+      [['', 'In time order'], ['before', 'Before tasks'], ['after', 'After tasks']].map(o => ({
+        label: o[1], check: (cfg.notes || '') === o[0],
+        fn: () => { if (o[0]) cfg.notes = o[0]; else delete cfg.notes; redraw(); } })) }]).concat(PLANDAY.menu(redraw)),
     /* the short one is a card of its own to a reader, so it is offered as one */
-    menu: (cfg, redraw) => PLANDAY.menu(redraw),
     presets: [{ nm: 'TODAY IN SHORT', note: 'What to do now, big, and the next six under it.', cfg: { q: 1 } }],
     title: () => { const t = todayPlan(); return t && t.date === LifeOS.day() ? (t.name || '') : ''; },
     /* The short TODAY: what is on now (or next), big, and the next six. What
@@ -2547,7 +2553,9 @@ const WIDGETS = {
           band.innerHTML =
             '<div class="nlab">' + lab + (when ? '<i>' + esc(when) + '</i>' : '') + '</div>' +
             '<div class="nname">' + (nn.it.at != null ? '<b>' + MIN2(nn.it.at) + '</b> ' : '') +
-            (bhref ? UI.linkHTML(bhref, esc(nn.it.name), 'rlink') : esc(nn.it.name)) + '</div>';
+            (bhref ? UI.linkHTML(bhref, esc(nn.it.name), 'rlink') : esc(nn.it.name)) +
+            /* its row is not in the list under it, so what the row said is here */
+            (nn.it.tag || nn.it.dur ? '<span class="nsub">' + esc([nn.it.tag, nn.it.dur ? DUR(nn.it.dur) : ''].filter(Boolean).join(', ')) + '</span>' : '') + '</div>';
           /* The band is the tick target too, so following the day never means
              hunting for the right row in the list under it. */
           if (nn.it.tick) {
@@ -2599,17 +2607,32 @@ const WIDGETS = {
          happened, not a slot it ran past */
       const isMissed = x => !!x.tick && !x.done && x.at != null && x.at + (x.dur || 0) < clock;
       const missed = items.filter(isMissed);
-      const shown = (cfg.tidy && missed.length)
+      let shown = (cfg.tidy && missed.length)
         ? items.filter(x => !x.done && !isMissed(x))
             .concat(missed)
             .concat(items.filter(x => x.done))
         : items;
+      /* bullets before the tasks, or after the open ones; done stays last */
+      if (cfg.notes) {
+        const isNote = x => x.kind !== 'block' && !x.todo, notes = shown.filter(isNote);
+        const open = shown.filter(x => !isNote(x) && !x.done), over = shown.filter(x => !isNote(x) && x.done);
+        shown = (cfg.notes === 'before' ? notes.concat(open) : open.concat(notes)).concat(over);
+      }
 
       /* `ruled`: rows on thin lines, not each in a box, and a routine's name
          once above its run of rows instead of a chip on every row (Tom,
          2026-11-09, "A, trial": TODAY only, to see it beside the boxed cards) */
       const list = el('div', 'rowlist ruled');
-      const mark = nn && nn.it ? nn.it : null;
+      let mark = nn && nn.it ? nn.it : null;
+      /* the task in the band is not said again in the list (Tom, 2026-12-31:
+         "Top task appears twice"); the list opens at the row after it */
+      let after = null;
+      if (mark && partOn(cfg, 'now')) {
+        const k = shown.indexOf(mark);
+        after = shown[k + 1] || null;
+        shown = shown.filter(x => x !== mark);
+        mark = null;
+      }
       let here = null, lane = null;
       /* no row with a time, no time column: an empty 60px gutter otherwise */
       const anyAt = shown.some(x => x.at != null);
@@ -2627,7 +2650,7 @@ const WIDGETS = {
         const late = isMissed(x);
         const r = el('div', 'row' + (x.done ? ' done' : '') +
           (x === mark ? ' here' : '') + (late ? ' late' : ''));
-        if (x === mark) here = r;
+        if (x === mark || x === after) here = r;
         /* the block's own colour is the row's plate, the way it is in BLOCK;
            a bullet has none and takes the widget's */
         if (x.colour) r.style.setProperty('--c', x.colour);
@@ -2662,7 +2685,7 @@ const WIDGETS = {
         }
         list.appendChild(r);
       });
-      if (partOn(cfg, 'list')) body.appendChild(list);
+      if (partOn(cfg, 'list') && shown.length) body.appendChild(list);
 
       /* One tap, in the place it matters, and only on a day where it means
          anything. A setting for this would be a thing to go and find on the
@@ -2679,7 +2702,7 @@ const WIDGETS = {
 
       /* Open it and the thing you are on is already on screen. Only the list
          scrolls - scrollIntoView would take the whole page with it. */
-      if (here && list.isConnected && list.scrollHeight > list.clientHeight) {
+      if (here && cfg.notes !== 'before' && list.isConnected && list.scrollHeight > list.clientHeight) {
         list.scrollTop = Math.max(0, here.offsetTop - 6);
       }
     },
@@ -4638,8 +4661,10 @@ const WIDGETS = {
       return was == null ? 0 : e * Math.pow(0.5, (at - was) / 3600000 / half);
     },
     sub: cfg => {
-      const L = WIDGETS.halflife.list();
-      return L.length ? '' : 'nothing tracked';
+      if (!WIDGETS.halflife.list().length) return 'nothing tracked';
+      const n = zoomDays(cfg, (cfg && cfg.days) || 7);
+      /* a narrow card's title has no room for both ends */
+      return n + ' days' + (cfg && cfg.w < 4 && !NARROW() ? '' : ', ' + Day.short(LifeOS.shift(LifeOS.day(), -(n - 1))) + ' to today');
     },
     /* the editor: one dialog for a new tracker and for changing one */
     edit(x) {
@@ -4745,9 +4770,9 @@ const WIDGETS = {
       const when = ms => {
         const d = new Date(ms), ds = d.getFullYear() + '-' + zpad(d.getMonth() + 1) + '-' + zpad(d.getDate());
         const h = d.getHours(), hm = (h % 12 || 12) + (d.getMinutes() ? ':' + zpad(d.getMinutes()) : '') + (h < 12 ? 'am' : 'pm');
-        return (ds === LifeOS.day() ? 'today' : Day.short(ds)) + ' ' + hm;
+        return (ds === LifeOS.day() ? 'today' : ds === LifeOS.shift(LifeOS.day(), -1) ? 'yesterday' : Day.short(ds)) + ' ' + hm;
       };
-      L.forEach((x, i) => {
+      L.forEach(x => {
         const doses = H.doses(x), half = Number(x.half) || 1, st = x.kind === 'store', cap = Number(x.cap) || 30;
         const u = st ? '%' : x.unit || '';
         const val = ms => st ? Math.min(100, 100 * H.store(doses, half, cap, ms) / cap) : H.left(doses, half, ms);
@@ -4770,15 +4795,16 @@ const WIDGETS = {
         /* a reading names the last dose before its own moment, not today's */
         const sayAt = (v, ms) => {
           const was = ms == null ? last : doses.filter(d => d[0] <= ms).pop();
+          const ago = ms == null && was ? Day.diff(LifeOS.day(), dayOf(was[0])) : 0;
           return (sat(v) ? 'Saturated, ' : st && was ? 'about ' + amt(v * cap / 100) + ' ' + (x.unit || '') + ' over your own level, ' : '') +
-            (was ? 'last dose ' + when(was[0]) : 'no doses written yet');
+            (was ? 'last dose ' + when(was[0]) + (ago > 1 ? ', ' + ago + ' days ago' : '') : 'no doses written yet');
         };
         /* now, a saturated store also says how long it stays so with no dose */
         const dayOf = ms => { const d = new Date(ms); return d.getFullYear() + '-' + zpad(d.getMonth() + 1) + '-' + zpad(d.getDate()); };
         const satTill = sat(cur) ? now + half * 3600000 * Math.log2(cur / (STORE_SAT * 100)) : 0;
         const said = satTill ? 'Saturated until ' + Day.short(dayOf(satTill)) + ' with no dose, last dose ' + when(last[0]) : sayAt(cur);
         const shown = v => st ? String(Math.round(v)) : amt(v);
-        const head = Chart.header({ size: 'sm', label: x.name, value: shown(cur), unit: st ? '% full' : u, when: 'now', sub: said });
+        const head = Chart.header({ size: 'sm', label: x.name, value: shown(cur), unit: st ? '% full' : u, sub: said });
         strip.appendChild(head.el);
         /* the aim line: the average a day over the AIM_DAYS days before `ms` */
         const aim = Number(x.aim) || 0;
@@ -4800,19 +4826,33 @@ const WIDGETS = {
         strip.appendChild(box);
         body.appendChild(strip);
         if (!doses.length) return;
-        const lastStrip = i === L.length - 1, span = (now - t0) / DAY;
-        Chart.mount(box, { pad: { l: 46, r: 12, t: 8, b: lastStrip ? 22 : 6 }, label: x.name + ', ' + days + ' days' }, c => {
-          c.xLinear(0, span);
+        Chart.mount(box, { pad: { l: 46, r: 12, t: 8, b: 20 }, label: x.name + ', ' + days + ' days' }, c => {
+          /* to the end of today, so every day is the same width and now is a
+             point inside today */
+          c.xLinear(0, days);
           if (st) c.ySet(0, 100, 50); else c.yFit(pts.map(p => p[1]), { min: 0, lines: 2 });
           c.grid();
-          /* the days along the bottom: a linear axis has no dates of its own */
-          if (lastStrip) {
-            const every = [1, 2, 3, 7].filter(n => days / n <= Math.max(2, Math.floor((c.W - c.P.l - c.P.r) / 64)))[0] || 7;
-            for (let n = 0; n < days; n += every) {
-              const t = c.add('text', { x: c.X(n), y: c.H - 6, 'text-anchor': n ? 'middle' : 'start' }, 'mb-lab');
-              t.textContent = n === days - 1 ? 'today' : Day.short(LifeOS.shift(LifeOS.day(), -(days - 1 - n)));
-            }
+          /* Every chart carries its own days (Tom, 2026-12-31: "a better sense
+             of date and time frame"). They were under the last strip only, and
+             that chart is the first thing left off a full card (cutCards), so
+             none was in sight. A line at each midnight and
+             the day's name centred between two of them, counted back from today
+             so today is always named. */
+          const wide = c.X(1) - c.X(0);
+          const every = [1, 2, 3, 7].filter(n => wide * n >= 50)[0] || 7;
+          const nameOf = n => {
+            const ds = LifeOS.shift(LifeOS.day(), n - days + 1);
+            if (n === days - 1) return 'today';
+            const wd = Day.label(ds, { weekday: 'short' });
+            return every > 1 ? Day.short(ds) : wide >= 84 ? wd + ' ' + Day.short(ds) : wd + ' ' + Number(ds.slice(8));
+          };
+          const names = [];
+          for (let n = days - 1; n >= 0; n--) {
+            const named = (days - 1 - n) % every === 0;
+            if (n && (named || wide >= 24)) c.add('line', { x1: c.X(n), y1: c.P.t, x2: c.X(n), y2: c.H - c.P.b }, 'mb-gl');
+            if (named) names.unshift([n + 0.5, nameOf(n), n === days - 1]);
           }
+          c.labels(names);
           c.area(pts); c.line(pts);
           c.dots(pts.filter((p, j) => j && pts[j - 1][0] === p[0] - 1 / DAY));
           c.end(pts[pts.length - 1], shown(cur));
