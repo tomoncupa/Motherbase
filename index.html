@@ -64,6 +64,7 @@ html.wmode #cardframes, html.wmode #over:empty { display: none; }
 <script src="shared/muscles.js"></script>
 <script src="shared/muscle-key.js"></script>
 <script src="shared/element.js"></script>
+<script src="shared/cal.js"></script>
 <script src="shared/cards.js"></script>
 <script src="shared/body.js"></script>
 <script src="shared/mobile.js"></script>
@@ -751,7 +752,7 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
    other todos tinted, a timed line a dot and its words, the day's line grey.
    --f and --i come from lcInks, LOG's calInks */
 .lcg{flex:1;min-width:0;display:flex;flex-direction:column;--lh:1.5em;--lg:calc(var(--border-width,1px) * 2);--nh:var(--s-5)}
-.lcwk{position:relative;flex:1 1 0;min-height:0;overflow:hidden;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:var(--border-width,1px) solid var(--line)}
+.lcwk{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:var(--border-width,1px) solid var(--line)}
 .lcwk.dws{flex:none;border-top:0}
 .lcg .dw{font-family:var(--f1);font-size:var(--f-1);color:var(--dim);text-transform:uppercase;text-align:left;padding:var(--s-1);overflow:hidden}
 .lcd{position:relative;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:var(--lg);padding:0 var(--s-1) var(--lg) 0;cursor:pointer}
@@ -769,17 +770,24 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
 .lcm{position:absolute;right:var(--s-1);top:0;line-height:var(--nh);font-size:var(--f-1);color:var(--dim)}
 .lcpad{flex:none;height:calc((var(--lh) + var(--lg)) * var(--l) - var(--lg))}
 .lcs{flex:none;padding-left:var(--s-1);font-size:var(--f-1);line-height:var(--lh-tight);color:var(--dim);overflow-wrap:anywhere}
-.lcd .lctr{display:flex;align-items:center;gap:var(--s-1);height:var(--lh,auto);white-space:nowrap}
-.lctr span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.lctr svg{flex:none}
-.lcd .lcs:not(.lctr){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.lcb,.lcspan{flex:none;display:flex;align-items:center;gap:var(--s-1);min-width:0;height:var(--lh,auto);padding:0 var(--s-1);border-radius:var(--radius-sm);cursor:pointer;color:var(--txt);font-size:var(--f-1);line-height:var(--lh-tight)}
+.lcd .lcs:not(.lctr){color:var(--txt)}
+.lcd.out .lcs:not(.lctr){color:var(--dim)}
+.lcd .lctr{display:flex;align-items:flex-start;gap:var(--s-1)}
+.lctr span{min-width:0;overflow-wrap:anywhere}
+.lctr.done span{text-decoration:line-through}
+.lctr svg{flex:none;margin-top:calc((1lh - 12px) / 2)}
+/* BLOCK's day as one strip, the same hour at the same place in every square */
+.lcrib{flex:none;position:relative;height:var(--s-3);margin:auto var(--s-1) 0;padding:0;border:0;border-radius:var(--radius-sm);background:var(--panel2);overflow:hidden;cursor:pointer}
+.lcrib i{position:absolute;top:0;bottom:0;background:var(--c);box-shadow:inset calc(var(--border-width,1px) * -1) 0 0 var(--bg)}
+.lcb,.lcspan{flex:none;display:flex;align-items:flex-start;gap:var(--s-1);min-width:0;min-height:var(--lh,auto);padding:max(0px,(var(--lh,0px) - 1lh) / 2) var(--s-1);border-radius:var(--radius-sm);cursor:pointer;color:var(--txt);font-size:var(--f-1);line-height:var(--lh-tight)}
 .lcspan{position:absolute;z-index:1;top:calc(var(--nh) + var(--lg) + (var(--lh) + var(--lg)) * var(--l));left:calc(100% / 7 * var(--a));width:calc(100% / 7 * var(--n) - var(--s-1));background:var(--f);color:var(--i)}
 .lcspan.cl{border-top-left-radius:0;border-bottom-left-radius:0}
 .lcspan.cr{width:calc(100% / 7 * var(--n));border-top-right-radius:0;border-bottom-right-radius:0}
-.lcb .tx,.lcspan .tx{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lcb .tx,.lcspan .tx{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .lck-event{--c:var(--data-1);--f:var(--gf-event);--i:var(--gi-event)} .lck-todo{--c:var(--data-2)} .lck-idea{--c:var(--data-5)} .lck-entry{--c:var(--data-6)}
 .lck-p1{--c:var(--danger);--f:var(--gf-p1);--i:var(--gi-p1)}
+.lcb .k,.lcb .dt{margin-top:calc((1lh - var(--mk,var(--s-3))) / 2)}
+.lcb .dt{--mk:var(--s-2)}
 .lcb .k{position:relative;flex:none;width:var(--s-3);height:var(--s-3);padding:0;background:none;border:calc(var(--border-width,1px) * 2) solid var(--c);border-radius:var(--radius-full);cursor:pointer}
 .lcb .k::before{content:'';position:absolute;inset:calc(var(--s-1) * -1)}
 .lcb .dt{flex:none;width:var(--s-2);height:var(--s-2);border-radius:var(--radius-full);background:var(--c)}
@@ -797,8 +805,12 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
 @container (max-width:38rem){
   .lcg{--slim:1}
   .lcd{flex-flow:row wrap;align-content:flex-start;justify-content:center;padding:0}
-  .lcd .lcb{width:var(--s-2);height:var(--s-2);padding:0;border-radius:var(--radius-full);background:var(--c) !important;box-shadow:none !important}
-  .lcd .lcb>*,.lcd .lcs,.lcd .lcs:not(.lctr){display:none}
+  .lcd .lcb{width:var(--s-2);height:var(--s-2);gap:0;padding:0;border-radius:var(--radius-full);background:var(--c) !important;box-shadow:none !important}
+  .lcd .lcb{min-height:0}
+  .lcd .lcb>*,.lcd .lctr{display:none}
+  /* a summary is a dot too, in the colour of its words */
+  .lcd .lcs:not(.lctr){width:var(--s-2);height:var(--s-2);padding:0;border-radius:var(--radius-full);background:var(--dim);font-size:0}
+  .lcrib{flex:1 0 100%;margin:0}
   .lct,.lcpad{flex:1 0 100%}
   .lcg .dw{text-align:center;padding:var(--s-1) 0}
   .lct{justify-content:center;padding-left:0}
@@ -806,8 +818,8 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
 }
 @media (max-width:820px){ .lcal{flex:none} .lcwk:not(.dws){min-height:calc(var(--tap,44px) * 1.25)} }
 .lcday{display:flex;flex-direction:column;gap:var(--s-1);max-height:40vh;overflow:auto;margin-bottom:var(--s-3)}
-.lcday .lcb{min-height:var(--tap,44px);font-size:var(--f-3);padding:0 var(--s-2)}
-.lcday .lcb .tx{white-space:normal;overflow-wrap:anywhere}
+.lcday .lcb{min-height:var(--tap,44px);align-items:center;font-size:var(--f-3);padding:0 var(--s-2)}
+.lcday .lcb .k,.lcday .lcb .dt{margin-top:0}
 .lcday .lcs{font-size:var(--f-3)}
 .lcday .lcs.ed{cursor:pointer}
 .lcgap{margin-top:var(--s-3)}
@@ -878,12 +890,11 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
 .hrow{display:flex;align-items:center;gap:10px;padding:6px 2px}
 .hrow+.hrow{border-top:1px solid var(--line)}
 /* DRINKS: a drink is a row you tap to open ELEMENT over the home screen */
-.row.drink{cursor:pointer;align-items:flex-start}
 .row.weigh{align-items:flex-start}
-.row.drink .n,.row.weigh .n{white-space:normal}
-.row.drink .n small,.row.weigh .n small{display:block;color:var(--dim2);font-size:var(--f-1);font-family:var(--f1);letter-spacing:.06em;margin-top:var(--s-1)}
-.row.drink .dl,.row.weigh .dl{display:block;margin-top:var(--s-1);font-size:var(--f-1);color:var(--dim)}
-.row.drink .dl i,.row.weigh .dl i{font-style:normal;color:var(--txt);font-variant-numeric:tabular-nums}
+.row.weigh .n{white-space:normal}
+.row.weigh .n small{display:block;color:var(--dim2);font-size:var(--f-1);font-family:var(--f1);letter-spacing:.06em;margin-top:var(--s-1)}
+.row.weigh .dl{display:block;margin-top:var(--s-1);font-size:var(--f-1);color:var(--dim)}
+.row.weigh .dl i{font-style:normal;color:var(--txt);font-variant-numeric:tabular-nums}
 /* ELEMENT: AM and NIGHT, a drink's name, then one line per powder */
 .mixw .mixh{font-family:var(--f1);font-size:var(--f-1);letter-spacing:.16em;color:var(--acc);margin-top:var(--s-2)}
 .mixw .mixh:first-child{margin-top:0}
@@ -1294,6 +1305,7 @@ const APPS = [
   { id: 'block',  nm: 'BLOCK',  ic: '▦', file: 'block/index.html',  ds: 'build the day out of blocks',               shares: 'routine + ticks' },
   { id: 'status', nm: 'STATUS', ic: '◐', file: 'status/index.html', ds: 'sleep, weight, mood, food and money',        shares: 'the daily measurements', phone: 1 },
   { id: 'log',    nm: 'LOG',    ic: '▤', file: 'log/index.html',    ds: 'the journal, the last few weeks at a glance', shares: 'the journal' },
+  { id: 'cal',    nm: 'CAL',    ic: '▦', file: 'cal/index.html',    ds: 'the calendar: summaries, events, contexts, and BLOCK’s plan', shares: 'the journal and the plan' },
   { id: 'quest',  nm: 'QUESTS', ic: '◆', file: 'quest/index.html',  ds: 'todos, when they are due, and projects', shares: 'the journal todos', phone: 1 },
   { id: 'train',  nm: 'TRAIN',  ic: '⛭', file: 'train/index.html',  ds: 'the training log — sets, reps, records',     shares: 'the training log + ticks', phone: 1 },
   { id: 'checkin', nm: 'CHECK IN', ic: '◎', file: 'checkin/index.html', ds: 'photos, weight and how the week went', shares: 'weight, with STATUS', phone: 1 },
@@ -3308,47 +3320,6 @@ const WIDGETS = {
     },
   },
 
-  /* ══════════════ DRINKS ══════════════
-     Tom, 2026-09-22: the next two drinks ELEMENT says to take, and a tap
-     opens ELEMENT over the home screen rather than as a place you go.
-     The sums live in ELEMENT, so this reads the plan it publishes each time
-     it draws, and reads the `dose` rows for what has gone down, so a tick
-     made anywhere shows here at once. */
-  drinks: {
-    nm: 'NEXT DRINKS', w: 4, h: 3, app: 'mix', fit: 1, to: ['over', 'mix'],
-    plan: () => Cards.drinks(),
-    sub: () => {
-      const p = WIDGETS.drinks.plan();
-      if (!p) return 'no plan today';
-      const left = p.filter(d => !d.done).length;
-      return left ? left + ' of ' + p.length + ' to take' : 'all taken';
-    },
-    parts: [['sub', 'Details'], ['doses', 'Amounts']],
-    draw(body, cfg) {
-      const p = WIDGETS.drinks.plan();
-      const list = el('div', 'rowlist');
-      const openIt = () => openOver('mix');
-      if (!p) {
-        body.appendChild(el('div', 'empty', 'No drinks planned today. <span class="link">Open ELEMENT</span>'));
-        body.querySelector('.link').onclick = openIt;
-        return;
-      }
-      const next = p.filter(d => !d.done).slice(0, 2);
-      if (!next.length) { body.appendChild(el('div', 'empty', 'All drinks taken today')); return; }
-      next.forEach(d => {
-        const r = el('div', 'row drink');
-        r.setAttribute('role', 'button');
-        r.tabIndex = 0;
-        r.innerHTML = '<div class="n"><b>' + esc(d.nm) + '</b>' + (partOn(cfg, 'sub') ? '<small>' + esc(d.sub) + '</small>' : '') +
-          (partOn(cfg, 'doses') ? '<span class="dl">' + d.doses.map(x => esc(x.name) + ' <i>' + x.g.toFixed(3) + 'g</i>').join(' · ') + '</span>' : '') + '</div>';
-        r.onclick = openIt;
-        r.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openIt(); } };
-        list.appendChild(r);
-      });
-      body.appendChild(list);
-    },
-  },
-
   /* ══════════════ ELEMENT DOSES (was TO WEIGH) ══════════════
      Tom, 2026-10-25: ELEMENT's powders still to weigh today, with a tick.
      Tom, 2026-11-09: "It should tell me what my default AM doses are, then
@@ -3364,7 +3335,7 @@ const WIDGETS = {
      STATUS the same way (Cards.doseWrite). */
   toweigh: {
     nm: Cards.FACE.toweigh[0], w: 4, h: 4, app: 'mix', fit: 1, to: ['over', 'mix'],
-    plan: () => WIDGETS.drinks.plan(),
+    plan: () => Cards.drinks(),
     sub: () => {
       const p = WIDGETS.toweigh.plan();
       if (!p) return 'no plan today';
@@ -3617,7 +3588,10 @@ const WIDGETS = {
      him to pick. What is next is `Cards.nextTasks`. */
   next: {
     nm: Cards.FACE.next[0], w: 4, h: 5, app: 'quest', to: ['quest', 'today'],
-    menu: (cfg, redraw) => [partToggle(cfg, 'qf', 'Follow the QUESTS filter', redraw)],
+    nmFor: cfg => Cards.nameOf({ t: 'next', n: cfg.n }),
+    menu: (cfg, redraw) => [{ label: 'How many', sub: [[3, 'Next 3'], [1, 'Only the next one']].map(o => ({
+      label: o[1], check: (cfg.n === 1 ? 1 : 3) === o[0], fn: () => { if (o[0] === 1) cfg.n = 1; else delete cfg.n; redraw(); } })) },
+      partToggle(cfg, 'qf', 'Follow the QUESTS filter', redraw)],
     sub: cfg => Cards.next(cfg).sub,
     draw(body, cfg) {
       const M = Cards.next(cfg);
@@ -3627,7 +3601,6 @@ const WIDGETS = {
       wrap.dataset.cutOrder = 'count';
       /* every tick can be taken back (Cards.act) */
       const press = a => { const res = Cards.act(a); drawHome(); if (res) UI.undo(res.say.map((w, i) => i === 1 ? '<b>' + esc(w) + '</b>' : esc(w)).join(''), () => { res.undo(); drawHome(); }); };
-      /* a NEXT card from the day it took a count from its menu keeps it */
       M.rows.slice(0, cfg && cfg.n === 1 ? 1 : 3).forEach(x => {
         const n = bulletRow(x.r, x.r.date, () => press(x.act));
         n.classList.add('wraps'); n.dataset.key = x.r.key;
@@ -3639,12 +3612,6 @@ const WIDGETS = {
       const more = el('div', 'empty sz-cut'); more.dataset.more = '1'; wrap.appendChild(more);
       body.appendChild(wrap);
     },
-  },
-  next1: {
-    nm: 'NEXT TASK', w: 3, h: 2, app: 'quest', to: ['quest', 'today'],
-    menu: (cfg, redraw) => WIDGETS.next.menu(cfg, redraw),
-    sub: cfg => WIDGETS.next.sub(cfg),
-    draw: (body, cfg) => WIDGETS.next.draw(body, Object.assign({}, cfg, { n: 1 })),
   },
   projtasks: {
     nm: 'PROJECT TASKS', w: 3, h: 4, app: 'quest', to: ['quest'],
@@ -5164,18 +5131,20 @@ const WIDGETS = {
     },
   },
 
-  /* ── LOG CALENDAR ──
-     Tom, 2026-12-28: "I want a calendar widget from LOG". LOG's Calendar view
-     on the board, by LOG's own rules: a wall month, each day its line
-     (`day.note`), the bullets put on the calendar (`note.cal`) and every P1,
-     cropped to what fits. Sunday or Monday first and the kinds shown are
-     LOG's settings. A date opens LOG on it, a box ticks, a bullet edits and
-     blank space opens the day to add to it. Since 2026-12-29 it looks as
-     LOG 1.0.40 does: weights by kind, LOG's spans as bars, and days to come
-     hold todos, events and spans. CALENDAR (dots and training, any bullet) is the other one. */
+  /* ── CAL ──
+     The month on the board: summaries, events and contexts until he right
+     clicks and picks otherwise (Tom, 2026-12-31: "I should be able to right
+     click the calendar widget and pick what's shown on it currently"). The
+     list is CalBook's layers (shared/cal.js), the picks this card's own
+     (`cfg.show`); a card from before then keeps what he had switched off.
+     Its title opens CAL, a date opens LOG on it, a box ticks, a line edits
+     and blank space opens the day to add to it. Called LOG CALENDAR until
+     1.0.189. The old CALENDAR card turns into this one. */
   logcal: {
-    nm: Cards.FACE.logcal[0], w: 8, h: 7, app: 'log', to: ['log'],
-    parts: (Day.line ? [['sum', 'The day\u2019s line']] : []).concat([['cal', 'Bullets on the calendar'], ['p1', 'P1 bullets'], ['trn', 'What you trained'], ['spn', 'Contexts']]),
+    nm: Cards.FACE.logcal[0], w: 8, h: 7, app: 'cal', to: ['cal'],
+    /* first on the right-click menu, and it opens again after each pick */
+    lead: (cfg, again) => Cards.calLayers().map(l => ({ label: l.name, check: Cards.calIs(cfg)(l.id),
+      fn: () => { cfg.show = CalBook.flip(cfg.show, l.id, cfg.off); again(); } })),
     byDay: (from, to, cfg) => Cards.calDays(from, to, cfg),
     /* one line, drawn as LOG's Calendar draws it (chipHTML) */
     line(x, edit, ticked) {
@@ -5204,9 +5173,10 @@ const WIDGETS = {
       return W.tr;
     },
     spans: () => Cards.spans(),
-    bar(p, css, cls) {
+    bar(p, l, css, cls) {
       const n = el('div', 'lcspan' + (cls || ''), '<span class="tx">' + esc(p.name) + '</span>');
       n.style.cssText = '--f:var(--gf-s' + p.slot + ');--i:var(--gi-s' + p.slot + ');' + css;
+      n.dataset.l = l;
       n.title = p.name + ', ' + Day.short(p.from) + ' to ' + Day.short(p.to);
       n.onclick = ev => { ev.stopPropagation(); goTo(['log', p.from > LifeOS.day() ? LifeOS.day() : p.from]); };
       return n;
@@ -5215,7 +5185,7 @@ const WIDGETS = {
       const W = WIDGETS.logcal, s = toolOf(cfg, () => ({ off: 0 }));
       const render = () => {
         body.innerHTML = '';
-        const M = Cards.month(s.off, cfg, partOn(cfg, 'trn') ? W.trained() : null);
+        const M = Cards.month(s.off, cfg, Cards.calIs(cfg)('trn') ? W.trained() : null);
         lcInks();
         const turn = k => { s.off += k; render(); W.cut(body); };
         const arrow = (icon, ch, say, k) => {
@@ -5247,15 +5217,23 @@ const WIDGETS = {
             num.onclick = ev => { if (W.slim(g) || x.ahead) return; ev.stopPropagation(); goTo(['log', d]); };
             top.appendChild(num);
             c.appendChild(top);
-            c.onclick = () => logDaySheet(d);
-            if (x.deep) { const pd = el('div', 'lcpad'); pd.style.setProperty('--l', x.deep); c.appendChild(pd); }
-            if (x.note) { const t = el('div', 'lcs', esc(x.note)); t.title = x.note; t.onclick = ev => { ev.stopPropagation(); logDaySheet(d, 'sum'); }; c.appendChild(t); }
-            x.lines.forEach(v => c.appendChild(W.line(v, y => W.slim(g) ? logDaySheet(d) : logLineSheet(y))));
+            c.onclick = () => logDaySheet(d, '', cfg);
+            if (x.deep) { const pd = el('div', 'lcpad'); pd.style.setProperty('--l', x.deep); pd.dataset.l = x.deep; c.appendChild(pd); }
+            if (x.note) { const t = el('div', 'lcs', esc(x.note)); t.title = x.note; t.onclick = ev => { ev.stopPropagation(); logDaySheet(d, 'sum', cfg); }; c.appendChild(t); }
+            x.lines.forEach(v => c.appendChild(W.line(v, y => W.slim(g) ? logDaySheet(d, '', cfg) : logLineSheet(y))));
             /* last, so on a full day it gives way before a bullet does */
             if (x.trained) { const t = el('div', 'lcs lctr', (typeof Icons !== 'undefined' && Icons.svg('train', { size: 12 }) || '') + '<span>' + esc(x.trained.text) + '</span>'); t.title = x.trained.say; c.appendChild(t); }
+            x.extras.forEach(e => { const t = el('div', 'lcs lctr' + (e.done ? ' done' : ''), Icons.svg(e.icon, { size: 12 }) + '<span>' + esc(e.text) + '</span>'); t.title = e.say; c.appendChild(t); });
+            if (x.rib.length) {
+              const t = el('button', 'lcrib', x.rib.map(p => '<i style="left:' + (p.x * 100).toFixed(2) + '%;width:' + (p.w * 100).toFixed(2) + '%;--c:' + CalBook.colour(p.color) + '"></i>').join(''));
+              t.type = 'button'; t.title = x.rib.map(p => p.name).filter((n, i, l) => l.indexOf(n) === i).join(', ');
+              t.setAttribute('aria-label', 'BLOCK, ' + Day.label(d));
+              t.onclick = ev => { ev.stopPropagation(); goTo(['block', d]); };
+              c.appendChild(t);
+            }
             row.appendChild(c);
           });
-          wk.bars.forEach(b => row.appendChild(W.bar(b.p, '--a:' + b.a + ';--n:' + b.n + ';--l:' + b.l, (b.more[0] ? ' cl' : '') + (b.more[1] ? ' cr' : ''))));
+          wk.bars.forEach(b => row.appendChild(W.bar(b.p, b.l, '--a:' + b.a + ';--n:' + b.n + ';--l:' + b.l, (b.more[0] ? ' cl' : '') + (b.more[1] ? ' cr' : ''))));
           grid.appendChild(row);
         });
         g.appendChild(grid);
@@ -5271,13 +5249,27 @@ const WIDGETS = {
     cut(body) {
       const g = body.querySelector('.lcal');
       if (g) lcInks();
-      if (!g || NARROW()) return;
+      if (!g) return;
+      /* a long name takes a second line, so each row of bars is as tall as its tallest */
+      g.querySelectorAll('.lcwk').forEach(w => {
+        const bs = [].slice.call(w.querySelectorAll('.lcspan')), hs = [];
+        if (!bs.length) return;
+        bs.forEach(b => { const l = +b.dataset.l; hs[l] = Math.max(hs[l] || 0, b.offsetHeight); });
+        const top = w.querySelector('.lct').offsetHeight + 2, y = [];
+        let t = 0;
+        for (let l = 0; l < hs.length; l++) { y[l] = t; t += (hs[l] || 0) + 2; }
+        bs.forEach(b => { b.style.top = top + y[+b.dataset.l] + 'px'; });
+        /* the other weeks give way first, so a name is never cut by its own week */
+        w.style.minHeight = top + t + 'px';
+        w.querySelectorAll('.lcpad').forEach(p => { p.style.height = (+p.dataset.l < hs.length ? y[+p.dataset.l] : t) - 2 + 'px'; });
+      });
+      if (NARROW()) return;
       g.querySelectorAll('.lch').forEach(e => e.classList.remove('lch'));
       g.querySelectorAll('.lcm').forEach(e => e.remove());
       if (WIDGETS.logcal.slim(g)) return;
       const todo = [].slice.call(g.querySelectorAll('.lcd.live')).map(c => {
         const b = c.getBoundingClientRect().bottom - 1;
-        return [c, [].slice.call(c.querySelectorAll('.lcb, .lcs')).filter(e => e.getBoundingClientRect().bottom > b)];
+        return [c, [].slice.call(c.querySelectorAll('.lcb, .lcs, .lcrib')).filter(e => e.getBoundingClientRect().bottom > b)];
       });
       todo.forEach(([c, over]) => {
         if (!over.length) return;
@@ -6480,7 +6472,7 @@ function lcInks() {
   const cs = getComputedStyle(document.body), v = n => cs.getPropertyValue(n).trim();
   /* the first draw can come before the theme's colours are on the page */
   if (!v('--data-1')) { requestAnimationFrame(lcInks); return; }
-  const src = { event: '--data-1', todo: '--data-2', idea: '--data-5', entry: '--data-6', p1: '--danger', s1: '--data-1', s2: '--data-2', s3: '--data-3', s4: '--data-4', s5: '--data-5' };
+  const src = { event: '--data-1', todo: '--data-2', idea: '--data-5', entry: '--data-6', p1: '--danger', s1: '--data-1', s2: '--data-2', s3: '--data-3', s4: '--data-4', s5: '--data-5', s6: '--data-6' };
   const key = ['--bg', '--text-1', '--danger', '--data-1', '--data-2', '--data-3', '--data-4', '--data-5', '--data-6'].map(v).join();
   if (key === lcInked) return;
   lcInked = key;
@@ -6503,7 +6495,7 @@ function lcInks() {
   });
 }
 
-/* ══════════════ LOG CALENDAR's two sheets ══════════════
+/* ══════════════ CAL's two sheets ══════════════
    A day (its lines, and a box to add one) and one line to edit. The writes
    are LOG's noteDialog, tick and removeLine: a line added here is on the
    calendar (`cal: 1`), a priority can be typed as p1 to p3, and an edit
@@ -6526,7 +6518,7 @@ const enterAdds = (box, fn) => {
     e.preventDefault(); fn();
   };
 };
-function logDaySheet(d, as) {
+function logDaySheet(d, as, cfg) {
   const today = LifeOS.day(), can = Day.line && d <= today;
   let kind = d > today ? 'event' : 'entry', pri = 0, box = null, paint = null, mode = can && as === 'sum' ? 'sum' : 'bul', sum = null, show = null;
   const saveSum = h => {
@@ -6554,7 +6546,7 @@ function logDaySheet(d, as) {
       const list = el('div', 'lcday');
       paint = () => {
         list.innerHTML = '';
-        const note = WIDGETS.logweek.note(d), L = WIDGETS.logcal.byDay(d, d)[d] || [];
+        const note = WIDGETS.logweek.note(d), L = WIDGETS.logcal.byDay(d, d, cfg)[d] || [];
         const sp = WIDGETS.logcal.spans().filter(p => p.from <= d && p.to >= d);
         if (note && mode !== 'sum') { const t = el('div', 'lcs' + (can ? ' ed' : ''), esc(note)); if (can) t.onclick = () => pick.querySelectorAll('button')[1].click(); list.appendChild(t); }
         if (sp.length) list.appendChild(el('div', 'lcs', 'During ' + esc(sp.map(p => p.name).join(', '))));
@@ -7224,7 +7216,7 @@ function tickList(title, x, y, list, isOn, put) {
    widgetFaults finds. A new name the board reads goes in this list. */
 const WIDGET_SHAPE = {
   nm: 'string', w: 'number', h: 'number', app: 'string', grp: 'string', about: 'string',
-  draw: 'function', sub: 'function', nmFor: 'function', menu: 'function', periodsDef: 'function',
+  draw: 'function', sub: 'function', nmFor: 'function', menu: 'function', lead: 'function', periodsDef: 'function',
   days: 'list', periods: 'list', presets: 'list', to: 'list', parts: 'list or function', min: 'object',
 };
 function widgetFaults() {
@@ -7277,7 +7269,10 @@ function widgetMenu(i, x, y) {
      its contents (`fit`) takes a height too since 1.0.72, and Fit to
      contents gives the measuring back. */
   const hNow = W.fit ? (effH[i] || cfg.h) : cfg.h;
+  /* `lead` is what he right clicked for, ahead of the card's own settings */
+  const lead = W.lead ? W.lead(cfg, () => { saveLayout(); drawHome(); widgetMenu(i, x, y); }) : [];
   UI.menu(x, y, [
+    ...lead, lead.length ? '-' : null,
     ...(NARROW() ? [] : [
       { label: 'Taller', fn: () => set('h', 1) },
       hNow > minSize(cfg.t).h ? { label: 'Shorter', fn: () => set('h', -1) } : null,
@@ -7320,7 +7315,7 @@ function widgetMenu(i, x, y) {
         UI.undo('<b>' + esc(W.nm) + '</b> removed',
           () => { layout.splice(i, 0, gone); saveLayout(); drawHome(); });
       } },
-  ].filter(Boolean), { title: W.nm });
+  ].filter(Boolean), { title: W.nm, picks: !!lead.length });
 }
 
 const NARROW = () => matchMedia('(max-width:820px)').matches;
@@ -7331,7 +7326,7 @@ const WIC = Object.assign({
   training: 'train', trainvol: 'chart', records: 'record', phase: 'flag',
   sleep: 'sleep', spend: 'spend', desktime: 'timer', measure: 'pr-vol',
   halflife: 'auto', dayplan: 'today', written: 'edit', macros: 'target', meals: 'log', foods: 'star', logfield: 'app.status',
-  drinks: 'app.mix', todo: 'log', next1: 'forward', projtasks: 'filter', upcoming: 'calendar', newchapter: 'star', brief: 'brief',
+  todo: 'log', projtasks: 'filter', upcoming: 'calendar', newchapter: 'star', brief: 'brief',
   rhythms: 'repeat', ticks: 'done', onthisday: 'history', recap: 'note', checkins: 'checkin', speakw: 'mic',
   sessions: 'person', bills: 'log', pots: 'goal', money: 'money', meralco: 'energy',
   beside: 'chart', sticky: 'edit', clock: 'timer', timer: 'pause', stopwatch: 'play', intervals: 'repeat', alarms: 'alert',
@@ -7729,7 +7724,7 @@ function drawHome() {
   /* a widget drawn later is cut to its size once it is drawn */
   if (later.length) setTimeout(() => {
     later.forEach(f => f());
-    if (!NARROW()) cutCards([].slice.call(g.querySelectorAll(':scope > .w')));
+    cutCards([].slice.call(g.querySelectorAll(':scope > .w')));
   }, 0);
   fitGrid();
 }
@@ -7849,7 +7844,7 @@ function fitGrid() {
   if (NARROW()) {
     g.style.removeProperty('--row'); g.style.minHeight = ''; g.style.gridTemplateColumns = ''; g.style.width = '';
     g.querySelectorAll(':scope > .w').forEach(n => { delete n.dataset.sz; delete n.dataset.hs; });
-    COLS = 4; SCALE = 1; placeCards(); return;
+    COLS = 4; SCALE = 1; cutCards([].slice.call(g.querySelectorAll(':scope > .w'))); placeCards(); return;
   }
   const gap = parseFloat(getComputedStyle(g).rowGap) || 12;
   /* the room inside #home's padding: a flat 28 missed the 60px kept clear
@@ -7976,11 +7971,11 @@ function cutCards(nodes) {
     /* every size since 2026-11-16 (Tom: "I don't want, as much as possible,
        intra widget scrolling"): a card never scrolls inside, so whatever
        its size and zoom leave no room for is left off whole */
-    if (NARROW()) return;
     const body = n.querySelector(':scope > .w-body');
+    if (NARROW()) { if (body && n.dataset.w === 'logcal') WIDGETS.logcal.cut(body); return; }
     if (!body || body.classList.contains('appslot')) return;
     bigTop(n);
-    /* LOG CALENDAR leaves lines off square by square (`data-own-cut`) */
+    /* CAL leaves lines off square by square (`data-own-cut`) */
     if (n.dataset.w === 'logcal') WIDGETS.logcal.cut(body);
     if (n.dataset.w === 'logweek') WIDGETS.logweek.cut(body);
     /* Words cut with "…" wrap instead (DESIGN.md: his words are never
@@ -8333,12 +8328,10 @@ const ABOUT = {
   weight: 'Every weigh-in as a dot with the line through them, and a cut plan if you set one. Its menu has a 7-day average line, or your averages with no chart.',
   sleep: 'Your nights of sleep: the average night and the nights on target.',
   spend: 'Money out this week against last week.',
-  drinks: 'The next two drinks ELEMENT says to take.',
   lockedin: 'How consistent you are: training sessions a week, meals tracked a day, calorie deficit or surplus, and steps, averaged over the weeks you pick, beside the stretch before.',
   workdone: 'What got done and what your numbers averaged, over 7 and 30 days and longer.',
   todo: 'Open todos, what is due first, tickable, each naming where it came from.',
   next: 'The next three tasks: today’s by the clock, then late ones, then what comes after. Follows the QUESTS filter.',
-  next1: 'Only the next task: today’s by the clock, then late ones. Follows the QUESTS filter.',
   projtasks: 'Open tasks in one QUESTS project, switched by pressing its name: due today first, then by date.',
   sticky: 'A note you type straight onto the board.',
   clock: 'The time and the date.',
@@ -8370,7 +8363,7 @@ const ABOUT = {
   intervals: 'Work and rest rounds, with a 3-2-1 count.',
   alarms: 'Alarms that ring while the Main Menu is open.',
   countdown: 'Days left to the dates you set.',
-  logcal: 'LOG’s month on the board: the bullets on the calendar, your P1s and your contexts. Add, edit and tick here.',
+  logcal: 'The month: summaries, events and contexts. Right click it to pick what shows.',
   worldclock: 'The time in the cities you pick.',
 };
 /* the widgets that carry their line with them, the app cards made in a loop */

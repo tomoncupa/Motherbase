@@ -434,7 +434,8 @@ static class Look
     public static void Load(string skin, params string[] roles)
     {
         string js = Path.Combine(Native.Shared, "skins.js"), ico = Path.Combine(Native.Shared, "icons.js");
-        string stamp = skin + " " + string.Join(",", roles) + " " + File.GetLastWriteTimeUtc(js).Ticks + " " + File.GetLastWriteTimeUtc(ico).Ticks;
+        string stamp = skin + " " + string.Join(",", roles) + " " + File.GetLastWriteTimeUtc(js).Ticks + " " + File.GetLastWriteTimeUtc(ico).Ticks
+            + (Array.IndexOf(roles, "svg:app.cal") < 0 ? "" : " " + DateTime.Now.ToString("yyyy-MM-dd"));     /* CAL's icon has the date on it */
         /* one file a window, or two windows would keep working out each other's */
         string kept = Path.Combine(Native.Dir, "look-" + skin + "-" + Path.GetFileNameWithoutExtension(Assembly.GetExecutingAssembly().Location) + ".txt");
         string[] lines = null;
