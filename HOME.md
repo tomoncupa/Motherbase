@@ -1093,7 +1093,7 @@ Tom: "the widgets are sloppy". At 10 by 11 with his rows, 27 of 35 squares read 
 - Short of room, the weeks take turns, a line each, so one long day cannot leave the week under it with no line. Too short for every week's dates, the weeks around today stay.
 [TESTED] his rows, web at 1701 wide and 26 sizes, Main Menu.exe under Wine at 1701. [UNTESTED] Main Menu.exe on Windows; it needs a build.
 
-## 2026-12-31, HOME 1.0.194: the widget sweep, and what a card may never do
+## 2026-12-31, HOME 1.0.195: the widget sweep, and what a card may never do
 
 Tom: "Clearly from my last 2 inputs, the widgets are sloppy." He had been the one finding each fault. `tools/card-check.js` now asks for them, and `_review.html` runs it over every widget, alone on the demo's board, at up to seven sizes. The old build (1.0.191) fails 80 times; this one, none.
 
