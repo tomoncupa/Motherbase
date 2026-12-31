@@ -122,12 +122,15 @@ var DRAW={
   thisweek:function(){return Cards.thisweek()},eat:function(c){return Cards.eat(c,true)},
   toweigh:function(c){return Cards.doses(c,function(x){return _typed[Day.today()+x.id]})},workdone:function(c){return Cards.workdone(c)},logweek:function(c){return Cards.logweek(c)},
   logcal:function(c,off){if(!_tr&&Cards.calIs(c)('trn'))_tr=Muscles.trained(Rec);var M=Cards.month(off,c,_tr);
-    M.weeks.forEach(function(w){w.days.forEach(function(d){d.lines=d.lines.map(Cards.calLine);d.rib.forEach(function(x){x.color=CalBook.colour(x.color)})});w.bars=w.bars.map(function(b){return {name:b.p.name,slot:b.p.slot,from:b.p.from,say:b.p.name+', '+Day.short(b.p.from)+' to '+Day.short(b.p.to),a:b.a,n:b.n,l:b.l,cl:b.more[0],cr:b.more[1]}})});return M}};
+    M.weeks.forEach(function(w){w.days.forEach(function(d){d.lines=d.lines.map(Cards.calLine);d.rib.forEach(function(x){x.color=CalBook.colour(x.color)})});w.bars=w.bars.map(function(b){return {name:b.p.name,key:b.p.key,slot:b.p.slot,from:b.p.from,say:b.p.name+', '+Day.short(b.p.from)+' to '+Day.short(b.p.to),a:b.a,n:b.n,l:b.l,cl:b.more[0],cr:b.more[1]}})});return M}};
 /* one card, or all of them: each as text, so a card that says what it said is not drawn again */
 function _one(i,off){var c=_cards()[i],m=CARD[c.t];return JSON.stringify({i:i,t:c.t,zoom:c.zoom||1,q:c.q||0,nm:Cards.nameOf(c),app:m[0],ic:Cards.FACE[c.t][1],to:m[1],tint:m[2],slot:0,off:off,d:DRAW[c.t](c,off)})}
 function _board(off){var y=_why(),l=_cards()||[],r=Rec.setting('lifeos','boardReach2');
   return JSON.stringify({why:y,reach:r&&r[_b]||0,b:_b,spots:y?[]:l.map(function(c){return {t:c.t,x:c.x,y:c.y,w:c.w,h:c.h}}),cards:y?[]:l.map(function(c,i){return _one(i,off)}),
     dock:typeof APPS=='undefined'?[]:dockOrder().map(function(id){return APPS.filter(function(a){return a.id==id})[0]}).filter(Boolean).map(function(a){return {id:a.id,nm:a.nm,ds:a.ds}})})}
+/* a right click on one thing: what it can do, and one of them done */
+function _menu(j){return JSON.stringify(Cards.menuOf(JSON.parse(j)))}
+function _mdo(j,id,a){_undo=null;var r=Cards.menuDo(JSON.parse(j),id,a?JSON.parse(a):undefined);if(!r)return '';_undo=r.undo||null;return JSON.stringify({say:r.say||[]})}
 function _act(a){_undo=null;var r=Cards.act(JSON.parse(a));if(!r)return '';_undo=r.undo||null;return JSON.stringify({say:r.say})}
 /* every undo is kept, newest last, so Ctrl+Z goes back as far as the pages' does */
 function _kept(){if(_undo)_undos.push(_undo);if(_undos.length>50)_undos.shift();_undo=null}
@@ -454,7 +457,7 @@ partial class Board : Grid
         pill.MouseEnter += (o, e) => near.Start(); pill.MouseLeave += (o, e) => near.Stop();
         bar.Children.Add(pill);
         var top = new Border { Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(0, 0, 0, 1), Child = bar };
-        Children.Add(top);
+        Children.Add(top); bar.SizeChanged += (o, e) => Fade();
 
         scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = grid, Focusable = false };
         scroll.SizeChanged += (o, e) => grid.MinHeight = e.NewSize.Height;      /* a card dragged past the last one is not cut off */
@@ -706,6 +709,18 @@ partial class Board : Grid
             sub = Paint.Trim(Paint.Say(b.O("d").S("sub"), 12, Look.Brush("--text-muted"), null, FontWeights.SemiBold));
             sub.HorizontalAlignment = HorizontalAlignment.Right; sub.Margin = new Thickness(130, 4, 48, 0); head.Children.Add(sub);
         }
+        if (b.S("t") == "logcal")
+        {
+            /* the month and its arrows stand in the title row; the row they had goes to the days (Tom, 2026-12-31) */
+            Action<int> turn = k => { off += k; for (int n = 0; n < spots.Count; n++) if (spots[n].S("t") == "logcal") One(n); };
+            Func<string, string, int, Button> arrow = (ic1, says, k) => { var a = Press(Look.Icon(ic1, 14, Look.Brush("--text-2")), says, () => turn(k)); a.Width = 32; a.Height = 32; a.BorderBrush = Look.Brush("--border-strong"); a.BorderThickness = new Thickness(1); return a; };
+            string say = b.O("d").S("title"); if (w < 330) { var bits = say.Split(' '); if (bits[0].Length > 3) say = bits[0].Substring(0, 3) + say.Substring(bits[0].Length); }
+            var month = Paint.Label(say, 12, .12, Look.Brush("--text-1")); month.VerticalAlignment = VerticalAlignment.Center; month.Margin = new Thickness(6, 0, 6, 0);
+            var turnRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(w < 420 ? 60 : 0, full ? 3 : 8, 0, 0) };
+            turnRow.Children.Add(arrow("back", "The month before", -1)); turnRow.Children.Add(month); turnRow.Children.Add(arrow("next", "The month after", 1));
+            if (off != 0) { var now = Boxed("TODAY", "Back to this month", () => turn(-off)); now.MinHeight = 0; now.Height = 32; now.Margin = new Thickness(4, 0, 0, 0); turnRow.Children.Add(now); }
+            head.Children.Add(turnRow);
+        }
         var dots = Press(Look.Icon("more", 16, Look.Brush("--text-muted")), "Card menu", null);
         dots.Width = 32; dots.Height = 32; dots.HorizontalAlignment = HorizontalAlignment.Right; dots.Margin = new Thickness(0, 8, 11, 0);
         dots.Click += (o, e) => CardMenu(i, b, dots);
@@ -767,7 +782,7 @@ partial class Board : Grid
         if (b.Has("to")) l.Add(Item("Open " + (b.S("app") == "mix" ? "ELEMENT" : b.S("t") == "today" ? "BLOCK" : Name(b.S("app"))), () => Go(b.Json("to"))));
         l.Add(Item("Card settings", () => Page("(function(){var n=document.querySelector('#grid > .w[data-i=\"" + i + "\"]');if(n){var r=n.getBoundingClientRect();widgetMenu(" + i + ",r.right-40,r.top+40)}})()")));
         l.Add(new Separator());
-        l.Add(Item("Remove", () => Do("_off", i)));
+        l.Add(Item("Remove this card", () => Do("_off", i)));
         Drop(at, l.ToArray());
     }
     string Name(string id) { string n; return names.TryGetValue(id, out n) ? n : id.ToUpperInvariant(); }
@@ -822,7 +837,7 @@ partial class Board : Grid
     void Docks(List<Bag> apps)
     {
         if (dock.IsKeyboardFocusWithin) Focus();            /* the button pressed is about to go, and the keys with it */
-        dock.Children.Clear(); keys.Clear(); names.Clear();
+        dock.Children.Clear(); keys.Clear(); names.Clear(); docked = apps;
         foreach (Bag a in apps)
         {
             string id = a.S("id"), nm = a.S("nm");
@@ -831,7 +846,7 @@ partial class Board : Grid
             if (Look.Has("svg:app." + id)) s.Children.Add(Paint.Art(Look.Svg("svg:app." + id), 20));
             bool on = id == Here;
             var w = Paint.Label(nm, 12, .06, Look.Brush(on ? "--text-1" : "--text-2")); w.Margin = new Thickness(6, 0, 0, 0);
-            s.Children.Add(w);
+            if (!bareDock || !Look.Has("svg:app." + id)) s.Children.Add(w);
             keys.Add(id);
             var b = Press(s, nm, on ? (Action)(() => (qOn ? qScroll : lOn ? lScroll : sOn ? sScroll : cOn ? cScroll : bOn ? (bView == "week" ? bWeek : bView == "sum" ? bSum : bView == "plan" ? bCalAt : bView == "flow" ? bFAt : bWide) : scroll).ScrollToTop()) : () => Go("[\"" + id + "\"]"));
             b.ToolTip = nm + ": " + a.S("ds") + (keys.Count < 10 ? " (key " + keys.Count + ")" : "");
@@ -841,10 +856,17 @@ partial class Board : Grid
         }
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(Fade));
     }
+    List<Bag> docked; bool bareDock; double dockNeed;
     /* a side with more past it fades out */
     void Fade()
     {
         double w = dockBox.ViewportWidth, left = dockBox.HorizontalOffset, right = dockBox.ExtentWidth - w - left;
+        /* the names go before an app does (index.html, fitNav): `dockNeed` is what the names took */
+        if (docked != null && w >= 80)
+        {
+            if (!bareDock && dockBox.ExtentWidth > w + 1) { dockNeed = dockBox.ExtentWidth; bareDock = true; Docks(docked); return; }
+            if (bareDock && LayoutInformation.GetLayoutSlot((FrameworkElement)dockBox.Parent).Width - 36 >= dockNeed) { bareDock = false; Docks(docked); return; }
+        }
         if (w < 80 || (left < 1 && right < 1)) { dockBox.OpacityMask = null; return; }
         var b = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
         b.GradientStops.Add(new GradientStop(left < 1 ? Colors.Black : Colors.Transparent, 0)); b.GradientStops.Add(new GradientStop(Colors.Black, 32 / w));
@@ -1103,7 +1125,7 @@ partial class Board : Grid
         string a = x.Json("act"); Bag l = x.O("line"); Brush ink = x.B("late") ? Look.Brush("--danger") : null;
         var r = new DockPanel { MinHeight = 44 };
         var box = new Border { Width = 13, Height = 13, CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1.5), BorderBrush = Look.Brush("--data-5") };
-        var k = Press(box, "Tick " + l.S("text"), () => Act(a)); k.Width = k.Height = 44; k.Margin = new Thickness(-8, 0, 0, 0); k.VerticalAlignment = VerticalAlignment.Top;
+        var k = Press(box, "Tick " + l.S("text"), () => Act(a)); k.Width = k.Height = 44; k.Margin = new Thickness(-8, 0, 0, 0); k.VerticalAlignment = VerticalAlignment.Center;
         DockPanel.SetDock(k, Dock.Left); r.Children.Add(k);
         string when = (l.S("at") + "  " + x.S("when")).Trim();
         var tx = Paint.Say(l.S("text"), 14, ink ?? Look.Brush("--text-1"));
@@ -1124,7 +1146,48 @@ partial class Board : Grid
         if (!x.Has("go")) return e;
         string to = x.Json("go"); var b = new Border { Child = e, Background = Brushes.Transparent, Cursor = Cursors.Hand };
         b.MouseLeftButtonUp += (o, v) => { if (v.Handled) return; v.Handled = true; Go(to); };
+        Menus(b, to, x.Json("act"), x.S("name"));
         return b;
+    }
+    /* a right click on something a card shows is about that thing, with the card's own menu as its last line
+       (index.html, itemMenu; the list is Cards.menuOf). `to` is where a press goes, `act` what its tick writes. */
+    void Menus(FrameworkElement e, string to, string act, string name)
+    {
+        string j = "{\"go\":" + (string.IsNullOrEmpty(to) ? "null" : to) + ",\"act\":" + (string.IsNullOrEmpty(act) ? "null" : act) + ",\"name\":" + Rules.Quote(name) + "}";
+        e.MouseRightButtonUp += (o, v) =>
+        {
+            v.Handled = true;
+            int i = -1; foreach (var k in cards) if (k.Value.Box.IsAncestorOf(e)) i = k.Key;
+            brain.Do(() => { string s = brain.Call("_menu", j); Dispatcher.BeginInvoke(new Action(() => ItemMenu(e, i, j, Bag.Read(s)))); });
+        };
+    }
+    void ItemMenu(FrameworkElement e, int i, string j, Bag m)
+    {
+        var l = new List<object>();
+        foreach (Bag x in m.L("l"))
+        {
+            Bag v = x; string id = v.S("id");
+            if (v.B("sep")) l.Add(new Separator());
+            MenuItem it;
+            if (v.Has("items"))
+            {
+                it = Item(v.S("label") + "  \u203A", () => { });
+                foreach (Bag y in v.L("items"))
+                {
+                    Bag z = y; string arg = z.Json("arg");
+                    Action go = () => Do("_mdo", j, id, arg);
+                    if (z.B("pick")) go = () => DateMenu(null, z.O("arg").S("due"), d => Do("_mdo", j, id, Bag.Write(d)));
+                    it.Items.Add(Faced(z.S("label"), z.B("on") ? (FrameworkElement)Look.Icon("done", 16, Look.Brush("--accent")) : new Grid { Width = 16 }, go));
+                }
+            }
+            else if (v.Has("go")) { string to = v.Json("go"); it = Item(v.S("label"), () => Go(to)); }
+            else { string arg = v.Has("arg") ? v.Json("arg") : ""; it = Item(v.S("label"), () => Do("_mdo", j, id, arg)); }
+            if (v.B("bad")) it.Foreground = Look.Brush("--danger");
+            l.Add(it);
+        }
+        if (l.Count > 0 && i >= 0) l.Add(new Separator());
+        if (i >= 0) l.Add(Item("Card menu", () => CardMenu(i, cards[i].Data, null)));
+        Drop(null, l.ToArray());
     }
 
     /* ══ THIS WEEK ══ */
@@ -1151,10 +1214,10 @@ partial class Board : Grid
             foreach (string l in x.W("small")) col.Children.Add(Paint.Wrap(Paint.Say(l, 12, Look.Brush("--text-2")), 19.2));
             p.Children.Add(col);
             string to = x.Json("go");
-            var b = Press(p, x.S("text"), () => Go(to)); b.ToolTip = null; b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            var b = Press(p, x.S("text"), () => Go(to)); Menus(b, to, "", x.S("text")); b.ToolTip = null; b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             rows.Add(Ruled(b, rows.Count > 0));
         }
-        return Fit(rows, null, w, h, " more", 8, true);
+        return Fit(rows, null, w, h, " more", 14, true);
     }
 
     /* ══ EAT ══ */
@@ -1371,7 +1434,7 @@ partial class Board : Grid
                 var t = Paint.Say(y.S("at"), 12, Look.Brush("--text-muted"), Look.Display, FontWeights.Medium); t.Width = LAB; t.Margin = new Thickness(0, 0, 12, 0); t.VerticalAlignment = VerticalAlignment.Top;
                 DockPanel.SetDock(t, Dock.Left); p.Children.Add(t);
                 p.Children.Add(Paint.Wrap(Paint.Say(y.S("text"), 12, Look.Brush("--text-1")), 17.4));
-                mine.Add(p); put(p);
+                var o = Opens(p, y); mine.Add(o); put(o);
             }
             by.Add(mine);
         }
@@ -1414,14 +1477,7 @@ partial class Board : Grid
     {
         var c = new Canvas { Height = h, ClipToBounds = true };
         Action<FrameworkElement, double, double, double, double> at = (e, x, y, ew, eh) => { Canvas.SetLeft(e, x); Canvas.SetTop(e, y); e.Width = Math.Max(0, ew); if (!double.IsNaN(eh)) e.Height = eh; c.Children.Add(e); };
-        Action<int> turn = k => { off += k; for (int i = 0; i < spots.Count; i++) if (spots[i].S("t") == "logcal") One(i); };
-        Func<string, string, int, Button> arrow = (ic, says, k) => { var b = Press(Look.Icon(ic, 14, Look.Brush("--text-2")), says, () => turn(k)); b.BorderBrush = Look.Brush("--border-strong"); b.BorderThickness = new Thickness(1); return b; };
-        at(arrow("back", "The month before", -1), 0, 0, 40, 44);
-        at(arrow("next", "The month after", 1), w - 40, 0, 40, 44);
-        var title = Paint.Label(d.S("title"), 12, .16, Look.Brush("--text-1")); title.HorizontalAlignment = HorizontalAlignment.Center;
-        at(new Border { Child = title }, 120, 0, w - 240, 44);
-        if (off != 0) { var b = Boxed("TODAY", "Back to this month", () => turn(-off)); at(b, w - 48 - 68, 0, 68, 44); }
-        double cw = w / 7, y0 = 52;
+        double cw = w / 7, y0 = 0;
         var hd = d.W("heads");
         for (int i = 0; i < hd.Count; i++) { var t = Paint.Say(hd[i].ToUpperInvariant(), 12, Look.Brush("--text-2"), Look.Display, FontWeights.Medium); at(new Border { Child = t }, i * cw + (i > 0 ? 5 : 4), y0, cw - 5, 24); }
         var weeks = d.L("weeks");
@@ -1472,11 +1528,10 @@ partial class Board : Grid
                 if (by + m.Lane[l0] > wh) continue;
                 Brush f, ink; Paint.Ink("--data-" + (int)b.N("slot"), out f, out ink);
                 double l1 = b.B("cl") ? 0 : 2, r1 = b.B("cr") ? 0 : 2;
-                string from = b.S("from"), now = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                if (string.CompareOrdinal(from, now) > 0) from = now;
+                string span = "[\"edit\",\"period\",null," + Rules.Quote(b.S("key")) + "]";
                 m.Says[k].VerticalAlignment = VerticalAlignment.Top;
                 var bar = new Border { Background = f, CornerRadius = new CornerRadius(l1, r1, r1, l1), Child = m.Says[k], ToolTip = b.S("say"), Cursor = Cursors.Hand };
-                bar.MouseLeftButtonUp += (o, e) => { e.Handled = true; Go("[\"log\",\"" + from + "\"]"); };
+                bar.MouseLeftButtonUp += (o, e) => { e.Handled = true; Go(span); }; Menus(bar, span, "", b.S("name"));
                 at(bar, b.N("a") * cw, yw + 1 + by, b.N("n") * cw - (b.B("cr") ? 0 : 4), m.Lane[l0]);
             }
             yw += wh;
@@ -1600,7 +1655,7 @@ partial class Board : Grid
         var b = new Border { MinHeight = 18, CornerRadius = new CornerRadius(2), Background = fill ?? Brushes.Transparent, Child = p, ToolTip = (v.S("at") + " " + v.S("text")).Trim(), Cursor = Cursors.Hand };
         if (flat && !done && (v.S("look") == "entry" || v.S("look") == "idea")) { b.BorderBrush = mark; b.BorderThickness = new Thickness(3, 0, 0, 0); }
         string key = v.O("r").S("key");
-        b.MouseLeftButtonUp += (o, e) => { e.Handled = true; Page("(function(){var d=\"" + d + "\",y=(WIDGETS.logcal.byDay(d,d,{show:{ev:1,todo:1,p1:1,entry:1,idea:1}})[d]||[]).filter(function(x){return x.r.key===" + Rules.Quote(key) + "})[0];y?logLineSheet(y):logDaySheet(d)})()"); };
+        b.MouseLeftButtonUp += (o, e) => { e.Handled = true; Page("(function(){var d=\"" + d + "\",y=(WIDGETS.logcal.byDay(d,d,{show:{ev:1,todo:1,p1:1,entry:1,idea:1}})[d]||[]).filter(function(x){return x.r.key===" + Rules.Quote(key) + "})[0];y?logLineSheet(y):logDaySheet(d)})()"); }; Menus(b, v.Json("go"), "", "");
         return b;
     }
 

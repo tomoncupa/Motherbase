@@ -234,6 +234,7 @@ partial class Board
         try { a = new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<object[]>(to); } catch (ArgumentException) { }
         string app = a != null && a.Length > 0 ? a[0] as string : "", view = a != null && a.Length > 1 ? a[1] as string : "";
         if (app == "over") { app = view; view = ""; }
+        if (app == "edit") { Page("goTo(" + to + ")"); return; }   /* a line, a context or a recap, changed on its sheet */
         if (app == "home") Home();
         else if (app == "quest" && !PAGED.Contains(view ?? "")) Quest(view ?? "");
         else if (app == "log" && view == "mc") Go("[\"cal\"]");      /* its Calendar is CAL now */

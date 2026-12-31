@@ -365,7 +365,7 @@
       if (text != null && text !== '') {
         const wide = String(text).length * 7.5 + 10;
         const right = x + wide <= W;
-        const t = add('text', { x: right ? x + 9 : x, y: right ? y + 4 : y - 10, 'text-anchor': right ? 'start' : 'end' }, 'mb-endlab');
+        const t = add('text', { x: right ? x + 9 : x, y: right ? y + 4 : y < 22 ? y + 20 : y - 10, 'text-anchor': right ? 'start' : 'end' }, 'mb-endlab');
         t.textContent = text;
       }
       return c;
