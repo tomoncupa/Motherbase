@@ -288,6 +288,7 @@ static class Store
         try { db = new Db(Path.Combine(Dir, "rows.db"), true); }
         catch (Exception ex) { Log("the store would not open: " + ex.Message); Environment.Exit(1); }
         merge = new Merge();
+        Post.Start();
         Writes.Start();   /* before the cloud is heard, so a change that waited keeps its own time */
         State("offline", "starting");   /* and so "at" is always this run's, even after a kill */
         Log("started, " + db.One("select count(*) from rows") + " rows held");
@@ -453,11 +454,12 @@ static class Store
                             live = true;
                             State("live", "");
                             got.Tell(true);
-                            Writes.Ring();
+                            Writes.Ring(); Post.Ring();
                             GC.Collect();
                             if (Past("checked", CHECK_HOURS)) DailyCheck();
                             if (!Late()) return "again";
                             Save.Daily();
+                            Heavy.Fill();
                         }
                         else got.Tell(false);
                         /* a write inside a row, not a whole one: read the window again */
@@ -533,6 +535,21 @@ static class Store
             if (db.Owed) { db.Owed = false; Writes.Ring(); }
             if (Took == 0 && !always) return;
             Changed(quiet ? null : types);
+        }
+    }
+
+    public static string Meta(string k) { lock (Db.Gate) return db.Meta(k); }
+    public static void Meta(string k, string v) { lock (Db.Gate) db.Meta(k, v); }
+    public static void Tell(HashSet<string> types) { Changed(types); }
+    /* kept when it is newer than the one here, and never sent */
+    public static bool Settle(Row r)
+    {
+        lock (Db.Gate)
+        {
+            string held = db.One("select updated_at from rows where id = ?", r.Id);
+            if (held != "" && string.CompareOrdinal(held, r.At) >= 0) return false;
+            db.Keep(r, null);
+            return true;
         }
     }
 
@@ -748,7 +765,7 @@ static class Store
                     catch (Jint.Runtime.JavaScriptException ex) { db.Run("rollback"); db.LoadOutbox(); no = ex.Message; }
                     catch { try { db.Run("rollback"); db.LoadOutbox(); } catch { } throw; }
                 }
-                if (no == null) { File.Delete(f); continue; }
+                if (no == null) { if (heavy.Count > 0) Heavy.Hand(heavy); File.Delete(f); continue; }
                 /* all of a file or none of it, and one refused is kept to be looked at */
                 Log("a change was refused: " + no);
                 string dir = Path.Combine(In, "refused"), to = Path.Combine(dir, Path.GetFileName(f));
@@ -760,8 +777,10 @@ static class Store
             return again;
         }
 
+        static readonly List<string> heavy = new List<string>();
         static void Make(string text, HashSet<string> types)
         {
+            heavy.Clear();
             Dictionary<string, string> top;
             try { top = Json.Members(text); }
             catch (IOException) { throw new FormatException("the file stops halfway"); }
@@ -780,29 +799,62 @@ static class Store
                 if (key == null) throw new FormatException(type + ": no key");
                 DateTime d;
                 if (date != "" && !DateTime.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d)) throw new FormatException(type + ": a date is YYYY-MM-DD");
-                string need = act == "set" ? "payload" : act == "patch" ? "changes" : null;
-                if (need == null && act != "del") throw new FormatException(type + ": do is set, patch or del");
+                string need = act == "set" ? "payload" : act == "patch" ? "changes" : act == "merge" ? "row" : null;
+                if (need == null && act != "del") throw new FormatException(type + ": do is set, patch, merge or del");
                 if (need != null && (!m.TryGetValue(need, out v) || v[0] != '{')) throw new FormatException(type + ": no " + need);
-                if (KEEP.Contains(type) && (act != "patch" || m.ContainsKey("drop"))) throw new FormatException(type + " is only ever patched here, never replaced, trimmed or deleted");
                 string id = ("local|" + type + "|" + date + "|" + key.Replace('|', '-'));
                 string held = db.One("select row from rows where id = ?", id);
-                string made = merge.Make(held, op, by, at, false);
+                if (KEEP.Contains(type)) Guard(by, act, type, key, m, held);
+                /* a row with a time of its own, a client's set say: the newer wins, as between two devices */
+                string made = act != "merge" ? merge.Make(held, op, by, at, false) : merge.Settle(id, held == "" ? m["row"] : held, m["row"]);
                 if (made == "" || made == held) return;
                 Row r = Row.Read(made);
                 if (r == null || r.Id != id) throw new FormatException(type + ": records.js made another row");
-                if (made.Length > BIG) throw new FormatException(type + ": over 64 KB, which live sync never carries");
                 if (string.CompareOrdinal(r.At, Iso(DateTime.UtcNow.AddDays(1))) > 0) throw new FormatException(type + ": the row held is stamped in the future");
                 /* A patch of a row not here: if the cloud turns out to have it,
                    the patch is made again on that one, or its other fields go. */
                 string redo = db.One("select redo from outbox where id = ?", id);
                 if (redo != "" || (held == "" && act == "patch"))
                     redo += (redo == "" ? "" : "\n") + "{\"at\":" + at + ",\"by\":" + Json.Quote(by) + ",\"op\":" + op.Replace("\r", "").Replace("\n", "") + "}";
+                types.Add(type);
+                /* a photo, or a picture on a mind map: live sync never carries it, so it goes to the web
+                   copy on this PC through the inbox, once the rest of the file is in */
+                if (made.Length > BIG) { if (!Heavy.MADE.Contains(type)) throw new FormatException(type + ": over 64 KB, which live sync never carries"); db.Keep(r, null); db.Paid(id); heavy.Add(made); return; }
                 db.Keep(r, null);
                 db.Owe(id, redo);
-                types.Add(type);
             });
         }
 
+        /* What a client is, their lifts and their sets may be added and changed,
+           never lost: no delete, no field taken away, no name blanked. A lift a
+           client deleted themselves goes only once `ckeep` holds a copy. */
+        static void Guard(string by, string act, string type, string key, Dictionary<string, string> m, string held)
+        {
+            if (act == "patch" && !m.ContainsKey("drop")) return;
+            /* a client's own TRAIN, where he takes a set back or clears a note by hand, as he does in the page. A lift
+               only with its copy kept, and never one left with no name */
+            if (by == "train" && type == "cset") return;
+            if (by == "train" && type == "cex" && (act == "del" ? db.One("select 1 from rows where type = 'ckeep' and key = ?", "cex:" + key) != "" : act == "set" ? Named(m["payload"]) || held == "" || !Named(Json.Members(held).ContainsKey("payload") ? Json.Members(held)["payload"] : "{}") : act == "patch" && !m["drop"].Contains("\"name\"") && (!Json.Members(m["changes"]).ContainsKey("name") || Named(m["changes"])))) return;
+            if (act == "merge" && (type == "cset" || type == "cex"))
+            {
+                Row r = Row.Read(m["row"]);
+                if (r != null && (type == "cset" || !r.Deleted || held == "" || db.One("select 1 from rows where type = 'ckeep' and key = ?", "cex:" + key) != "")) return;
+            }
+            if (act == "set")
+            {
+                Row was = held == "" ? null : Row.Read(held);
+                if (was == null || was.Deleted) return;
+                string p;
+                if (!Json.Members(held).TryGetValue("payload", out p) || p[0] != '{') return;
+                Dictionary<string, string> now = Json.Members(m["payload"]);
+                bool lost = false;
+                foreach (var kv in Json.Members(p)) { string v; if (!now.TryGetValue(kv.Key, out v) || kv.Key == "name" && kv.Value.Length > 2 && v.Length <= 2) lost = true; }
+                if (!lost) return;
+            }
+            throw new FormatException(type + " is never deleted, trimmed or blanked here");
+        }
+
+        static bool Named(string payload) { string v; return payload.StartsWith("{") && Json.Members(payload).TryGetValue("name", out v) && v.Length > 2 && v[0] == '"'; }
         static string Row1(string id) { return dbUrl + "/u/" + uid + "/rows/" + Uri.EscapeDataString(Escape(id)) + ".json?auth=" + idToken; }
 
         static void Send()
@@ -906,6 +958,154 @@ static class Store
             }
         }
     }
+    /* ══ sends between a client and their coach ══ (NATIVE.md)
+       The trays of shared/cloud.js, for a window with no page. One thread,
+       asleep until a file lands in post\, or the cloud answers and something
+       still waits to go. Nothing here looks at the trays by itself. */
+    static class Post
+    {
+        static readonly AutoResetEvent bell = new AutoResetEvent(false);
+        static FileSystemWatcher eye;
+        static string In { get { return Path.Combine(Dir, "post"); } }
+        const int PARCEL = 2000000;   /* the ceiling the rules check */
+
+        public static void Ring() { bell.Set(); }
+        public static void Start()
+        {
+            foreach (string d in new[] { In, Path.Combine(In, "done"), Path.Combine(In, "waiting") }) Directory.CreateDirectory(d);
+            /* an answer nobody came for holds a client's rows, and is not kept */
+            foreach (string f in Directory.GetFiles(Path.Combine(In, "done"))) File.Delete(f);
+            eye = new FileSystemWatcher(In, "*.json");
+            eye.Created += (s, e) => Ring(); eye.Renamed += (s, e) => Ring(); eye.Error += (s, e) => Ring();
+            eye.EnableRaisingEvents = true;
+            var t = new Thread(() =>
+            {
+                while (true)
+                {
+                    bool again = false;
+                    try { again = Round(); }
+                    catch (Exception ex) { Log("sends: " + ex.GetType().Name + ": " + ex.Message); again = true; }
+                    bell.WaitOne(again ? 60000 : Timeout.Infinite);
+                }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        /* True when one is worth trying again in a minute */
+        static bool Round()
+        {
+            string[] files = Directory.GetFiles(In, "*.json");
+            System.Array.Sort(files, StringComparer.Ordinal);
+            foreach (string f in files)
+            {
+                string name = Path.GetFileName(f), text, answer;
+                try { text = File.ReadAllText(f, Encoding.UTF8); }
+                catch (IOException) { return true; }
+                try { answer = "{\"ok\":true,\"data\":" + One(text) + "}"; }
+                catch (WebException ex) { answer = No(Status(ex) == 401 || Status(ex) == 403 ? "refused" : "offline", Said(ex)); }
+                catch (FormatException ex) { answer = No("bad", ex.Message); }
+                catch (IOException ex) { answer = No("offline", ex.Message); }
+                string to = Path.Combine(Path.Combine(In, "done"), name);
+                File.WriteAllText(to + ".part", answer, new UTF8Encoding(false));
+                if (File.Exists(to)) File.Delete(to);
+                File.Move(to + ".part", to);
+                File.Delete(f);
+            }
+            if (!live) return false;   /* the line rings when it is back */
+            foreach (string f in Directory.GetFiles(Path.Combine(In, "waiting"), "*.json"))
+                try { Put(Json.Members(File.ReadAllText(f, Encoding.UTF8))); File.Delete(f); Log("a program that waited went"); }
+                catch (WebException ex) { if (Status(ex) == 0 || Status(ex) >= 500) return true; Log("a program still waits: " + Said(ex)); }
+            return false;
+        }
+        static string No(string why, string msg) { return "{\"ok\":false,\"why\":" + Json.Quote(why) + ",\"msg\":" + Json.Quote(msg) + "}"; }
+
+        /* no line to the cloud: said as the reason shared/cloud.js would give */
+        static void Line()
+        {
+            if (live && idToken != null) return;
+            throw new FormatException(db.Meta("state") == "signed out" ? "signin" : "offline");
+        }
+        static string One(string text)
+        {
+            Dictionary<string, string> m;
+            try { m = Json.Members(text); } catch (IOException) { throw new FormatException("the file stops halfway"); }
+            if (Json.Str(m, "kind") != "motherbase-post") throw new FormatException("not a motherbase-post file");
+            string act = Json.Str(m, "do");
+            if (act == "give")
+            {
+                /* kept first, so it goes even if this PC is off the line for a day */
+                string to = Who(m, "to"), id = Json.Str(m, "id"), body = Json.Str(m, "data");
+                if (string.IsNullOrEmpty(id) || body == null || Json.Str(m, "what") == null || Json.Str(m, "at") == null) throw new FormatException("a program with no id or data");
+                if (body.Length > PARCEL) throw new FormatException("that is too big to send this way");
+                string f = Path.Combine(Path.Combine(In, "waiting"), Hash(to + "|" + id).ToString("x16") + ".json");
+                File.WriteAllText(f + ".part", text, new UTF8Encoding(false));
+                if (File.Exists(f)) File.Delete(f);
+                File.Move(f + ".part", f);
+                try { Line(); Put(m); File.Delete(f); return "{\"left\":0,\"why\":\"\"}"; }
+                catch (FormatException ex) { return "{\"left\":1,\"why\":" + Json.Quote(ex.Message) + "}"; }
+                catch (WebException ex) { return "{\"left\":1,\"why\":\"" + (Status(ex) == 401 || Status(ex) == 403 ? "refused" : "offline") + "\"}"; }
+            }
+            try { Line(); } catch (FormatException ex) { throw new IOException(ex.Message == "signin" ? "not signed in" : "no signal"); }
+            if (act == "names") return Names();
+            string from = Who(m, "from"), what = Json.Str(m, "id") ?? "";
+            string path = what == "" ? "drop/coach/" + from : "drop/in/" + from + "/" + Uri.EscapeDataString(Escape(what));
+            if (act == "fetch") return Text(Ask(Door(path, ""), 90000)).Trim();
+            if (act == "took")
+            {
+                /* The parcel is the only copy until its rows are in rows.db. */
+                string after = Json.Str(m, "after");
+                if (!string.IsNullOrEmpty(after))
+                {
+                    if (after != Path.GetFileName(after)) throw new FormatException("after names a file");
+                    string w = Path.Combine(Path.Combine(Dir, "writes"), after);
+                    for (int i = 0; File.Exists(w); i++) { if (i > 600) throw new FormatException("its rows are not in yet"); Thread.Sleep(100); }
+                    if (File.Exists(Path.Combine(Path.Combine(Path.Combine(Dir, "writes"), "refused"), after))) throw new FormatException("its rows were refused, so it stays");
+                }
+                HttpWebRequest q = Ask(Door(path, ""), 30000);
+                q.Method = "DELETE";
+                Text(q);
+                return "true";
+            }
+            throw new FormatException("do is names, fetch, took or give");
+        }
+        static string Door(string path, string more) { return dbUrl + "/" + path + ".json?" + more + "auth=" + idToken; }
+        /* an account id goes in an address, so it is only ever letters and numbers */
+        static string Who(Dictionary<string, string> m, string k)
+        {
+            string v = Json.Str(m, k) ?? "";
+            if (v.Length < 6 || v.Length > 128) throw new FormatException("no account in " + k);
+            foreach (char c in v) if (!(c < 128 && char.IsLetterOrDigit(c) || c == '-' || c == '_')) throw new FormatException("no account in " + k);
+            return v;
+        }
+        static void Put(Dictionary<string, string> m)
+        {
+            string id = Json.Str(m, "id"), n; if (!m.TryGetValue("n", out n)) n = "0";
+            HttpWebRequest q = Ask(Door("drop/client/" + Who(m, "to") + "/" + Uri.EscapeDataString(Escape(id)), "print=silent&"), 90000);
+            q.Method = "PUT";
+            q.ContentType = "application/json; charset=utf-8";
+            byte[] b = new UTF8Encoding(false).GetBytes("{\"kind\":" + m["what"] + ",\"at\":" + m["at"] + ",\"by\":\"\",\"n\":" + n + ",\"grp\":" + Json.Quote(id.Split('@')[0]) + ",\"data\":" + m["data"] + "}");
+            using (Stream w = q.GetRequestStream()) w.Write(b, 0, b.Length);
+            Text(q);
+        }
+        /* what waits, by name only: [{from, id}] and id "" for the old shelf */
+        static string Names()
+        {
+            var b = new StringBuilder("[");
+            foreach (string from in Keys("drop/in"))
+                foreach (string id in Keys("drop/in/" + Uri.EscapeDataString(from)))
+                    b.Append(b.Length > 1 ? "," : "").Append("{\"from\":").Append(Json.Quote(from)).Append(",\"id\":").Append(Json.Quote(Unescape(id))).Append('}');
+            foreach (string from in Keys("drop/coach"))
+                b.Append(b.Length > 1 ? "," : "").Append("{\"from\":").Append(Json.Quote(from)).Append(",\"id\":\"\"}");
+            return b.Append(']').ToString();
+        }
+        static IEnumerable<string> Keys(string path)
+        {
+            string t = Text(Ask(Door(path, "shallow=true&"), 30000)).Trim();
+            return t.StartsWith("{") ? new List<string>(Json.Members(t).Keys) : new List<string>();
+        }
+    }
+
     /* shared/cloud.js `enc` */
     static string Escape(string id)
     {
@@ -1042,6 +1242,70 @@ static class Save
     }
 }
 
+/* ══ the rows live sync never carries ══
+   Over 64 KB: check-in photos, a picture on a mind map, a photographed label.
+   They come here from the web copy on this PC, whose nightly backup holds
+   every one, and what is made here goes back to it through Documents\\Motherbase
+   inbox, which that same nightly program reads (tools/backup.html). */
+static class Heavy
+{
+    const int BIG = 64 * 1024;
+    /* a take's sound and picture stay with SPEAK: large, and nothing here plays them */
+    static readonly HashSet<string> NOT = new HashSet<string> { "tclip", "smodel" };
+    /* what an app here may make that big; tools/backup.html, BIG_TYPES, is the same list */
+    public static readonly HashSet<string> MADE = new HashSet<string> { "cphoto", "cref", "node", "map", "shot", "food" };
+    static string Docs { get { return Path.GetDirectoryName(Store.Backups); } }
+    static string Inbox { get { return Path.Combine(Path.GetFileName(Docs) == "Backups" ? Path.GetDirectoryName(Docs) : Docs, "Motherbase inbox"); } }
+
+    /* once for each nightly file */
+    public static void Fill()
+    {
+        try
+        {
+            string dir = Path.Combine(Docs, "Motherbase nightly");
+            if (!Directory.Exists(dir)) return;
+            string[] all = Directory.GetFiles(dir, "motherbase-all-*.json");
+            if (all.Length == 0) return;
+            System.Array.Sort(all, StringComparer.Ordinal);
+            string file = all[all.Length - 1], mark = Path.GetFileName(file) + " " + File.GetLastWriteTimeUtc(file).Ticks;
+            if (Store.Meta("heavy") == mark) return;
+            int took = 0;
+            var types = new HashSet<string>();
+            using (var rd = new StreamReader(file, Encoding.UTF8, true, 1 << 16))
+            {
+                var s = new Json(rd);
+                s.Object(k =>
+                {
+                    if (k != "rows") { s.Raw(); return; }
+                    s.Array(() =>
+                    {
+                        string raw = s.Raw();
+                        if (raw.Length <= BIG) return;
+                        Row r = Row.Read(raw);
+                        if (r == null || r.Deleted || NOT.Contains(r.Type)) return;
+                        if (Store.Settle(r)) { took++; types.Add(r.Type); }
+                    });
+                });
+            }
+            Store.Meta("heavy", mark);
+            if (took > 0) { Store.Tell(types); Store.Log("photos and other big rows brought in from " + Path.GetFileName(file) + ": " + took); }
+        }
+        catch (Exception ex) { Store.Log("the big rows wait: " + ex.Message); }
+    }
+
+    public static void Hand(List<string> rows)
+    {
+        try
+        {
+            Directory.CreateDirectory(Inbox);
+            string file = Path.Combine(Inbox, "big-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture) + ".json");
+            File.WriteAllText(file + ".part", "{\"kind\":\"motherbase-inbox\",\"big\":[" + string.Join(",\n", rows) + "]}", new UTF8Encoding(false));
+            File.Move(file + ".part", file);
+        }
+        catch (Exception ex) { Store.Log("a big row stays in this copy only: " + ex.Message); }
+    }
+}
+
 /* ══ one row, as text, with the few fields that find it ══ */
 class Row
 {
@@ -1061,7 +1325,7 @@ class Row
         if (p.Length < 2 || p[1] != r.Type.Replace('|', '-')) return null;
         r.Date = Json.Str(m, "date") ?? ""; r.Key = Json.Str(m, "key") ?? ""; r.At = Json.Str(m, "updated_at") ?? "";
         string v;
-        r.Deleted = m.TryGetValue("deleted", out v) && v == "true";
+        r.Deleted = m.TryGetValue("deleted", out v) && (v == "true" || v == "1");   /* COACH writes a client's as 1 */
         /* the database keeps no empty payload; a live row always has one */
         if (!r.Deleted && (!m.TryGetValue("payload", out v) || v == "null"))
         {

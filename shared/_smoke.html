@@ -18,13 +18,14 @@
 <script src="tasks.js"></script>
 <script src="quests.js"></script>
 <script src="log.js"></script>
+<script src="block.js"></script>
 <script src="flow.js"></script>
 <script src="strip.js"></script>
 <script src="fit.js"></script>
 <script src="today.js"></script>
+<script src="food.js"></script>
 <script src="status.js"></script>
 <script src="check.js"></script>
-<script src="food.js"></script>
 <script src="muscles.js"></script>
 <script src="muscle-key.js"></script>
 <script src="element.js"></script>
@@ -607,6 +608,16 @@ async function run() {
   ok('rec: undated rows work', Rec.get(stamp, null, 'undated').v === 'x');
   Rec.setting('smoke', 'colour', 'blue');
   ok('rec: settings are namespaced', Rec.setting('smoke', 'colour') === 'blue');
+  ok('rec: a list stays in order as rows come, go and come back', (() => {
+    const t = stamp + 'o', ks = () => Rec.all(t).map(r => (r.date || '') + r.key).join();
+    Rec.set(t, '2020-01-02', 'b', { v: 1 }); Rec.set(t, '2020-01-01', 'z', { v: 1 }); const one = ks(), was = Rec.turn([t]);
+    Rec.set(t, null, 'n', { v: 1 }); Rec.set(t, '2020-01-02', 'a', { v: 1 }); const two = ks(), now = Rec.turn([t]);
+    Rec.del(t, '2020-01-01', 'z'); const three = ks(), part = Rec.all(t, { from: '2020-01-02' }).map(r => r.key).join();
+    Rec.set(t, '2020-01-01', 'z', { v: 2 }); const four = ks(), still = Rec.turn([t]) === Rec.turn([t]);
+    Rec.all(t).forEach(r => Rec.del(t, r.date, r.key));
+    return one === '2020-01-01z,2020-01-02b' && two === 'n,2020-01-01z,2020-01-02a,2020-01-02b' && three === 'n,2020-01-02a,2020-01-02b' &&
+      part === 'a,b' && four === two && was !== now && still;
+  })());
   ok('rec: window query narrows by date', Rec.all(stamp, { from: d, to: d }).length === Rec.all(stamp, { date: d }).length);
   ok('rec: export round-trips through merge', (() => {
     const rows = Rec.export([stamp]);
@@ -1542,6 +1553,75 @@ async function run() {
     const w = StatusBook.dayWork(Day.today());
     return Array.isArray(w.rows) && w.rows.every(r => r.yes || Grade.rankIndex(r.k) >= 0) && StatusBook.trainLetter(4, 4, 1) === 'S' && StatusBook.trainLetter(0, 4, 1) === 'F';
   })());
+  /* and Food's rules, asked by the page and by Main Menu.exe the same day */
+  ok('status: an amount of nothing is refused, and a food with no such figure says so', (() => {
+    const n = Rec.count('meal'), fd = { id: 'smoke-x', name: 'x', base: { amt: 100, unit: 'g', kcal: 200, p: 10 }, serves: [] };
+    return StatusBook.logAmount(Day.today(), fd, { mode: 'serve', si: 0, mult: 0 }).error === 'How much?' && !!StatusBook.amountHit(fd, 'f', Day.today()).none
+      && StatusBook.amountHit(fd, 'p', Day.today()).per === 10 && /^400 kcal$/.test(StatusBook.amountSay(fd, 2).kcal) && Rec.count('meal') === n;
+  })());
+  ok('status: saving a food keeps every figure the box never showed, and a blank stays not known', (() => {
+    const id = 'smoke-fd', f = { id: id, name: 'Oats', brand: '', serves: [], own: 7, base: { amt: 100, unit: 'g', p: 10, zzz: 4 } };
+    const no = StatusBook.saveFood(f, { name: ' ', unit: 'g', vals: {} }), r = StatusBook.saveFood(f, { name: 'Oats', unit: 'g', per: 'g', vals: { amt: '100', p: '12' } });
+    const got = Rec.get('food', null, id); Rec.del('food', null, id);
+    return !!no.error && !!r.row && got.own === 7 && got.base.zzz === 4 && got.base.p === 12 && !('c' in got.base);
+  })());
+  ok('status: a spend of nothing is refused, an edit keeps what its box never shows, and an undo puts it back', (() => {
+    const d = Day.today(), k = 'smoke-sp', S = StatusBook, last = S.S.get('lastAcct');
+    Rec.set('spend', d, k, { amt: 100, acct: 'Cash', note: 'a', t: Date.now(), viaMeal: 'm1' });
+    const no = S.saveSpend(d, k, { amt: '0' }), r = S.saveSpend(d, k, { amt: '120', acct: 'Cash', note: 'b', at: '09:30' });
+    const got = Rec.get('spend', d, k); r.undo(); const back = Rec.get('spend', d, k); const undo = S.dropSpend(d, k), gone = Rec.get('spend', d, k);
+    undo(); const again = Rec.get('spend', d, k); Rec.del('spend', d, k); if (last) S.S.set('lastAcct', last);
+    return !!no.error && got.amt === 120 && got.viaMeal === 'm1' && new Date(got.t).getHours() === 9 && back.amt === 100 && !gone && again.amt === 100;
+  })());
+  /* and Report's: figures, sentences and the points of its charts */
+  ok('status: a day chart climbs and never runs backwards, a meal logged after midnight at its end', (() => {
+    const d = '2001-03-05', m = (k, day, h, x) => Rec.set('meal', d, 'smoke-' + k, Object.assign({ name: k, kcal: 100, t: new Date(day + 'T' + h + ':00').getTime() }, x));
+    m('a', d, '20:30'); m('b', '2001-03-06', '00:40'); m('c', d, '23:00', { at: '08:15' });
+    const p = StatusBook.dayShape(d); ['a', 'b', 'c'].forEach(k => Rec.del('meal', d, 'smoke-' + k));
+    return p.steps.map(s => s[0]).join() === '495,1230,1439' && p.steps[2][1] === 300 && /67%/.test(p.note.join('')) && !StatusBook.dayShape(d).steps.length;
+  })());
+  ok('status: the weight chart needs two weigh-ins, and its line, scale and end hold every point', (() => {
+    const none = StatusBook.weightPlan({ rows: [{ d: '2001-01-01', w: 80 }] }), ser = []; for (let i = 0; i < 90; i++) ser.push({ d: Day.shift('2001-01-01', i), w: i % 3 ? null : 80 + i / 10 });
+    const p = StatusBook.weightPlan({ rows: ser, roll: [] });
+    return none === null && p.line.length === 30 && p.fit[0] <= 80 && p.fit[1] >= 88.7 && p.start === '2001-01-01' && p.said(p.line[0]).sub === 'the start of the chart' && /^up 8.7 /.test(p.said(p.line[29]).sub);
+  })());
+  ok('status: the last 28 days count only from where counting starts, and every sentence is pieces of words', (() => {
+    const m = StatusBook.monthReport(), r = StatusBook.rankReport();
+    return m.rows.every(x => x.cells.length === 28 && +x.said.split('/')[1] === 28 - m.pre) && r.notes.concat([r.today]).every(n => n.every(x => typeof x === 'string'));
+  })());
+  /* BLOCK's rules, on the starter board and nothing stored */
+  { const B = BlockBook, put = () => { B.S = B.seedState(); B.normalise(); B.S.fit = false; B.fitMemo = {}; B.fitCtx = {}; B.S.doneDate = Day.today(); return B.S; };
+    ok('block: a board taken apart and read as rows keeps every block, and a drag renumbers only what moved', (() => {
+      const S = put(), rows = B.blockRows(S), n = Object.keys(rows.item).length, L = S.lanes[0].id, was = B.items(L).map(x => rows.item[S.current + '|' + L + '|' + x.id].ord);
+      B.items(L).push(B.items(L).shift());
+      const now = B.items(L).map(x => B.blockRows(S).item[S.current + '|' + L + '|' + x.id].ord);
+      return n === 13 && now[0] === was[1] && now[1] === was[2] && now[2] > was[2];
+    })());
+    ok('block: times flow down a routine, a fixed block keeps its own, a block over it says clash', (() => {
+      const S = put(), L = S.lanes[0], a = B.items(L.id); a.forEach(x => { x.days = [1, 1, 1, 1, 1, 1, 1]; });
+      const flow = B.schedule(L.id).map(r => r.s).join(); a[1].at = '07:01'; const r = B.schedule(L.id)[1], m = B.blockSay(L.id, a[1], r);
+      return flow === '420,423,425' && r.s === 421 && m.fixed && m.s === '7:01am' && m.flags.some(f => /^⚠2m/.test(f.text));
+    })());
+    ok('block: a routine says its count, length, start and finish, and its share done', (() => {
+      const S = put(), L = S.lanes[0], a = B.items(L.id); a[0].done = true; const m = B.laneSay(L);
+      return m.read === '3 blocks · 10m' && m.from === '7:00am' && m.end === '7:10am' && Math.abs(m.share - 1 / 3) < 1e-9 && m.load.length === 3 && m.tags[0].text === '50m spare';
+    })());
+    ok('block: a day ticked is one dated row, and wiping the history takes the rows', (() => {
+      const d = '2019-01-02'; put(); B.S.log = { [d]: { t: ['a', 'b'], d: ['a'] } }; B.normalise();
+      const was = { l: B.lastRows, s: B.showingDemo }, before = Rec.setting('block', 'current');
+      const rows = B.blockRows(B.S), kept = !('log' in rows.setting);
+      B.writeLog(); const r = Rec.get('blockday', d, ''), one = r && r.t.length === 2 && r.d[0] === 'a';
+      B.S.log = {}; B.writeLog(); const gone = !Rec.get('blockday', d, '');
+      B.lastRows = was.l; return kept && one && gone && Rec.setting('block', 'current') === before;
+    })());
+    ok('block: menus are lists with words, and one line of each pair ticked', (() => {
+      const S = put(), L = S.lanes[0], it = B.items(L.id)[0], list = B.blockMenu(L.id, it), hold = list.filter(x => /^(Cascades|Fixed)/.test(x.label || ''));
+      return hold.length === 2 && hold.filter(x => x.check).length === 1 && list.concat(B.laneMenu(L), B.dayMenu(S.variants[0]), B.addLaneMenu()).every(x => x.head || x.sep || x.label);
+    })());
+    ok('block: "Vitamins 1m" is a name and a length, and an end before the start runs past midnight', (() => {
+      const S = put(), it = B.items(S.lanes[0].id)[0]; B.renameBlock(it, 'Vitamins 1m'); const a = it.name === 'Vitamins' && it.dur === 1;
+      B.setEnd(it, 23 * 60, '00:30'); B.touched = false; clearTimeout(B.saveT); B.HIST.length = 0; return a && it.dur === 90;
+    })()); }
   ok('tasks: loaded', !!window.Tasks && typeof Tasks.run === 'function');
   ok('tasks: a daily todo missed for weeks is due today, not late, and monthly rent stays late', taskRun((t, rows, todo) => {
     const a = Day.shift(t, -25), b = Day.shift(t, -10);
@@ -1839,6 +1919,17 @@ async function run() {
     const F0 = Flow.face(f); Flow.reach(f, a, null); const F1 = Flow.face(f); Flow.reach(f, b, w); const F2 = Flow.face(f);
     ok('flow: the card says where he is and every way out', !F0.top && F0.ways.length === 1 && F0.ways[0].name === 'One' && F1.top.name === 'One' && F1.ways[0].b === b && F1.ways[0].id === w && !F2.top && F2.ways[0].name === 'One',
       JSON.stringify([F0, F1, F2]).slice(0, 300));
+    /* the chart itself, which BLOCK's page and Main Menu.exe both draw */
+    const FV = BlockBook.FV, had = Object.assign({}, FV);
+    try {
+      Flow.patchBox(f, a, { x: 48, y: 48 }); Flow.patchBox(f, b, { x: 48, y: 240 });
+      Object.assign(FV, { fid: f, mode: 'plan', loaded: true, sel: null, connect: null });
+      const m = BlockBook.flSay(), L = BlockBook.flLines(m, 72), T = BlockBook.flLines(m, 90), p = L.lines[0].pts;
+      FV.sel = { type: 'arrow', id: w }; const s = BlockBook.flSay();
+      ok('flow: the chart draws every box and its arrow from the foot of one to the head of the next',
+        m.boxes.length === 2 && m.boxes[0].sub[0].s === 'Start' && L.lines.length === 1 && p[0][1] === 120 && p[p.length - 1][1] === 240 && T.lines[0].pts[0][1] === 138 && s.side.v === 'arrow' && s.side.id === w,
+        JSON.stringify([m.boxes, L.lines, s.side]).slice(0, 400));
+    } finally { Object.keys(FV).forEach(k => { delete FV[k]; }); Object.assign(FV, had); }
     const d = Day.today(); Flow.walk(f, d).forEach(s => s.j && Rec.del('note', s.jd, s.j)); Rec.del('fwalk', d, f); Rec.del('tick', d, 'two'); Flow.delFlow(f);
   } catch (e) { ok('flow: the card says where he is and every way out', false, String(e)); }
   ok('flow: loaded', !!window.Flow && typeof Flow.reach === 'function' && Flow.TYPES.join() === 'flow,fbox,farrow,fwalk');
@@ -5308,6 +5399,58 @@ async function run() {
     Rec.del('recap', '2024-03-01', 'week'); Rec.del('field', null, 'smoke-mood');
     rows.forEach((r, i) => { if (kept[i]) Rec.set(r[0], r[1], r[2], kept[i]); else Rec.del(r[0], r[1], r[2]); });
     KEYS.forEach((q, i) => { if (was[i] == null) Rec.del('setting', null, 'status.' + q); else set(q, was[i]); });
+  }
+
+  /* ── what COACH says and does (coach.js, 2026-12-31) ──
+     Run on a store of its own, made here: a client's rows are the ones that
+     must never be lost, so no check goes near the real ones. */
+  {
+    const src = await fetch('coach.js', { cache: 'no-store' }).then(r => r.ok ? r.text() : '', () => '');
+    const R = {}, id = (t, d, k) => t + '|' + (d || '') + '|' + k, copy = x => JSON.parse(JSON.stringify(x));
+    let tick = Date.parse('2026-01-01T00:00:00Z');
+    const now = () => new Date(tick += 1000).toISOString();
+    const put = (t, d, k, p) => { R[id(t, d, k)] = { id: id(t, d, k), type: t, date: d || null, key: k, payload: p == null ? null : copy(p), updated_at: now(), deleted: p == null ? 1 : 0 }; };
+    const live = r => r && !r.deleted;
+    const F = { USER: 'x', hydrated: true, answered: true, idOf: id,
+      row: (t, d, k) => R[id(t, d, k)] || null, tombstone: (t, d, k) => { const r = R[id(t, d, k)]; return r && r.deleted ? r : null; },
+      get: (t, d, k) => { const r = R[id(t, d, k)]; return live(r) ? copy(r.payload) : null; }, set: put, del: (t, d, k) => put(t, d, k, null),
+      patch: (t, d, k, c) => { const r = R[id(t, d, k)]; if (live(r)) put(t, d, k, Object.assign({}, r.payload, c)); },
+      setting: (a, k, v) => { if (v === undefined) return (F.get('setting', null, a + '.' + k) || {}).v; put('setting', null, a + '.' + k, { v: v }); },
+      all: (t, o) => Object.values(R).filter(r => live(r) && r.type === t && (!o || !o.date || r.date === o.date)).map(copy),
+      map: t => { const m = {}; F.all(t).forEach(r => { m[r.key] = r.payload; }); return m; },
+      merge: L => L.reduce((n, r) => { const h = R[r.id]; if (h && h.updated_at >= r.updated_at) return n; R[r.id] = copy(r); return n + 1; }, 0) };
+    const g = { Rec: F, Day: Day, E1RM: E1RM, Creatures: { keys: () => ['pikachu', 'eevee'], name: k => k } };
+    try {
+      new Function('window', 'Creatures', src)(g, g.Creatures);
+      const C = g.CoachBook, t0 = Day.today(), mon = C.weekStartOf(t0), at = '2026-06-01T00:00:00.000Z';
+      const bag = { kind: 'motherbase-train', pid: 'zz', name: 'Zed <i>', rows: [
+        { type: 'exercise', key: 'e', payload: { name: 'Squat' }, updated_at: at },
+        { type: 'set', date: mon, key: 'a', payload: { ex: 'e', kg: 100, r: '<b>5', ord: 1 }, updated_at: at },
+        { type: 'set', date: mon, key: 'b', payload: { ex: 'e', kg: 100, r: 5, ord: 2, note: 'last <one>' }, updated_at: at },
+        { type: 'set', date: mon, key: 'c', payload: { ex: 'e', kg: 40, r: 5, ord: 0, note: 'warmup' }, updated_at: at }] };
+      const one = C.takeFile(bag, 'online'), two = C.takeFile(bag, 'online'), z = F.get('cperson', null, 'zz') || {};
+      ok('coach: a client\'s file lands under them, made plain, and the same file twice adds nothing',
+        one.fresh === 4 && two.fresh === 0 && z.box === 'online' && z.name.indexOf('<') < 0 && F.get('cset', mon, 'zz|a').r === 0 && F.get('cset', mon, 'zz|b').r === 5,
+        ' — ' + JSON.stringify([one, two, z]));
+      C.link(); C.link();
+      ok('coach: a client gets one WEALTH twin at no price, and linking twice makes no second',
+        F.all('client').length === 1 && F.map('client')['c-zz'].rate === 0 && F.get('cperson', null, 'zz').wc === 'c-zz', ' — ' + JSON.stringify(F.all('client')));
+      C.box = 'online'; C.sel = 'zz';
+      const B = C.boxSay(), W = C.weekSay('zz'), S = C.recentSay('zz').list[0], L = S && S.lifts[0];
+      ok('coach: the box, the week and the sessions say what was lifted, warmups out',
+        B.slots.length === C.SLOTS && B.slots[0].pid === 'zz' && B.slots[0].on && B.count === '1 of 30' && W.days[0].n === 2 && W.vol === '500' && W.n === 1 &&
+        L && L.sets.length === 2 && L.sets[1].t === '100×5' && L.said.length === 1, ' — ' + JSON.stringify([B.count, W, S]).slice(0, 500));
+      C.whole(); C.keepAll();
+      F.del('cperson', null, 'zz'); F.del('cex', null, 'zz|e');
+      const k = C.keepAll();
+      ok('coach: a client and a lift deleted on another device come back', !!k && k.clients.length === 1 && k.lifts === 1 &&
+        (F.get('cperson', null, 'zz') || {}).box === 'online' && (F.get('cex', null, 'zz|e') || {}).name === 'Squat', ' — ' + JSON.stringify(k));
+      C.saveProg('c-zz', [{ name: 'Day 1', ex: [{ name: '', sets: [] }] }], 'P');
+      C.setEx('c-zz', 0, 0, 'name', 'Row'); C.setEx('c-zz', 0, 0, 'kg', '42.5'); C.setEx('c-zz', 0, 0, 'r', '8'); C.addEx('c-zz', 0);
+      const P = C.fileOf('c-zz').days;
+      ok('coach: a program keeps what was typed and leaves an empty line out of what is sent', P.length === 1 && P[0].ex.length === 1 && P[0].ex[0].name === 'Row' &&
+        P[0].ex[0].sets[0].kg === 42.5 && P[0].ex[0].sets[0].r === 8, ' — ' + JSON.stringify(P));
+    } catch (e) { ok('coach: its rules run with no page', false, ' — ' + (e && e.stack)); }
   }
 
   /* every promised check settles before anything is counted */

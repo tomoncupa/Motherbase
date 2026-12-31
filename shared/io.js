@@ -1427,7 +1427,8 @@ const IO = {
   freshLine(appId) {
     const n = IO.staleDays(appId), R = g.Rec;
     const stats = R ? R.stats() : { live: 0, kb: 0 };
-    return (n === null ? '<b style="color:var(--warn,#ffb347)">Never backed up.</b>'
+    /* in Main Menu.exe the store on this PC keeps the backup and the sync (NATIVE.md) */
+    return (g.mbNative ? 'Backed up every day by this PC.' : n === null ? '<b style="color:var(--warn,#ffb347)">Never backed up.</b>'
       : n === 0 ? 'Backed up <b>today</b>.' : 'Backed up <b>' + n + 'd ago</b>.') +
       ' <span style="opacity:.6">' + stats.live + ' rows \u00b7 ' + stats.kb + 'kb</span>';
   },
@@ -1518,7 +1519,7 @@ const IO = {
 
   syncRow(pane, appId) {
     const M = IO.mirror;
-    if (!M) return;
+    if (!M || g.mbNative) return;
     const cfg = M.adopt(appId);
     pane.appendChild(el('div', 'mb-group', 'SYNC'));
     const line = el('p');

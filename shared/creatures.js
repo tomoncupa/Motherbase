@@ -1,4 +1,4 @@
-/* shared/creatures.js — 0.2.0 — the Pokémon a person is shown as.
+/* shared/creatures.js — 0.2.1 — the Pokémon a person is shown as.
 
    Moved out of CHECK IN on 2026-09-22 so COACH's box and CHECK IN draw the
    same creature for the same client from one table. Tom asked for Pokémon in
@@ -246,6 +246,9 @@ function canvas(kind, px) {
 var list = {};
 Object.keys(DEX).forEach(function (k) { list[k] = { name: DEX[k][1], n: DEX[k][0] }; });
 
-g.Creatures = { VERSION: '0.2.0', list: list, pick: pick, draw: draw, canvas: canvas,
+g.Creatures = { VERSION: '0.2.1', list: list, pick: pick, draw: draw, canvas: canvas,
+  /* one creature as it is kept: cells across and down, colours, the picture.
+     The native Main Menu draws from it */
+  art: function (k) { return DEX[pick(k)].slice(2); },
   name: function (k) { return DEX[pick(k)][1]; }, keys: function () { return Object.keys(DEX); } };
 })(window);

@@ -122,6 +122,15 @@ the nightly backup's format from `rows.db`, any time, and exits 0; 1 means the
 first copy is not finished. It is what a program that starts Backup.exe only
 to get a fresh copy should call instead. Rows over 64 KB are not in it.
 
+**Big rows** (`Heavy` in `Store.cs`, since 2026-12-31). The cloud never holds a
+row over 64KB, so once a day Store.exe reads them out of the newest nightly
+backup in `Documents\Backups\Motherbase nightly` into `rows.db`: check-in
+photos, mind map pictures, labels, never SPEAK's recordings. The newer copy
+wins and nothing is sent. One made in a native window (`cphoto`, `cref`,
+`node`, `map`, `shot`, `food`) goes the other way as `big-*.json` in
+`Documents\Motherbase inbox`, and Backup.exe puts it in the browser's store
+with its own time. So a photo taken today in a browser is seen here tomorrow.
+
 **A new build puts itself in place.** The running program is a copy in `bin\`
 beside `rows.db`; when `desktop/Store.exe` changes, after a pull say, it is
 started within half a minute and takes over. Nobody installs an update.
@@ -137,18 +146,21 @@ it to `<milliseconds>-<anything>.json`, so it is never read half written:
   "ops": [ { "do": "patch", "type": "note", "date": "2026-12-26", "key": "...",
              "changes": { "done": 1, "base.ca": 120 }, "drop": ["pri"] },
            { "do": "set",   "type": "...", "date": null, "key": "...", "payload": {} },
-           { "do": "del",   "type": "...", "date": null, "key": "..." } ] }
+           { "do": "del",   "type": "...", "date": null, "key": "..." },
+           { "do": "merge", "type": "...", "date": null, "key": "...", "row": {} } ] }
 ```
 
 - They are `Rec.patch`, `Rec.set` and `Rec.del`, run by `records.js`. **Patch,
   unless the whole row is yours** (`CLAUDE.md`, Many writers is fine). `by` is
-  the app's id, `drop` the fields to take out.
+  the app's id, `drop` the fields to take out. `merge` is `Rec.merge`: a whole
+  row with its own `updated_at`, for one that came from elsewhere, a client's
+  send. The newer copy wins, never a new stamp.
 - The row is in `rows.db`, and `changed.json` has moved, within about 0.1 s,
   1 s when the interpreter has to load first. Draw his tap at once and let the
   row confirm it. The file going away is the receipt.
 - All of a file goes in or none of it. One refused goes to `writes\refused\`
   with the reason in `store.log`: no key, a date that is not `YYYY-MM-DD`, a
-  row over 64KB, or the COACH rule below.
+  row over 64KB of a type not named under Big rows, or the COACH rule below.
 - Store.exe closed, or no internet: nothing is lost. The file waits, keeps the
   time in `t`, and goes in when Store.exe is next up. A row the cloud has not
   been heard to hold stays in the table `outbox` and is sent again.
@@ -156,7 +168,37 @@ it to `<milliseconds>-<anything>.json`, so it is never read half written:
 
 **COACH.** `cperson`, `cex`, `cset` and `ckeep` rows are never deleted,
 blanked or trimmed by a native program, whatever it thinks it found missing.
-Store.exe refuses anything on them but a `patch` with no `drop`.
+Store.exe (`Guard`) takes a `patch` with no `drop`; a `set` where nothing is
+held, or that loses no field and no name; a `merge` of a `cset`, and of a `cex`
+unless it is a tombstone with no `ckeep` copy behind it. It refuses the rest.
+Until 2026-12-31 it took only the patch, so a new client could not be saved.
+A client's own TRAIN, which COACH's Log Session opens in the same window, is
+Tom's hand on the rows and not a program's guess: a write `by: "train"` may
+also delete or blank a `cset`, and may delete a `cex` that has its `ckeep`
+copy or change anything on one but its name to nothing. It opens only when
+`rows.db` is whole (`HasAll`), because TRAIN fills a client it finds empty.
+
+### Clients' sends, and programs back
+
+**[TESTED]** on the emulator, 23 checks (2026-12-31). Store.exe holds the only
+sign-in, so a program that needs a tray in the database asks it with a file,
+`%LOCALAPPDATA%\Motherbase\post\<name>.json`, renamed into place like a write:
+
+```
+{ "kind": "motherbase-post", "do": "names" }                    what waits: [{from, id}]
+{ ..., "do": "fetch", "from": "<uid>", "id": "train@1" }          one parcel, as cloud.js wrote it
+{ ..., "do": "took",  "from": "...", "id": "...", "after": "<write file>" }
+{ ..., "do": "give",  "to": "<uid>", "id": "prog@c-<pid>", "what": "program", "at": "...", "n": 0, "data": "<text>" }
+```
+
+- The answer is `post\done\<name>.json`: `{ok: true, data}`, or `{ok: false,
+  why: 'offline' | 'refused' | 'bad', msg}`. Delete it once read.
+- **`took` waits for its rows.** `after` names the write file that carried them;
+  the parcel is cleared only once that file is in, and not at all if it was
+  refused. A send is never cleared off the rows it brought.
+- A `give` that cannot go is kept in `post\waiting\` and goes when it can, one
+  per program, the newest. It answers `{left: 1, why}`.
+- Nothing polls. Store.exe is woken by the file, the asker by the answer.
 
 ## Running the suite's own rules
 
@@ -240,8 +282,50 @@ built by `desktop/build-native.ps1`.
   container: Ubuntu's `wine64`, Wine Mono 9.4 (its WPF is Microsoft's), and a
   SQLite `.dll` named `winsqlite3.dll` in system32. Start `wine64` with
   `env -i`: an inherited environment crashed it.
+- **Sounds** are `Tones.cs`: `shared/sound.js` runs as it is, against a stand-in
+  for Web Audio that writes the notes down, and they are worked out as samples
+  and handed to Windows. `Tones.Cue('done')` from a window. Nothing is open
+  between sounds. Checked against Chromium's own rendering of seven cues.
 - Which theme an app wears is still only in the browser's storage, so a native
   window is in Block until that is a row.
+
+## An app's own page, with no browser: Paper
+
+Most apps (`PAPER` in `Page.cs`) are not drawn again by hand. Main Menu.exe
+reads the app's own `index.html`, runs its scripts in Jint and draws it itself,
+so a change to the page is a change to the native app and nothing is written
+twice. It is not a browser and holds only what these apps use.
+
+| File | What it is |
+|---|---|
+| `Dom.cs`, `Css.cs` | the page's tree, and the stylesheet: which rule wins, `var()`, `calc()`, media |
+| `Lay.cs` | where everything goes: blocks, flex, grid, tables, columns, counters |
+| `Sheet.cs`, `Paint.cs` | SVG paths and canvases kept as lines, and the pictures Windows draws |
+| `Site.cs` | running the page's scripts: timers, `localStorage`, files, the web |
+| `Hand.cs`, `View.cs` | the mouse, keys and dragging told to the page; the window, its caret, scrolling, printing |
+| `Page.cs` | the board's side: rows in from `rows.db`, writes out through `writes\`, where a press leads |
+
+- `window.mbNative` is 1 in it, for the few words that differ.
+- `prefers-reduced-motion` answers reduce, so nothing moves by itself and an
+  open app costs no CPU at rest.
+- **Printing** lays the page out again for paper with the `print` rules and its
+  page breaks, and Windows' own print window does the rest. Names offered under
+  a box (`datalist`) are drawn in the page.
+- **The camera and the microphone** are not in it. Asking for one opens that
+  app's web page in the same window and lets the native copy go.
+- **The apps drawn by hand use it for the rest of themselves** (`Rest`): their
+  settings, LOG's Calendar and Timeline, QUESTS' Board, Calendar and Main
+  quests. Closing the settings goes back to the hand-drawn app.
+- **A client's TRAIN** (`ClientTrain`) is the page at `train?client=<id>`. In it
+  `parent` is a stand-in that passes COACH's close on and swallows the store's
+  own poke: a poke makes the page read storage again, which holds no rows here,
+  and it emptied every type but `set` (2026-12-31).
+- An app opening for the first time leaves the screen before it up until its
+  first picture is drawn (`Ghost`).
+- **It does not do:** video (so FORM stays a web page), copying words off a page,
+  bold and lists while writing (ARC), number boxes answering the arrow keys.
+- When a page looks wrong here, compare it with Chromium at the same size
+  before changing the page.
 
 ## Settling two copies of a row
 

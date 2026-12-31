@@ -535,3 +535,21 @@ else waits under Sends. It never changes the client on screen. COACH looks on
 open, on coming back after 5 minutes, and every 10 minutes while on screen.
 RECENT SESSIONS shows the session's start, end and length from `csession`;
 pointing at a lift shows when each set was done.
+
+## What it says is `shared/coach.js` (1.0.49, 2026-12-31)
+
+Every rule in this brief lives in `CoachBook` now, so Main Menu.exe can draw
+COACH without a browser. A function named here (`link`, `keepAll`, `takeFile`,
+`sessionNumbers`, `takeKnown`, `forgeOut`) is in that file; the page only
+draws what the `...Say` functions hand back. **Change what COACH says or
+writes there, and how it looks here.** Left in the page: the dialogs, the card
+board, `syncPending`, `openTrain`, the settings. The old quick logger
+(`drawLog`), which no button reached, is gone. Checked against 1.0.48 with
+178 presses on the demo: every screen, row and message the same.
+
+Main Menu.exe draws all of it since 1.0.50 (`desktop/README.md`). Still only
+the page's: logging and importing (TRAIN in a frame), photos, settings. Sends
+come in and programs go out there with no page, by the same `lookShelf`,
+`takeKnown` and `sendProg`, through Store.exe (`NATIVE.md`, Clients' sends). A
+photo is left in the tray for the page. A spot it opens here goes in
+`SPOTS`, and waits for the row it names (`onceHere`).

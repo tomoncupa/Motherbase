@@ -322,6 +322,9 @@ class Rules
         "if(_ops&&!_deep&&Rec._rows[id]!==old){var o={'do':w,type:type,date:date||null,key:String(key)};" +
         "if(w=='set')o.payload=x;if(w=='patch'){o.changes={};o.drop=[];Object.keys(x).forEach(function(f){if(x[f]===undefined)o.drop.push(f);else o.changes[f]=x[f]})}" +
         "_ops.push(JSON.stringify(o))}return r}});" +
+        /* rows that come with a time of their own, a client's send say: each that won goes over whole */
+        "(function(){var was=Rec.merge;Rec.merge=function(l){if(!_ops||_deep)return was.apply(Rec,arguments);var old=l.map(function(r){return Rec._rows[r.id]});_deep++;try{var n=was.apply(Rec,arguments)}finally{_deep--}" +
+        "l.forEach(function(r,i){var now=Rec._rows[r.id];if(now&&now!==old[i]&&!(old[i]&&old[i].updated_at===now.updated_at))_ops.push(JSON.stringify({'do':'merge',type:r.type,date:r.date||null,key:String(r.key),row:now}))});return n}})();" +
         "function _do(f,by,a){_ops=[];var r;try{r=f.apply(null,a||[])}finally{var o=_ops;_ops=null;_run()}" +
         "return {r:r==null?'':String(r),n:o.length,file:'{\"kind\":\"motherbase-write\",\"by\":'+JSON.stringify(by)+',\"t\":\"'+new Date().toISOString()+'\",\"ops\":['+o.join(',')+']}'}}" +
         "function _merge(s){Rec.merge(JSON.parse(s));_run()}";
@@ -382,11 +385,12 @@ class Rules
     public JsValue Call(string fn, params object[] args) { return e.Invoke(fn, args); }
 
     /* Runs one of the rules by name and hands what it wrote to Store.exe */
+    /* never Array.Construct: one number alone would be a length, as in new Array(2) */
     public string Do(string fn, params object[] args)
     {
         var a = new JsValue[args.Length];
         for (int i = 0; i < a.Length; i++) a[i] = JsValue.FromObject(e, args[i]);
-        var o = e.Invoke("_do", e.Evaluate(fn), by, e.Intrinsics.Array.Construct(a)).AsObject();
+        var o = e.Invoke("_do", e.Evaluate(fn), by, new JsArray(e, a)).AsObject();
         if (o.Get("n").AsNumber() > 0) Send(o.Get("file").AsString());
         return o.Get("r").AsString();
     }
@@ -400,7 +404,10 @@ class Rules
             System.Diagnostics.Process.GetCurrentProcess().Id + "-" + Interlocked.Increment(ref count).ToString("D4", CultureInfo.InvariantCulture));
         File.WriteAllText(name + ".part", text, new UTF8Encoding(false));
         File.Move(name + ".part", name + ".json");
+        Last = Path.GetFileName(name) + ".json";
     }
+    /* the last file handed over, for a send that may be cleared only once its rows are in */
+    public static volatile string Last = "";
     public static string Quote(string s)
     {
         var b = new StringBuilder("\"");
@@ -481,7 +488,9 @@ static class Look
     public static bool HasToken(string k) { return tokens.ContainsKey(k); }
     public static string Token(string k)
     {
-        string v = tokens[k];
+        string v;
+        /* a name no theme has: said in the log and drawn as words are, never a crash */
+        if (!tokens.TryGetValue(k, out v)) { Native.Log("no token " + k); if (k == "--text-1") return "#FFFFFF"; return Token("--text-1"); }
         Match m = Regex.Match(v, @"^var\((--[\w-]+)\)$");
         return m.Success ? Token(m.Groups[1].Value) : v;
     }

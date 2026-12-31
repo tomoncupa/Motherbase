@@ -229,3 +229,25 @@ Tom: "let me set whether a block is cascading or if its fixed at that time". Rul
 - **Two lines on a block's menu, one ticked**: "Cascades with the day" and "Fixed at 11:40am" (`holdItems`, on Day and in PLAN's pop-out). A routine's menu has the same two. Fixed is the block's own start time, the ⚓ it always had (`it.at`), so there is one fact, not two; it holds on every day the block runs. The time offered is the usual one, not where today moved it.
 - **A fixed block never moves**, even when he is late or a plan sits on it. It used to give way. To everything else it is as busy as a plan, other routines included, and its own routine cascades around it, so on a late day the blocks above it can land after it.
 - Tested in headless Chromium: Train fixed and freed with Up at 6:10, kept over a reload and in the published plan.
+
+## 1.0.54, 2026-12-30: the rules are in `shared/block.js`
+
+What the board holds, a date's times, every right-click menu, Every and
+Habits, the published plan and the words the Day says are `BlockBook`,
+because Main Menu.exe is to draw BLOCK too. This page only draws. A rule
+changes there; a look changes here. The page hands it `BlockBook.ui` (draw,
+ask, sound, Google's events) and reads its names straight off it. What Week,
+Month and Summary say (`weekSay`, `everySay`, `habitsSay`, `gridSay`,
+`monthSay`, `sumSay`) and every press on them are there too, and so
+are Plan (`planSay`) and Flow (`flSay`, `flLines`, the presses `fl...`), whose
+own rules stay in `shared/flow.js`.
+
+The one thing that behaves differently: adding a blank block from a routine's
+menu also makes that routine the one the bin adds to.
+
+**The history is one row a date** (`blockday`), not one setting. `block.log`
+held 180 days in a single value, past the 64KB live sync carries, so two
+devices could never agree on it. `S.log` reads the same as before; only the
+day that changed is written (`writeLog`). The old setting is still read for a
+date with no row, and `splitLog` moves the rest over once `Rec.whole` says the
+store is all there. Wiping the history takes both.

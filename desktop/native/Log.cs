@@ -181,8 +181,7 @@ partial class Board
     {
         if (!ready) return;
         if (log == null) LogFrame();
-        if (qOn) { qOn = false; quest.Visibility = Visibility.Collapsed; }
-        if (!lOn) { lOn = true; scroll.Visibility = Visibility.Collapsed; log.Visibility = Visibility.Visible; Docks(dockApps); }
+        if (!lOn) { Leave(); lOn = true; scroll.Visibility = Visibility.Collapsed; log.Visibility = Visibility.Visible; Docks(dockApps); }
         if (view.Length == 10) { lMark = view; LogTo(lView, view); } else LogTo(view == "" ? lView : view, lDay);
     }
     string lMark = ""; Border lMarked;       /* a day pressed somewhere else is outlined until he touches LOG */
@@ -232,11 +231,11 @@ partial class Board
         lStrip = new StackPanel { Orientation = Orientation.Horizontal, Height = 44 };
         var strip = new Border { Child = lStrip, Height = 50, Background = Look.Brush("--surface-2"), CornerRadius = new CornerRadius(6), Padding = new Thickness(2, 3, 2, 3), Margin = new Thickness(0, 0, 8, 0) };
         DockPanel.SetDock(strip, Dock.Left); bar.Children.Add(strip);
-        put(cap("CALENDAR"), "Calendar", () => Open("[\"log\",\"mc\"]"), 0);
-        put(cap("TIMELINE"), "Timeline", () => Open("[\"log\",\"tl\"]"), 0);
+        put(cap("CALENDAR"), "Calendar", () => Rest("log", "mc"), 0);
+        put(cap("TIMELINE"), "Timeline", () => Rest("log", "tl"), 0);
         lFilter = put(Look.Icon("filter", 16, Look.Brush("--text-1")), "Filters", null, 52); lFilter.Click += (o, e) => LogFilter(lFilter);
         var add = put(Paint.Label("ADD", 12, .08, Look.Brush("--accent"), true), "Add a line", () => LineBox(null, lView == "d1" ? lDay : lToday), 0); add.BorderBrush = Look.Brush("--accent"); add.Background = Look.Brush("--surface-2");
-        var set = put(Look.Icon("settings", 16, Look.Brush("--text-1")), "Settings", () => Open("[\"log\",\"settings\"]"), 52); DockPanel.SetDock(set, Dock.Right); set.Margin = new Thickness(0);
+        var set = put(Look.Icon("settings", 16, Look.Brush("--text-1")), "Settings", () => Rest("log", "settings"), 52); DockPanel.SetDock(set, Dock.Right); set.Margin = new Thickness(0);
         log.Children.Add(new Border { Child = bar, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(0, 0, 0, 1) });
         lBody = new Grid { Background = Look.Brush("--bg") }; SetRow(lBody, 1); log.Children.Add(lBody);
         SizeChanged += (o, e) => { if (lOn && lNow != null) { lSaid = ""; lDrawn = ""; LogAgain(); } };
@@ -342,6 +341,21 @@ partial class Board
 
     /* ── one line ── */
     static string PriOf(Bag x, string none) { int n = (int)x.N("pri"); return n > 0 ? PRI[n] : none; }
+    /* the words of a line, then its time, its mood and how long it has waited.
+       `dot` marks the days with a dot, as STATUS's page does */
+    TextBlock LineWords(Bag x, double px, FontWeight w, bool dot)
+    {
+        bool done = x.B("done");
+        var t = Paint.Wrap(Paint.Say("", px, Look.Brush(done ? "--text-muted" : "--text-1"), null, w), px * 1.6);
+        int from = t.Inlines.Count;
+        if (x.S("link") != "") { var ws = Words(x.S("text"), x.S("link"), px, t.Foreground); var h = ws.Inlines.FirstInline; ws.Inlines.Clear(); t.Inlines.Add(h); } else t.Inlines.Add(new Run(x.S("text")));
+        Action<string, Brush, FontFamily, double> small = (s, b, f, o) => { if (s == "") return; Brush u = b; if (o < 1) { u = b.Clone(); u.Opacity = o; } t.Inlines.Add(new Run("  " + s) { FontFamily = f, FontSize = 12, FontWeight = FontWeights.Normal, Foreground = u }); };
+        small(x.S("at"), Look.Brush("--accent"), Paint.Mono, x.B("wrote") ? .6 : 1);
+        small(x.S("mood") == "" ? "" : "mood " + x.S("mood"), Look.Brush("--text-muted"), Paint.Mono, 1); small(x.S("feel"), Look.Brush("--text-muted"), Look.Body, 1); small(x.S("days") == "" ? "" : x.S("days") + "d", Look.Brush("--text-muted"), Look.Body, 1);
+        if (dot && x.S("days") != "") { var last = t.Inlines.LastInline; t.Inlines.Remove(last); t.Inlines.Add(new Run("  \u2022 ") { FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Look.Brush("--warn") }); t.Inlines.Add(new Run(x.S("days") + "d") { FontSize = 12, FontFamily = Paint.Mono, Foreground = Look.Brush("--text-2") }); }
+        if (done || x.B("cancelled")) { int i = 0; foreach (Inline n in t.Inlines) if (i++ >= from) n.TextDecorations = TextDecorations.Strikethrough; }
+        return t;
+    }
     FrameworkElement LLine(Bag x)
     {
         string d = x.S("d"), id = x.S("k"); bool done = x.B("done");
@@ -357,18 +371,12 @@ partial class Board
             Panel.SetZIndex(k, 1); g.Children.Add(k);
         }
         else { var m = new Grid { Width = 16, Height = lb * 1.6, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }; m.Children.Add(mark); g.Children.Add(m); }
-        var t = Paint.Wrap(Paint.Say("", lb, Look.Brush(done ? "--text-muted" : "--text-1"), null, FontWeights.Medium), lb * 1.6);
+        var t = LineWords(x, lb, FontWeights.Medium, false);
         if (x.N("pri") > 0)
         {
             var chip = new Border { BorderBrush = Look.Brush(PriOf(x, "")), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(3), Height = 17, Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(0, Math.Round((lb * 1.6 - 17) / 2), 8, 0), VerticalAlignment = VerticalAlignment.Top, Child = Paint.Say("P" + x.S("pri"), 12, Look.Brush("--text-2"), null, FontWeights.Medium) };
             SetColumn(chip, 1); g.Children.Add(chip);
         }
-        int from = t.Inlines.Count;
-        if (x.S("link") != "") { var w = Words(x.S("text"), x.S("link"), lb, t.Foreground); var h = w.Inlines.FirstInline; w.Inlines.Clear(); t.Inlines.Add(h); } else t.Inlines.Add(new Run(x.S("text")));
-        Action<string, Brush, FontFamily, double> small = (s, b, f, o) => { if (s == "") return; Brush u = b; if (o < 1) { u = b.Clone(); u.Opacity = o; } t.Inlines.Add(new Run("  " + s) { FontFamily = f, FontSize = 12, FontWeight = FontWeights.Normal, Foreground = u }); };
-        small(x.S("at"), Look.Brush("--accent"), Paint.Mono, x.B("wrote") ? .6 : 1);
-        small(x.S("mood") == "" ? "" : "mood " + x.S("mood"), Look.Brush("--text-muted"), Paint.Mono, 1); small(x.S("feel"), Look.Brush("--text-muted"), Look.Body, 1); small(x.S("days") == "" ? "" : x.S("days") + "d", Look.Brush("--text-muted"), Look.Body, 1);
-        if (done || x.B("cancelled")) { int i = 0; foreach (Inline n in t.Inlines) if (i++ >= from) n.TextDecorations = TextDecorations.Strikethrough; }
         if (x.B("cancelled")) g.Opacity = .45;
         SetColumn(t, 2); g.Children.Add(t);
         g.MouseLeftButtonUp += (o, e) => { e.Handled = true; LineBox(x, x.S("day")); };
@@ -779,12 +787,12 @@ partial class Board
     /* a box over the screen: its title, what is in it, and the presses under it */
     StackPanel Sheet(string title, out Action close, Action then)
     {
-        var card = new StackPanel { Width = 472, Margin = new Thickness(24) }; Grid veil = new Grid { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), Focusable = true }; SetRowSpan(veil, 2); bool shut = false;
-        Action end = () => { if (shut) return; shut = true; log.Children.Remove(veil); Focus(); if (then != null) then(); }; close = end;
+        Grid host = Host; var card = new StackPanel { Width = 472, Margin = new Thickness(24) }; Grid veil = new Grid { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), Focusable = true }; SetRowSpan(veil, 2); bool shut = false;
+        Action end = () => { if (shut) return; shut = true; host.Children.Remove(veil); Focus(); if (then != null) then(); }; close = end;
         veil.Children.Add(new Border { Child = card, Background = Look.Brush("--surface-2"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         veil.PreviewKeyDown += (o, e) => { if (e.Key == Key.Escape) { e.Handled = true; end(); } }; veil.MouseLeftButtonDown += (o, e) => { if (e.OriginalSource == veil) end(); };
         var h = Paint.Label(title, 14, .08, Look.Brush("--text-1"), true); h.HorizontalAlignment = HorizontalAlignment.Left; h.Margin = new Thickness(0, 0, 0, 16); card.Children.Add(h);
-        log.Children.Add(veil); veil.Focus(); return card;
+        host.Children.Add(veil); veil.Focus(); return card;
     }
     TextBox Field(string text, int rows, string says)
     {

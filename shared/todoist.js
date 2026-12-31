@@ -282,7 +282,7 @@
   let started = false;
   function start(o) {
     Object.assign(opt, o || {});
-    if (started) return;
+    if (started || g.mbNative) return;   /* on the PC the STATUS strip does this, all day (NATIVE.md) */
     started = true;
     Rec.on(soon);
     Rec.ready(() => run(true));

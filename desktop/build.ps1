@@ -77,8 +77,8 @@ $inside = Get-ChildItem $store -Filter *.dll | ForEach-Object { "-resource:$($_.
   -reference:"$store\Jint.dll" -reference:"$store\Acornima.dll" `
   -reference:"$lib\Microsoft.Web.WebView2.Core.dll" `
   -reference:"$lib\Microsoft.Web.WebView2.WinForms.dll" `
-  @inside (Join-Path $dir 'MenuApp.cs') (Join-Path $dir 'ClaudeBridge.cs') (Join-Path $dir 'Downloads.cs') (Join-Path $dir 'Hosted.cs') (Join-Path $dir 'SetupPage.cs') (Join-Path $dir 'Updater.cs') (Join-Path $dir 'AutoSign.cs') `
-  (Join-Path $dir 'native\Native.cs') (Join-Path $dir 'native\Board.cs') (Join-Path $dir 'native\Quests.cs') (Join-Path $dir 'native\Log.cs') (Join-Path $dir 'native\Cards.cs') (Join-Path $dir 'native\Front.cs')
+  @inside (Join-Path $dir 'MenuApp.cs') (Join-Path $dir 'ClaudeBridge.cs') (Join-Path $dir 'Downloads.cs') (Join-Path $dir 'native\Found.cs') (Join-Path $dir 'native\Tones.cs') (Join-Path $dir 'Hosted.cs') (Join-Path $dir 'SetupPage.cs') (Join-Path $dir 'Updater.cs') (Join-Path $dir 'AutoSign.cs') `
+  (Join-Path $dir 'native\Native.cs') (Join-Path $dir 'native\Board.cs') (Join-Path $dir 'native\Quests.cs') (Join-Path $dir 'native\Log.cs') (Join-Path $dir 'native\Cards.cs') (Join-Path $dir 'native\Status.cs') (Join-Path $dir 'native\Food.cs') (Join-Path $dir 'native\Money.cs') (Join-Path $dir 'native\Report.cs') (Join-Path $dir 'native\Block.cs') (Join-Path $dir 'native\BlockWeek.cs') (Join-Path $dir 'native\BlockPlan.cs') (Join-Path $dir 'native\BlockFlow.cs') (Join-Path $dir 'native\Coach.cs') (Join-Path $dir 'native\CoachProg.cs') (Join-Path $dir 'native\CoachRange.cs') (Join-Path $dir 'native\Page.cs') (Join-Path $dir 'native\Dom.cs') (Join-Path $dir 'native\Css.cs') (Join-Path $dir 'native\Lay.cs') (Join-Path $dir 'native\Site.cs') (Join-Path $dir 'native\Sheet.cs') (Join-Path $dir 'native\Hand.cs') (Join-Path $dir 'native\Paint.cs') (Join-Path $dir 'native\View.cs') (Join-Path $dir 'native\Front.cs')
 
 if ($LASTEXITCODE -ne 0) { Write-Output "Main Menu build failed."; exit $LASTEXITCODE }
 

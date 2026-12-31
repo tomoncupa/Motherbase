@@ -208,28 +208,36 @@ partial class Board
 
     /* Everything that opens an app comes through here: QUESTS is drawn in this
        window, the rest are pages for now. */
+    string early;       /* pressed before the rules were in: opened once they are */
     void Go(string to)
     {
+        if (!ready) { early = to; return; }
         object[] a = null;
         try { a = new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<object[]>(to); } catch (ArgumentException) { }
         string app = a != null && a.Length > 0 ? a[0] as string : "", view = a != null && a.Length > 1 ? a[1] as string : "";
+        if (app == "over") { app = view; view = ""; }
         if (app == "home") Home();
         else if (app == "quest" && !PAGED.Contains(view ?? "")) Quest(view ?? "");
         else if (app == "log" && (view ?? "") != "mc" && view != "tl" && view != "settings") Log(view ?? "");
+        else if (app == "status" && ((view ?? "") == "" || view == "now" || view == "food" || view == "money" || view == "trends")) Status((view ?? "") == "now" ? "" : view ?? "");
+        else if (app == "block" && view != "settings") Block(view ?? "");
+        else if (app == "coach" && (view ?? "") == "") Coach();
+        else if (app == "coach" && view.StartsWith("train:") && Papered("train") && HasAll()) ClientTrain(view.Substring(6));
+        else if (app == "coach" && (view == "sends" || view.StartsWith("check:"))) Open(to); /* photos: the web page has the shelf, and any not in yet from the nightly backup */
+        else if (Papered(app)) PaperTo(app, view);
         else Open(to);
     }
-    string Here { get { return qOn ? "quest" : lOn ? "log" : "home"; } }
+    string Here { get { return qOn ? "quest" : lOn ? "log" : sOn ? "status" : bOn ? "block" : cOn ? "coach" : pOn != null ? pOn.Name : "home"; } }
     public void Home()
     {
         if (Here == "home") return;
-        qOn = lOn = false; if (quest != null) quest.Visibility = Visibility.Collapsed; if (log != null) log.Visibility = Visibility.Collapsed; scroll.Visibility = Visibility.Visible; Docks(dockApps); Refresh(); Focus();
+        Leave(); scroll.Visibility = Visibility.Visible; Docks(dockApps); Refresh(); Focus();
     }
     void Quest(string view)
     {
         if (!ready) return;
         if (quest == null) QuestFrame();
-        if (lOn) { lOn = false; log.Visibility = Visibility.Collapsed; }
-        if (!qOn) { qOn = true; scroll.Visibility = Visibility.Collapsed; quest.Visibility = Visibility.Visible; Docks(dockApps); }
+        if (!qOn) { Leave(); qOn = true; scroll.Visibility = Visibility.Collapsed; quest.Visibility = Visibility.Visible; Docks(dockApps); }
         if (view != "" || qView == "") { if (view != qView) { qScroll.ScrollToTop(); qSaid = ""; } qView = view; }
         QuestAgain();
     }
@@ -546,7 +554,7 @@ partial class Board
         var body = new StackPanel(); var w = Words(x.S("name"), x.S("link"), 16, Look.Brush(on || s.B("past") ? "--text-muted" : "--text-1")); w.FontWeight = FontWeights.Medium; Paint.Wrap(w, 25.6);
         if (on) foreach (Inline n in w.Inlines) n.TextDecorations = TextDecorations.Strikethrough;
         body.Children.Add(w); body.Children.Add(QMeta(s.L("meta"), null)); SetColumn(body, 1); g.Children.Add(body);
-        var go = Press(Look.Icon("forward", 18, Look.Brush("--text-muted")), "Open in BLOCK", () => Open("[\"block\"]")); go.Width = go.Height = 44; go.Margin = new Thickness(0, -12, 4, -12); go.VerticalAlignment = VerticalAlignment.Top; SetColumn(go, 2); g.Children.Add(go);
+        var go = Press(Look.Icon("forward", 18, Look.Brush("--text-muted")), "Open in BLOCK", () => Block("")); go.Width = go.Height = 44; go.Margin = new Thickness(0, -12, 4, -12); go.VerticalAlignment = VerticalAlignment.Top; SetColumn(go, 2); g.Children.Add(go);
         var r = QLine(g); if (s.B("now")) { Brush b = Paint.Tint("--success", .08); r.Background = b; r.MouseLeave += (o, e) => r.Background = b; }
         return r;
     }
@@ -596,7 +604,7 @@ partial class Board
     Popup Pop(UIElement at, UIElement what)
     {
         /* placed by where the button is now: a redraw replaces the button and must not take this with it */
-        Grid on = qOn ? quest : log; Point p = at == null ? Mouse.GetPosition(on) : at.TranslatePoint(new Point(0, at.RenderSize.Height), on);
+        Grid on = Host; Point p = at == null ? Mouse.GetPosition(on) : at.TranslatePoint(new Point(0, at.RenderSize.Height), on);
         var pop = new Popup { PlacementTarget = on, Placement = PlacementMode.Relative, HorizontalOffset = p.X, VerticalOffset = p.Y, StaysOpen = false, AllowsTransparency = true, Child = new Border { Background = Look.Brush("--surface-3"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Child = what, Resources = Resources, UseLayoutRounding = true } };
         TextElement.SetFontFamily(pop.Child, Look.Body); TextOptions.SetTextFormattingMode(pop.Child, TextFormattingMode.Display);
         var in_ = (Border)pop.Child; in_.Focusable = true; in_.FocusVisualStyle = null;

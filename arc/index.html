@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
-<meta name="mb-version" content="1.0.16, 2026-12-29">
+<meta name="mb-version" content="1.0.17, 2026-12-31">
 <title>ARC — Mind Canvas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&family=Caveat:wght@500;700&family=Patrick+Hand&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
@@ -1294,7 +1294,7 @@ function highlightSet(){
 const world=$('#world'), edgesSvg=$('#edges'), vp=$('#viewport');
 // render-scoped caches: cleared at the top of every render(); safe between renders because
 // anything that changes colors or selection always triggers a render
-const RC_COLOR=new Map(); const RC_RECT=new Map(); const RC_TOP=new Map(); let RC_HL=null;
+const RC_COLOR=new Map(); const RC_RECT=new Map(); const RC_TOP=new Map(); const RC_BASE=new Map(); let RC_HL=null;
 let decorT=null;
 function applyView(){
   world.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.k})`;
@@ -1321,7 +1321,7 @@ function hslHex(hh,s,l){
 }
 
 function render(){
-  RC_COLOR.clear(); RC_RECT.clear(); RC_TOP.clear(); RC_HL=null; SKI=null; SKR.clear();
+  RC_COLOR.clear(); RC_RECT.clear(); RC_TOP.clear(); RC_BASE.clear(); RC_HL=null; SKI=null; SKR.clear();
   $$('.node').forEach(e=>e.remove());
   edgesSvg.innerHTML='';
   const ns=Object.values(M().nodes);
@@ -1517,7 +1517,7 @@ function drawEdge(n){
 }
 function refreshEdges(id){
   const n=M().nodes[id]; if(!n)return;
-  RC_COLOR.delete(id); RC_RECT.delete(id); // size/shade may have changed mid-drag
+  RC_COLOR.delete(id); RC_RECT.delete(id); RC_BASE.clear(); // size/shade may have changed mid-drag
   if(n.parentId&&!isHidden(n))drawEdge(n);
   for(const c of children(id)) if(!isHidden(c)) drawEdge(c);
   (M().links||[]).forEach(l=>{
@@ -3292,14 +3292,26 @@ function bankPieces(){
 }
 /* Topic scores for a piece, among `list`: the Skool term asked 9, the title
    naming the topic 3, the text naming it three or more times 1 to 4. */
+/* Every piece is scored against every topic, for each bank, on every open; a
+   piece that has not changed scores what it did the last time. */
+const SCORED=new Map();
+function bankHits(p,q,tx,term){
+  const src=q+'\u0001'+tx+'\u0001'+term; let c=SCORED.get(p.id);
+  if(!c||c.src!==src){c={src:src,by:Object.create(null)};SCORED.set(p.id,c)}
+  return c.by;
+}
 function bankScore(p,list){
   /* "Explain X to a beginner." is about X, not beginners */
   const q=String(p.q||'').replace(/\s*to a beginner\.?$/i,''), tx=String(p.text||''), term=String(p.term||'').toLowerCase(), sc=[];
+  const was=bankHits(p,q,tx,term);
   list.forEach((t,i)=>{
+    const k=t.name+'|'+t.re.source;
+    if(k in was){if(was[k])sc.push([was[k],i,t]);return}
     let s=term&&term===t.name.toLowerCase()?9:0;
     t.re.lastIndex=0; if(t.re.test(q))s+=3;
     t.re.lastIndex=0; const hits=(tx.match(t.re)||[]).length;
     if(hits>=3)s+=Math.min(hits,6)-2;
+    was[k]=s;
     if(s)sc.push([s,i,t]);
   });
   return sc.sort((x,y)=>y[0]-x[0]||x[1]-y[1]);
@@ -6595,8 +6607,17 @@ function isTopNode(n){
   const t=!H.parents(n.id).length&&H.children(n.id).length>0;
   RC_TOP.set(n.id,t); return t;
 }
+/* worked out once a node and draw: every branch asks for the whole way up. An
+   answer cut short by a loop in the links is not kept. */
+let baseCut=0;
 function lineageBase(n,seen){
-  if(!n||seen.has(n.id))return{c:COLORS[0],d:0};
+  if(!n||seen.has(n.id)){baseCut++;return{c:COLORS[0],d:0}}
+  if(RC_BASE.has(n.id))return RC_BASE.get(n.id);
+  const cut=baseCut, b=lineageBaseOf(n,seen);
+  if(baseCut===cut)RC_BASE.set(n.id,b);
+  return b;
+}
+function lineageBaseOf(n,seen){
   const seen2=new Set(seen); seen2.add(n.id);
   const parents=H.parents(n.id).map(pid=>M().nodes[pid]).filter(Boolean);
   if(!parents.length&&isTopNode(n))return{c:BRAND_GOLD,d:0,top:true};
@@ -6971,6 +6992,8 @@ DB=load();
    being waited on changed. */
 if(!RO)Rec.ready(()=>{
   migrateBlob().then(count=>{
+    /* Main Menu hands every row over before the page starts: it is all drawn already */
+    if(window.mbNative&&!count)return;
     const fresh=rowsToDB();
     if(!fresh)return;
     DB=fresh;
@@ -6980,7 +7003,8 @@ if(!RO)Rec.ready(()=>{
     const v=M().view; if(v)view={...v};
     loadHist(); applyView(); render(); syncEdgeBtn();
     if(count)toast('Brought '+count+' map'+(count===1?'':'s')+' into the shared store');
-  }).then(()=>{bankSync();bankLook()}).catch(e=>console.warn('[arc] could not finish loading',e));
+  /* the banks once the map is up: matching every piece to its topics takes a moment */
+  }).then(()=>new Promise(go=>setTimeout(go,300))).then(()=>{bankSync();bankLook()}).catch(e=>console.warn('[arc] could not finish loading',e));
 });
 if(!RO)loadHist();
 if(RO)document.body.classList.add('readonly');
@@ -6996,7 +7020,8 @@ if (window.Skins) Skins.load('../shared/skins.json').then(() => {
   Skins.for('arc');
   loadTheme();
   if (!localStorage.getItem('arc_theme')) applyScheme(THEME_NAME);
-  syncThemeUI();
+  /* the theme buttons are drawn as Settings opens: working out every theme's
+     colours here was half a second nobody looked at */
 }).catch(() => {});
 $('#z-snap').classList.toggle('on',snapOn);
 if(pref('arc_dashmove')==='0')document.body.classList.add('nodash');

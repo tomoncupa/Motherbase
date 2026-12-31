@@ -302,12 +302,19 @@
     if (n) Rec.set('setting', null, 'train.prRule', { v: 6 });
     return n;
   }
+  /* Photos and pictures on a mind map made in the native programs (2026-12-31):
+     whole rows over 64 KB, which live sync never carries, handed over by
+     Store.exe with their own times, so the newer copy wins as between two
+     devices. Store.cs, Heavy.MADE, is the same list. */
+  var BIG_TYPES = { cphoto: 1, cref: 1, node: 1, map: 1, shot: 1, food: 1 };
   function inbox() {
     var files = window.MB_INBOX || [], put = 0, del = 0, bad = [];
     files.forEach(function (f) {
       var bag;
       try { bag = JSON.parse(f.text); } catch (e) { bad.push(f.name); return; }
       if (!bag || bag.kind !== 'motherbase-inbox') { bad.push(f.name); return; }
+      var big = (Array.isArray(bag.big) ? bag.big : []).filter(function (r) { return r && BIG_TYPES[r.type] && r.payload && !r.deleted && r.id && r.updated_at; });
+      if (big.length) { Rec.merge(big); put += big.length; }
       (bag.rows || []).forEach(function (r) {
         if (!r || !INBOX_TYPES[r.type] || !keyOk(r) || !r.payload) return;
         if (r.type === 'topic') r = { type: 'topic', date: null, key: r.key, payload: r.payload };

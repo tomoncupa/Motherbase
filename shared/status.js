@@ -16,6 +16,12 @@
    saveSummary(d, text)  one line, or the day's summary, written
    TD, WM                the TDEE estimate and the water in a weigh-in
    scoreFor, adherence   a day's letter, and a stretch of days
+   foodSum(d), saveTyped, logAmount, saveMeal, saveFood
+                         the Food tab: the day's totals, a typed row, how much,
+                         a meal and a food changed
+   rankReport, goodReport, tdeeReport, weightReport, weightPlan, stepsReport,
+   monthReport, dayShape
+                         the Report tab, a card each
    hooks.exe             a page inside STATUS.exe says so here: only there
                          does WM write
    ══════════════════════════════════════════════════════════════════════ */
@@ -1934,10 +1940,833 @@ function moveLine(d, x, dir) {
   return true;
 }
 
+/* ══════════════ FOOD ══════════════
+   Out of status/index.html on 2026-12-30 with the rest: what the Food tab
+   says, what a typed row writes, how much of a food was eaten, and a meal or
+   a food changed. shared/food.js holds a food's servings and the guess; this
+   is the day's side of it. */
+const Food = g.Food || {};
+/* an amount in whatever unit it was typed in: UI.amount, or whatever a host
+   with no page hands over */
+hooks.amount = (t, u) => g.UI && g.UI.amount ? g.UI.amount(t, u) : num(t);
+let seq = 0;
+const uid = () => Rec.USER + '-' + Date.now().toString(36) + '-' + (seq++).toString(36) + Math.random().toString(36).slice(2, 5);
+/* A food's id is its key, whatever its payload says: a food written without
+   one was logged under "undefined" and split into ghost copies (2026-11-16). */
+const foods = () => { const m = Rec.map('food'); for (const k in m) m[k].id = k; return m; };
+const FOODCOLS = [['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat'], ['kcal', 'Cals']];
+const NUT_UNIT = { p: 'g', c: 'g', f: 'g', na: 'mg', k: 'mg', ca: 'mg', caff: 'mg', kcal: '', price: '' };
+const ERRS = [[0, 'Sure'], [.1, '±10%'], [.2, '±20%'], [.3, '±30%']];
+const errTag = e => (num(e, 0) || 0) > 0 ? '±' + Math.round(e * 100) + '%' : '';
+const macroKcal = (p, c, f) => (p == null && c == null && f == null) ? null
+  : Math.round((p || 0) * 4 + (c || 0) * 4 + (f || 0) * 9);
+/* logged from a saved food, here or in KITCHEN: its numbers come from the food */
+const lockedMeal = x => !!(x.fid || x.src === 'kitchen');
+const foodFig = (k, v) => k === 'kcal' ? String(Math.round(v)) : String(r1(v));
+/* grams (or ml) in one logged meal: frozen on it when logged, else read off
+   its unit, else off its food's weight for one unit */
+function mealGrams(x) {
+  if (!x) return null;
+  if (num(x.gr) != null) return { v: num(x.gr), u: x.gu || 'g' };
+  const u = String(x.unit || '').trim().toLowerCase();
+  if ((u === 'g' || u === 'ml') && num(x.amt) != null) return { v: num(x.amt), u: u };
+  const fd = x.fid && foods()[x.fid];
+  const wt = fd && fd.base && !Food.weighed(fd) ? num(fd.base.wt, 0) : 0;
+  if (wt > 0 && num(x.amt) != null && String(fd.base.unit || '').trim().toLowerCase() === u) return { v: num(x.amt) * wt, u: 'g' };
+  return null;
+}
+/* ── how many of them ──
+   Tom, 2026-09-17: "Status Food multiples entry needs polishing, shows up as
+   just 1 serving but other numbers are correct." A leading "1 " is dropped
+   when a count goes in front, so three of a "1 scoop" serve reads `3 × scoop`. */
+function serveLabel(serve, mult) {
+  const label = String((serve && serve.label) || '');
+  const per = num(serve && serve.mult, 1) || 1;
+  const qty = mult / per;
+  if (!(qty > 0) || Math.abs(qty - 1) < 0.001) return label;
+  return r1(qty) + ' × ' + label.replace(/^1\s+/, '');
+}
+/* The serving a logged meal was counted in, found by its words among its
+   food's serving sizes. Null for a one-off, a food since deleted, or a meal
+   logged by weight or to a target. */
+function meal1Serve(x) {
+  const fd = x && x.fid && foods()[x.fid];
+  if (!fd || !fd.base) return null;
+  const said = String(x.serve || '').replace(/^[\d.]+\s*×\s*/, '1 ').trim();
+  return Food.serves(fd).find(s => s.label === said || s.label === String(x.serve || '')) || null;
+}
+/* ══ eating out is money leaving an account ══
+   The price on a meal is normally the VALUE of what you ate, not a payment.
+   A restaurant breaks that, so the account is the switch: name one and the
+   meal becomes a real spend as well, keyed off the meal, so the two can never
+   disagree; leave it blank and nothing changes. */
+function mealSpend(date, key, row) {
+  const id = 'meal-' + key;
+  const paid = row && row.acct && (num(row.price, 0) || 0) > 0;
+  if (!paid) { if (Rec.get('spend', date, id)) Rec.del('spend', date, id); return; }
+  Rec.set('spend', date, id, {
+    amt: num(row.price, 0) || 0, acct: row.acct, note: row.name,
+    t: row.t || Date.now(), viaMeal: key,
+  });
+}
+/** one serving of a saved food logged on day `d`; hands back the meal's key */
+function logMeal(d, fd, mult, label, extra) {
+  const s = Food.scale(fd, mult);
+  const row = { fid: fd.id, name: fd.name, serve: label, unit: fd.base.unit, t: Date.now() };
+  /* a mineral or caffeine the food does not state is not known, never 0 */
+  Food.NUTS.forEach(n => { if (/^(p|c|f|kcal)$/.test(n) || num(fd.base[n]) != null) row[n] = s[n]; });
+  row.price = s.price; row.amt = s.amt; row.mult = mult;
+  const gp = Food.gramsPer(fd);
+  if (gp) { row.gr = gp * mult; row.gu = Food.gramWord(fd); }
+  /* calories the food works out from its macros stay worked out on the meal */
+  if (fd.base.kx) row.kx = 1;
+  Object.assign(row, extra || {});
+  const key = uid();
+  Rec.set('meal', d, key, row);
+  mealSpend(d, key, row);
+  Rec.set('food', null, fd.id, Object.assign({}, fd, { uses: (fd.uses || 0) + 1, last: Day.today() }));
+  return key;
+}
+/** a meal taken out; hands back the way to undo it */
+function dropMeal(d, key) {
+  const was = Rec.get('meal', d, key);
+  if (!was) return null;
+  Rec.del('meal', d, key); mealSpend(d, key, null);
+  return () => { Rec.set('meal', d, key, was); mealSpend(d, key, was); };
+}
+/* The time a meal was eaten, at the right end of its grey line (Tom,
+   2026-12-02). Tom, 2026-09-18: "Food entry should have a time stamp". */
+const mealAt = x => x.at || (x.t ? Journal.hhmm(x.t) : '');
+/* how much, in his words: "1 Bottle", "x grams", "100 grams" */
+const gramWords = q => q ? (q.v >= 100 ? Math.round(q.v) : r1(q.v)) + (q.u === 'ml' ? ' ml' : ' grams') : '';
+/** the grey line under a meal's name, in pieces: {t, guess} */
+function mealMarks(x) {
+  const bits = [], put = (t, guess) => { if (t) bits.push({ t: String(t), guess: !!guess }); };
+  if (lockedMeal(x)) {
+    /* How much, said once. Tom, 2026-12-02: "Remove the word serving its
+       redundant", "I only need to see 200g not .2x", and in his mockup "1
+       Bottle", "100 grams". A meal logged by weight, to hit, or a part of a
+       serving says its grams; a whole number of servings says how many, in
+       the food's own unit where it has one (1 bottle) or of his own serving
+       (2 Scoop). The count is read off `mult`, never trusted from old words
+       (Tom, 2026-09-18, "1 Serving bug still persists"). */
+    const mult = num(x.mult, 1) || 1;
+    const said = String(x.serve || '');
+    const q = mealGrams(x);
+    const whole = n => n > 0 && Math.abs(n - Math.round(n)) < 0.001;
+    const fdm = x.fid && foods()[x.fid];
+    const bare = said.replace(/^[\d.]+\s*×\s*/, '');
+    const own = meal1Serve(x) || (fdm && fdm.base ? Food.serves(fdm).find(s => s.label === bare) : null) || null;
+    const mine = own && !/^1 serving\b/.test(own.label) && !/^100 (g|ml)$/.test(own.label);
+    const unit = String(x.unit || '').trim();
+    const perUnit = unit && !/^(g|ml|serving|servings)$/i.test(unit);
+    if (/^[\d.]+ ?(g|ml)$/i.test(said) || /^to (target|hit)\b/.test(said)) {
+      put(q ? gramWords(q) : said);
+    } else if (mine && whole(mult / (num(own.mult, 1) || 1))) {
+      put(Math.round(mult / (num(own.mult, 1) || 1)) + ' ' + own.label);
+    } else if (!mine && whole(mult)) {
+      const n = Math.round(mult * (perUnit ? (num(fdm && fdm.base && fdm.base.amt, 1) || 1) : 1));
+      put(n + ' ' + (perUnit ? unit : n === 1 ? 'serving' : 'servings'));
+    } else if (q) {
+      put(gramWords(q));
+    } else if (x.amt != null) {
+      put(r1(x.amt) + ' ' + unit);
+    }
+  }
+  if (x.src === 'journal') put('journal');
+  if (x.gs === 'wait') put(x.shot ? 'guessing from the photo' : 'guessing', 1);
+  else if (x.gs === 'claude') put('guess ' + Math.round(num(x.lo, 0)) + ' to ' + Math.round(num(x.hi, 0)) + ' kcal' + (x.gserve ? ', ' + x.gserve : ''), 1);
+  else if (errTag(x.err)) put(errTag(x.err));
+  if (x.acct) put(x.acct);
+  return bits;
+}
+/** the figures of a meal, a draft or a past one-off as its boxes show them.
+    Worked-out calories stay out of the box and show as its dim hint. */
+function mealFigs(x) {
+  const o = {};
+  FOODCOLS.forEach(k => { const v = num(x && x[k[0]]); o[k[0]] = v == null || (k[0] === 'kcal' && x.kx) ? '' : foodFig(k[0], v); });
+  return o;
+}
+/** the day's totals at the top of Food */
+function foodSum(d) {
+  const t = dayTotals(d), tg = TARGETS(), ct = calTarget(), left = ct.v - Math.round(t.kcal);
+  /* Every macro gets a bar. A targeted one fills toward its target. An
+     untargeted one fills by its share of the calories you actually ate — 4
+     kcal a gram for protein and carbohydrate, 9 for fat — so it still shows
+     the shape of the day without inventing a goal you never set. */
+  const on = S.get('macroOn', { p: 1, c: 1, f: 1 }), KCALG = { p: 4, c: 4, f: 9 };
+  const macros = [['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat']].map(row => {
+    const k = row[0], v = t[k] || 0;
+    if (on[k]) {
+      const lim = tg[k] || 0, pct = lim ? v / lim : 0;
+      return { key: k, label: row[1], on: true, over: k !== 'p' && v > lim, say: Math.round(v) + ' / ' + Math.round(lim), pct: Math.min(100, Math.round(pct * 100)) };
+    }
+    const share = t.kcal > 0 ? (v * KCALG[k]) / t.kcal : 0;
+    return { key: k, label: row[1], on: false, over: false, say: Math.round(v) + 'g · ' + Math.round(share * 100) + '%', pct: Math.min(100, Math.round(share * 100)) };
+  });
+  const bits = [];
+  if (on.p) bits.push(Math.max(0, Math.round(tg.p - t.p)) + 'g protein to go');
+  /* the calorie band sat on the Calories bar; it is the one doubt that
+     changes a decision, so it moved here rather than going */
+  if (t.kerr >= 25) bits.push('±' + Math.round(t.kerr) + ' kcal guessed');
+  bits.push(Math.round(t.na) + 'mg sodium', Math.round(t.k) + 'mg potassium');
+  if (ct.src === 'tdee') bits.push('target from measured TDEE');
+  if (ct.src === 'macros') bits.push('calories from macros');
+  return { left: left, of: ct.v || 0, over: left < 0, macros: macros, note: bits.join(' · '), price: t.price };
+}
+/** his foods, most used first, and what he typed before and never saved */
+function findFoods(term, n, m) {
+  term = String(term || '').trim().toLowerCase();
+  const all = Object.values(foods()).filter(f => f.base && (!term || (f.name + ' ' + (f.brand || '')).toLowerCase().indexOf(term) > -1))
+    .sort((a, b) => (b.uses || 0) - (a.uses || 0) || String(a.name).localeCompare(String(b.name)));
+  const list = all.slice(0, n);
+  const past = Food.oneOffs().filter(o => (!term || o.key.indexOf(term) > -1) && !all.some(f => String(f.name).trim().toLowerCase() === o.key)).slice(0, m);
+  return { foods: list, past: past, any: all.length > 0 };
+}
+const figSay = (k, p) => [num(k) != null ? Math.round(num(k)) + ' kcal' : '', num(p) != null ? r1(num(p)) + 'p' : ''].filter(Boolean);
+/** a name he has logged before, exactly: the numbers that go with it */
+function foodNamed(name) {
+  const key = String(name || '').trim().toLowerCase();
+  if (!key) return null;
+  const f = Object.values(foods()).find(f => String(f.name).trim().toLowerCase() === key);
+  if (f && f.base) { const sv = Food.dflt(f); return Food.scale(f, sv ? sv.mult : 1); }
+  return Food.oneOffs().find(o => o.key === key) || null;
+}
+/** A typed row left: logged, changed, emptied, or half a row still.
+    `key` is the meal's, or null for a new row; `v` the four figures, null for
+    a blank. Hands back `as`: 'none' nothing typed or nothing changed, 'half'
+    figures with no name, 'asked' a meal waiting for a guess, 'saved', or
+    'gone' with `undo`. */
+function saveTyped(d, key, name, v) {
+  name = String(name || '').trim();
+  const any = FOODCOLS.some(k => v[k[0]] != null);
+  const kx = v.kcal == null ? macroKcal(v.p, v.c, v.f) : null;
+  const put = row => {
+    ['p', 'c', 'f'].forEach(k => { if (v[k] != null) row[k] = v[k]; else delete row[k]; });
+    if (v.kcal != null) { row.kcal = v.kcal; delete row.kx; }
+    else if (kx != null) { row.kcal = kx; row.kx = 1; }
+    else { delete row.kcal; delete row.kx; }
+    return row;
+  };
+  const fresh = o => Object.assign({ fid: null, food: '', name: name, amt: 1, unit: 'serving', serve: 'one off', t: Date.now() }, o);
+  if (key) {
+    const was = Rec.get('meal', d, key);
+    if (!was) return { as: 'none' };
+    /* A guessed meal: a new name asks again, a typed number makes the figures
+       his own, and boxes left as they were keep the guess. */
+    if (was.gs) {
+      const figs = mealFigs(was), same = FOODCOLS.every(k => (v[k[0]] == null ? '' : foodFig(k[0], v[k[0]])) === figs[k[0]]);
+      const renamed = name && name !== was.name;
+      if (same && !renamed) return { as: 'none' };
+      if (same || (was.gs === 'wait' && !any)) {
+        if (!renamed) return { as: 'none' };
+        const next = Food.guess.drop(Object.assign({}, was));
+        next.name = name; next.gs = 'wait';
+        FOODCOLS.forEach(k => { delete next[k[0]]; }); delete next.kx;
+        Rec.set('meal', d, key, next);
+        return { as: 'asked', key: key };
+      }
+    }
+    /* every number taken out: the meal goes, with an undo */
+    if (!any) return { as: 'gone', name: was.name, undo: dropMeal(d, key) };
+    /* merged into what is there: price, account, sodium and the rest of a
+       one-off stay as they were */
+    const next = put(was.gs ? Food.guess.drop(Object.assign({}, was)) : Object.assign({}, was));
+    if (name) next.name = name;
+    if (JSON.stringify(next) === JSON.stringify(was)) return { as: 'none', name: was.name };
+    Rec.set('meal', d, key, next); mealSpend(d, key, next);
+    return { as: 'saved', key: key, row: next };
+  }
+  if (!name) return { as: any ? 'half' : 'none' };
+  key = uid();
+  /* a name and no numbers: Claude guesses them on the PC */
+  if (!any) { Rec.set('meal', d, key, fresh({ gs: 'wait' })); return { as: 'asked', key: key }; }
+  const row = put(fresh());
+  Rec.set('meal', d, key, row);
+  return { as: 'saved', key: key, row: row };
+}
+/** a meal from a saved food is named, its figures left alone */
+function nameMeal(d, key, name) {
+  name = String(name || '').trim();
+  const cur = Rec.get('meal', d, key);
+  if (!cur || !name || name === cur.name) return false;
+  Rec.set('meal', d, key, Object.assign({}, cur, { name: name }));
+  return true;
+}
+/** a typed meal, kept: Tom, 2026-10-08, a hold option to save it to the foods */
+function mealToFood(x) {
+  const key = String(x.name || '').trim().toLowerCase();
+  const have = Object.values(foods()).find(f => String(f.name).trim().toLowerCase() === key);
+  if (have) return { have: have.name };
+  const base = { amt: 1, unit: 'serving' };
+  ['kcal', 'p', 'c', 'f'].forEach(n => { if (num(x[n]) != null) base[n] = num(x[n]); });
+  if (x.kx) base.kx = 1;
+  /* the One-off sheet wrote 0 for a box left empty; a 0 here is not known */
+  ['na', 'k', 'ca', 'caff', 'price'].forEach(n => { if ((num(x[n], 0) || 0) > 0) base[n] = num(x[n]); });
+  /* the rest of the label, typed in Edit in full */
+  if (g.Nutrients) g.Nutrients.keys().forEach(n => { if (num(x[n]) != null) base[n] = num(x[n]); });
+  const past = Food.oneOffs().find(o => o.key === key), id = uid();
+  Rec.set('food', null, id, { id: id, name: x.name, brand: '', base: base, serves: [], uses: past ? past.n : 1 });
+  return { id: id };
+}
+/** a food taken out; meals already logged keep the numbers they were saved with */
+function dropFood(id) {
+  const row = Rec.get('food', null, id);
+  if (!row) return null;
+  Rec.del('food', null, id);
+  return () => { Rec.set('food', null, id, row); };
+}
+
+/* ── MONEY ──
+   What the Money tab says about a day and the last month, and what a spend
+   saves. A spend changed keeps what its box never shows (the meal it paid for,
+   the receipt it came from). */
+function moneyDay(d) {
+  const sp = spends(d), sum = n => Day.last(n).reduce((a, x) => a + dayMoney(x), 0), by = {}, month = sum(30);
+  Day.last(30).forEach(x => spends(x).forEach(s => { by[s.acct] = (by[s.acct] || 0) + (num(s.amt, 0) || 0); }));
+  return {
+    total: dayMoney(d), rows: sp.slice().reverse(), food: dayTotals(d).price,
+    paid: sp.reduce((a, x) => a + (x.viaMeal ? (num(x.amt, 0) || 0) : 0), 0),
+    week: sum(7), month: month, avg: month / 30,
+    accts: Object.keys(by).sort((a, z) => by[z] - by[a]).map(k => [k, by[k]]),
+  };
+}
+/** saves a spend, new when `key` is empty. `o` is { amt, acct, note, at, shot },
+    `at` the time as HH:MM. Nothing is saved without an amount. */
+function saveSpend(d, key, o) {
+  const v = num(o.amt), was = key ? Rec.get('spend', d, key) : null;
+  if (v == null || v <= 0) return { error: 'How much?' };
+  const dt = new Date(was ? was.t : Date.now()), hm = String(o.at || '').split(':');
+  if (hm.length === 2) dt.setHours(num(hm[0], 0) || 0, num(hm[1], 0) || 0, 0, 0);
+  const k = key || uid();
+  Rec.set('spend', d, k, Object.assign({}, was, { amt: v, acct: o.acct, note: String(o.note || '').trim(), t: dt.getTime(), shot: o.shot || null }));
+  S.set('lastAcct', o.acct);
+  return { key: k, undo: () => { if (was) Rec.set('spend', d, k, was); else Rec.del('spend', d, k); } };
+}
+/** takes a spend away, and hands back what puts it back */
+function dropSpend(d, key) {
+  const was = Rec.get('spend', d, key);
+  if (!was) return null;
+  Rec.del('spend', d, key);
+  return () => { Rec.set('spend', d, key, was); };
+}
+/** the same spend again, today and now */
+function againSpend(d, key) {
+  const s = Rec.get('spend', d, key);
+  if (!s) return null;
+  const t = Day.today(), k = uid();
+  Rec.set('spend', t, k, { amt: s.amt, acct: s.acct, note: s.note, t: Date.now() });
+  return () => { Rec.del('spend', t, k); };
+}
+/** a meal's payment dropped, the meal kept */
+function unpaidMeal(d, key) {
+  const s = Rec.get('spend', d, key), m = s && s.viaMeal ? Rec.get('meal', d, s.viaMeal) : null;
+  if (!s) return null;
+  if (m) Rec.patch('meal', d, s.viaMeal, { acct: '' });
+  Rec.del('spend', d, key);
+  return () => { if (m) Rec.set('meal', d, s.viaMeal, m); Rec.set('spend', d, key, s); };
+}
+
+/* ── how much of it ──
+   Servings, grams, or "however much hits 50g protein". Grams (ml for a drink)
+   only on a food whose grams are known. To hit takes protein, carbs, fat or
+   calories. */
+const HITS = [['p', 'Protein g', 50, 5], ['c', 'Carbs g', 50, 5], ['f', 'Fat g', 20, 1], ['kcal', 'Calories', 500, 50]];
+/** how a food's amount opens: the star, else the way it was last logged (Tom,
+    2026-09-18, "remember last unit per food"), else its servings */
+function amountStart(fd) {
+  const list = Food.serves(fd), gp = Food.gramsPer(fd), star = Food.star(fd);
+  const si = star ? star.si : Math.min(fd.lastServe != null ? fd.lastServe : (fd.dflt || 0), list.length - 1);
+  return {
+    mode: star ? star.mode : fd.lastMode === 'hit' ? 'hit' : (/^(grams|unit)$/.test(fd.lastMode || '') && gp) ? 'grams' : 'serve',
+    si: si, mult: star ? star.mult : num(fd.lastMult) > 0 ? num(fd.lastMult) : list[si].mult,
+    key: HITS.some(h => h[0] === fd.lastHit) ? fd.lastHit : 'p',
+  };
+}
+/** what an amount comes to, under the boxes */
+function amountSay(fd, mult) {
+  const s = Food.scale(fd, mult), unit = String(fd.base.unit || ''), w = Food.weighed(fd), gp = Food.gramsPer(fd);
+  return {
+    head: r1(s.amt) + ' ' + unit + (!w && gp ? ' · ' + Food.gramText({ v: gp * mult, u: Food.gramWord(fd) }) : ''),
+    sub: w ? r1(mult) + ' × ' + r1(num(fd.base.amt, 0)) + ' ' + unit + ' on the label' : r1(mult) + ' × the label serving',
+    kcal: Math.round(s.kcal) + ' kcal', macros: r1(s.p) + 'p · ' + r1(s.c) + 'c · ' + r1(s.f) + 'f', price: s.price,
+  };
+}
+/** To hit: what is left of the day's target for one figure, which the box
+    starts on (Tom, 2026-12-03, "I should see how much protein I need to hit
+    left here"). `none` when the food's label has no such figure. */
+function amountHit(fd, key, d) {
+  const h = HITS.find(x => x[0] === key), word = h[1].replace(/ g$/, '').toLowerCase();
+  const on = S.get('macroOn', { p: 1, c: 1, f: 1 });
+  const tgt = key === 'kcal' ? num(calTarget().v) : (on[key] ? num(TARGETS()[key]) : null);
+  const left = tgt != null && tgt > 0 ? tgt - (num(dayTotals(d)[key], 0) || 0) : null, per = num(fd.base[key], 0) || 0;
+  if (per <= 0) return { none: 'This food has no ' + word + ' figure on its label.', per: 0 };
+  return {
+    per: per, step: h[3], start: left != null && left > 0 ? (key === 'kcal' ? Math.round(left) : r1(left)) : h[2],
+    note: left == null ? 'No ' + word + ' target set.'
+      : left > 0 ? (key === 'kcal' ? Math.round(left) + ' kcal' : r1(left) + ' g ' + word) + ' left today.'
+      : word.charAt(0).toUpperCase() + word.slice(1) + ' target reached today.',
+  };
+}
+/** `o`: {mode, si, mult, key, err, acct}. {error} in words, or {key} */
+function logAmount(d, fd, o) {
+  const mult = o.mult;
+  if (!mult || mult <= 0) return { error: 'How much?' };
+  const gp = Food.gramsPer(fd), h = HITS.find(x => x[0] === o.key);
+  const key = logMeal(d, fd, mult, o.mode === 'serve' ? serveLabel(Food.serves(fd)[o.si], mult)
+    : o.mode === 'grams' ? Food.gramText({ v: mult * gp, u: Food.gramWord(fd) })
+    : 'to hit ' + r1(mult * (num(fd.base[o.key], 0) || 0)) + (o.key === 'kcal' ? ' kcal' : ' g ' + h[1].split(' ')[0].toLowerCase()),
+    { err: o.mode === 'hit' ? 0 : o.err || 0, acct: o.acct || '' });
+  /* after logMeal, which rewrites the row with its use count */
+  Rec.patch('food', null, fd.id, { lastMode: o.mode, lastServe: o.si, lastHit: o.key, lastMult: mult });
+  return { key: key };
+}
+/** a meal with no food behind it, logged or (`keep`) saved as a food */
+function onceMeal(d, name, k, p, keep) {
+  /* A box left empty is not known, never 0: KITCHEN's GUIDE reads a 0 as
+     none at all. Carbs and fat are never asked here, so never written. */
+  const known = o => { if (k != null) o.kcal = k; if (p != null) o.p = p; return o; };
+  name = String(name || '').trim();
+  if (keep) {
+    if (!name) return { error: 'Give it a name first' };
+    const id = uid();
+    Rec.set('food', null, id, { id: id, name: name, brand: '', base: known({ amt: 1, unit: 'serving' }), serves: [], uses: keep });
+    return { id: id };
+  }
+  if (!name) return { error: 'What was it?' };
+  if (!k && !p) return { error: 'Calories or protein, at least one' };
+  const key = uid();
+  Rec.set('meal', d, key, known({ food: '', name: name, amt: 1, unit: 'serving', serve: 'one off', t: Date.now() }));
+  return { key: key };
+}
+/** One meal changed in full. `a`: {day, name, at, amt, err, acct, vals}, `vals`
+    every figure as typed, keyed as on the row. Merged into the row, never
+    rebuilt; a box left blank is not known and takes only its own figure off. */
+function saveMeal(d, x, a) {
+  const name = String(a.name || '').trim(), day = a.day || d;
+  if (!name) return { error: 'Needs a name' };
+  if (day > Day.today()) return { error: 'That day has not happened yet' };
+  const was = Rec.get('meal', d, x.key);
+  if (!was) return { gone: true };
+  const row = Object.assign({}, was, { name: name }), rest = {};
+  if (g.Nutrients) g.Nutrients.LIST.forEach(n => { rest[n.k] = n.unit; });
+  Object.keys(a.vals).forEach(k => {
+    const v = hooks.amount(a.vals[k], NUT_UNIT[k] != null ? NUT_UNIT[k] : rest[k]);
+    if (v != null) row[k] = v; else delete row[k];
+  });
+  /* blank calories are worked out from the macros, as in the table */
+  if (num(a.vals.kcal) != null) delete row.kx;
+  else {
+    const mk = macroKcal(num(row.p), num(row.c), num(row.f));
+    if (mk != null) { row.kcal = mk; row.kx = 1; } else { delete row.kcal; delete row.kx; }
+  }
+  if (a.at) row.at = a.at; else delete row.at;
+  const amt0 = num(x.amt, 0) || 0, q = mealGrams(x);
+  if (a.amt !== undefined && lockedMeal(x) && amt0 > 0) {
+    const v = num(a.amt);
+    if (v == null || v <= 0) return { error: 'How much?' };
+    const k = v / amt0;
+    row.amt = v; row.mult = (num(x.mult, 1) || 1) * k;
+    if (q) { row.gr = q.v * k; row.gu = q.u; }
+    /* the words follow the new count, where they name a serving */
+    const sv = meal1Serve(x);
+    if (sv) row.serve = serveLabel(sv, row.mult);
+    else if (/^[\d.]+ (g|ml)$/.test(String(x.serve || '')) && q) row.serve = Food.gramText({ v: row.gr, u: q.u });
+  }
+  row.err = a.err || 0; row.acct = a.acct || '';
+  if (day !== d) { Rec.del('meal', d, x.key); mealSpend(d, x.key, null); }
+  Rec.set('meal', day, x.key, row);
+  mealSpend(day, x.key, row);
+  return { key: x.key, moved: day !== d ? day : null, name: name };
+}
+/** One food written. `f` is it as opened, with `serves` and `def` as changed;
+    `a`: {name, brand, cat, per: 'w' or 'u', unit, wt, vals, shot}, `vals` every
+    figure as typed and `amt` among them.
+
+    Merged, never rebuilt: this editor used to build the row from its own list
+    of fields, so whatever it did not know about was deleted on Update. The row
+    as stored is the starting point, the boxes on screen are written over it,
+    and a box left blank clears only its own figure. */
+function saveFood(f, a) {
+  const name = String(a.name || '').trim();
+  if (!name) return { error: 'Needs a name' };
+  const rest = {}, unit = a.unit;
+  if (g.Nutrients) g.Nutrients.LIST.forEach(n => { rest[n.k] = n.unit; });
+  const base = Object.assign({}, f.base || {}, { amt: hooks.amount(a.vals.amt, unit) || 1, unit: unit });
+  Object.keys(a.vals).forEach(n => {
+    if (n === 'amt') return;
+    const v = hooks.amount(a.vals[n], rest[n] || NUT_UNIT[n]);
+    if (v != null) base[n] = v; else delete base[n];
+  });
+  if (num(a.vals.kcal) == null) {
+    const k = macroKcal(num(base.p), num(base.c), num(base.f));
+    if (k != null) { base.kcal = k; base.kx = 1; } else delete base.kx;
+  } else delete base.kx;
+  const wt = a.per === 'u' ? hooks.amount(a.wt, 'g') : null;
+  if (wt != null && wt > 0) base.wt = wt; else delete base.wt;
+  const row = Object.assign({}, f, { id: f.id, name: name, brand: String(a.brand || '').trim(), cat: String(a.cat || '').trim(),
+    base: base, serves: f.serves || [], dflt: f.dflt || 0, uses: f.uses || 0, shot: a.shot || null });
+  if (row.def && !Food.star(row)) delete row.def;
+  Rec.set('food', null, f.id, row);
+  return { row: row };
+}
+/** The logged servings a corrected food would change, or null when none:
+    {n, run}. Never run unasked; rewriting history is not a side effect. */
+function recost(row, before) {
+  if (!before || !before.base) return null;
+  /* a food moved from per serving to per 100 g: the old amounts are in the
+     old unit, so there is nothing to rescale them by */
+  if (String(before.base.unit || '').trim().toLowerCase() !== String(row.base.unit || '').trim().toLowerCase()) return null;
+  if (!Food.NUTS.concat(['price', 'amt', 'wt']).some(n => (num(before.base[n], 0) || 0) !== (num(row.base[n], 0) || 0))) return null;
+  const hits = Rec.all('meal').filter(r => r.payload && r.payload.fid === row.id);
+  if (!hits.length) return null;
+  return { n: hits.length, run() {
+    hits.forEach(r => {
+      const m = r.payload;
+      /* rebuild from the amount actually eaten, not from the stored multiple —
+         the multiple was relative to the old serving size */
+      const mult = (num(row.base.amt, 1) || 1) ? num(m.amt, 0) / (num(row.base.amt, 1) || 1) : (m.mult || 1);
+      const sc = Food.scale(row, mult);
+      const next = Object.assign({}, m, { unit: row.base.unit, mult: mult, amt: sc.amt, price: sc.price, name: row.name });
+      Food.NUTS.forEach(k => { next[k] = sc[k]; });
+      const gp = Food.gramsPer(row);
+      if (gp) { next.gr = gp * mult; next.gu = Food.gramWord(row); } else { delete next.gr; delete next.gu; }
+      if (row.base.kx) next.kx = 1; else delete next.kx;
+      Rec.set('meal', r.date, r.key, next);
+    });
+    return hits.length;
+  } };
+}
+
+/* ── REPORT ──
+   The Report tab: the letter over a stretch, a good day, the TDEE, the weight
+   and where it is heading, steps, the last 28 days, and one day's shape. Each
+   part comes back as figures and words, and as the points of its chart; the
+   page and Main Menu.exe only draw. A sentence is a list whose second,
+   fourth, sixth... pieces are the loud ones. */
+/* a number with its commas; the engine in the Windows programs has none */
+const big = v => typeof Intl !== 'undefined' && !g.PLAIN ? v.toLocaleString()
+  : String(v).split('.').map((p, i) => i ? p : p.replace(/\B(?=(\d{3})+(?!\d))/g, ',')).join('.');
+/** "Counting from Mon, 16 Nov in Cut. Every day before it is still saved." */
+function countSaid(from) {
+  const w = countWhy() || {}, end = '. Every day before it is still saved.', at = ['Counting from ', Day.label(from)];
+  return w.kind !== 'chapter' ? at.concat([', your fresh start' + end])
+    : w.name ? at.concat([' in ', w.name, end]) : at.concat([' in this chapter' + end]);
+}
+/** the letter over the last 7, 30 or 90 days, with the days behind it */
+function rankReport() {
+  const days = num(S.get('rankDays', 7), 7) || 7, a = adherence(days), notes = [];
+  /* training, said plainly, because it is the only thing that moves a letter;
+     not on a cut made today, where there is no stretch to train in yet */
+  if (a.span) notes.push(['', a.sessions + ' sessions', ' against ' + a.want + (a.hitTraining ? '. Raised a letter.' : '. A letter is waiting.')]);
+  if (a.worst.length) notes.push(['Costing the most: ' + a.worst.map(w => w[0]).join(', ') + '.']);
+  if (a.from) notes.push(countSaid(a.from));
+  if (!a.loggedDays) notes.push([a.span ? 'Nothing logged in this stretch, so there is nothing to grade. Log a day and the letter arrives tomorrow.' : 'Log today and the letter arrives tomorrow.']);
+  /* Said out loud, because an average over two days and an average over
+     thirty are not the same claim and the letter looks identical. */
+  else if (a.loggedDays < a.span) notes.push(['Built from the ', String(a.loggedDays), ' day' + (a.loggedDays === 1 ? '' : 's') +
+    ' you logged. Days the app was not opened are left out rather than counted as noughts.']);
+  const all = daysLoggedAll();
+  if (all) notes.push(['', String(all), ' day' + (all === 1 ? '' : 's') + ' logged in all.']);
+  /* today, kept out of the number above */
+  const t = todayScore(), now = t.pct == null ? [t.used ? 'Nothing due yet today.' : 'Nothing logged yet today.']
+    : ['', t.pct + '%', (t.rank ? ' \u00b7 ' + t.rank.k : '') + (t.partial ? ' \u00b7 still going. No reading yet on ' + t.pending.join(', ') : '') + (t.rest ? ' \u00b7 rest day, tops out at A' : '')];
+  return { days: days, spans: [[7, '7 days'], [30, '30 days'], [90, '90 days']], sub: a.loggedDays + ' of ' + a.span + ' days logged',
+    k: a.rank ? a.rank.k : '', pct: a.pct, say: a.rank ? a.rank.say : 'Nothing to grade yet', notes: notes, today: now,
+    grid: a.span && days === 7 ? weekGrid(a) : null, run: a.span && days !== 7 ? letterRun(days) : null };
+}
+/* Seven days by pillar: {days: [{d, wd, n}], rows: [{label, top, cells, week}]}.
+   `yes` is a tick and no letter. */
+function weekGrid(a) {
+  const rows = a.rows;               /* adherence's days, oldest first, no today */
+  const out = { days: rows.map(r => ({ d: r.date, wd: 'SMTWTFS'.charAt(new Date(r.date + 'T12:00:00').getDay()), n: +r.date.slice(8) })), rows: [] };
+  const put = (label, top, pick, week) => out.rows.push({ label: label, top: top, week: week || '', cells: rows.map(r => {
+    const v = (r.used ? pick(r) : null) || '';
+    return { d: r.date, k: v, tip: Day.label(r.date) + (v ? ' \u2014 ' + label + ' ' + v : ' \u2014 nothing logged') };
+  }) });
+  put('Day', true, r => { const sc = scoreFor(r.date); return sc && sc.rank ? sc.rank.k : null; }, a.rank ? a.rank.k : null);
+  /* the pillars in the order the day lists them */
+  const order = [], label = {};
+  rows.forEach(r => r.parts.forEach(p => { if (!label[p.id]) { label[p.id] = p.label; order.push(p.id); } }));
+  order.forEach(id => {
+    const of = r => { const p = r.parts.find(x => x.id === id); return p ? p.letter : null; };
+    put(label[id], false, of, averageLetter(rows.filter(r => r.used).map(of)));
+  });
+  put('Trained', false, r => r.trained ? '\u2713' : null, a.trainRank);
+  return out;
+}
+/* A letter for each of the last days, today last */
+function letterRun(days) {
+  const today = Day.today(), from = countFrom(), out = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = Day.shift(today, -i);
+    if (from && d < from) continue;
+    const sc = d === today ? todayScore() : scoreFor(d);
+    const k = sc && sc.rank ? sc.rank.k : (sc && sc.letter) || '';
+    out.push({ d: d, k: k, now: d === today, tip: Day.label(d) + (k ? ' \u2014 ' + k + (sc.pct != null ? ' \u00b7 ' + sc.pct + '%' : '') : ' \u2014 nothing logged') });
+  }
+  return out;
+}
+/** One of the good days, the n-th in turn, or null when there is none yet:
+    what was written that day, not what was only meant to happen. */
+function goodReport(n) {
+  const list = goodDays();
+  if (!list.length) return null;
+  const x = list[n % list.length];
+  const lines = notes(x.d).filter(y => !y.cancelled && !y.movedAway && (y.kind !== 'todo' || y.done));
+  return { d: x.d, sub: Day.label(x.d) + ', ' + Math.round(Day.diff(Day.today(), x.d) / 7) + ' weeks ago', k: x.s.rank.k, pct: x.s.pct,
+    lines: lines.slice(0, 8), more: Math.max(0, lines.length - 8), others: list.length > 1 };
+}
+/** What he burns: {sub, empty} or {sub, hero, unit} or {sub, now, nowSaid,
+    measured, measuredSaid, conf}, each with its notes. */
+function tdeeReport(e) {
+  const out = { sub: e.basis === 'measured' ? 'measured' : 'starting estimate', notes: [], after: [] }, u = TD.unit();
+  if (e.tdee == null) { out.empty = 'Log a weight and this starts working'; return out; }
+  const say = s => out.notes.push([s]);
+  if (e.basis !== 'measured') {
+    out.hero = big(e.tdee);
+    say('Your weight \u00d7 ' + TD.perLb() + '. Measured once there is ' + (e.why || 'more data'));
+  } else {
+    /* two numbers, kept apart on purpose */
+    out.now = big(e.predicted || e.tdee); out.nowSaid = 'now' + (e.err ? ', \u00b1' + big(e.err) : '');
+    out.measured = big(e.observed); out.measuredSaid = 'measured, ' + e.calDays + ' days';
+    say('You ate ' + big(e.intake) + ' kcal a day while your weight went ' + (e.rate > 0 ? 'up ' : 'down ') + r1(Math.abs(e.rate)) + ' ' + u + ' a week.');
+    /* rounded, because "reading lower by 0 kcal" is a sentence about nothing */
+    if (Math.round(e.adj)) say('Reading ' + (e.adj > 0 ? 'higher' : 'lower') + ' by ' + Math.abs(Math.round(e.adj)) + ' kcal today: steps are ' +
+      (e.stepDelta < 0 ? 'down ' : 'up ') + Math.abs(Math.round(e.stepDelta)) + ' on your normal. ' +
+      (e.stepSrc && e.stepSrc.indexOf('population') === 0 ? 'Using a population figure until it has learned yours.' : 'Using your own rate, ' + (e.stepSrc || '') + '.'));
+    if (e.sleepNote) say(e.sleepNote);
+    /* Only when guessed food is actually part of it, because otherwise the
+       band is the scale and saying so adds nothing. */
+    if (e.errGuess >= 25) say('\u00b1' + big(e.errGuess) + ' of that is food you marked unsure. Weigh more of it and the band closes.');
+    out.conf = e.conf;
+  }
+  /* WATER AND GUESSES: what the scale line has had taken out, and how far
+     Claude's guesses are being moved */
+  const wm = WM.model(), also = s => out.after.push([s]);
+  if (wm.use) {
+    const last = Day.last(14, Day.today()).filter(d => WM.ev(d)).pop(), wv = last ? WM.water(last) : 0;
+    also('Water: ' + (Math.abs(wv) < .05 ? 'none' : (wv > 0 ? '+' : '') + r1(wv) + ' ' + u) +
+      ' on the last weigh-in from food in you, the hour, carbs and sodium, taken out of the trend.');
+  } else if (wm.n) {
+    also('Water: learning from food in you, the hour, carbs and sodium, ' + Math.min(wm.n, WM.MIN_DAYS) + ' of ' + WM.MIN_DAYS + ' days.');
+  }
+  const gf = S.get('guessFactor', null);
+  if (gf && Rec.all('meal').some(r => r.payload && r.payload.gs === 'claude')) {
+    also(gf.v !== 1 ? 'Guessed food: Claude\'s figures times ' + gf.v.toFixed(2) + ', learned from ' + gf.weeks + ' weeks.'
+      : 'Guessed food: no correction yet, ' + Math.min(gf.withG || 0, 3) + ' of 3 weeks with guesses.');
+  }
+  return out;
+}
+/** The weight chart's points, or null under two weigh-ins. Every x is days
+    from `start`. Three things are drawn: the raw weigh-ins, the 7-day average,
+    and, with a goal and its date, the three lines ahead. */
+function weightPlan(e) {
+  const ser = e.series || e.rows, roll = e.roll || [], pts = [];
+  ser.forEach((x, i) => { if (x.w != null) pts.push([i, x.w]); });
+  if (pts.length < 2) return null;
+  const goal = num(S.get('goalWeight', null)), goalOn = S.get('goalDate', '') || '', today = Day.today(), unit = TD.unit();
+  const start = ser[0].d || Day.shift(today, -(ser.length - 1)), at = i => Day.shift(start, i);
+  const aheadDays = goal != null && goalOn && goalOn > today ? Day.diff(goalOn, today) : 0;
+  const nowW = roll.length ? roll[roll.length - 1].y : pts[pts.length - 1][1];
+  const avg = roll.map(p => [p.i, p.y]), line = avg.length > 1 ? avg : pts, from = line[0], t0 = Day.diff(today, start);
+  /* the answer on top (Tom, 2026-09-14: "Graphs must be useful and feel cool,
+     they must convey data quick"): the average on a day, and how far it has
+     moved since the chart began */
+  const said = p => {
+    const n = p[0] - from[0], m = p[1] - from[1], d = at(p[0]);
+    return { v: String(r1(p[1])), sub: !n ? 'the start of the chart' : (Math.abs(m) < 0.05 ? 'no change' : (m < 0 ? 'down ' : 'up ') + r1(Math.abs(m)) + ' ' + unit) + ' in ' + n + ' days',
+      when: (avg.length > 1 ? '7-day average, ' : '') + (d === today ? 'today' : Day.label(d)) };
+  };
+  /* The scale. A range he set by hand is his. On auto it fits the weigh-ins
+     and takes in the goal only while that does not crush them: past about
+     double the data's own range it stops being a chart of your weight and
+     becomes a chart of the gap. */
+  const lo = num(S.get('wScaleLo', null)), hi = num(S.get('wScaleHi', null)), fixed = lo != null && hi != null && hi > lo;
+  const ws = pts.map(p => p[1]), low = Math.min.apply(null, ws), high = Math.max.apply(null, ws), span = Math.max(1, high - low);
+  const fit = goal != null && goal >= low - span && goal <= high + span ? [Math.min(low, goal), Math.max(high, goal)] : [low, high];
+  /* Every weigh-in, thinned once they would overlap */
+  const step = Math.max(1, Math.ceil(pts.length / 60));
+  const out = { start: start, at: at, unit: unit, end: aheadDays > 0 ? t0 + aheadDays : ser.length - 1, today: t0, ahead: aheadDays,
+    set: fixed ? [lo, hi] : null, fit: fit, goal: goal, goalSaid: goal != null ? 'goal ' + r1(goal) : '',
+    dots: pts.filter((p, i) => !(i % step) || i === pts.length - 1).map(p => [p[0], p[1], Day.label(at(p[0])) + ' \u00b7 ' + r1(p[1]) + ' ' + unit]),
+    line: line, said: said, cone: null, actual: null, target: null, reality: null };
+  /* ══════════════ THE THREE LINES AHEAD ══════════════
+     Tom, 2026-09-05. REALITY is where you have to travel to arrive on time,
+     a straight line to the goal on the goal date: the deadline, not a
+     prediction. TARGET is where you land eating the calorie target you set.
+     ACTUAL is where you land eating what you have actually been eating, with
+     a cone for its give-or-take: the same projection run at both ends of the
+     TDEE error band, so it opens with time as the uncertainty does. Drawn as
+     soon as there is a weight to start from. */
+  if (aheadDays > 0 && nowW != null) {
+    const go = pr => pr && pr.pts.length > 1 ? pr.pts.map(q => [t0 + q.i, q.w]) : null;
+    const est = TD.estimate(), base = est.predicted != null ? est.predicted : est.tdee, eaten = est.intake;
+    if (eaten != null && base && est.err) {
+      const up = go(predictWeight(nowW, aheadDays, eaten, base - est.err));   /* burning less, heavier */
+      const down = go(predictWeight(nowW, aheadDays, eaten, base + est.err));
+      if (up && down && up.length === down.length) out.cone = [up, down];
+    }
+    if (eaten != null) out.actual = go(predictWeight(nowW, aheadDays, eaten));
+    out.target = go(predictWeight(nowW, aheadDays));
+    out.reality = [[t0, nowW], [t0 + aheadDays, goal]];
+  }
+  return out;
+}
+/* The three drawings, handed to Chart.make or Chart.mount (shared/chart.js).
+   Each returns the points a drag along it stops at. */
+function weightDraw(c, p) {
+  const on = l => l.map(q => [p.at(q[0]), q[1], q[2]]), line = on(p.line), last = line[line.length - 1];
+  c.xTime(p.start, p.at(p.end));
+  if (p.set) c.ySet(p.set[0], p.set[1]); else c.yFit(p.fit);
+  c.grid(v => c.step < 1 ? v.toFixed(1) : String(Math.round(v)));
+  c.timeAxis();
+  if (p.goal != null && p.goal >= c.lo && p.goal <= c.hi) c.rule(p.goal, p.goalSaid, 'goal');
+  else if (p.goal != null) c.note(p.goalSaid + (p.goal < c.lo ? ', below' : ', above'));
+  const today = c.X(p.at(p.today));
+  if (p.ahead) c.add('line', { x1: today, y1: c.P.t, x2: today, y2: c.H - c.P.b }, 'now');
+  if (p.cone) c.band(on(p.cone[0]), on(p.cone[1]), 'cone');
+  if (p.actual) c.line(on(p.actual), 'actual');
+  if (p.target) c.line(on(p.target), 'predict');
+  if (p.reality) c.line(on(p.reality), 'reality');
+  /* Every weigh-in, quiet; the average through them in the accent with a
+     wash beneath, its latest value marked. */
+  c.dots(on(p.dots), 'raw', 2);
+  c.area(line);
+  c.line(line);
+  c.end(last, String(r1(last[1])));
+  return line;
+}
+/* calories as the day filling up, the target as a line, a dot for every meal */
+function dayDraw(c, p) {
+  const last = p.steps[p.steps.length - 1], line = [[0, 0]].concat(p.steps, [[1440, last[1]]]);
+  c.xLinear(0, 1440);
+  c.yFit(p.steps.map(s => s[1]).concat([p.target, 0]), { min: 0 });
+  c.grid(v => big(v));
+  c.hourAxis(6);
+  /* the wash under it climbs in the same steps, never on a slope */
+  c.area(line.reduce((a, q, i) => a.concat(i ? [[q[0], line[i - 1][1]], q] : [q]), []));
+  c.step_(line);
+  if (p.target) c.rule(p.target, p.targetSaid);
+  c.dots(p.steps, 'mb-dot', 3);
+  c.end(last, p.endSaid);
+  return p.steps;
+}
+function wearsDraw(c, w) {
+  c.xLinear(0, 1440);
+  c.yFit(w.pts.map(q => q[1]), { min: 0, lines: 2 });
+  c.grid();
+  c.hourAxis(6);
+  c.area(w.pts, 'decaya');
+  c.line(w.pts, 'decay');
+  return w.pts;
+}
+/** The weight card's words: the range it reads, the key, the verdict. */
+function weightReport(e) {
+  const w = TD.lastWeight(e.rows), goal = num(S.get('goalWeight', null)), on = S.get('goalDate', '') || '', u = TD.unit();
+  const ahead = goal != null && on && on > Day.today(), predict = ahead && !!(e.predicted || e.tdee);
+  const out = { sub: (e.series || e.rows).length + ' days', back: num(S.get('lookback', 0), 0) || 0, spans: [[30, '30d'], [90, '90d'], [365, '1y'], [0, 'All']], keys: [], derived: [], notes: [] };
+  /* Three lines is two more than the eye can identify unaided, so name them,
+     each for the question it answers, and only the ones actually drawn. */
+  if (ahead) out.keys.push(['avg', '7-day average'], ['reality', 'to hit ' + r1(goal) + ' by ' + Day.short(on)]);
+  if (predict) out.keys.push(['predict', 'if you eat your target']);
+  if (ahead && e.intake != null) out.keys.push(['actual', 'if you keep eating as you have']);
+  if (ahead && e.intake != null && e.err) out.keys.push(['cone', 'the give-or-take on that']);
+  /* ── the verdict ──
+     The whole reason for two future lines: one says where you must be, the
+     other where you will be. The useful sentence is the gap between them. */
+  if (predict) {
+    const now = e.roll && e.roll.length ? e.roll[e.roll.length - 1].y : w, days = Day.diff(on, Day.today()), pr = predictWeight(now, days);
+    if (pr && pr.pts.length) {
+      const end = pr.pts[pr.pts.length - 1].w, miss = end - goal, rate = (now - end) / Math.max(1, days) * 7, by = ' by ' + Day.short(on), at = 'At ' + big(pr.intake) + ' kcal you ';
+      let line;
+      if (Math.abs(miss) < 1) line = [at + 'land on ', String(r1(end)), by + '. That is your goal.'];
+      else if (miss > 0) {
+        /* short of it: say by how much, and what it would actually take,
+           solved with the same model the line uses, not a linear shortcut */
+        const need = intakeToReach(now, goal, days);
+        line = [at + 'reach ', String(r1(end)), by + ', which is ' + r1(miss) + ' ' + u + ' short.' + (need ? ' ' : '')];
+        if (need) line.push(big(need), ' a day would get you there.');
+      } else line = [at + 'pass your goal, reaching ', String(r1(end)), by + '.'];
+      /* Say which TDEE this rests on. A number from your own logging and one
+         from bodyweight × 13 deserve different amounts of trust, and the only
+         way you can weigh that is if the sentence tells you which it is. */
+      const src = e.basis === 'measured' ? 'a measured TDEE of ' + big(Math.round(pr.tdee)) + ', ' + e.conf + '% confident'
+        : 'a starting estimate of ' + big(Math.round(pr.tdee)) + ' (bodyweight \u00d7 ' + r1(TD.perUnit()) + '), which sharpens as you log';
+      line[line.length - 1] += ' That is ' + r1(Math.abs(rate)) + ' ' + u + ' a week, from ' + src + '.';
+      out.derived.push(line);
+      if (pr.settles && pr.settles > 0 && Math.abs(pr.settles - goal) > 2) out.derived.push(['Held forever, that intake settles you around ', r1(pr.settles) + ' ' + u, '.']);
+    }
+  }
+  out.notes.push([(w ? r1(w) + ' ' + u : 'nothing logged') + (goal != null && w ? ' \u00b7 ' + r1(Math.abs(w - goal)) + ' ' + u + ' to go' : '') +
+    (e.rate != null ? ' \u00b7 ' + (e.rate > 0 ? '+' : '') + r1(e.rate) + ' ' + u + ' a week' : '')]);
+  if (e.estDays) out.notes.push([(e.estDays === 1 ? '1 skipped day is' : e.estDays + ' skipped days are') + ' averaged from the weigh-ins either side. Dots are real weigh-ins.']);
+  return out;
+}
+/** What steps do to him, or null until the TDEE is measured */
+function stepsReport(e) {
+  const l = e.basis === 'measured' && e.learn && e.learn.steps;
+  return !l ? null : l.k != null ? { hero: big(Math.round(l.k * 1000)), unit: 'kcal per 1,000 steps', note: 'Learned from ' + l.n + ' two-week blocks of your own data.' }
+    : { empty: 'Not learned yet: ' + (l.why || '') + '. Needs a few two-week blocks with food and weight logged.' };
+}
+/** The last 28 days, a row a measure: `cells` is 2 on target, 1 logged, 0
+    nothing, and the first `pre` of them are before the count starts. Only what
+    he asked to see. */
+function monthReport() {
+  const days = Day.last(28), cut = countFrom(), pre = days.filter(d => cut && d < cut).length;
+  return { sub: cut && cut > days[0] ? 'since ' + Day.short(cut) : '', pre: pre, rows: liveFields().filter(f => f.viz !== 0).map(f => {
+    const cells = days.map(d => { const v = value(d, f.id); return v == null ? 0 : !f.target || (f.dir === 'lte' ? v <= f.target : v >= f.target) ? 2 : 1; });
+    return { label: f.label, color: fieldColor(f), cells: cells, said: cells.filter((c, i) => i >= pre && c === 2).length + '/' + (28 - pre) };
+  }) };
+}
+/** One day as it ran, on a clock: calories as the day filling up, and what is
+    left in the body of anything that wears off. x is minutes from midnight. */
+function dayShape(d) {
+  /* Minutes into day `d`. One logged for it after midnight sits at the end of
+     that day, or the line runs backwards; one typed with a time has that. */
+  const next = new Date(Day.shift(d, 1) + 'T00:00:00').getTime();
+  const mins = x => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(x.at || ''));
+    if (m) return +m[1] * 60 + +m[2];
+    if ((x.t || 0) >= next) return 1439;
+    const t = new Date(x.t || 0); return t.getHours() * 60 + t.getMinutes();
+  };
+  /* filled in days later, nobody knows when it was eaten: drawn, never said */
+  const known = x => !!x.at || (x.t || 0) < next + 6 * 3600e3;
+  const at = mn => Journal.clockLabel(String(Math.floor(mn / 60) % 24).padStart(2, '0') + ':' + String(mn % 60).padStart(2, '0'));
+  const ms = meals(d).slice().sort((a, b) => mins(a) - mins(b) || (a.t || 0) - (b.t || 0)), out = { label: Day.label(d), at: at, steps: [] };
+  if (!ms.length) return out;
+  let run = 0, late = 0;
+  ms.forEach(x => {
+    const k = num(x.kcal, 0) || 0, mn = mins(x); run += k; if (mn >= 1200 && known(x)) late += k;
+    out.steps.push([mn, run, at(mn) + ' \u00b7 ' + x.name + ' \u00b7 ' + Math.round(k) + ' kcal']);
+  });
+  out.target = calTarget().v || 0; out.targetSaid = 'target ' + big(Math.round(out.target)); out.endSaid = big(Math.round(run));
+  out.said = p => at(p[0]) + ' \u00b7 ' + big(Math.round(p[1])) + ' kcal';
+  /* The two facts the chart is drawn to expose, said in words underneath,
+     because a shape you have to interpret is a shape you stop looking at. */
+  const first = ms.filter(known)[0];
+  out.note = first ? ['First food at ', at(mins(first))] : [];
+  if (first && run && late) out.note.push(' \u00b7 ', Math.round(late / run * 100) + '%', ' of it after 8pm');
+  const f = liveFields().filter(x => x.half && dueToday(x, d) && entries(d, x.id).length)[0];
+  if (f) {
+    const es = entries(d, f.id).map(e => [mins(e), num(e.v, 0) || 0]), pts = [];
+    for (let mn = 0; mn <= 1440; mn += 15) pts.push([mn, es.reduce((a, e) => mn < e[0] ? a : a + e[1] * Math.pow(0.5, (mn - e[0]) / 60 / f.half), 0)]);
+    const unit = f.unit || '', peak = pts.reduce((a, p) => Math.max(a, p[1]), 0);
+    out.wears = { label: f.label, pts: pts, note: [f.label + ' still in body, at most ', Math.round(peak) + unit], said: p => at(p[0]) + ' \u00b7 ' + Math.round(p[1]) + unit };
+  }
+  /* Where the day was spent, if BLOCK published one. Same clock, so the two
+     read together. */
+  const plan = g.Fit ? g.Fit.plan(d) : Rec.get('plan', d, 'routine');
+  if (plan && (plan.blocks || []).length) out.plan = { name: plan.name || '', rows: plan.blocks.slice(0, 12).map(b => [b.s == null ? '' : at(b.s), b.name]) };
+  return out;
+}
+
 g.StatusBook = {
   S, num, r1, fields, field, WHENS, whenLabel, whenRank, CATS, catOf, catLabel, catHas,
   groupedFields, fieldColor, liveFields, evList, realW, notReal, evDrop, entries, fromElsewhere,
   value, trainField, setsOn, trainLogged, logged, meals, dayTotals, TARGETS, calTarget, spends,
+  moneyDay, saveSpend, dropSpend, againSpend, unpaidMeal,
   spendTotal, dayMoney, accts, dayUnlogged, dayTracked, dayUntracked, untrackedFlag,
   setDayUnlogged, setDayTracked, setDayUntracked, dayKcal, dayKerr, TD, WM, QUIET, quiet,
   VIEWSET, KEPT, tdWipe, tdHeard, freshFrom, chapterFrom, countWhy, countFrom, NOT_YOU, touched,
@@ -1950,5 +2779,11 @@ g.StatusBook = {
   noteClock, noteOrder, tiles, partSaid, entrySaid, entriesSaid, sheet, log, quickAdd, dayWork,
   SORTS, sortSaid, sortNext, journal, saveSummary, publishNotes, addLine, feelAsked, lineForm,
   saveLine, ranFor, stopLine, dropLine, moveLine, hooks, clock,
+  uid, foods, FOODCOLS, NUT_UNIT, ERRS, macroKcal, lockedMeal, foodFig, mealGrams, serveLabel,
+  errTag, mealSpend, logMeal, dropMeal, mealAt, mealMarks, mealFigs, foodSum, findFoods, figSay, foodNamed,
+  saveTyped, nameMeal, mealToFood, dropFood, HITS, amountStart, amountSay, amountHit, logAmount,
+  onceMeal, saveMeal, saveFood, recost,
+  big, countSaid, rankReport, goodReport, tdeeReport, weightPlan, weightReport, stepsReport, monthReport, dayShape,
+  weightDraw, dayDraw, wearsDraw,
 };
 })(typeof window !== 'undefined' ? window : this);

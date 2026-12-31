@@ -19,6 +19,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -95,14 +96,16 @@ function _paper(f){var node=function(n){return {n:n,a:{},k:[],setAttribute:funct
     getContext:function(){return {measureText:function(s){return {width:s.length*6.6}}}}}};
   document={head:{insertBefore:function(){}},getElementById:function(){return null},documentElement:{style:{getPropertyValue:function(){return ''}}},createElement:node,createElementNS:function(_,n){return node(n)}};try{return f()}finally{document=undefined}}
 function _weight(c){var n=Cards.zoomDays(c,c.days||90),M=Cards.weight(c,n),o={sub:M.sub,none:M.none,note:M.note};if(M.none)return o;
-  var r=_room(c),h=r[1]-(M.note?26:0),line;if(r[0]<60||h<40)return o;
-  var C=_paper(function(){var k=Chart.make({w:r[0],h:h});line=Cards.weightDraw(k,M);return k});_charts[c.y+'.'+c.x]={C:C,M:M,line:line};
-  o.w=r[0];o.h=h;o.k=c.y+'.'+c.x;o.top=C.P.t;o.end=C.H-C.P.b;o.left=C.P.l;o.right=C.W-C.P.r;
-  o.marks=C.el.k.map(function(x){return {n:x.n,c:x.a['class']||'',a:x.a,s:x.textContent||''}});
-  o.pts=line.map(function(p){return [Math.round(C.X(p[0])*10)/10,Math.round(C.Y(p[1])*10)/10]});return o}
+  var r=_room(c),h=r[1]-(M.note?26:0);if(r[0]<60||h<40)return o;
+  return Object.assign(o,_plot(c.y+'.'+c.x,r[0],h,function(k){return Cards.weightDraw(k,M)},function(p,n,C){var d=(String(C.step).split('.')[1]||'').length,m=p[0].split('-');
+    return [String(Number(p[1].toFixed(Math.min(2,d+1))))+' \u00b7 '+Number(m[2])+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m[1]-1]+(C.x1>300?' '+m[0].slice(2):''),Cards.weightSub(M,p)]}))}
+/* a chart w by h: `draw` puts its marks on shared/chart.js and hands back the
+   points to stop at, `say(point, n, chart)` what each says, the tag's words first */
+function _plot(key,w,h,draw,say,opt){var line,C=_paper(function(){var k=Chart.make(Object.assign({w:w,h:h},opt||{}));line=draw(k);return k});_charts[key]={C:C,line:line,say:say};
+  return {w:w,h:h,k:key,top:C.P.t,end:C.H-C.P.b,left:C.P.l,right:C.W-C.P.r,marks:C.el.k.map(function(x){return {n:x.n,c:x.a['class']||'',a:x.a,s:x.textContent||'',tip:x.k[0]&&x.k[0].textContent||''}}),
+    pts:line.map(function(p){return [Math.round(C.X(p[0])*10)/10,Math.round(C.Y(p[1])*10)/10]})}}
 /* what a point says: in the tag beside it, and in the card's top line */
-function _point(k,n){var x=_charts[k],p=x&&x.line[n];if(!p)return '';var d=(String(x.C.step).split('.')[1]||'').length,m=p[0].split('-');
-  return JSON.stringify([String(Number(p[1].toFixed(Math.min(2,d+1))))+' \u00b7 '+Number(m[2])+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m[1]-1]+(x.C.x1>300?' '+m[0].slice(2):''),Cards.weightSub(x.M,p)])}
+function _point(k,n){var x=_charts[k],p=x&&x.line[n];return p?JSON.stringify(x.say(p,n,x.C)):''}
 /* what a goal counts from every day there is, so it is asked for by name */
 function _goals(){return JSON.stringify(Goals.aims().map(function(a){return a.src||null}).filter(Boolean).map(function(s){return [s.kind||'',s.ex||s.field||s.act||'']}))}
 function _line(r){var p=r.payload,m=Journal.timeText(p);return {kind:p.kind,text:p.text||'',at:m.s,wrote:m.wrote,done:!!p.done&&!p.movedAway,cancelled:!!p.cancelled,link:Cards.linkIn(p)||''}}
@@ -247,7 +250,7 @@ function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1
             else if (what != "") { Ask(w, q, "ev", "key = ?", what); Ask(w, q, "tick", "(key = ? or key like ?)", what, what + ".%"); }
         }
         if (q.Count > 0) some |= rules.Feed(rows, q);
-        some |= DeepAgain(t, late);
+        some |= DeepAgain(t, late); some |= StatAgain(t, late); some |= BlockAgain(t); some |= CoachAgain(t);
         if (some) { rules.Run("_tr=null"); LogStale(); }
         return some;
     }
@@ -397,10 +400,13 @@ partial class Board : Grid
 
     class Card { public string Said = ""; public string Size = ""; public Border Box; public bool Held; public Bag Data; }
 
+    /** the square between two scrollbars, which Windows draws white */
+    static ScrollViewer Cornered(ScrollViewer v) { v.Loaded += (o, e) => { v.ApplyTemplate(); var c = v.Template == null ? null : v.Template.FindName("Corner", v) as Shape; if (c != null) c.Fill = Brushes.Transparent; }; return v; }
+
     public Board()
     {
         string[] apps = Apps();
-        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat", "filter", "settings", "rest", "energy" };
+        var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat", "filter", "settings", "rest", "energy", "add", "minus", "edit", "photo", "delete", "drag" };
         foreach (string a in apps) roles.Add("svg:app." + a);
         Look.Load("block", roles.ToArray());
         Resources = Styles();
@@ -462,6 +468,15 @@ partial class Board : Grid
         IsVisibleChanged += (o, e) => Wake();
         SizeChanged += (o, e) => Sized();
         PreviewKeyDown += Keys;
+        /* a redraw can take away the button that had the keys: they come back here, or Ctrl+Z and the arrows go dead */
+        IsKeyboardFocusWithinChanged += (o, e) =>
+        {
+            if (!(bool)e.NewValue) Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+            {
+                Window w = Window.GetWindow(this); IInputElement f = Keyboard.FocusedElement;
+                if (IsVisible && !IsKeyboardFocusWithin && w != null && w.IsActive && (f == null || f == w)) Focus();
+            }));
+        };
         brain.Changed = () => Dispatcher.BeginInvoke(new Action(Refresh));
         Clock();
         /* what it said last is on screen while the rules load */
@@ -470,7 +485,7 @@ partial class Board : Grid
         {
             bool ok = brain.Start();
             string s = ok ? brain.Board(0) : null;
-            Dispatcher.BeginInvoke(new Action(() => { ready = true; if (s == null) Fail("Store.exe has made no copy of the rows yet"); else { stale = false; Show(s, true); } }));
+            Dispatcher.BeginInvoke(new Action(() => { ready = true; if (s == null) Fail("Store.exe has made no copy of the rows yet"); else { stale = false; Show(s, true); if (early != null) { string to = early; early = null; Go(to); } } }));
         });
     }
     static string[] Apps()
@@ -555,6 +570,10 @@ partial class Board : Grid
         if (!IsVisible) { stale = true; return; }
         if (qOn) { stale = true; QuestAgain(); return; }
         if (lOn) { stale = true; LogAgain(); return; }
+        if (sOn) { stale = true; StatAgain(); return; }
+        if (bOn) { stale = true; BlockAgain(); return; }
+        if (pOn != null) { stale = true; return; }      /* it hears of its own rows */
+        if (cOn) { stale = true; CoAgain(); CoAfter(); return; }
         stale = false;
         int o = off, a = ++asking;
         brain.Do(() =>
@@ -752,14 +771,17 @@ partial class Board : Grid
         toast.Visibility = Visibility.Visible;
         toastGone.Stop(); toastGone.Start();
     }
-    void TakeBack() { toast.Visibility = Visibility.Collapsed; if (qOn) QBack(); else if (lOn) LBack(); else Do("_back"); }
+    void TakeBack() { toast.Visibility = Visibility.Collapsed; if (qOn) QBack(); else if (lOn) LBack(); else if (sOn) SBack(); else if (bOn) BlockBack(); else if (cOn) CoBack(); else Do("_back"); }
     void Keys(object o, KeyEventArgs e)
     {
         if (e.Key == Key.Escape && dragEnds != null) { e.Handled = true; dragEnds(false); return; }
-        if (Keyboard.FocusedElement is TextBox) return;
+        if (Keyboard.FocusedElement is TextBox || pOn != null && pOn.View.IsKeyboardFocusWithin) return;
+        if ((qOn || lOn || sOn || bOn || cOn) && Host.Children.OfType<Grid>().Any(g => g.Focusable)) return;     /* a box is open over it */
         if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; TakeBack(); return; }
+        if (bOn && bNow != null && BlockKey(e)) { e.Handled = true; return; }
         if (Keyboard.Modifiers != ModifierKeys.None) return;
         if (lOn && lNow != null && LogKey(e)) { e.Handled = true; return; }
+        if (sOn && sNow != null && StatKey(e)) { e.Handled = true; return; }
         int n = e.Key >= Key.D1 && e.Key <= Key.D9 ? e.Key - Key.D0 : e.Key >= Key.NumPad1 && e.Key <= Key.NumPad9 ? e.Key - Key.NumPad0 : 0;
         if (n < 1 || n > keys.Count) return;
         e.Handled = true;
@@ -783,7 +805,7 @@ partial class Board : Grid
             var w = Paint.Label(nm, 12, .06, Look.Brush(on ? "--text-1" : "--text-2")); w.Margin = new Thickness(6, 0, 0, 0);
             s.Children.Add(w);
             keys.Add(id);
-            var b = Press(s, nm, on ? (Action)(() => (qOn ? qScroll : lOn ? lScroll : scroll).ScrollToTop()) : () => Go("[\"" + id + "\"]"));
+            var b = Press(s, nm, on ? (Action)(() => (qOn ? qScroll : lOn ? lScroll : sOn ? sScroll : cOn ? cScroll : bOn ? (bView == "week" ? bWeek : bView == "sum" ? bSum : bView == "plan" ? bCalAt : bView == "flow" ? bFAt : bWide) : scroll).ScrollToTop()) : () => Go("[\"" + id + "\"]"));
             b.ToolTip = nm + ": " + a.S("ds") + (keys.Count < 10 ? " (key " + keys.Count + ")" : "");
             b.Height = 30; b.Padding = new Thickness(9, 0, 9, 0); b.Margin = new Thickness(0, 0, 2, 0);
             if (on) { b.Background = Paint.Tint("--accent", .15); b.BorderBrush = Paint.Tint("--accent", .3); b.BorderThickness = new Thickness(1); b.Padding = new Thickness(8, 0, 8, 0); }
@@ -822,6 +844,7 @@ partial class Board : Grid
         var m = new ContextMenu { Resources = Resources };
         foreach (object x in items) m.Items.Add(x);
         if (at != null) { m.PlacementTarget = at; m.Placement = PlacementMode.Bottom; }
+        m.Closed += (o, e) => Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() => { if (!IsKeyboardFocusWithin && !(Keyboard.FocusedElement is MenuItem || Keyboard.FocusedElement is TextBox)) Focus(); }));
         m.IsOpen = true;
     }
     /* the round tick, 26 across with 44 to press */
@@ -1581,12 +1604,15 @@ partial class Board : Grid
     <Border Background='SURF3' BorderBrush='STRONG' BorderThickness='1' CornerRadius='6' Padding='8,4'><TextBlock Text='{TemplateBinding Content}' Foreground='TEXT1' FontSize='12' MaxWidth='360' TextWrapping='Wrap'/></Border></ControlTemplate></Setter.Value></Setter></Style>
   <Style TargetType='ContextMenu'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ContextMenu'>
     <Border Background='SURF3' BorderBrush='STRONG' BorderThickness='1' CornerRadius='6' Padding='4'><StackPanel IsItemsHost='True'/></Border></ControlTemplate></Setter.Value></Setter></Style>
-  <Style TargetType='MenuItem'><Setter Property='Foreground' Value='TEXT1'/><Setter Property='FontSize' Value='14'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='MenuItem'>
-    <Border x:Name='b' Background='Transparent' CornerRadius='4' Padding='12,0' Height='44' MinWidth='180'><ContentPresenter ContentSource='Header' VerticalAlignment='Center'/></Border>
+  <Style TargetType='MenuItem'><Setter Property='Foreground' Value='TEXT1'/><Setter Property='Height' Value='44'/><Setter Property='FontSize' Value='14'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='MenuItem'>
+    <Grid><Border x:Name='b' Background='Transparent' CornerRadius='4' Padding='12,0' MinWidth='180'><ContentPresenter ContentSource='Header' VerticalAlignment='Center'/></Border>
+    <Popup x:Name='PART_Popup' Placement='Right' HorizontalOffset='2' VerticalOffset='-5' AllowsTransparency='True' Focusable='False' IsOpen='{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}'><Border Background='SURF3' BorderBrush='STRONG' BorderThickness='1' CornerRadius='6' Padding='4'><StackPanel IsItemsHost='True'/></Border></Popup></Grid>
     <ControlTemplate.Triggers><Trigger Property='IsHighlighted' Value='True'><Setter TargetName='b' Property='Background' Value='SURF2'/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
   <Style x:Key='{x:Static MenuItem.SeparatorStyleKey}' TargetType='Separator'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Separator'><Rectangle Height='1' Fill='STRONG' Margin='8,4'/></ControlTemplate></Setter.Value></Setter></Style>
   <Style TargetType='ScrollBar'><Setter Property='Width' Value='10'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'>
-    <Track x:Name='PART_Track' IsDirectionReversed='True'><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Border Background='STRONG' CornerRadius='3' Margin='2'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter></Style>
+    <Track x:Name='PART_Track' IsDirectionReversed='True'><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Border Background='STRONG' CornerRadius='3' Margin='2'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter>
+    <Style.Triggers><Trigger Property='Orientation' Value='Horizontal'><Setter Property='Width' Value='Auto'/><Setter Property='Height' Value='10'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'>
+    <Track x:Name='PART_Track'><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Border Background='STRONG' CornerRadius='3' Margin='2'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter></Trigger></Style.Triggers></Style>
 </ResourceDictionary>";
         foreach (string[] k in new[] { new[] { "SURF2", "--surface-2" }, new[] { "SURF3", "--surface-3" }, new[] { "ACCENT", "--accent" }, new[] { "STRONG", "--border-strong" }, new[] { "LINE", "--border" }, new[] { "TEXT1", "--text-1" } }) x = x.Replace("'" + k[0] + "'", "'" + Look.Token(k[1]) + "'");
         return (ResourceDictionary)XamlReader.Parse(x);
