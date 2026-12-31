@@ -1,0 +1,4 @@
+HOME 1.0.183, small asks (cards told apart, late tasks red)
+Changed: widgets renamed so none share a name (TODAY'S SCHEDULE and TODAY IN SHORT, OPEN TASKS, GOALS THIS WEEK, WHAT TO EAT, SPENDING, LAST WORKOUT and more); each card wears a drawing of its own in its app's colour, also in + WIDGET. An unticked task whose time has gone is red on TODAY and OPEN TASKS, and turns red on the minute. Same in desktop/native/Board.cs.
+Why: Tom: "distuiguish better between widgets, especially ones from the same module"; "It's 9:35, I'd like these tasks to show up in red".
+Know: names and drawings of the twelve native cards are `Cards.FACE` / `Cards.nameOf`; the others `nm` and `WIC` in index.html. A new widget needs a WIC line or the review fails. Any card can put `late` on a `.row`. --danger as words measures under 4.5 to 1 on Ornate, Deck, Lego and Minecraft (6.8 on Block): a theme fix for STYLE, not made here.

@@ -261,7 +261,7 @@ const ROLES = {
    so the home screen and tools/make-icons.html cannot disagree. Six slots
    for twelve apps, so two share a slot where they never sit side by side;
    HOME and STYLE wear the accent. */
-const APP_SLOT = { block: 1, system: 1, status: 2, portion: 2, mix: 2, train: 3, coach: 3, forge: 3, form: 3, log: 4, arc: 4, cal: 5, quest: 5, wealth: 5, checkin: 6, speak: 6, kitchen: 1, loadout: 6 };
+const APP_SLOT = { block: 1, system: 1, status: 2, portion: 2, mix: 2, train: 3, coach: 3, forge: 3, form: 3, log: 4, arc: 4, cal: 6, quest: 5, wealth: 5, checkin: 6, speak: 6, kitchen: 1, loadout: 6 };
 
 /* ── each app's own picture ──
    Tom's picks, 2026-09-23 (the reference page is tools/icon-set.html, and

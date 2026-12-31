@@ -42,6 +42,27 @@ function linkIn(x) {
   return m ? (m[1] || m[2]) : null;
 }
 
+/* ── what a card is called, and its drawing ──
+   Tom, 2026-12-31: "We need to distuiguish better between widgets,
+   especially ones from the same module". Two cards both said TODAY, and
+   every card of one app wore that app's icon. So a name says what is on the
+   card, no two are the same, and each has a drawing of its own (a role in
+   icons.js) in its app's colour. These are the cards Main Menu.exe draws
+   too; the rest have theirs in index.html (`nm` and WIC). */
+const FACE = {
+  today: ['TODAY\u2019S SCHEDULE', 'timer'], next: ['NEXT 3 TASKS', 'done'], thisweek: ['GOALS THIS WEEK', 'goal'],
+  logcal: ['CAL', 'calendar'], logweek: ['LOG WEEK', 'log'], workdone: ['WORK DONE', 'chart'], eat: ['WHAT TO EAT', 'eat'],
+  toweigh: ['ELEMENT DOSES', 'water'], flow: ['FLOW', 'map'], lockedin: ['CONSISTENCY', 'energy'], bodyheat: ['BODY HEATMAP', 'body'], weight: ['WEIGHT', 'weight'],
+};
+/** the name on the card as it is set, since two copies can show two things */
+function nameOf(cfg) {
+  const t = cfg.t;
+  if (t === 'today' && cfg.q) return 'TODAY IN SHORT';
+  if (t === 'logweek' && cfg.days === 3) return 'LOG 3 DAYS';
+  if (t === 'weight') return weightName(zoomDays(cfg, cfg.days || 90));
+  return FACE[t] ? FACE[t][0] : '';
+}
+
 /* ══════════════ TODAY, kept short ══════════════
    What is on now (or next), big, and the next six. What was missed and the
    rest of the day are a line each; pressing one shows those instead. A
@@ -58,10 +79,12 @@ function todayCard(cfg, list) {
   const rest = ahead.filter(x => x !== top), view = open.today;
   const part = view === 'missed' && missed.length ? missed : view === 'later' && rest.length > 6 ? rest.slice(6) : rest.slice(0, 6);
   const row = x => ({ x: x, name: x.name, link: linkIn(x), kind: x.kind, at: x.at == null ? '' : MIN2(x.at),
-    act: x.canTick ? ['tick', { kind: x.kind, act: x.act, date: x.date, key: x.key, done: x.done, canTick: 1, name: x.name }] : null });
+    act: x.canTick ? ['tick', { kind: x.kind, act: x.act, date: x.date, key: x.key, done: x.done, canTick: 1, name: x.name }] : null,
+    /* its time has gone and it is not ticked: drawn in red */
+    late: missed.indexOf(x) > -1 ? 1 : 0 });
   const foot = [];
   if (rest.length > 6) foot.push({ text: (rest.length - 6) + ' more', open: view === 'later', act: ['fold', 'today', 'later'] });
-  if (missed.length) foot.push({ text: missed.length + ' missed', open: view === 'missed', act: ['fold', 'today', 'missed'] });
+  if (missed.length) foot.push({ text: missed.length + ' missed', open: view === 'missed', late: 1, act: ['fold', 'today', 'missed'] });
   return {
     top: top ? Object.assign(row(top), { say: run ? 'Now, ' + T.inWords(end(top) - now) + ' left' : top.at != null ? 'Next, in ' + T.inWords(top.at - now) : 'Next' }) : null,
     none: top ? '' : !items.length ? 'Nothing on today' : missed.length ? 'Nothing more ahead today' : 'Everything on today is ticked',
@@ -539,7 +562,7 @@ function spread(list, extra) {
    them the first three widgets of a Wide board of his own that the 1920 one
    does not have. Apps drawn as cards are left out; they are a screen each.
    Tom, 2026-12-30: it is for "everyone", so somebody with no Wide board of
-   their own gets LOG CALENDAR and WORK DONE there: three columns alone came
+   their own gets CAL and WORK DONE there: three columns alone came
    out 1100px wide each, mostly empty. */
 const UW_ADD = [{ t: 'logcal', x: 1, y: 1, w: 13, h: 17 }, { t: 'workdone', x: 1, y: 18, w: 13, h: 13 }];
 function startUw(std, wide, known) {
@@ -855,6 +878,7 @@ function act(a) {
 }
 
 g.Cards = {
+  FACE, nameOf,
   open, act, partOn, linkIn, MIN2,
   today: todayCard, next, three, daily, evening, nextQ, dueOfRow, openTodo, atMins, thisweek,
   targets, macroToday, foodServe, logFood, foods, eat, eatLeft,
