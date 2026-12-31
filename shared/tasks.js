@@ -46,7 +46,14 @@
     return x.sec && typeof x.sec === 'object' && (x.sec.was || '') === (td.secName || '') && (x.sec.proj || '') === (x.proj || '') ? x.sec.v || '' : his;
   }
   const toSection = (x, name) => ({ sec: { v: name || '', was: (x.td || {}).secName || '', proj: x.proj || '' } });
-  const parent = x => x.td && x.td.parent ? 'td-' + x.td.parent : '';
+  /* `up` is the task a subtask was made under here; `td.parent` is Todoist's */
+  const parent = x => x.up || (x.td && x.td.parent ? 'td-' + x.td.parent : '');
+  /* His order by hand, over anything never placed (quests.js, drop): `pos`
+     in a list, `dpos` on the day it was given for and no other. */
+  const placed = (m, n) => m && n ? m - n : m ? -1 : n ? 1 : 0;
+  const hand = (a, b) => placed(a.pos, b.pos);
+  const dayN = x => { if (!x.dpos || !x.dpos.d) return 0; const d = J().dueNow(x, x.date); return !d || d === x.dpos.d ? x.dpos.n : 0; };
+  const handDay = (a, b) => placed(dayN(a), dayN(b));
   /* Todoist's own order, kept by the sync in one setting; a section made here goes last */
   function sectionRank(list) {
     const ord = R().setting('todoist', 'secs') || {}, rank = {};
@@ -200,7 +207,7 @@
 
   g.Tasks = {
     AGE: AGE, MACHINE: MACHINE, todos: todos, due: due,
-    section: section, toSection: toSection, sectionRank: sectionRank, parent: parent, family: family,
+    section: section, toSection: toSection, sectionRank: sectionRank, parent: parent, hand: hand, handDay: handDay, family: family,
     shelf: shelf, touched: touched, five: five, sunday: sunday, three: three, pickFor: pickFor,
     guess: guess, rule: rule, says: says, proof: proof, run: run, start: start, fields: FIELDS,
   };

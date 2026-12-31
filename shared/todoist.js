@@ -84,6 +84,17 @@
       return r.json();
     });
   }
+  /* How much of what changes here goes back: '' ticks, dates and deletes only
+     (Tom's 1A, 2026-10-29), 'edits' also names, priority, project, section,
+     labels, notes and subtasks, 'all' also every new task typed from the day
+     it was chosen (`backAt`). Picked in QUESTS' settings. */
+  const back = () => String(Rec.setting('todoist', 'back') || '');
+  function setBack(v) {
+    Rec.setting('todoist', 'back', v);
+    if (v === 'all') Rec.setting('todoist', 'backAt', Date.now());
+    run(true);
+  }
+  const descOf = p => p.desc != null ? String(p.desc) : (p.td && p.td.desc) || '';
   const read = () => call('sync', { sync_token: '*', resource_types: RES });
 
   /* Todoist's due: a date, a floating date and time, or a fixed one ending
@@ -98,6 +109,10 @@
     }
     return { due: due, at: at, raw: s, rec: d.is_recurring ? String(d.string || '') : '' };
   }
+
+  /* a repeat as Todoist reads one, or '' */
+  const everyOf = p => { const t = p.rep && (p.rep.txt || (g.Quests && g.Quests.repLabel(p.rep))); return t ? t + (p.at ? ' at ' + p.at : '') : ''; };
+  const byId = l => { const o = {}; (l || []).forEach(q => { o[q.id] = q; }); return o; };
 
   /* What a Todoist task says, in QUESTS's fields, and the `td` to keep.
      Todoist numbers priority backwards: 4 is p1. Its Inbox is QUESTS's Inbox,
@@ -144,7 +159,7 @@
   }
 
   /* What changed here goes to Todoist: a tick, an untick, a new date or time,
-     a delete. Text, priority and project changed here stay here (Tom's 1A).
+     a delete. The rest goes only as far as `back` says.
      A recurring task is closed only while Todoist still has it on the date
      this device last saw, or two devices would each move it on a round. */
   async function push(data) {
@@ -160,10 +175,105 @@
       const p = Rec.get('note', r.date, r.key);
       if (p) put(r, Object.assign({}, p, { td: Object.assign({}, p.td, ch) }));
     };
+    const doneSince = r => Rec.all('note').some(q => q.payload && q.payload.of === r.key && q.payload.done && (q.payload.t || 0) > (r.payload.repTd.t || 0));
+    /* the names Todoist knows things by, from the slugs kept here */
+    const pid = {}, inbox = (data.projects || []).find(q => q.inbox_project) || {}, tagName = {};
+    (data.projects || []).forEach(q => { if (!q.is_deleted && !q.is_archived && !q.inbox_project) pid[slug(q.name)] = q.id; });
+    (data.items || []).forEach(it => (it.labels || []).forEach(l => { tagName[slug(l)] = l; }));
+    /* A project or section Todoist has not got is made there first, in the
+       same send: its uuid stands for its id until Todoist answers with one.
+       It is named so that it comes back under the key it has here. */
+    const fresh = {}, make = (type, u, args) => { if (!fresh[u]) { fresh[u] = 1; cmds.push({ type: type, uuid: u, temp_id: u, args: args }); after[u] = () => {}; } return u; };
+    const projId = k => {
+      if (!k) return inbox.id || '';
+      if (pid[k]) return pid[k];
+      const n = (Rec.get('project', null, k) || {}).name || k;
+      return make('project_add', 'mbproj-' + k, { name: slug(n) === k ? n : k });
+    };
+    const secId = (proj, name) => {
+      if (!name) return '';
+      const s = (data.sections || []).find(q => q.project_id === proj && q.name === name && !q.is_deleted && !q.is_archived);
+      return s ? s.id : make('section_add', 'mbsec-' + proj + '-' + slug(name), { name: name, project_id: proj });
+    };
+    const labels = p => (p.tags || []).map(t => tagName[t] || t), pri = p => p.pri ? 5 - p.pri : 1;
+    /* A field Todoist changed too keeps Todoist's: only one still as this
+       device last saw it there is sent. */
+    function edits(id, r, p, td, it) {
+      const seen = td, up = {}, ch = {}, still = said(it, byId(data.projects), byId(data.sections));
+      const go = (k, was, now) => !same(was, now) && same(was, k === 'desc' ? still.td.desc : still.row[k]);
+      if (go('text', seen.text, p.text) && p.text) { up.content = p.text; ch.text = p.text; }
+      if (go('pri', seen.pri || 0, p.pri || 0)) { up.priority = pri(p); ch.pri = p.pri || 0; }
+      if (go('tags', seen.tags, p.tags)) { up.labels = labels(p); ch.tags = p.tags || []; }
+      if (go('desc', seen.desc || '', descOf(p))) { up.description = descOf(p); ch.desc = descOf(p); }
+      if (Object.keys(up).length) add('item_update', Object.assign({ id: id }, up), setTd(r, ch));
+      const every = everyOf(p), told = p.repTd || {};
+      if (every ? told.s !== every : told.s) {
+        const day = p.due || T();
+        add('item_update', { id: id, due: every ? { string: every, lang: 'en' } : p.due ? { date: p.due + (p.at ? 'T' + p.at + ':00' : '') } : null }, () => {
+          const q = Rec.get('note', r.date, r.key);
+          if (q) put(r, Object.assign({}, q, { repTd: every ? { s: every, t: Date.now() } : null, td: Object.assign({}, q.td, { rec: every, due: day }) }));
+        });
+      }
+      if (go('proj', seen.proj || '', p.proj || '')) {
+        const to = projId(p.proj || '');
+        if (to) add('item_move', { id: id, project_id: to }, map => setTd(r, { proj: p.proj || '', projId: map[to] || to, sec: '', secName: '' })());
+      } else if (g.Tasks && p.sec && typeof p.sec === 'object' && (it.section_id || '') === (td.sec || '')) {
+        const name = g.Tasks.section(p);
+        if (name !== (td.secName || '')) {
+          const to = secId(it.project_id, name);
+          add('item_move', to ? { id: id, section_id: to } : { id: id, project_id: it.project_id }, map => setTd(r, { sec: map[to] || to, secName: name })());
+        }
+      }
+    }
+    /* Something typed here that Todoist has not got: a subtask of one of its
+       tasks, or any new task when all of it goes. The command carries a uuid
+       made from the row, so two devices sending it make one. */
+    function isNew(r, live) {
+      const p = r.payload;
+      if (!p || p.kind !== 'todo' || p.done || p.cancelled || p.td || KEY_RE.test(r.key) || !p.text) return false;
+      const up = KEY_RE.exec(p.up || '');
+      if (up) return !!live[up[1]];
+      if (back() !== 'all' || p.up) return false;
+      /* `toTd`: an older one he said yes to. What an app wrote by itself (a
+         bill due, the brief, a review) stays here. */
+      return !!p.toTd || /^(quest|status|log|)$/.test(p.src || '') && !p.of && (p.t || 0) >= (+Rec.setting('todoist', 'backAt') || Infinity);
+    }
+    function made(r) {
+      const p = r.payload, up = KEY_RE.exec(p.up || ''), proj = up ? live[up[1]].project_id : projId(p.proj || '');
+      if (!proj) return;
+      const args = { content: p.text, project_id: proj, priority: pri(p), labels: labels(p) }, day = p.due === undefined ? r.date : p.due;
+      if (descOf(p)) args.description = descOf(p);
+      if (up) args.parent_id = up[1];
+      else { const s = g.Tasks ? secId(proj, g.Tasks.section(p)) : ''; if (s) args.section_id = s; }
+      const every = everyOf(p);
+      if (every) args.due = { string: every, lang: 'en' };
+      else if (day) args.due = { date: day + (p.at ? 'T' + p.at + ':00' : '') };
+      const u = 'mbnew-' + r.date + '-' + r.key;
+      const took = (id, day2) => {
+        const now = Rec.get('note', r.date, r.key);
+        if (!id || !now) return;
+        /* the row takes Todoist's key, and its own subtasks follow it. It
+           stands on the day Todoist got it, the day another device files it
+           under too, or the two would be two rows. */
+        put({ date: day2, key: 'td-' + id }, Object.assign({}, now, { due: day || '', toTd: null, up: null, sec: null, desc: null, repTd: every ? { s: every, t: Date.now() } : null, td: { id: id, parent: args.parent_id || '', done: 0 } }));
+        Rec.all('note').forEach(q => { if (q.payload && q.payload.up === r.key) put(q, Object.assign({}, q.payload, { up: 'td-' + id })); });
+        Rec.del('note', r.date, r.key); days.add(r.date);
+      };
+      /* sent before and the answer lost: it is there with no row of its own */
+      const twin = Object.keys(live).map(k => live[k]).find(q => !ix.rows[q.id] && !ix.tombs[q.id] && q.content === p.text && q.project_id === proj && (q.parent_id || '') === (args.parent_id || ''));
+      if (twin) { took(twin.id, localYmd(new Date(Date.parse(twin.added_at) || Date.now()))); return; }
+      cmds.push({ type: 'item_add', uuid: u, temp_id: u, args: args });
+      after[u] = map => took(map[u], T());
+    }
     Object.keys(ix.tombs).forEach(id => { if (live[id]) add('item_delete', { id: id }, () => {}); });
     Object.keys(ix.rows).forEach(id => {
       const r = ix.rows[id], p = r.payload, td = p.td, it = live[id];
-      if (!td || p.cancelled) return;
+      if (!td) return;
+      if (p.cancelled) {
+        /* cancelled here: finished there, a repeat for good */
+        if (back() && !td.done && it) add('item_complete', { id: id }, setTd(r, { done: 1 }));
+        return;
+      }
       if (p.done && !td.done) {
         if (!it) return;
         if (td.rec) {
@@ -172,16 +282,25 @@
         } else add('item_close', { id: id }, setTd(r, { done: 1 }));
       } else if (!p.done && td.done) {
         add('item_uncomplete', { id: id }, setTd(r, { done: 0 }));
-      } else if (!p.done && it && ((p.due || '') !== td.due || (p.at || null) !== (td.at || null))) {
+      } else if (!p.done && it && p.rep && p.repTd && (p.due || '') !== td.due && doneSince(r)) {
+        /* a round of a repeat kept here (Journal.tick made its finished copy):
+           finished there too, unless Todoist has already moved it on */
+        if (String((it.due && it.due.date) || '') === td.raw) add('item_close', { id: id }, () => {
+          const q = Rec.get('note', r.date, r.key);
+          if (q) put(r, Object.assign({}, q, { repTd: Object.assign({}, q.repTd, { t: Date.now() }), td: Object.assign({}, q.td, { due: '?' }) }));
+        });
+      } else if (!p.done && it && !(p.repTd && !p.rep) && ((p.due || '') !== td.due || (p.at || null) !== (td.at || null))) {
         const due = p.due ? Object.assign({ date: p.due + (p.at ? 'T' + p.at + ':00' : '') },
           td.rec ? { string: td.rec, is_recurring: true, lang: 'en' } : {}) : null;
         add('item_update', { id: id, due: due }, setTd(r, { due: p.due || '', at: p.at || null }));
       }
+      if (back() && it && !p.done && !td.done) edits(id, r, p, td, it);
     });
+    if (back()) Rec.all('note').forEach(r => { if (isNew(r, live)) made(r); });
     if (!cmds.length) return false;
     const res = await call('sync', { commands: JSON.stringify(cmds) });
     const ok = (res && res.sync_status) || {};
-    cmds.forEach(c => { if (ok[c.uuid] === 'ok') after[c.uuid](); });
+    cmds.forEach(c => { if (ok[c.uuid] === 'ok') after[c.uuid]((res && res.temp_id_mapping) || {}); });
     return true;
   }
 
@@ -217,6 +336,15 @@
       const p = r.payload, was = p.td || {}, next = Object.assign({}, p);
       FIELDS.forEach(k => { if (!same(was[k], f.row[k])) next[k] = f.row[k]; });
       if (was.done) Object.assign(next, { done: 0, doneAt: null, doneOn: null });
+      /* a repeat set here keeps its own rule, which is what ticks it by itself,
+         until Todoist's is changed there */
+      if (next.repTd) {
+        if (!f.td.rec) { if (next.repTd.got) Object.assign(next, { rep: null, repTd: null }); }
+        else if (!next.repTd.got) next.repTd = Object.assign({}, next.repTd, { got: f.td.rec });
+        else if (next.repTd.got !== f.td.rec) Object.assign(next, { rep: null, repTd: null });
+      }
+      /* notes kept here give way once Todoist has them, or has new ones */
+      if (next.desc != null && (next.desc === f.td.desc || (was.desc || '') !== f.td.desc)) next.desc = null;
       next.td = Object.assign({}, f.td, { done: 0 });
       if (!same(next, p)) put(r, next);
     });
@@ -266,7 +394,7 @@
   /* A tick anywhere on a Todoist row goes a few seconds later, after the
      six-second Undo has had its chance. */
   function soon(list) {
-    if (st.quiet || !key() || !(list || []).some(r => r && r.type === 'note' && /^td-/.test(r.key))) return;
+    if (st.quiet || !key() || !(list || []).some(r => r && r.type === 'note' && (/^td-/.test(r.key) || back()))) return;
     clearTimeout(soonT);
     soonT = setTimeout(() => run(true), 8000);
   }
@@ -289,5 +417,5 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
     setInterval(() => run(), 300000);
   }
-  g.TodoistSync = { run: run, soon: soon, line: line, key: key, st: st, start: start, _said: said, _dueParts: dueParts, _apply: apply, _same: same };
+  g.TodoistSync = { back: back, setBack: setBack, _push: push, run: run, soon: soon, line: line, key: key, st: st, start: start, _said: said, _dueParts: dueParts, _apply: apply, _same: same };
 })(typeof window !== 'undefined' ? window : this);
