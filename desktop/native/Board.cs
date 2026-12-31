@@ -128,6 +128,9 @@ function _one(i,off){var c=_cards()[i],m=CARD[c.t];return JSON.stringify({i:i,t:
 function _board(off){var y=_why(),l=_cards()||[],r=Rec.setting('lifeos','boardReach2');
   return JSON.stringify({why:y,reach:r&&r[_b]||0,b:_b,spots:y?[]:l.map(function(c){return {t:c.t,x:c.x,y:c.y,w:c.w,h:c.h}}),cards:y?[]:l.map(function(c,i){return _one(i,off)}),
     dock:typeof APPS=='undefined'?[]:dockOrder().map(function(id){return APPS.filter(function(a){return a.id==id})[0]}).filter(Boolean).map(function(a){return {id:a.id,nm:a.nm,ds:a.ds}})})}
+/* a right click on one thing: what it can do, and one of them done */
+function _menu(j){return JSON.stringify(Cards.menuOf(JSON.parse(j)))}
+function _mdo(j,id,a){_undo=null;var r=Cards.menuDo(JSON.parse(j),id,a?JSON.parse(a):undefined);if(!r)return '';_undo=r.undo||null;return JSON.stringify({say:r.say||[]})}
 function _act(a){_undo=null;var r=Cards.act(JSON.parse(a));if(!r)return '';_undo=r.undo||null;return JSON.stringify({say:r.say})}
 /* every undo is kept, newest last, so Ctrl+Z goes back as far as the pages' does */
 function _kept(){if(_undo)_undos.push(_undo);if(_undos.length>50)_undos.shift();_undo=null}
@@ -1143,7 +1146,48 @@ partial class Board : Grid
         if (!x.Has("go")) return e;
         string to = x.Json("go"); var b = new Border { Child = e, Background = Brushes.Transparent, Cursor = Cursors.Hand };
         b.MouseLeftButtonUp += (o, v) => { if (v.Handled) return; v.Handled = true; Go(to); };
+        Menus(b, to, x.Json("act"), x.S("name"));
         return b;
+    }
+    /* a right click on something a card shows is about that thing, with the card's own menu as its last line
+       (index.html, itemMenu; the list is Cards.menuOf). `to` is where a press goes, `act` what its tick writes. */
+    void Menus(FrameworkElement e, string to, string act, string name)
+    {
+        string j = "{\"go\":" + (string.IsNullOrEmpty(to) ? "null" : to) + ",\"act\":" + (string.IsNullOrEmpty(act) ? "null" : act) + ",\"name\":" + Rules.Quote(name) + "}";
+        e.MouseRightButtonUp += (o, v) =>
+        {
+            v.Handled = true;
+            int i = -1; foreach (var k in cards) if (k.Value.Box.IsAncestorOf(e)) i = k.Key;
+            brain.Do(() => { string s = brain.Call("_menu", j); Dispatcher.BeginInvoke(new Action(() => ItemMenu(e, i, j, Bag.Read(s)))); });
+        };
+    }
+    void ItemMenu(FrameworkElement e, int i, string j, Bag m)
+    {
+        var l = new List<object>();
+        foreach (Bag x in m.L("l"))
+        {
+            Bag v = x; string id = v.S("id");
+            if (v.B("sep")) l.Add(new Separator());
+            MenuItem it;
+            if (v.Has("items"))
+            {
+                it = Item(v.S("label") + "  \u203A", () => { });
+                foreach (Bag y in v.L("items"))
+                {
+                    Bag z = y; string arg = z.Json("arg");
+                    Action go = () => Do("_mdo", j, id, arg);
+                    if (z.B("pick")) go = () => DateMenu(null, z.O("arg").S("due"), d => Do("_mdo", j, id, Bag.Write(d)));
+                    it.Items.Add(Faced(z.S("label"), z.B("on") ? (FrameworkElement)Look.Icon("done", 16, Look.Brush("--accent")) : new Grid { Width = 16 }, go));
+                }
+            }
+            else if (v.Has("go")) { string to = v.Json("go"); it = Item(v.S("label"), () => Go(to)); }
+            else { string arg = v.Has("arg") ? v.Json("arg") : ""; it = Item(v.S("label"), () => Do("_mdo", j, id, arg)); }
+            if (v.B("bad")) it.Foreground = Look.Brush("--danger");
+            l.Add(it);
+        }
+        if (l.Count > 0 && i >= 0) l.Add(new Separator());
+        if (i >= 0) l.Add(Item("Card menu", () => CardMenu(i, cards[i].Data, null)));
+        Drop(null, l.ToArray());
     }
 
     /* ══ THIS WEEK ══ */
@@ -1170,7 +1214,7 @@ partial class Board : Grid
             foreach (string l in x.W("small")) col.Children.Add(Paint.Wrap(Paint.Say(l, 12, Look.Brush("--text-2")), 19.2));
             p.Children.Add(col);
             string to = x.Json("go");
-            var b = Press(p, x.S("text"), () => Go(to)); b.ToolTip = null; b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            var b = Press(p, x.S("text"), () => Go(to)); Menus(b, to, "", x.S("text")); b.ToolTip = null; b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             rows.Add(Ruled(b, rows.Count > 0));
         }
         return Fit(rows, null, w, h, " more", 14, true);
@@ -1487,7 +1531,7 @@ partial class Board : Grid
                 string span = "[\"edit\",\"period\",null," + Rules.Quote(b.S("key")) + "]";
                 m.Says[k].VerticalAlignment = VerticalAlignment.Top;
                 var bar = new Border { Background = f, CornerRadius = new CornerRadius(l1, r1, r1, l1), Child = m.Says[k], ToolTip = b.S("say"), Cursor = Cursors.Hand };
-                bar.MouseLeftButtonUp += (o, e) => { e.Handled = true; Go(span); };
+                bar.MouseLeftButtonUp += (o, e) => { e.Handled = true; Go(span); }; Menus(bar, span, "", b.S("name"));
                 at(bar, b.N("a") * cw, yw + 1 + by, b.N("n") * cw - (b.B("cr") ? 0 : 4), m.Lane[l0]);
             }
             yw += wh;
@@ -1611,7 +1655,7 @@ partial class Board : Grid
         var b = new Border { MinHeight = 18, CornerRadius = new CornerRadius(2), Background = fill ?? Brushes.Transparent, Child = p, ToolTip = (v.S("at") + " " + v.S("text")).Trim(), Cursor = Cursors.Hand };
         if (flat && !done && (v.S("look") == "entry" || v.S("look") == "idea")) { b.BorderBrush = mark; b.BorderThickness = new Thickness(3, 0, 0, 0); }
         string key = v.O("r").S("key");
-        b.MouseLeftButtonUp += (o, e) => { e.Handled = true; Page("(function(){var d=\"" + d + "\",y=(WIDGETS.logcal.byDay(d,d,{show:{ev:1,todo:1,p1:1,entry:1,idea:1}})[d]||[]).filter(function(x){return x.r.key===" + Rules.Quote(key) + "})[0];y?logLineSheet(y):logDaySheet(d)})()"); };
+        b.MouseLeftButtonUp += (o, e) => { e.Handled = true; Page("(function(){var d=\"" + d + "\",y=(WIDGETS.logcal.byDay(d,d,{show:{ev:1,todo:1,p1:1,entry:1,idea:1}})[d]||[]).filter(function(x){return x.r.key===" + Rules.Quote(key) + "})[0];y?logLineSheet(y):logDaySheet(d)})()"); }; Menus(b, v.Json("go"), "", "");
         return b;
     }
 

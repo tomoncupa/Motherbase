@@ -1092,3 +1092,15 @@ Tom: "the widgets are sloppy". At 10 by 11 with his rows, 27 of 35 squares read 
 - The first thing that does not fit shows as many of its lines as do, ending in "…"; "+N" counts only the ones after it (`cut` in `WIDGETS.logcal`, `Short` in `Board.cs`).
 - Short of room, the weeks take turns, a line each, so one long day cannot leave the week under it with no line. Too short for every week's dates, the weeks around today stay.
 [TESTED] his rows, web at 1701 wide and 26 sizes, Main Menu.exe under Wine at 1701. [UNTESTED] Main Menu.exe on Windows; it needs a build.
+
+## 2026-12-31, HOME 1.0.194: the widget sweep, and what a card may never do
+
+Tom: "Clearly from my last 2 inputs, the widgets are sloppy." He had been the one finding each fault. `tools/card-check.js` now asks for them, and `_review.html` runs it over every widget, alone on the demo's board, at up to seven sizes. The old build (1.0.191) fails 80 times; this one, none.
+
+Rules it holds every card to:
+- The name stays on one line. "N more" only when there is no room for one more. A heading and its rows stand or go together. Figures in a column end on one line. No words cut in half or over each other.
+- The mouse coming over a card moves nothing. A box he can type in has an edge at rest.
+- **Anything he wrote opens on a press.** Wire it with `opens(node, to, name)`: a task goes to QUESTS, a bullet, event, idea, context, day or recap to `['edit', what, day, key]`, its sheet. The scroll stays put.
+- **A right click on a thing is about that thing** (`itemAt`, `itemMenu`; the list is `Cards.menuOf`, shared with Main Menu's Board.cs, a task's from `Quests.menu`). The card's own menu is its last line, the dots, and a right click anywhere else. Removing says "Remove this card".
+- A name with small arrows goes in the title row, not a row of its own: a widget hands it over as `body._head` (CAL).
+- The dock drops its names before it hides an app (`nav.bare`).

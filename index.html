@@ -7452,58 +7452,23 @@ function itemAt(t) {
   return null;
 }
 function itemMenu(node, i, X, Y) {
-  const to = node._to, D = LifeOS.day();
-  const kept = (d, k, say, fn) => () => {
-    const keep = Rec.get('note', d, k);
-    if (!keep) return;
-    fn(keep);
-    Mobile.feedback('select');
-    UI.undo(say, () => { Rec.set('note', d, k, keep); Journal.publishNotes(d, 'home'); });
+  /* what it can do is shared (Cards.menuOf); this draws it and asks for a day */
+  const b = node._block, x = { go: node._to, name: b && b.name, act: b && b.canTick ? ['tick', b] : null };
+  const M = Cards.menuOf(x), at = String(node._to[1] || '').match(/^task:([^|]*)\|(.+)$/);
+  if (!M.l.length) return widgetMenu(i, X, Y);
+  const run = (id, arg) => () => {
+    const r = Cards.menuDo(x, id, arg);
+    Mobile.feedback(id === 'tick' ? 'tick' : 'select'); drawHome();
+    if (r && r.undo) UI.undo((r.say || []).map((w, n) => n === 1 ? '<b>' + esc(w) + '</b>' : esc(w)).join(''), () => { r.undo(); drawHome(); });
   };
-  const inLog = d => ({ label: 'Open in LOG', fn: () => goTo(['log', d > D ? D : d]) });
-  const edit = { label: 'Edit', fn: () => goTo(to) };
-  let out = [], m = null, title = '';
-  if (to[0] === 'quest' && (m = String(to[1] || '').match(/^task:([^|]*)\|(.+)$/)) || (to[0] === 'edit' && to[1] === 'note')) {
-    const d = m ? m[1] : to[2], k = m ? m[2] : to[3], p = Rec.get('note', d, k);
-    if (!p) return;
-    title = p.text || '';
-    const x = Object.assign({}, p, { date: d, key: k }), todo = p.kind === 'todo', say = '<b>' + esc(p.text) + '</b>';
-    const put = ch => todo ? Quests.save(x, ch) : (Rec.patch('note', d, k, ch), Journal.publishNotes(d, 'home'));
-    const pri = { label: 'Priority', sub: [1, 2, 3, 0].map(v => ({ label: v ? 'P' + v : 'No priority', check: (+p.pri || 0) === v,
-      fn: kept(d, k, 'Priority set: ' + say, () => put({ pri: v })) })) };
-    if (todo) {
-      const due = Quests.dueOf(x) || '', at = v => ({ check: due === v, fn: kept(d, k, (v ? 'Due ' + esc(Quests.dayWord(v)) + ': ' : 'No date: ') + say, () => put({ due: v })) });
-      const days = [], add = (label, v) => { if (!days.some(o => o.v === v)) days.push(Object.assign({ label: label, v: v }, at(v))); };
-      add('Today', D); add('Tomorrow', LifeOS.shift(D, 1)); add('Saturday', Quests.nextDow(D, 6, false)); add('Next Monday', Quests.nextDow(D, 1, false)); add('No date', '');
-      days.push({ label: 'Pick a day', fn: () => Journal.askDay(x, v => at(v).fn()) });
-      out = [
-        { label: 'Open', fn: () => goTo(['quest', 'task:' + d + '|' + k]) },
-        { label: 'Edit', fn: () => goTo(['edit', 'note', d, k]) },
-        { label: p.done ? 'Mark not done' : 'Complete', fn: () => {
-          const r = Cards.act(['todo', d, k]); Mobile.feedback('tick'); drawHome();
-          if (r) UI.undo(r.say.map((w, n) => n === 1 ? '<b>' + esc(w) + '</b>' : esc(w)).join(''), () => { r.undo(); drawHome(); });
-        } },
-        { label: 'Due date', sub: days }, pri,
-        { label: 'Project', sub: [{ key: '', name: 'Inbox' }].concat(Quests.projects()).map(q => ({ label: q.name, check: (p.proj || '') === q.key,
-          fn: kept(d, k, 'Moved to ' + esc(q.name) + ': ' + say, () => put(q.key ? { proj: q.key, projName: q.name } : { proj: '' })) })) },
-        '-', ...Journal.menuItems(x, null, 'home').filter(o => o.label !== 'Move to a day'),
-      ];
-    } else out = [edit, pri, { label: p.cal ? 'Take off the calendar' : 'Put on the calendar', fn: kept(d, k, (p.cal ? 'Off the calendar: ' : 'On the calendar: ') + say, () => put({ cal: p.cal ? 0 : 1 })) }, inLog(d)];
-    out.push({ label: 'Delete', kind: 'bad', fn: kept(d, k, 'Deleted ' + say, () => { Rec.del('note', d, k); Journal.publishNotes(d, 'home'); }) });
-  } else if (to[0] === 'edit' && to[1] === 'period') {
-    const key = to[3], p = Rec.get('period', null, key);
-    if (!p) return;
-    title = p.name || '';
-    const back = say => UI.undo(say + ' <b>' + esc(p.name) + '</b>', () => Rec.set('period', null, key, p));
-    out = [edit, p.to ? null : { label: 'Ended today', fn: () => { Rec.patch('period', null, key, { to: D }); back('Ended'); } }, inLog(p.from),
-      { label: 'Delete', kind: 'bad', fn: () => { Rec.del('period', null, key); back('Deleted'); } }];
-  } else if (to[0] === 'edit') out = [edit, inLog(to[2])];
-  else if (node._block) {
-    const b = node._block;
-    title = b.name;
-    out = [b.canTick ? { label: b.done ? 'Mark not done' : 'Tick off', fn: () => { Cards.act(['tick', b]); Mobile.feedback('tick'); drawHome(); } } : null, { label: 'Open in BLOCK', fn: () => goTo(to) }];
-  } else out = [{ label: 'Open in ' + ((app(to[0] === 'over' ? to[1] : to[0]) || {}).nm || 'its app'), fn: () => goTo(to) }];
-  UI.menu(X, Y, out.concat(['-', { label: 'Card menu', fn: () => setTimeout(() => widgetMenu(i, X, Y), 0) }]).filter(Boolean), { title: title });
+  const pick = o => () => { const d = at ? at[1] : node._to[2], k = at ? at[2] : node._to[3]; Journal.askDay(Object.assign({}, Rec.get('note', d, k), { date: d, key: k }), v => run('date', { due: v })()); };
+  const out = [];
+  M.l.forEach(l => {
+    if (l.sep) out.push('-');
+    out.push({ label: l.label, kind: l.bad ? 'bad' : undefined, sub: l.items && l.items.map(o => ({ label: o.label, check: !!o.on, fn: o.pick ? pick(o) : run(l.id, o.arg) })),
+      fn: l.go ? () => goTo(l.go) : run(l.id, l.arg) });
+  });
+  UI.menu(X, Y, out.concat(['-', { label: 'Card menu', fn: () => setTimeout(() => widgetMenu(i, X, Y), 0) }]), { title: M.title });
 }
 function widgetMenu(i, x, y) {
   const cfg = layout[i]; if (!cfg) return;

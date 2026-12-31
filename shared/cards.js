@@ -821,7 +821,7 @@ function calDays(from, to, cfg) {
 /* one line as CAL draws it (chipHTML) */
 function calLine(x) {
   const p = x.p, pr = +p.pri, p1 = pr === 1 && !p.done;
-  return { r: { date: x.r.date, key: x.r.key }, kind: x.kind, look: p1 ? 'p1' : x.kind, flat: !p.at, solid: p1 || x.kind === 'event', done: !!p.done, cancelled: !!p.cancelled,
+  return { r: { date: x.r.date, key: x.r.key }, go: goOf({ key: x.r.key, date: x.r.date, kind: x.kind }), kind: x.kind, look: p1 ? 'p1' : x.kind, flat: !p.at, solid: p1 || x.kind === 'event', done: !!p.done, cancelled: !!p.cancelled,
     at: p.at ? J().clockLabel(p.at).replace(':00', '') : '', pr: pr === 2 || pr === 3 ? 'P' + pr : '', text: p.text || '',
     act: x.kind === 'todo' ? ['cal', x.r.date, x.r.key] : null };
 }
@@ -881,6 +881,74 @@ function settle(list, cols, first, tall) {
 /* ══════════════ WHAT A PRESS DOES ══════════════
    Writes it, and answers {say: [before, his words, after], undo} when there
    is something to say, else null. */
+/* ── a right click on something a card shows ──
+   Tom, 2026-12-31: "Right click functionality should also not just be limited
+   to how they exist as widgets". `menuOf` says what can be done to it, from
+   where a press on it goes (`x.go`) and what its tick writes (`x.act`), and
+   `menuDo` does it. The web cards and Main Menu's own both draw this list, and
+   a task's lines are QUESTS' (Quests.menu, Quests.act), so nothing here is a
+   second set. A line is {id, label, rt, bad, sep, items, go}: `go` is only a
+   place to open, and an item with `pick` needs a day picked by whoever draws. */
+const IN = { quest: 'QUESTS', block: 'BLOCK', log: 'LOG', status: 'STATUS', cal: 'CAL', mix: 'ELEMENT', train: 'TRAIN', wealth: 'WEALTH', kitchen: 'KITCHEN' };
+function menuAt(x) {
+  const to = x.go || [], m = to[0] === 'quest' && String(to[1] || '').match(/^task:([^|]*)\|(.+)$/);
+  return m ? { is: 'note', d: m[1], k: m[2] } : to[0] === 'edit' && to[1] === 'note' ? { is: 'note', d: to[2], k: to[3] }
+    : to[0] === 'edit' ? { is: to[1], d: to[2], k: to[3] } : { is: x.act ? 'tick' : '' };
+}
+function menuOf(x) {
+  const at = menuAt(x), t = today(), out = [], put = (id, label, o) => out.push(Object.assign({ id: id, label: label }, o));
+  const p = at.is === 'note' ? R().get('note', at.d, at.k) : at.is === 'period' ? R().get('period', null, at.k) : null;
+  const log = d => put('log', 'Open in LOG', { go: ['log', d > t ? t : d] });
+  if ((at.is === 'note' || at.is === 'period') && !p) return { title: '', l: [] };
+  if (p && p.kind === 'todo') {
+    const Q = g.Quests, row = Object.assign({}, p, { date: at.d, key: at.k }), due = Q.dueOf(row) || '', open = ['quest', 'task:' + at.d + '|' + at.k];
+    Q.menu(at.d, at.k).forEach(l => {
+      if (l.id === 'open') { put('open', 'Open', { go: open }); put('edit', 'Edit', { go: ['edit', 'note', at.d, at.k] }); return; }
+      if (l.id === 'tags' || l.id === 'kid') return put(l.id, l.label, { rt: l.rt, go: open });
+      if (l.id === 'date') {
+        const days = [], day = (label, v) => { if (!days.some(o => o.arg.due === v)) days.push({ label: label, on: due === v, arg: { due: v } }); };
+        day('Today', t); day('Tomorrow', shift(t, 1)); day('Saturday', Q.nextDow(t, 6, false)); day('Next Monday', Q.nextDow(t, 1, false)); day('No date', '');
+        l = Object.assign({}, l, { items: days.concat({ label: 'Pick a day', pick: 1, arg: { due: due } }) });
+      }
+      out.push(l);
+    });
+    out.forEach(l => { l.sep = l.id === 'cancel'; });
+    return { title: p.text || '', l: out };
+  }
+  if (at.is === 'note') {
+    put('edit', 'Edit', { go: x.go });
+    put('pri', 'Priority', { rt: p.pri ? 'P' + p.pri : '', items: [1, 2, 3, 0].map(v => ({ label: v ? 'Priority ' + v : 'No priority', on: (+p.pri || 0) === v, arg: v })) });
+    put('cal', p.cal ? 'Take off the calendar' : 'Put on the calendar', { arg: p.cal ? 0 : 1 });
+    log(at.d);
+    put('del', 'Delete', { bad: true, sep: true });
+    return { title: p.text || '', l: out };
+  }
+  if (at.is === 'period') {
+    put('edit', 'Edit', { go: x.go });
+    if (!p.to && p.from <= t) put('end', 'Ended today');
+    log(p.from);
+    put('del', 'Delete', { bad: true, sep: true });
+    return { title: p.name || '', l: out };
+  }
+  if (at.is === 'tick') put('tick', x.act[1] && x.act[1].done ? 'Mark not done' : 'Tick off');
+  else if (at.is) { put('edit', 'Edit', { go: x.go }); log(at.d || t); return { title: '', l: out }; }
+  if (x.go) put('open', IN[x.go[0] === 'over' ? x.go[1] : x.go[0]] ? 'Open in ' + IN[x.go[0] === 'over' ? x.go[1] : x.go[0]] : 'Open', { go: x.go });
+  return { title: x.name || '', l: out };
+}
+function menuDo(x, id, arg) {
+  const at = menuAt(x);
+  if (at.is === 'tick') return act(x.act);
+  const type = at.is === 'period' ? 'period' : 'note', d = type === 'period' ? null : at.d, p = R().get(type, d, at.k);
+  if (!p) return null;
+  if (p.kind === 'todo') return g.Quests.act(d, at.k, id, arg, 'home');
+  const put = ch => { if (ch) R().patch(type, d, at.k, ch); else R().del(type, d, at.k); if (type === 'note') g.Journal.publishNotes(d, 'home'); };
+  const undo = () => { R().set(type, d, at.k, p); if (type === 'note') g.Journal.publishNotes(d, 'home'); }, says = s => ({ undo: undo, say: [s, p.text || p.name || '', ''] });
+  if (id === 'del') { put(null); return says('Deleted '); }
+  if (id === 'end') { put({ to: today() }); return says('Ended '); }
+  if (id === 'pri') { put({ pri: arg }); return says('Priority set: '); }
+  if (id === 'cal') { put({ cal: arg }); return says(arg ? 'On the calendar: ' : 'Off the calendar: '); }
+  return null;
+}
 function act(a) {
   const k = a[0], t = today();
   if (k === 'fold') { open[a[1]] = open[a[1]] === a[2] ? '' : a[2]; return null; }
@@ -907,7 +975,7 @@ function act(a) {
 g.Cards = {
   FACE, nameOf, RETIRED, retire,
   open, act, partOn, linkIn, MIN2,
-  today: todayCard, goOf, noteGo, gistOn, next, nextTasks, nextQ, dueOfRow, openTodo, atMins, thisweek,
+  today: todayCard, goOf, noteGo, menuOf, menuDo, gistOn, next, nextTasks, nextQ, dueOfRow, openTodo, atMins, thisweek,
   targets, macroToday, foodServe, logFood, foods, eat, eatLeft,
   drinks, dosesTaken, drinkName, dose, doses, mgPer, doseWrite,
   PERIODS, firstDay, periodOf, periodsDef, workCols, weightDays, wFill, setIsWarm, setCounts, sums, consistency, workdone, startUw,

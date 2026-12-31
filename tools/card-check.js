@@ -2,12 +2,15 @@
 
    Tom, 2026-12-31: "the widgets are sloppy". He had been the one finding each
    fault, one card at a time. This asks the same questions of any card, at any
-   size, so `_review.html` and `tools/home-sweep.py` ask them before he does.
+   size, so `_review.html` asks them before he does.
    Loaded into the home screen's own page; it changes nothing it does not put
    back.
 
      CardCheck.look(card)    faults at rest, a list of strings
      CardCheck.hover(card)   what moves when the mouse comes over it
+     CardCheck.sweep(id)     both, for one widget alone on the board at several
+                             sizes, and MENU. It puts cards on the board and
+                             saves none: for the demo, or a test copy
 
    TITLE    the card's name runs to a second line, or is cut
    EMPTY    nothing shown, with room for a line
@@ -21,7 +24,8 @@
    PRESS    words he wrote that a press does not open
    STRIP    a row of its own for a name and arrows the title row has room for
    DOT      a mark cut in half
-   HOVER    the mouse coming over it moves or resizes something */
+   HOVER    the mouse coming over it moves or resizes something
+   MENU     a right click on something he wrote only offers the card's menu */
 (function (g) {
   if (g.CardCheck) return;
   const R = e => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom }; };
@@ -303,5 +307,26 @@
     off(); n.classList.remove('cc-still'); if (!had) root.classList.remove('mouse');
     return out;
   }
-  g.CardCheck = { look: look, hover: hover, room: room, title: title };
+  /* Tom, 2026-12-31: "Right click functionality should also not just be
+     limited to how they exist as widgets". */
+  function menu(n) {
+    const e = [].slice.call(bodyOf(n).querySelectorAll('*')).filter(x => x._to && x.offsetHeight && !hidden(x) && /^(edit|quest)$/.test(x._to[0]) && (x._to[0] !== 'quest' || /^task:/.test(x._to[1])))[0];
+    if (!e) return [];
+    const q = e.getBoundingClientRect(), UI = g.UI, was = UI.menu; let said = null;
+    UI.menu = (x, y, l) => { said = l.filter(o => o && o.label).map(o => o.label); };
+    try { e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: q.left + 2, clientY: q.top + 2 })); } finally { UI.menu = was; }
+    return said && said.length > 1 && said[said.length - 1] === 'Card menu' ? [] : ['MENU: "' + say(e.textContent) + '" offers ' + (said ? said.slice(0, 3).join(', ') : 'nothing')];
+  }
+  async function sweep(t) {
+    const w = (WIDGETS[t].w || 4) * 2, h = (WIDGETS[t].h || 4) * 2, mn = minSize(t), out = [], seen = {};
+    for (const c of [[w, h, 1, 0], [w, h, 1, 1], [w, h + 1, 1, 0], [w, h - 1, 1, 1], [w - 2, h, 1, 0], [6, 8, 1, 0], [8, 12, 1.25, 1]]) {
+      const o = { t: t, x: 1, y: 1, w: Math.max(c[0], mn.w), h: Math.max(c[1], mn.h) }; if (c[2] !== 1) o.zoom = c[2]; if (c[3]) o.q = 1;
+      const k = JSON.stringify(o); if (seen[k]) continue; seen[k] = 1;
+      layout.splice(0, layout.length, o); drawHome(); await new Promise(r => setTimeout(r, 40));
+      const n = document.querySelector('#grid > .w');
+      (n ? look(n).concat(hover(n), menu(n)) : ['no card']).forEach(s => out.push(t + ' ' + o.w + 'x' + o.h + (o.zoom ? ' at 125%' : '') + (o.q ? ' short' : '') + ': ' + s));
+    }
+    return out;
+  }
+  g.CardCheck = { look: look, hover: hover, room: room, title: title, sweep: sweep };
 })(window);
