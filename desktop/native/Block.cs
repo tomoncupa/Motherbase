@@ -287,7 +287,7 @@ function _bact(j){var a=JSON.parse(j),k=a[0],x=a[1],y=a[2],z=a[3],S;return _brun
             string s = rules.Do("_bplan", free ? 1 : 0); Bag p = Bag.Read(s).O("plan"); bool more = Looks(p.S("logd")); more |= Looks(p.S("date"));
             return more ? rules.Do("_bplan", free ? 1 : 0) : s;
         }
-        if (!blockOld) { blockOld = true; var q = new List<string[]>(); Ask(null, q, "fwalk", ""); Ask(null, q, "setting", "key = 'block.log'"); rules.Feed(rows, q); rules.Run("if(!_bup)_bboot();(function(){var o=Rec.setting('block','log')||{},l=BB.S.log||(BB.S.log={});Object.keys(o).forEach(function(k){if(!l[k]&&!Rec.get('blockday',k,''))l[k]=BB.dayPage(o[k])});BB.seenLog()})()"); }
+        if (!blockOld) { blockOld = true; var q = new List<string[]>(); Ask(null, q, "fwalk", ""); Ask(null, q, "setting", "key = 'block.log'"); rules.Feed(rows, q); rules.Run("if(!_bup)_bboot();(function(){var o=Rec.setting('block','log')||{},l=BB.S.log||(BB.S.log={});Object.keys(o).forEach(function(k){if(!l[k]&&!Rec.get('blockday',k,''))l[k]=BB.dayPage(o[k])});Object.keys(l).forEach(function(k){l[k]=BB.dayPage(l[k])});BB.seenLog()})()"); }
         return rules.Do("_bsum", free ? 1 : 0);
     }
     public string BlockView(string q, bool free, string day) { Blocks(day); return rules.Do("_bday", q, free ? 1 : 0); }
