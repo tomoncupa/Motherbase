@@ -19,7 +19,7 @@ namespace Paper
 /* a stack of drawings and further sheaves, first drawn first */
 class Sheaf
 {
-    public object Key; public readonly List<object> Items = new List<object>(); /* Drawing, Sheaf or Field */ public double X, Y, Dim = 1; public Geometry Clip; public Matrix? Turn; public bool Roll, Still; public double SX, SY, MaxX, MaxY, VW, VH, VX, VY; public int SV; public double[] Stick; /* y, height, top, bottom, room below, room above, view, x, left */ public uint Bar;
+    public object Key; public readonly List<object> Items = new List<object>(); /* Drawing, Sheaf or Field */ public double X, Y, Dim = 1; public Geometry Clip; public Matrix? Turn; public bool Roll, Still; public double SX, SY, MaxX, MaxY, VW, VH, VX, VY; public int SV; public bool FixX, FixY; /* only the page moves it: no bar, no wheel */ public double[] Stick; /* y, height, top, bottom, room below, room above, view, x, left */ public uint Bar;
     public bool Folds { get { return !Roll && !Still && Stick == null && Items.All(i => i is Drawing); } }
 }
 /* the box being typed in */
@@ -76,10 +76,12 @@ class Paint
     {
         double mx = s.MoveX == null ? 0 : s.MoveX.Px(b.W), my = s.MoveY == null ? 0 : s.MoveY.Px(b.H); ox += mx; oy += my; bool turn = s.Scale != 1 || s.ScaleY != 1 || s.Turn != 0; if (s.Opacity <= 0) return; if (s.Opacity < 1 || turn)
         {
-            var h = new Sheaf { Key = b.N, Dim = s.Opacity }; if (turn) { var o = Css.Split(s.Origin, ' '); double cx = ox + b.X + At(o.Count > 0 ? o[0] : "50%", b.W, s), cy = oy + b.Y + At(o.Count > 1 ? o[1] : "50%", b.H, s); var m = Matrix.Identity; m.ScaleAt(s.Scale, s.ScaleY, cx, cy); m.RotateAt(s.Turn, cx, cy); h.Turn = m; } Begin(h); Whole(b, ox, oy); End(); return;
+            var h = new Sheaf { Key = b.N, Dim = s.Opacity }; if (turn) h.Turn = Bent(b, ox + b.X, oy + b.Y); Begin(h); Whole(b, ox, oy); End(); return;
         }
         if (s.Z != null || s.Position == "sticky" || s.Position == "fixed") Whole(b, ox, oy); else One(b, ox, oy);
     }
+    /* how a box is made bigger or turned, its corner at x and y. A press and a part that asks where it is go by the same sum. */
+    public static Matrix? Bent(Box b, double x, double y) { Style s = b.S; if (s.Scale == 1 && s.ScaleY == 1 && s.Turn == 0) return null; var o = Css.Split(s.Origin, ' '); double cx = x + At(o.Count > 0 ? o[0] : "50%", b.W, s), cy = y + At(o.Count > 1 ? o[1] : "50%", b.H, s); var m = Matrix.Identity; m.ScaleAt(s.Scale, s.ScaleY, cx, cy); m.RotateAt(s.Turn, cx, cy); return m; }
     static double At(string v, double of, Style s) { switch (v) { case "left": case "top": return 0; case "center": return of / 2; case "right": case "bottom": return of; } return Css.Length(v, s).Px(of); }
 
     void One(Box b, double ox, double oy)
@@ -88,7 +90,7 @@ class Paint
         if (b.Mode == 'r') { if (seen) Solid(b, x, y); if (seen && s.OutS != "none") Outline(s, x, y, b.W, b.H, b); return; }
         bool roll = n != null && n.Scrolls && n != d.Root, clip = roll || s.Clips && n != d.Root && !(n == d.Body && !n.Scrolls); if (clip)
         {
-            Rect r = new Rect(x + b.BL, y + b.BT, b.InnerW, b.InnerH); var q = Radii(s, b.W, b.H); double rad = Math.Max(0, q[0] - Math.Max(b.BL, b.BT)); var c = Froze(new RectangleGeometry(r, rad, rad)); if (roll) { Begin(new Sheaf { Key = n, Roll = true, Clip = c, SX = n.ScrollX, SY = n.ScrollY, SV = n.ScrollV, MaxX = n.MaxX, MaxY = n.MaxY, VX = r.X, VY = r.Y, VW = r.Width, VH = r.Height, Bar = s.Color }); Whole2(b, x, y); End(); } else { Begin(new Sheaf { Key = n, Clip = c }); Whole2(b, x, y); End(); }
+            Rect r = new Rect(x + b.BL, y + b.BT, b.InnerW, b.InnerH); var q = Radii(s, b.W, b.H); double rad = Math.Max(0, q[0] - Math.Max(b.BL, b.BT)); var c = Froze(new RectangleGeometry(r, rad, rad)); if (roll) { Begin(new Sheaf { Key = n, Roll = true, Clip = c, SX = n.ScrollX, SY = n.ScrollY, SV = n.ScrollV, MaxX = n.MaxX, MaxY = n.MaxY, VX = r.X, VY = r.Y, VW = r.Width, VH = r.Height, FixX = s.OverX == "hidden", FixY = s.OverY == "hidden", Bar = s.Color }); Whole2(b, x, y); End(); } else { Begin(new Sheaf { Key = n, Clip = c }); Whole2(b, x, y); End(); }
         }
         else if (n != null && n == d.Focus && Dom.Written(n))
         {
