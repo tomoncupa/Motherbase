@@ -1002,8 +1002,6 @@ Tom: "Why are the numbers middle aligned". Google centres them over bars that fi
 
 The LOG CALENDAR line sheet has the "Whole day" switch LOG's box has, saved by `Journal.lineTimes`. Rules in `log/CLAUDE.md`, Whole day.
 
-Tom: "Why are the numbers middle aligned". Google centres them over bars that fill the square; these lines start at the left, so the date and weekday do too. Dots, in a narrow card, stay centred.
-
 ## 1.0.183, 2026-12-31: ELEMENT DOSES' grams look like a box
 
 Tom: "This widget could be a lot better, the number inputs don't even look like they're editable". The short card and the native one drew the box's edge only on hover. Both now draw it always (`.mixq .mb-input`; the `grams` style in `Board.cs`). A closed drink is a small table (`lines` from `Cards.doses`), one powder a line, its grams under the boxes' own; when that would leave a drink off the card, every closed drink goes back to one line (`.mixq.tight`, `DoseRows(d, true)`). The drink's time sits beside its name open or closed. Rule: a box he can type in looks like one before the mouse is on it.
