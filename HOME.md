@@ -1023,16 +1023,6 @@ Tom: "Top task appears twice" and "How can I configure if I want bullets to appe
 - **The task in the band (NOW, NEXT, STILL TO DO) is left out of the list** while the band is shown; with Now and next off it is in the list as before. It still counts in the ring and the header. The band carries its routine and length, which only the row said.
 - **Card menu, Bullets:** In time order (the default), Before tasks, After tasks (`cfg.notes`: none, `before`, `after`). After means after the open tasks; done ones stay last. Not offered on the short card or with entries, events and ideas switched off.
 
-## 1.0.188, 2026-12-31: LOG CALENDAR is CAL, and a right click picks what it shows
-
-Tom: "I want it to just be summaries and events and contexts", "I should be able to right click the calendar widget and pick what's shown on it currently". The card's key is still `logcal`.
-- Summaries, events and contexts to begin with. Everything `CalBook.LAYERS` has but Google Calendar is a tick at the top of the right-click menu (`lead` on a widget: rows put first), saved on that card (`cfg.show`). The menu comes back after each tick, and the press that closes it does nothing else (`picks` in `UI.menu`).
-- **Off the card unless he picks it:** P1 todos and what he trained, both on before. LOG's own Show panel no longer reaches this card. A summary he had taken off (`cfg.off`) stays off.
-- His words are whole: a square shows a line in full or not at all, with "+N" for the rest. Bars wrap too.
-- BLOCK is a strip along the foot of each day, in his colours; a press opens BLOCK's Plan on that date. The title opens CAL.
-- Main Menu.exe draws all of it (`Month` in `Board.cs`).
-[TESTED] headless Chromium at 1920 and 390 wide and Main Menu under Wine at 3440, made-up rows. [UNTESTED] his board.
-
 ## 1.0.186, 2026-12-31: fewer widgets
 
 Tom: "What other widgets are dumb". He picked "Remove 7 and merge the repeats", then "Shift left": nothing a card showed may be lost.
@@ -1051,3 +1041,13 @@ Tom: "what it's actually supposed to do is to show just literally the next 3 to 
 - `Cards.next`: the first three open tasks in QUESTS's order. His own picks for today lead, then today's by the clock and priority, then overdue, newest first, then what is coming. No PICK, no swap, no tomorrow's three at 6pm, no daily quests fold. Late ones red (1.0.183). `cfg.n` 1 shows one.
 - **A press on a task on any card opens it whole in QUESTS** (`Cards.goOf`); the box still ticks it. A Claude-written task carries one line of what it is (`gistOn`).
 [TESTED] his real rows, web and Main Menu.exe in Wine at 1920 x 1080.
+
+## 1.0.188, 2026-12-31: LOG CALENDAR is CAL, and a right click picks what it shows
+
+Tom: "I want it to just be summaries and events and contexts", "I should be able to right click the calendar widget and pick what's shown on it currently". The card's key is still `logcal`.
+- Summaries, events and contexts to begin with. Everything `CalBook.LAYERS` has but Google Calendar is a tick at the top of the right-click menu (`lead` on a widget: rows put first), saved on that card (`cfg.show`). The menu comes back after each tick, and the press that closes it does nothing else (`picks` in `UI.menu`).
+- **Off the card unless he picks it:** P1 todos and what he trained, both on before. LOG's own Show panel no longer reaches this card. A summary he had taken off (`cfg.off`) stays off.
+- His words are whole: a square shows a line in full or not at all, with "+N" for the rest. Bars wrap too.
+- BLOCK is a strip along the foot of each day, in his colours; a press opens BLOCK's Plan on that date. The title opens CAL.
+- Main Menu.exe draws all of it (`Month` in `Board.cs`).
+[TESTED] headless Chromium at 1920 and 390 wide and Main Menu under Wine at 3440, made-up rows. [UNTESTED] his board.
