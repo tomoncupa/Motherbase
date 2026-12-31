@@ -207,7 +207,7 @@ class Dom
         Fn(EventProto, "composedPath", (t, a) => { var l = new List<JsValue>(); for (Node n = ((ObjectInstance)t).Get("target") as Node; n != null; n = n.Up) l.Add(n); return new JsArray(E, l.ToArray()); });
     }
     string InkOf(Node n, string k) { if (k == "cssText") return n.Get("style") ?? ""; if (k == "setProperty" || k == "removeProperty" || k == "getPropertyValue" || k == "length") return null; return n.Inked(Kebab(k)); }
-    public int SelN; public Node Held; public Func<Sheet, string, byte[]> Shot; string Shoot(Node n, string k) { if (n.Canvas == null) n.Canvas = new Sheet(n); return Shot == null ? "data:," : "data:image/" + (k.Contains("jpeg") ? "jpeg" : "png") + ";base64," + Convert.ToBase64String(Shot(n.Canvas, k)); } public Func<Sheet, int, int, int, int, byte[]> Pixels; /* what a canvas holds, as RGBA */
+    public int SelN; public Node Held; public Func<Sheet, string, byte[]> Shot; public Func<string, double, double, Inner> Leaf; string Shoot(Node n, string k) { if (n.Canvas == null) n.Canvas = new Sheet(n); return Shot == null ? "data:," : "data:image/" + (k.Contains("jpeg") ? "jpeg" : "png") + ";base64," + Convert.ToBase64String(Shot(n.Canvas, k)); } public Func<Sheet, int, int, int, int, byte[]> Pixels; /* what a canvas holds, as RGBA */
     static string OptionValue(Node o) { return o.Get("value") ?? o.Words.Trim(); }
     public void Lines(Node n, string t) { bool more = false; foreach (string l in t.Split('\n')) { if (more) n.Give(Make("br"), n.Kids.Count); more = true; if (l != "") n.Give(Say(l), n.Kids.Count); } }
     public static bool Written(Node n) { string v = n.Get("contenteditable"); return v != null && v != "false" && n.Tag != "input" && n.Tag != "textarea"; }

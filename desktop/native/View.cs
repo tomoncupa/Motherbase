@@ -37,7 +37,7 @@ class Runner
     public bool Ask(Func<bool> f, bool or) { bool r = or; var done = new ManualResetEventSlim(false); Do(() => { try { r = f(); } finally { done.Set(); } }); return done.Wait(80) ? r : or; }
     void Loop()
     {
-        lock (turn) try { Css.Wide = S.W; Css.Tall = S.H; P = new Paint(S.D) { Folder = S.Folder }; H = new Hand(S); S.D.Pixels = P.Pixels; S.D.Shot = P.File0; S.Ask = (i, u, m, h, b) => ThreadPool.QueueUserWorkItem(x => Asked(i, u, m, h, b)); begin(this); S.Start(); } catch (Exception x) { S.Log("start: " + x); }
+        lock (turn) try { Css.Wide = S.W; Css.Tall = S.H; P = new Paint(S.D) { Folder = S.Folder }; H = new Hand(S); S.D.Pixels = P.Pixels; S.D.Shot = P.File0; S.D.Leaf = S.Leaf; S.Ask = (i, u, m, h, b) => ThreadPool.QueueUserWorkItem(x => Asked(i, u, m, h, b)); begin(this); S.Start(); } catch (Exception x) { S.Log("start: " + x); }
         var last = System.Diagnostics.Stopwatch.StartNew(); while (!stop)
         {
             Action a; bool any = false; double due; bool want; lock (turn) { Css.Wide = S.W; Css.Tall = S.H; for (int i = 0; i < 200 && todo.TryDequeue(out a); i++) { any = true; Action b = a; S.Turn(b); } due = S.Tick(); want = fresh || S.D.Dirty || S.D.Lined || S.D.Drawn || S.Moving || S.Settled != settled /* the page measured itself last, so nothing is left to lay but the picture is old */; } if (stop) break; if (want && shown && !asleep) { double gone = last.Elapsed.TotalMilliseconds; if (S.Moving && !any && !fresh && gone < 15) { bell.WaitOne((int)(16 - gone)); continue; } last.Restart(); lock (turn) try { Css.Wide = S.W; Css.Tall = S.H; Picture(); } catch (Exception x) { S.Log("draw: " + x); S.D.Drawn = S.D.Dirty = false; } continue; }
