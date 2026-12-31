@@ -1146,7 +1146,8 @@ const Mobile = {
       var up = [];
       for (var p = root.parentElement; p; p = p.parentElement) up.push(p);
       var l = [document.scrollingElement].concat(up, [root], Array.prototype.slice.call(root.querySelectorAll('*')));
-      return l.filter(function (el, i) { return el && l.indexOf(el) === i && (el.scrollTop || el.scrollLeft || el.scrollHeight > el.clientHeight); });
+      var had = new Set();
+      return l.filter(function (el) { return el && !had.has(el) && had.add(el) && (el.scrollTop || el.scrollLeft || el.scrollHeight > el.clientHeight); });
     }
     var was = {};
     if (same) {

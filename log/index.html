@@ -1892,26 +1892,27 @@ const labelSamples = () => T ? [...new Set(Day.range(FIRST, TODAY).map(dayLabel)
 function measure() {
   measuredLabel = labelKey();
   const pr = $('probe');
-  const h = (cls, html) => { pr.innerHTML = '<div class="' + cls + '">' + html + '</div>'; return pr.firstChild.offsetHeight; };
+  const near = inner => '<div class="cal near"><div class="day"><div class="xd"><div class="hd" style="display:grid">' + inner + '</div></div></div></div>';
   const hd = '<span class="lab">Wed 30</span><input class="sum" value="Line">';
-  pr.innerHTML = '<div class="cal near"><div class="day"><div class="xd"><div class="hd" style="display:grid">' + hd + '</div></div></div></div>';
-  M.near = pr.querySelector('.hd').offsetHeight;
-  pr.innerHTML = '<div class="cal small"><div class="day"><div class="xd"><div class="hd" style="display:grid;height:auto">' + hd + '</div></div></div></div>';
-  M.small = pr.querySelector('.hd').offsetHeight;
-  /* The date band alone, for where the notebook's day graph starts. */
-  pr.innerHTML = '<div class="cal near"><div class="day"><div class="xd"><div class="hd" style="display:grid"><span class="lab">Wed 30</span></div></div></div></div>';
-  document.body.style.setProperty('--hdh', pr.querySelector('.hd').offsetHeight + 'px');
-  const widest = (ctx) => {
-    pr.innerHTML = '<div class="cal ' + ctx + '"><div class="day"><div class="xd"><div class="hd" style="display:block">' +
-      labelSamples().map(l => '<span class="lab" style="display:inline-flex">' + labHTML(l) + '</span>').join('') +
-      '</div></div></div></div>';
-    return Math.ceil(Math.max.apply(null, [...pr.querySelectorAll('.lab')].map(s => s.getBoundingClientRect().width)));
-  };
-  document.body.style.setProperty('--datew', widest('near') + 'px');
-  document.body.style.setProperty('--datews', widest('small') + 'px');
-  const stick = inner => '<div class="stick">' + inner + '</div>';
-  M.lab = h('blk', stick('<span class="lab">January 2026</span>'));
-  M.wsLine = h('blk', stick('<span class="lab">January 2026</span><div class="ws" style="--ln:1">Line</div>')) - M.lab;
+  const names = labelSamples().map(l => '<span class="lab" style="display:inline-flex">' + labHTML(l) + '</span>').join('');
+  const wide = ctx => '<div class="cal ' + ctx + '"><div class="day"><div class="xd"><div class="hd" style="display:block">' + names + '</div></div></div></div>';
+  const stick = inner => '<div class="blk"><div class="stick">' + inner + '</div></div>';
+  /* All of it is drawn once and then read, so the page is laid out once. */
+  pr.innerHTML = [near(hd),
+    '<div class="cal small"><div class="day"><div class="xd"><div class="hd" style="display:grid;height:auto">' + hd + '</div></div></div></div>',
+    /* The date band alone, for where the notebook's day graph starts. */
+    near('<span class="lab">Wed 30</span>'), wide('near'), wide('small'),
+    stick('<span class="lab">January 2026</span>'),
+    stick('<span class="lab">January 2026</span><div class="ws" style="--ln:1">Line</div>'),
+  ].map(x => '<div>' + x + '</div>').join('');
+  const at = [...pr.children].map(d => d.firstChild), hdOf = i => at[i].querySelector('.hd').offsetHeight;
+  const widest = i => Math.ceil(Math.max.apply(null, [...at[i].querySelectorAll('.lab')].map(s => s.getBoundingClientRect().width)));
+  M.near = hdOf(0); M.small = hdOf(1);
+  const band = hdOf(2), wNear = widest(3), wSmall = widest(4);
+  M.lab = at[5].offsetHeight; M.wsLine = at[6].offsetHeight - M.lab;
+  document.body.style.setProperty('--hdh', band + 'px');
+  document.body.style.setProperty('--datew', wNear + 'px');
+  document.body.style.setProperty('--datews', wSmall + 'px');
   pr.innerHTML = '';
 }
 
@@ -1959,10 +1960,14 @@ function layoutAgg() {
   if (!dayCol || !blocks.length) return;
   const H = dayCol.offsetHeight;
   aggCols.forEach(c => { c.style.height = H + 'px'; });
-  for (const b of blocks) {
+  /* Every place is read before any is written: a read after a write lays the
+     whole page out again, once a block. */
+  const at = blocks.map(b => {
     const a = dayEls[domIdx(b.from)], z = dayEls[domIdx(b.to)];
-    const y1 = Math.min(a.offsetTop, z.offsetTop);
-    const y2 = Math.max(a.offsetTop + a.offsetHeight, z.offsetTop + z.offsetHeight);
+    return [Math.min(a.offsetTop, z.offsetTop), Math.max(a.offsetTop + a.offsetHeight, z.offsetTop + z.offsetHeight)];
+  });
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i], y1 = at[i][0], y2 = at[i][1];
     if (y1 !== b.top) { b.el.style.top = y1 + 'px'; b.top = y1; }
     if (y2 - y1 !== b.h) { b.el.style.height = (y2 - y1) + 'px'; b.h = y2 - y1; }
     const px = b.h;

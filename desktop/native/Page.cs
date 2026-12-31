@@ -92,7 +92,7 @@ class PaperApp
     /* ── its rows ── all of this runs on the page's own thread */
     string RowsOf(string type)
     {
-        if (!open) return "[]"; var seen = had[type] = new Dictionary<string, int>(); var b = new StringBuilder("["); rows.Each("type = ?", (id, row) => { seen[id] = row.GetHashCode(); if (b.Length > 1) b.Append(','); b.Append(row); }, type); return b.Append(']').ToString();
+        if (!open) return "[]"; var seen = had[type] = new Dictionary<string, int>(); var b = new StringBuilder("["); rows.Each("type = ?", (id, row) => { seen[id] = row.GetHashCode(); if (b.Length > 1) b.Append("\n,"); b.Append(row); }, type); return b.Append(']').ToString();
     }
     List<string> Kinds() { return open ? rows.One("select group_concat(type, ' ') from (select distinct type from rows)").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries).ToList() : new List<string>(); }
     void Heard(HashSet<string> t) { lock (heard) { if (t == null) all = true; else heard.UnionWith(t); } Later(150); }

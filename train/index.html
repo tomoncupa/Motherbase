@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.122, 2026-12-30">
+<meta name="mb-version" content="1.0.126, 2026-12-31">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -48,14 +48,17 @@
     sgroup: 'csgroup', goal: 'cgoal', program: 'cprogram', progday: 'cprogday', progex: 'cprogex' };
   var B = {}; Object.keys(T).forEach(function (k) { B[T[k]] = k; });
   var MINE = { 'train.seen': 1, 'train.prRule': 1, 'train.rest': 1 };
+  /* how the person looking wants the screen, not the client's: one switch,
+     his own TRAIN and every client's (1.0.123) */
+  var LOOKER = { 'train.lastSets': 1 };
   var DROP = { tick: 1, activity: 1 };
   var raw = {};
-  ['get', 'set', 'del', 'has', 'row', 'all', 'tombstone', 'tombstones', 'idOf', 'merge', 'export', 'on'].forEach(function (f) { raw[f] = Rec[f]; });
+  ['get', 'set', 'del', 'has', 'row', 'all', 'tombstone', 'tombstones', 'idOf', 'merge', 'export', 'on', 'turn'].forEach(function (f) { raw[f] = Rec[f]; });
   /* `read` is a lookup: a setting the client has no row for yet answers
      with Tom's. A write always lands on the client's. */
   function to(type, key, read) {
     if (T[type]) return [T[type], pre + (key == null ? '' : key)];
-    if (type === 'setting' && String(key).indexOf('train.') === 0) {
+    if (type === 'setting' && String(key).indexOf('train.') === 0 && !LOOKER[key]) {
       var theirs = 'train.' + pre + key.slice(6);
       if (!read || MINE[key] || key.indexOf('train.share.') === 0 || raw.row('setting', null, theirs)) return [type, theirs];
     }
@@ -90,6 +93,7 @@
   Rec.tombstones = function (type, since) {
     return T[type] ? raw.tombstones(T[type], since).map(back).filter(Boolean) : raw.tombstones(type, since);
   };
+  Rec.turn = function (types) { return raw.turn(types.concat(types.map(function (t) { return T[t] || t; }))); };
   Rec.export = function (types) {
     return raw.export((types || Object.keys(T)).map(function (t) { return T[t] || t; })).map(back).filter(Boolean);
   };
@@ -417,6 +421,35 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
   overflow-wrap:anywhere}
 .tset .tnote.tedit{cursor:pointer}
 .tset .ghostnote{color:var(--text-muted);font-style:italic}
+/* The same set in the last session or two, beside today's numbers
+   (TRAIN.phantoms). Newest on top on a phone; side by side on a wide
+   window, newest nearest today's. */
+.tset .phan{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;
+  font-size:var(--f-1);line-height:var(--lh-tight);color:var(--text-muted);white-space:nowrap;
+  margin-right:var(--s-1)}
+.tset .phan span{display:inline-flex;align-items:center;gap:var(--s-1)}
+.tset .phan b{font-size:inherit;color:inherit}
+.tset .phan .older b{font-weight:var(--w-body)}
+.tset .phan .below{display:inline-flex;width:1em;color:var(--danger)}
+.tset .phan .below svg{width:100%;height:auto}
+/* on a phone the numbers need every pixel: the empty comment gives up its
+   gap, the set number its spare width, and the mark hangs in the space left */
+@media (max-width:719px){
+  .tset.hasphan .tnote:empty{display:none}
+  .tset.hasphan .phan{margin-left:auto;margin-right:0}
+  .tset.hasphan .idx{width:1em}
+  .tset.hasphan .phan span{position:relative}
+  .tset.hasphan .phan .below{position:absolute;right:100%;margin-right:var(--s-1)}
+  .tset.hasphan .col.w:not(:empty) + .col.r{margin-left:var(--s-2)}
+}
+@media (max-width:379px){
+  .tset.hasphan .col.w .u{display:none}
+  .tset.hasphan > .mb-swipe-face{gap:var(--s-1)}
+}
+@media (min-width:720px){
+  .tset .phan{flex-direction:row-reverse;align-items:center;font-size:var(--f-2);margin-right:var(--s-4)}
+  .tset .phan span{min-width:7em;justify-content:flex-end}
+}
 .trackbox > .lastline{padding:var(--s-3) 0 0}
 .tset .col{text-align:right;white-space:nowrap}
 .tset .col.w{min-width:7em}
@@ -739,6 +772,9 @@ main.mb-scroll:has(> #main.mv-r),main.mb-scroll:has(> #main.mv-l){overflow-x:hid
 .dl.up{color:var(--success)}
 .setrow .upmark,.tset .upmark{display:inline-flex;align-items:center;justify-content:center;width:var(--s-5,20px);flex:none;color:var(--success)}
 .setrow .upmark svg,.tset .upmark svg{width:100%;height:auto}
+/* beside the numbers, not on their baseline: there it sat high and made the
+   row taller than one without it */
+.setrow .upmark{align-self:center;margin:calc(var(--s-1) * -1) 0;padding-left:var(--s-1)}
 /* the record symbols: small, two to a column, so all five fit beside the
    numbers (Tom: "make the symbols smaller to fit") */
 .prm{display:inline-grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);align-content:center;
@@ -1209,7 +1245,15 @@ TRAIN.newId = function () {
    reads these, never Rec.all. */
 TRAIN.idx = { byDate: {}, byEx: {}, built: 0 };
 
+/* Opening asked for this four times over the same rows, and it was most of the
+   wait. Nothing it reads has changed while the store's count holds. */
 TRAIN.reindex = function () {
+  var turn = Rec.turn(['set', 'exercise', 'setting']);
+  if (TRAIN.idx.turn === turn) {
+    /* the sets stand; what was worked out from them may also read bodyweight */
+    var was = TRAIN.idx;
+    return (TRAIN.idx = { byDate: was.byDate, byEx: was.byEx, neg: was.neg, all: was.all, viaOn: was.viaOn, cmp: {}, turn: turn, built: Date.now() });
+  }
   var byDate = {}, byEx = {}, neg = {}, via = {}, viaOn = {}, sw = TRAIN.splitWeights();
   var all = Rec.all('set');
   for (var i = 0; i < all.length; i++) {
@@ -1241,14 +1285,19 @@ TRAIN.reindex = function () {
     if ((+p.kg || 0) < 0) neg[p.ex] = 1;
   }
   var k;
-  for (k in byDate) byDate[k].sort(function (a, b) { return (a.ord || 0) - (b.ord || 0); });
+  /* the store hands sets back by date, so most lists are in order already */
+  var sorted = function (l, by) {
+    for (var i = 1; i < l.length; i++) if (by(l[i - 1], l[i]) > 0) return l.sort(by);
+    return l;
+  };
+  for (k in byDate) sorted(byDate[k], function (a, b) { return (a.ord || 0) - (b.ord || 0); });
   var inOrder = function (a, b) {
     return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.ord || 0) - (b.ord || 0);
   };
-  for (k in byEx) byEx[k].sort(inOrder);
+  for (k in byEx) sorted(byEx[k], inOrder);
   var all2 = {};
   for (k in via) all2[k] = (byEx[k] || []).concat(via[k]).sort(inOrder);
-  TRAIN.idx = { byDate: byDate, byEx: byEx, neg: neg, all: all2, viaOn: viaOn, cmp: {}, built: Date.now() };
+  TRAIN.idx = { byDate: byDate, byEx: byEx, neg: neg, all: all2, viaOn: viaOn, cmp: {}, turn: turn, built: Date.now() };
   return TRAIN.idx;
 };
 
@@ -5136,7 +5185,8 @@ function drawTrack(m) {
          stored on today's set. */
       var ghost = '';
       if (!s.warm && !String(s.note || '').trim() && was.b) ghost = String(was.b.note || '').trim();
-      listCard.appendChild(trainingSetRow(s, s.warm ? 0 : n, date, showChk, d, suSaid, ghost));
+      listCard.appendChild(trainingSetRow(s, s.warm ? 0 : n, date, showChk, d, suSaid, ghost,
+        s.warm ? [] : TRAIN.phantoms(was, kind)));
     });
     /* Hold a set and drag it to put it in another place; let go without
        moving and its menu opens, as the hold always did. The numbers follow
@@ -5464,9 +5514,59 @@ function fitNotes(box) {
     }
   });
 }
-function trainingSetRow(s, n, date, showChk, delta, suSaid, ghost) {
+/* ── last time's sets, as phantoms ──
+   Tom, 2026-12-31: "a toggle to show the last 1 or 2 sets as phantoms in this
+   empty space ... So we can see what happened last time, and we can see if we
+   were below par last time". Set N of the last one or two sessions of this
+   lift, the same pairing the green arrow uses. Last time's carries a red mark
+   when it was below the session before it, by the arrow's own rule turned
+   round: weaker by estimated 1RM and not more weight x reps. Read only, never
+   stored. On for everyone until switched off (Tom, 2026-12-31: "have this be a
+   toggle that's on by default"). */
+TRAIN.lastShown = function () {
+  var v = Rec.setting(APP.id, 'lastSets');
+  return v == null ? 1 : +v || 0;
+};
+TRAIN.phantoms = function (was, kind) {
+  var many = TRAIN.lastShown();
+  if (!many || !was || !was.b || !TRAIN.counts(was.b)) return [];
+  var a = was.before(), out = [{ s: was.b, date: was.vs.date }];
+  if (a.b && TRAIN.counts(a.b)) {
+    var d = TRAIN.setDelta(was.b, a.b, kind);
+    out[0].below = d.dir < 0 && !TRAIN.volUp(was.b, a.b, kind, d);
+    if (many > 1) out.push({ s: a.b, date: a.vs.date });
+  }
+  return out;
+};
+function phantomEl(phan, date) {
+  var box = UI.el('span', 'phan'), says = [];
+  phan.forEach(function (p, i) {
+    var f = TRAIN.fieldsOf(p.s.ex), one = UI.el('span', i ? 'older' : '');
+    /* the unit is on today's number beside it */
+    one.innerHTML = (p.below ? '<i class="below">' + ico('expand') + '</i>' : '') + '<b>' + (f[0] === 'w' && f[1] === 'r' && p.s.kg
+      ? TRAIN.showWeight(p.s.kg, p.s.u, p.s.ex).replace(/\.0$/, '') + ' × ' + (p.s.r || 0)
+      : lastBit(p.s, f).replace(/<\/?b>/g, '')) + '</b>';
+    says.push(dayY(p.date, date) + ': ' + one.textContent + (p.s.split ? ' (' + p.s.split.text + ')' : '') +
+      (p.below ? ', below the time before' : ''));
+    box.appendChild(one);
+  });
+  box.title = says.join('\n');
+  box.setAttribute('role', 'img');
+  box.setAttribute('aria-label', says.join('. '));
+  return box;
+}
+/* The switch in TRACK's More, the same setting as in Settings. */
+function lastShownItems() {
+  return [[0, 'Off'], [1, 'Last session'], [2, 'Last 2 sessions']].map(function (x) {
+    return { label: x[1], check: TRAIN.lastShown() === x[0], fn: function () {
+      Rec.setting(APP.id, 'lastSets', x[0]);
+      draw();
+    } };
+  });
+}
+function trainingSetRow(s, n, date, showChk, delta, suSaid, ghost, phan) {
   var row = UI.el('div', 'tset' + (TRAIN.sel === s.key ? ' sel' : '') + (s.warm ? ' warm' : '') +
-    (TRAIN.pending(s) ? ' plan' : ''));
+    (TRAIN.pending(s) ? ' plan' : '') + (phan && phan.length ? ' hasphan' : ''));
   row.dataset.key = s.key;
 
   var bub = UI.el('button', 'bub nohold mb-tap' + (s.note || s.rir != null || s.q ? ' on' : ''));
@@ -5482,9 +5582,13 @@ function trainingSetRow(s, n, date, showChk, delta, suSaid, ghost) {
   /* The comment and the setup, in the gap between the number and the
      weight. Tom, 2026-10-18: "Put comments and setup in this blank space,
      smaller but readable font". Never cut off: see fitNotes. */
-  var said = [String(s.note || '').trim(), suSaid || ''].filter(Boolean).join(' · ');
+  /* With phantoms on, that gap is last time's numbers and the comment is
+     behind its bubble and in HISTORY (Tom, 2026-12-31: "comments will remain
+     in history view"). A set with nothing to show from last time keeps it. */
+  phan = phan || [];
+  var said = [phan.length ? '' : String(s.note || '').trim(), suSaid || ''].filter(Boolean).join(' · ');
   var tn = UI.el('span', 'tnote');
-  if (ghost) {
+  if (ghost && !phan.length) {
     /* last session's words, faded and slanted so they never read as today's */
     var gh = UI.el('span', 'ghostnote');
     gh.textContent = ghost;
@@ -5500,10 +5604,11 @@ function trainingSetRow(s, n, date, showChk, delta, suSaid, ghost) {
        The rest of the row still loads the set; a hold still lifts it. */
     tn.classList.add('tedit');
     tn.setAttribute('role', 'button');
-    tn.setAttribute('aria-label', ghost ? 'Add comment, last time: ' + ghost : 'Edit comment: ' + said);
+    tn.setAttribute('aria-label', ghost && !phan.length ? 'Add comment, last time: ' + ghost : 'Edit comment: ' + said);
     tn.onclick = function (e) { e.stopPropagation(); commentDialog(s, date, ghost); };
   }
   row.appendChild(tn);
+  if (phan.length) row.appendChild(phantomEl(phan, date));
 
   var body = UI.el('span', 'grow');
   body.style.textAlign = 'right';
@@ -5777,11 +5882,17 @@ function drawHistory(m) {
       } }], Day.label(d).toUpperCase());
     }));
     var sets = UI.el('div', 'sets');
+    /* the green arrow of TRACK and the day, against the session before this
+       one (1.0.125) */
+    var against = TRAIN.againstSet(d, TRAIN.exId, { sess: Rec.get('session', d, '') || {}, named: [] }), kind = TRAIN.kindOf(TRAIN.exId);
     byDate[d].forEach(function (s) {
+      var was = s.warm ? null : against(s), dl = was && was.b ? TRAIN.setDelta(s, was.b, kind) : null;
       var nt = [TRAIN.verText(s.ex, s.su), String(s.note || '').trim()].filter(Boolean).join(' · ');
       var row = UI.el('div', 'setrow' + (String(s.note || '').trim() ? ' has-note' : ''));
       row.innerHTML = '<span class="cmt">' + BUBBLE + '</span>' +
-        (nt ? '<span class="hnote">' + UI.esc(nt) + '</span>' : '<span class="grow"></span>') + setCols(s) + TRAIN.alsoMark(s);
+        (nt ? '<span class="hnote">' + UI.esc(nt) + '</span>' : '<span class="grow"></span>') + setCols(s) +
+        '<span class="upmark"' + (dl && TRAIN.volUp(s, was.b, kind, dl) ? ' aria-label="More than last time" title="' + UI.esc(dl.text) + '">' + ico('collapse') : '>') + '</span>' +
+        TRAIN.alsoMark(s);
       /* Hold a set (or right click) to copy it, comment and all, onto the
          day being logged (Tom, 2026-12-05). It goes in as a suggestion,
          ghosts in the steppers, like every copy. */
@@ -12449,7 +12560,16 @@ TRAIN.againstSet = function (date, exId, ctx) {
       var vs = TRAIN.vsFor(date, exId, ctx, v);
       k = book[v] = { vs: vs, then: vs ? workOn(vs.date, exId, v) : [], n: 0 };
     }
-    return { vs: k.vs, b: k.then[k.n++] };
+    var i = k.n++;
+    /* `before` is the same set the session before that one, looked up only
+       when asked (TRAIN.phantoms) */
+    return { vs: k.vs, b: k.then[i], before: function () {
+      if (!k.old) {
+        var o = k.vs && TRAIN.vsFor(k.vs.date, exId, { move: 1, named: [] }, v);
+        k.old = { vs: o, then: o ? workOn(o.date, exId, v) : [] };
+      }
+      return { vs: k.old.vs, b: k.old.then[i] };
+    } };
   };
 };
 
@@ -12472,6 +12592,11 @@ TRAIN.againstSet = function (date, exId, ctx) {
 TRAIN.volUp = function (a, b, kind, d) {
   if (!a || !b) return false;
   var f = KIND_FIELDS[kind] || KIND_FIELDS.wr;
+  /* the same weight broken up better: 17 3 after 16 4 (Tom, 2026-12-31: "im
+     not seeing arrows when the set segmentation is better"). The 1RM cannot
+     tell, since it counts 12 reps at most, but the effective reps can, and
+     `dir` already goes by them. */
+  if ((a.split || b.split) && d && d.dir > 0 && Math.abs((+a.kg || 0) - (+b.kg || 0)) < 0.005) return true;
   if (f.indexOf('r') > -1) {
     var r1 = +a.r || 0, r0 = +b.r || 0, k1 = +a.kg || 0, k0 = +b.kg || 0;
     /* an assisted lift: what the body moved when a bodyweight is known;
@@ -12513,6 +12638,8 @@ TRAIN.setDelta = function (a, b, kind) {
        is more work and the same strength */
     var ds = TRAIN.sr(a) - TRAIN.sr(b);
     if (Math.abs(ds) < 1e-6) ds = 0;
+    /* nothing moved but how the reps were broken up: say that */
+    if (!parts.length && ds) parts.push((a.split ? a.split.text : 'straight') + ' after ' + (b.split ? b.split.text : 'straight'));
     out.dir = out.pct ? (out.pct > 0 ? 1 : -1) : moved ? (dk > 0 ? 1 : -1) : out.e1 || a.split || b.split ? (ds > 0 ? 1 : ds < 0 ? -1 : 0) : out.dr ? (out.dr > 0 ? 1 : -1) : 0;
   } else {
     for (var i = 0; i < f.length; i++) {
@@ -14084,6 +14211,7 @@ document.getElementById('moreBtn').onclick = function (e) {
     var id = TRAIN.exId, date = TRAIN.date;
     items = [
       { label: 'Grip, Stance & Setup', fn: function () { TRAIN.setupDialog(id, true); } },
+      { label: 'Show Last Time', sub: lastShownItems() },
       { label: 'Add Warmups', fn: function () { TRAIN.addWarmups(id, date); } },
       { label: 'Copy Previous Sets', fn: function () { TRAIN.copyPreviousSets(id); } },
       { label: 'Plate Calculator', fn: function () {
@@ -14324,6 +14452,8 @@ TRAIN.settingsPanel = function () {
       num('Exercise Set Limit', 'Sets shown per exercise. 0 shows all', 'setLimit', 0);
       sw('Skip Empty Dates', 'Arrows jump between sessions', 'skipEmpty', 0);
       sw('Mark Sets Complete', 'Tick box next to each set', 'markComplete', 1, function () { draw(); });
+      seg('Show Last Time', 'Beside each set, in place of its comment', 'lastSets',
+        [{ id: '0', name: 'OFF' }, { id: '1', name: '1 SESSION' }, { id: '2', name: '2 SESSIONS' }], TRAIN.lastShown());
       seg('Rate Each Set', 'In the comment box', 'rate',
         [{ id: 'rir', name: 'RIR' }, { id: 'q', name: 'QUALITY' }, { id: 'off', name: 'OFF' }], 'rir');
       sw('Details Under Each Set', 'Split, setup and the change from last time, in words', 'rowDetail', 0, function () { draw(); });
