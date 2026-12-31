@@ -127,7 +127,7 @@ var DRAW={
 function _one(i,off){var c=_cards()[i],m=CARD[c.t];return JSON.stringify({i:i,t:c.t,zoom:c.zoom||1,q:c.q||0,nm:Cards.nameOf(c),app:m[0],ic:Cards.FACE[c.t][1],to:m[1],tint:m[2],slot:0,off:off,d:DRAW[c.t](c,off)})}
 function _board(off){var y=_why(),l=_cards()||[],r=Rec.setting('lifeos','boardReach2');
   return JSON.stringify({why:y,reach:r&&r[_b]||0,b:_b,spots:y?[]:l.map(function(c){return {t:c.t,x:c.x,y:c.y,w:c.w,h:c.h}}),cards:y?[]:l.map(function(c,i){return _one(i,off)}),
-    dock:typeof APPS=='undefined'?[]:dockOrder().map(function(id){return APPS.filter(function(a){return a.id==id})[0]}).filter(Boolean).map(function(a){return {id:a.id,nm:a.nm,ds:a.ds,mine:a.mine||0}})})}
+    dock:typeof APPS=='undefined'?[]:dockOrder().map(function(id){return APPS.filter(function(a){return a.id==id})[0]}).filter(Boolean).map(function(a){return {id:a.id,nm:a.nm,ds:a.ds}})})}
 function _act(a){_undo=null;var r=Cards.act(JSON.parse(a));if(!r)return '';_undo=r.undo||null;return JSON.stringify({say:r.say})}
 /* every undo is kept, newest last, so Ctrl+Z goes back as far as the pages' does */
 function _kept(){if(_undo)_undos.push(_undo);if(_undos.length>50)_undos.shift();_undo=null}
@@ -795,12 +795,10 @@ partial class Board : Grid
     {
         if (dock.IsKeyboardFocusWithin) Focus();            /* the button pressed is about to go, and the keys with it */
         dock.Children.Clear(); keys.Clear(); names.Clear();
-        bool mine = false;
         foreach (Bag a in apps)
         {
             string id = a.S("id"), nm = a.S("nm");
             names[id] = nm;
-            if (a.B("mine") && !mine) { mine = true; dock.Children.Add(new Rectangle { Width = 1, Height = 22, Fill = Look.Brush("--border-strong"), Margin = new Thickness(4, 0, 6, 0) }); }
             var s = new StackPanel { Orientation = Orientation.Horizontal };
             if (Look.Has("svg:app." + id)) s.Children.Add(Paint.Art(Look.Svg("svg:app." + id), 20));
             bool on = id == Here;

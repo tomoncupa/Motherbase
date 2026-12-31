@@ -1041,3 +1041,16 @@ Tom: "what it's actually supposed to do is to show just literally the next 3 to 
 - `Cards.next`: the first three open tasks in QUESTS's order. His own picks for today lead, then today's by the clock and priority, then overdue, newest first, then what is coming. No PICK, no swap, no tomorrow's three at 6pm, no daily quests fold. Late ones red (1.0.183). `cfg.n` 1 shows one.
 - **A press on a task on any card opens it whole in QUESTS** (`Cards.goOf`); the box still ticks it. A Claude-written task carries one line of what it is (`gistOn`).
 [TESTED] his real rows, web and Main Menu.exe in Wine at 1920 x 1080.
+
+## 1.0.190, 2026-12-31: PROJECT TASKS switches at its name
+
+Tom: "I like this widget, it could be improved. We should also make changing the relevant project easier".
+
+- **A press on the name opens his projects** with how many are open, the empty ones last (`W.pick`, `W.pickSay`: any card whose name is a choice can have them). The name used to open QUESTS; that is the menu's last line now, at this project, and so is "N more in QUESTS". A drag from the name still moves the card.
+- **As many tasks as the card has room for,** not four. On a phone, four.
+- **Late is red** (`taskLate`: its day has gone, or its time today) and the header counts it apart: "7 open, 1 late", where it said "1 due today" for a task two days late. A task due today says "today". The day on a late row is red on short cards too.
+[TESTED] demo board, made-up project of 11: 7x8, 7x17, 5x9 short, 390 wide; switched, dragged, opened in QUESTS at the project.
+
+## 1.0.190, 2026-12-31: one list of apps
+
+Tom: "Remove the division between Tom apps and universal apps for me". The dock had his own apps behind a line since 2026-09-14, and none could cross it. The line and the two groups are gone, here and in Main Menu.exe's dock: one list, any app dragged anywhere. `mine` stays on the roster, since the client build drops those apps by it, so a client's dock is as it was. LINKS keeps its two lists: they are two addresses.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.187, 2026-12-31">
+<meta name="mb-version" content="1.0.190, 2026-12-31">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -196,9 +196,6 @@ nav button.dead > span:first-child{color:var(--dim2)}
 nav button[draggable]{cursor:grab}
 nav button.dragging{opacity:.4;cursor:grabbing}
 nav button.dropinto{box-shadow:inset 2px 0 0 var(--acc)}
-/* the line in front of Tom's own apps: a line, no words, because the words
-   took more room than the apps they labelled */
-.navsep{flex:0 0 1px;align-self:stretch;margin:var(--s-1);background:var(--line2)}
 .spacer{flex:1}
 .clock{font-family:var(--f1);font-size:12px;letter-spacing:.1em;color:var(--dim);text-align:right;line-height:1.35;white-space:nowrap;flex:0 0 auto}
 .clock b{display:block;color:var(--txt);font-size:14px;letter-spacing:.14em}
@@ -938,6 +935,7 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
 #grid > .w.short > .w-body{padding:0 var(--s-4) var(--s-4)}
 .w.short .row{padding-left:0;padding-right:0}
 .w.short .row .d{color:var(--dim)}
+.w.short .row.late:not(.done) .d{color:var(--late)}
 /* its box under TODAY's circle, one column of ticks down the board */
 .w.short .n3 > .row .k{margin-left:calc(var(--s-2) * -1)}
 .w.short table.wd tbody tr:first-child td{border-top:0}
@@ -981,6 +979,11 @@ table.wd tr.grp td{font-family:var(--f1);font-size:var(--f-1);letter-spacing:.16
    head still drags with a mouse. */
 .w-head .wgo{cursor:pointer}
 .w-head .wgo:hover{color:var(--acc)}
+.w-head .wpick{display:inline-flex;align-items:center;gap:var(--s-1);white-space:nowrap}
+.w-head .wpick svg{flex:0 0 auto;color:var(--dim)}
+.qmore.opens{min-height:var(--tap,44px);display:flex;align-items:center;cursor:pointer}
+.qmore.opens.sz-cut{display:none}
+@media (hover:hover) and (pointer:fine){ .qmore.opens{min-height:0;padding-block:var(--s-1)} .qmore.opens:hover{color:var(--txt);text-decoration:underline;text-underline-offset:3px} }
 /* ELEMENT over the home screen: its own frame, with one way out */
 #over{position:absolute;inset:0;z-index:40;display:none;flex-direction:column;background:var(--bg)}
 #over.on{display:flex}
@@ -1276,7 +1279,7 @@ window.LifeOS = (function () {
    Adding an app to LifeOS is one entry here plus (if it wants to share data)
    the kernel block pasted into it. Nothing else in the shell knows their names. */
 /* The order here is the default dock, set by Tom on 2026-09-14. Tom's own
-   apps, flagged `mine`, come last and sit behind a line. */
+   apps are flagged `mine`: the client build leaves them out. */
 const APPS = [
   /* An app's colour, which of the theme's six chart colours it wears in the
      dock, on its tile, on its widgets and on its iPhone icon, is APP_SLOT in
@@ -1335,15 +1338,13 @@ function dockOrder() {
   let out = [];
   saved.forEach(id => { if (known[id] && out.indexOf(id) < 0) out.push(id); });
   APPS.forEach(a => { if (out.indexOf(a.id) < 0) out.push(a.id); });
-  /* Tom's own apps, the ones flagged `mine` above, are their own group after
-     the rest (Tom, 2026-09-14). The order he set is kept inside each group
-     and never carries an app across the line. The client build drops every
-     one of them, so a client's dock has one group and no line. */
+  /* One list, in the order he put it in. His own apps were a group of their
+     own behind a line from 2026-09-14 until he had it taken out (2026-12-31:
+     "Remove the division between Tom apps and universal apps for me"). */
   /* `nodock` keeps an app out of the dock and nothing else: it is still on
      APPS and LINKS. ELEMENT, Tom 2026-09-22: its DRINKS widget opens it over
      the home screen, so a dock button for it was a second door to one room. */
-  out = out.filter(id => !known[id].nodock);
-  return out.filter(id => !known[id].mine).concat(out.filter(id => known[id].mine));
+  return out.filter(id => !known[id].nodock);
 }
 const dockApps = () => dockOrder().map(app).filter(Boolean);
 function saveDock(ids) {
@@ -1359,7 +1360,6 @@ function moveApp(id, d, only) {
   let j = i + d;
   while (only && j >= 0 && j < ids.length && !only(app(ids[j]))) j += d;
   if (i < 0 || j < 0 || j >= ids.length) return;
-  if (!!app(ids[i]).mine !== !!app(ids[j]).mine) return;      /* the groups do not mix */
   const past = ids[j];
   ids.splice(i, 1);
   ids.splice(ids.indexOf(past) + (d > 0 ? 1 : 0), 0, id);
@@ -1553,7 +1553,6 @@ function drawNav() {
       saveDock(ids);
     });
     b.oncontextmenu = ev => { ev.preventDefault(); dockMenu(a, ev.clientX, ev.clientY); };
-    if (a.mine && !(order[i - 1] || {}).mine) n.appendChild(el('span', 'navsep'));
     n.appendChild(b);
 
     /* the same button again, for the thumb, and only for the apps meant to be
@@ -1675,12 +1674,11 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitNav).ca
 /* Move it, or put the whole dock back the way it shipped. From the phone's
    bar, left and right are among the apps on the bar. */
 function dockMenu(a, x, y, phone) {
-  /* the ends of its own group, not of the whole dock */
   const only = phone ? (o => !!(o && o.phone)) : null;
   const order = dockApps().filter(o => !only || only(o));
   const k = order.map(o => o.id).indexOf(a.id);
-  const first = k <= 0 || !!order[k - 1].mine !== !!a.mine;
-  const last = k < 0 || k === order.length - 1 || !!order[k + 1].mine !== !!a.mine;
+  const first = k <= 0;
+  const last = k < 0 || k === order.length - 1;
   UI.menu(x, y, [
     /* no characters as icons: on the phone's sheet two items had an arrow
        and the rest none, so the words started in two places */
@@ -2280,16 +2278,20 @@ function nextOrder(rows) {
 /* ticking rows; a late one says how late, and with `all`, a later one its day.
    Ruled lines, not plates (Tom, 2026-11-17: "why they wide purple and
    ugly", picked A, B and C): the colour only on the tick box. */
-function taskRows(L, all) {
-  const t = LifeOS.day(), wrap = el('div', 'rowlist ruled qrows');
+function taskRows(L) {
+  const t = LifeOS.day(), now = Today.clock(), wrap = el('div', 'rowlist ruled qrows');
   L.forEach(r => {
     const d = dueOfRow(r);
-    const row = tickRow(r, r.date, d && (d < t || (all && d > t)) ? dueWords(d) : '');
+    const row = tickRow(r, r.date, d ? dueWords(d) : '');
     row.classList.add('wraps');
+    row.dataset.grp = r.key;
+    if (taskLate(r, t, now)) row.classList.add('late');
     wrap.appendChild(row);
   });
   return wrap;
 }
+/* its day has gone, or its time today */
+const taskLate = (r, t, now) => { const d = dueOfRow(r); return !!d && (d < t || (d === t && !!r.payload.at && Cards.atMins(r) < now)); };
 function tickRow(x, day, tail) {
   const r = bulletRow(x, day, () => { tickTodo(x); drawHome(); });
   if (tail) r.appendChild(el('span', 'd', esc(tail)));
@@ -3664,26 +3666,42 @@ const WIDGETS = {
       const none = mine.filter(r => !dueOfRow(r)).sort(nextQ);
       return nextOrder(now).concat(later, none);
     },
-    menu: (cfg, redraw) => {
+    /* his projects with how many are open, the ones with nothing open last */
+    projects(cfg, redraw) {
       const cur = WIDGETS.projtasks.proj(cfg), open = {};
       noteRows().forEach(r => { if (openTodo(r) && r.payload.proj) open[r.payload.proj] = (open[r.payload.proj] || 0) + 1; });
       const P = Rec.all('project').filter(r => r.payload && !r.deleted)
         .map(r => ({ k: r.key, nm: r.payload.name || r.key, ord: r.payload.ord || 0 }))
-        .sort((a, b) => a.ord - b.ord || a.nm.localeCompare(b.nm));
-      return P.length ? [{ label: 'Project', sub: P.map(p => ({ label: '#' + p.nm + ' \u00b7 ' + (open[p.k] || 0) + ' open', check: p.k === cur,
-        fn: () => { cfg.proj = p.k; redraw(); } })) }] : [];
+        .sort((a, b) => !open[a.k] - !open[b.k] || a.ord - b.ord || a.nm.localeCompare(b.nm));
+      return P.map(p => ({ label: '#' + p.nm + ' \u00b7 ' + (open[p.k] || 0) + ' open', check: p.k === cur,
+        fn: () => { cfg.proj = p.k; redraw(); } }));
     },
+    menu: (cfg, redraw) => { const P = WIDGETS.projtasks.projects(cfg, redraw); return P.length ? [{ label: 'Project', sub: P }] : []; },
+    /* a press on the card's name switches the project (Tom, 2026-12-31: "We
+       should also make changing the relevant project easier"). The name used
+       to open QUESTS; that is the list's last line now, at this project. */
+    pick: (cfg, redraw) => {
+      const P = WIDGETS.projtasks.projects(cfg, redraw), k = WIDGETS.projtasks.proj(cfg);
+      return P.length ? P.concat('-', { label: 'Open #' + WIDGETS.projtasks.pname(k) + ' in QUESTS', fn: () => goTo(['quest', 'p:' + k]) }) : null;
+    },
+    pickSay: 'Switch project',
     sub: cfg => {
-      const L = WIDGETS.projtasks.rows(cfg), t = LifeOS.day(), d = L.filter(r => dueOfRow(r) && dueOfRow(r) <= t).length;
-      return L.length ? L.length + ' open' + (d ? ', ' + d + ' due today' : '') : 'nothing open';
+      const L = WIDGETS.projtasks.rows(cfg), t = LifeOS.day(), now = Today.clock();
+      const late = L.filter(r => taskLate(r, t, now)).length, due = L.filter(r => dueOfRow(r) === t).length - L.filter(r => dueOfRow(r) === t && taskLate(r, t, now)).length;
+      return L.length ? [L.length + ' open', late && late + ' late', due && due + ' due today'].filter(Boolean).join(', ') : 'nothing open';
     },
     draw(body, cfg) {
       const k = WIDGETS.projtasks.proj(cfg);
       if (!k) { body.appendChild(el('div', 'empty', 'No projects in QUESTS.')); return; }
       const L = WIDGETS.projtasks.rows(cfg);
       if (!L.length) { body.appendChild(el('div', 'empty', 'Nothing open in #' + esc(WIDGETS.projtasks.pname(k)) + '.')); return; }
-      const wrap = taskRows(L.slice(0, 4), true);
-      if (L.length > 4) wrap.appendChild(el('div', 'empty', (L.length - 4) + ' more in QUESTS'));
+      /* as many as the card has room for (cutInOrder leaves off the rest and
+         says how many). A phone card is as tall as its contents: four. */
+      const max = NARROW() ? 4 : 40, wrap = taskRows(L.slice(0, max)), over = Math.max(0, L.length - max);
+      const more = el('div', 'empty qmore' + (NARROW() && over ? '' : ' sz-cut'), over + ' more in QUESTS');
+      wrap.dataset.cutOrder = 'count'; wrap.dataset.over = over; more.dataset.more = '1';
+      wrap.appendChild(more);
+      opens(more, ['quest', 'p:' + k], '#' + WIDGETS.projtasks.pname(k) + ' in QUESTS');
       body.appendChild(wrap);
     },
   },
@@ -7596,12 +7614,24 @@ function drawHome() {
     if (to) {
       const lk = head.querySelector('.wgo');
       lk.title = 'Open ' + (to[0] === 'over' ? app(to[1]).nm : app(to[0]).nm);
+      /* a card whose name is a choice (PROJECT TASKS) opens the choice there */
+      const picks = W.pick && W.pick(cfg, () => { saveLayout(); drawHome(); });
+      const press = () => {
+        if (!picks) return goTo(to);
+        const q = lk.getBoundingClientRect();
+        UI.menu(q.left, q.bottom + 4, picks, { title: W.pickSay });
+      };
+      if (picks) {
+        lk.title = W.pickSay; lk.classList.add('wpick');
+        lk.setAttribute('role', 'button'); lk.setAttribute('aria-haspopup', 'menu'); lk.setAttribute('aria-label', name + ', ' + W.pickSay.toLowerCase());
+        lk.insertAdjacentHTML('beforeend', Icons.svg('expand', { size: 14, weight: 2 }));
+      }
       /* a press on the name opens its app, a drag from it moves the card.
          The name refused every drag until 2026-12-30, and it is the part a
          hand goes for (Tom: "I seem unable to change the locations of
          widgets") */
-      lk.onclick = ev => { ev.stopPropagation(); if (Date.now() - movedAt > 400) goTo(to); };
-      lk.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); goTo(to); } };
+      lk.onclick = ev => { ev.stopPropagation(); if (Date.now() - movedAt > 400) press(); };
+      lk.onkeydown = ev => { if (ev.key === 'Enter' || (picks && ev.key === ' ')) { ev.preventDefault(); press(); } };
     }
     /* In REARRANGE mode every card carries its own up, down and remove. That
        is three unmistakable targets instead of one long-press gesture that
@@ -8035,7 +8065,7 @@ function cutInOrder(body, bottom) {
     const say = () => {
       const gone = kids.filter(e => e.classList.contains('sz-cut') && e.dataset.grp);
       if (box.dataset.cutOrder === 'more') { more.textContent = gone.length + ' more'; return; }
-      if (box.dataset.cutOrder === 'count') { more.textContent = gone.length + ' more in QUESTS'; return; }
+      if (box.dataset.cutOrder === 'count') { more.textContent = (gone.length + (+box.dataset.over || 0)) + ' more in QUESTS'; return; }
       const grps = gone.map(e => e.dataset.grp).filter((g, i, a) => a.indexOf(g) === i);
       more.textContent = 'Not shown: ' + grps.join(', ') + '. Make the card taller to see them.';
     };
@@ -8309,7 +8339,7 @@ const ABOUT = {
   todo: 'Open todos, what is due first, tickable, each naming where it came from.',
   next: 'The next three tasks: today’s by the clock, then late ones, then what comes after. Follows the QUESTS filter.',
   next1: 'Only the next task: today’s by the clock, then late ones. Follows the QUESTS filter.',
-  projtasks: 'Open tasks in one QUESTS project, picked from the card’s menu: due today first, then by date.',
+  projtasks: 'Open tasks in one QUESTS project, switched by pressing its name: due today first, then by date.',
   sticky: 'A note you type straight onto the board.',
   clock: 'The time and the date.',
   timer: 'A countdown timer with quick presets.',
