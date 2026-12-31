@@ -338,6 +338,18 @@ straps go on after a couple of working sets. (HISTORY.md: Setup on one line, and
   anything is written, just keep it there"): set N against last time's
   set N, warmups out, muted and slanted, never stored. His own comment
   replaces it; the comment box shows it as the placeholder.
+- **Phantoms: the same set in the last one or two sessions** (`TRAIN.phantoms`,
+  1.0.123, Tom 2026-12-31: "a toggle to show the last 1 or 2 sets as phantoms
+  in this empty space ... we can see if we were below par last time, comments
+  will remain in history view"). TRACK's More or Settings, Show Last Time: Off,
+  1 or 2 sessions (`train.lastSets`; none is 1, and 0 at the client address).
+  Set N against set N, as `againstSet` pairs them. **A set with a phantom does
+  not print its comment or last time's**; its bubble stays lit and opens it. A
+  warmup, or a set with nothing last time, prints its comment as before. A red
+  mark on last time's says it was below the session before it: `setDelta`
+  down and not `volUp`. The setting is the one the store adapter does NOT
+  give each client (`LOOKER`): one switch for Tom's TRAIN and every client in
+  COACH. On a phone the row has no pixel to spare: re-measure at 390 and 360.
 - **Setup is not on TRACK** (1.0.100, Tom 2026-12-01: "Remove setup options
   in the main view its too clutter"). It is one sheet, **Grip, Stance &
   Setup**, from a tap on the exercise's name, More, or a set's comment box.
