@@ -119,7 +119,9 @@ partial class Board
             var body = new StackPanel { Margin = new Thickness(8, 8, 8, 0) }; all.Children.Add(body);
             foreach (Bag g in c.L("groups"))
             {
-                double p = g.N("pri"); var h = BSay(g.S("name"), 12, p == 1 ? "--danger" : p == 2 ? "--warn" : "--text-2"); h.HorizontalAlignment = HorizontalAlignment.Left; Paint.Trim(h); h.Margin = new Thickness(4, body.Children.Count > 0 ? 8 : 0, 0, 4); body.Children.Add(h);
+                double p = g.N("pri"); var h = BSay(g.S("name"), 12, p == 1 ? "--danger" : p == 2 ? "--warn" : "--text-2"); h.HorizontalAlignment = HorizontalAlignment.Left; Paint.Trim(h); FrameworkElement hr = h;
+                if (g.S("color") != "") { var hd = new DockPanel(); var sw = new Rectangle { Width = 8, Height = 8, RadiusX = 2, RadiusY = 2, Fill = new SolidColorBrush(Hue(g.S("color"))), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(sw, Dock.Left); hd.Children.Add(sw); hd.Children.Add(h); hr = hd; }
+                hr.Margin = new Thickness(4, body.Children.Count > 0 ? 8 : 0, 0, 4); body.Children.Add(hr);
                 foreach (Bag x in g.L("rows"))
                 {
                     string id = x.S("id"), lid = x.S("lid"), nm = x.S("name"); bool on = x.B("on"); Color hue = Hue(x.S("color")); var r = new DockPanel { Height = 28, ToolTip = x.S("tip"), Background = Brushes.Transparent };

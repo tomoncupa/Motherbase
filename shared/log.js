@@ -800,22 +800,18 @@ function saveLine(x, d, o) {
     const ex = {};
     if (pri) ex.pri = pri;
     if (o.cal) ex.cal = 1;
+    if (o.whole) { const t = Journal.readLine(raw, d); if (!t.at && !t.dur) ex.notime = 1; }
     const key = Journal.add(d, o.kind, raw, ex, ME);
     publishNotes(d);
     return { day: d, key };
   }
   /* STATUS's BULLETS can switch time tracking off, and then a time at the
-     end of the words stays words (shared/journal.js, 2026-09-25) */
-  const pz = Journal.readLine(raw, x.day || x.date), timed = Journal.timesOn(), kind = o.kind;
+     end of the words stays words (shared/journal.js, 2026-09-25). `o.whole`
+     is the Whole day switch: Journal.lineTimes. */
+  const pz = Journal.readLine(raw, x.day || x.date), kind = o.kind;
   const cur = Rec.get('note', x.date, x.key);
   if (!cur) return { error: 'That line is gone', gone: 1 };
-  /* a range on a todo is its start and its end, as Journal.add and STATUS save it */
-  const span = timed && kind === 'todo' && pz.at && pz.dur;
-  Rec.set('note', x.date, x.key, Object.assign({}, cur, {
-    kind: kind, text: pz.text,
-    /* off, the times the line already has are kept, since they are not in the box */
-    at: timed ? pz.at : (cur.at || null), dur: timed && !span ? pz.dur : timed ? null : (cur.dur || null),
-    by: kind !== 'todo' ? null : span ? Journal.endAt(pz.at, pz.dur) : timed && cur.at && cur.by ? null : (cur.by || null),
+  Rec.set('note', x.date, x.key, Object.assign({}, cur, { kind: kind, text: pz.text }, Journal.lineTimes(cur, kind, pz, o.whole), {
     pri: pri || 0, cal: o.cal ? 1 : 0,
   }));
   publishNotes(x.date);
@@ -860,6 +856,8 @@ function putLine(x, ch, d) {
   } else if (todo && next.done) next.doneOn = d;
   else {
     date = d;
+    /* on another day, the clock it was written at says nothing */
+    if (d !== x.date && !todo && !next.at && !next.dur) next.notime = 1;
     if (!todo) ['due', 'moved', 'by', 'byWas', 'byAuto', 'rep'].forEach(k => { delete next[k]; });
   }
   const mood = (from, to) => { if (cur.mood == null || cur.mood === '') return; Journal.moodToDay(from, x.key, null); Journal.moodToDay(to, x.key, +cur.mood, next.at, cur.t); };
@@ -901,7 +899,6 @@ function calSave(x, o) {
   }
   const future = kind === 'todo' && d > TODAY, tm = timesFor(kind, null, at, end), on = future ? TODAY : d;
   const ex = Object.assign({ parsed: true, cal: 1 }, tm, pri ? { pri } : {}, future ? { due: d } : {});
-  if (at == null) delete ex.notime;
   const key = Journal.add(on, kind, text, ex, ME);
   return { new: 1, undo: () => { Rec.del('note', on, key); publishNotes(on); } };
 }

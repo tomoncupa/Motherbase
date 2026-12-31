@@ -113,7 +113,7 @@ function _bplan(free){
     allDay:V.allDay.map(function(x){return {q:_bplq(P,x),s:x.text}}),
     evs:C.events.map(function(e){return e.ev?ev(e):{name:e.t,s:e.s,e:e.e,col:e.col,ncol:e.ncol,time:BB.fmt(e.s)+' - '+BB.fmt(e.e)}}),
     quests:C.quests.map(function(q){if(q.ev)return ev(q);var x=q.x,z=BB.plQEnd(x);return {q:_bplq(P,x),name:x.text,src:BB.plSrc(x),done:x.done?1:0,hue:_btok(V.qCol(x)||''),s:q.s,e:q.e,len:Math.max(5,z-q.s),col:q.col,ncol:q.ncol,tip:x.text+', '+BB.fmt(q.s)+(z>q.s?' - '+BB.fmt(z):'')}}),
-    pieces:C.pieces.map(function(p){return {id:p.L.id,name:p.L.name,s:p.s,e:p.e,col:p.col,ncol:p.ncol,hue:_btok(p.color),first:p.first?1:0,time:BB.fmt(p.s)+' - '+BB.fmt(p.e),len:BB.plLen(p.mins),
+    pieces:C.pieces.map(function(p){return {id:p.L.id,name:p.L.name,s:p.s,e:p.e,col:p.col,ncol:p.ncol,hue:_btok(p.color),own:p.L.color?1:0,first:p.first?1:0,time:BB.fmt(p.s)+' - '+BB.fmt(p.e),len:BB.plLen(p.mins),
       blocks:p.blocks.map(function(b,i){var w=BB.plTopWay(p,i);return {name:b.it.name,s:b.s,e:b.e,hue:_btok(b.it.color||'--text-muted'),aim:b.aim?_btok(b.aim.col):'',prev:w.prev?1:0,step:w.step,lo:w.lo,hi:w.hi,tip:b.it.name+', '+BB.fmt(b.s)+' - '+BB.fmt(b.e)+(b.aim?', '+b.aim.text:'')}})}}),
     aims:V.aims.map(function(a){return {s:a.text,col:_btok(a.col),ok:a.ok,why:a.why,rows:a.rows.map(row)}}),noAims:V.noAims,noRows:V.noRows,
     untimed:V.untimed.map(function(u){return {s:u.name,how:u.how,col:_btok(u.col),tip:u.tip}}),loose:V.loose.map(function(b){return {s:b.name,how:b.how,col:_btok(b.col),tip:b.tip}}),noTime:V.noTime.map(row),allOn:V.allOn,
@@ -152,7 +152,7 @@ BB.ui.noteItems=function(x){
   l.push(x.cancelled?{label:'Put it back',fn:function(){un('Put back',J.cancel(x.date,x.key,false,'block'))}}:{label:'Cancel it',fn:function(){un('Cancelled',J.cancel(x.date,x.key,true,'block'))}});return l};
 function _bplmenu(k,n,i,j){
   var P=_bpl.l.filter(function(p){return p.n===n})[0];if(!P)return [];
-  if(k=='q')return BB.plQuestMenu(P.xs[i]);if(k=='r'){var L=P.C.pieces[i].L;return [{head:L.name}].concat(BB.dayItems(L,P.d))}
+  if(k=='q')return BB.plQuestMenu(P.xs[i]);if(k=='r'){return BB.planLaneMenu(P.C.pieces[i].L,P.d)}
   if(k=='b')return BB.plBlockMenu(P.D,P.pop.r.L,P.pop.rows[i].it,P.d);return []}
 /* a press or a drop on one drawing of Plan: its number, what, which one, and by how much */
 function _bplact(n,k,i,a,b){
@@ -579,13 +579,16 @@ partial class Board
         }
         head.MouseRightButtonUp += (o, e) => { if (e.Handled) return; e.Handled = true; BMenu(null, "lane", id); };
         Lift(head, p => LaneOver(p, id), () => { if (!l.B("focus")) BAct("focus", id); }, () => L.Card);
-        var all = new DockPanel(); DockPanel.SetDock(head, Dock.Top); all.Children.Add(head); var line = new Rectangle { Height = 1, Fill = Look.Brush("--border") }; DockPanel.SetDock(line, Dock.Top); all.Children.Add(line);
+        var all = new DockPanel(); FrameworkElement hat = head;
+        /* a routine he gave a colour: its head wears it, as .lane.hue does */
+        if (l.S("color") != "") { Color hc = Hue(l.S("color")); hat = new Border { Child = head, Background = new SolidColorBrush(Color.FromArgb(46, hc.R, hc.G, hc.B)), BorderBrush = new SolidColorBrush(hc), BorderThickness = new Thickness(0, 3, 0, 0), CornerRadius = new CornerRadius(7, 7, 0, 0) }; }
+        DockPanel.SetDock(hat, Dock.Top); all.Children.Add(hat); var line = new Rectangle { Height = 1, Fill = Look.Brush("--border") }; DockPanel.SetDock(line, Dock.Top); all.Children.Add(line);
         var add = Press(BSay("+ blank block", 12), "Add a block", () => BAct("blank", id)); add.ToolTip = null; add.Height = 32; var ag = new Grid { Margin = new Thickness(8, 4, 8, 8) }; ag.Children.Add(Dashed(6)); ag.Children.Add(add); DockPanel.SetDock(ag, Dock.Bottom);
         if (l.B("sizes")) { var z = LaneSize(l); DockPanel.SetDock(z, Dock.Bottom); all.Children.Add(z); }
         all.Children.Add(ag);
         L.List = new StackPanel { Margin = new Thickness(8, 8, 8, 4), MinHeight = 24 }; L.Scroll = new ScrollViewer { Content = L.List, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }; all.Children.Add(L.Scroll);
         L.Card = new Border { Child = all, Width = BWIDE, MaxHeight = high, Margin = new Thickness(0, 0, 12, 0), Background = Paint.Card, BorderBrush = Look.Brush(l.B("focus") ? "--border-strong" : "--border"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Top, Opacity = l.B("off") ? .6 : 1 };
-        var blocks = l.L("blocks"); double per = 0, room = high - Paint.High(head, BWIDE - 2) - 98 - blocks.Count * 6;
+        var blocks = l.L("blocks"); double per = 0, room = high - Paint.High(hat, BWIDE - 2) - 98 - blocks.Count * 6;
         if (bNow.B("prop") && l.N("mins") > 0) { double small = 0, mins = l.N("mins"); foreach (Bag b in blocks.OrderBy(b => b.N("mins"))) { per = (room - small) / Math.Max(1, mins); if (b.N("mins") * per >= 34) break; small += 34; mins -= b.N("mins"); } per = Math.Max(.1, per); }
         bool past = !l.Has("now");
         foreach (Bag b in blocks)

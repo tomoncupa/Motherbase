@@ -1791,6 +1791,15 @@ function selMenu() {
       } },
   ]);
 }
+/* A routine's own colour, `color` on its row. '' and never set both mean it
+   takes the colour most of its blocks wear (laneCol). Picking one leaves its
+   blocks' colours alone. '' and not a deleted key, so the choice to take it
+   off reaches his other devices. */
+const laneHue = L => ({ label: 'Colour', sub: () => [
+  { pal: PAL.map((c, i) => ({ color: c, label: PALNAME[i], on: L.color === c, fn: () => { snap(); L.color = c; render(); } })) },
+  { label: 'Same as its blocks', check: !L.color, fn: () => { snap(); L.color = ''; render(); } }] });
+/** what a right-click on a routine in Plan's calendar offers */
+const planLaneMenu = (L, key) => [{ head: L.name }, ...dayItems(L, key), { sep: 1 }, laneHue(L)];
 function laneMenu(L) {
   const others = S.variants.filter(v => v.id !== S.current);
   return ([
@@ -1806,6 +1815,7 @@ function laneMenu(L) {
     { label: 'Show the now line here', check: L.nowline !== false, fn: () => { L.nowline = L.nowline === false; render(); } },
     { label: 'Set target finish…', fn: () => ui.time('Must be done by (HH:MM)', L.target || '', v => { snap(); L.target = v; render(); }) },
     { label: 'Rename routine…', fn: () => { ask('Routine name', L.name, v => { snap(); L.name = v.trim(); render(); }); } },
+    laneHue(L),
     { label: 'Days this routine runs', sub: () => {
         const cur = L.days || [1, 1, 1, 1, 1, 1, 1];
         const set = arr => { snap(); L.days = arr; render(); };
@@ -2184,10 +2194,12 @@ function publishDay(key, quiet, log) {
      Tom, 2026-09-14: "If I put a block as not needed today in BLOCK, it still
      shows up in today view." The live flag belongs to S.doneDate; any other
      day keeps its skips in that day's log page. */
+  const hue = {}; withVariant(vid, () => S.lanes.forEach(l => { hue[l.id] = laneCol(l, items(l.id).filter(it => !it.hidden)); }));
   const blocks = withVariant(vid, () => S.lanes.flatMap(l =>
     schedule(l.id).filter(r => runsOn(lane(l.id), r.it, key) && !skipOn(r.it, lane(l.id), key)).map(r => ({
       id: r.it.id, lid: l.id, actId: actIdOf(r.it, lane(l.id)), name: r.it.name, s: r.s, dur: durOf(r.it, key),
-      color: r.it.color, lane: lane(l.id).name,
+      /* `lcolor` is the routine's colour, for a calendar zoomed out past its blocks */
+      color: r.it.color, lane: lane(l.id).name, lcolor: hue[l.id],
       /* Where it goes, if it goes anywhere. "Todoist Run Through" is only
          useful as a link on the screen he is actually following, which is the
          phone. The note comes too, because a link written in a note before
@@ -2327,7 +2339,7 @@ function addLaneMenu() {
 
 /** a routine's head: its time, its count, its warnings, how far along it is */
 function laneSay(L) {
-  const key = viewKey(), col = viewCol(), sc = schedule(L.id), o = { id: L.id, name: L.name, tags: [] };
+  const key = viewKey(), col = viewCol(), sc = schedule(L.id), o = { id: L.id, name: L.name, color: L.color || '', tags: [] };
   if (L.start == null) o.untimed = 1;
   else {
     /* moved for this date in the calendar, or by the fit: the box edits that
@@ -2569,7 +2581,7 @@ function weekCol(col) {
         ckTip: col.isToday ? (on ? 'Done today. Click to untick.' : 'Tick it off') : col.isPast ? 'Backfill <b>' + DSHORT[d] + ' ' + col.date.getDate() + '</b>. Ticks belong to that date, not to the block.' : 'Not yet. You can tick this on the day.',
         tip: '<b>' + esc(it.name) + '</b>: ' + dur2s(it.dur) + ', ' + ENAME[energyOf(it)] + ' effort' + (from ? '<br>' + esc(from.name) + (s == null ? '' : ' · ' + fmt(s)) : '') };
     });
-    if (l.length) o.groups.push({ name: L.name, pri: L.pri || 0, rows: l });
+    if (l.length) o.groups.push({ name: L.name, pri: L.pri || 0, color: L.color || '', rows: l });
   });
   if (!rows.length) o.none = 'nothing scheduled on ' + DSHORT[d];
   return o;
@@ -2989,7 +3001,8 @@ function plQCol(x, aimCol, projs) {
   const p = x.proj && projs[x.proj];
   return p && p.slot ? 'var(--data-' + p.slot + ')' : '';
 }
-/* a routine's colour: the colour most of its blocks wear */
+/* a routine's colour: the one he picked, else the colour most of its blocks wear */
+const laneCol = (L, blocks) => L.color || plLaneCol(blocks);
 function plLaneCol(blocks) {
   const n = {}; blocks.forEach(b => { const c = (b.it || b).color; if (c) n[c] = (n[c] || 0) + 1; });
   return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 'var(--text-muted)';
@@ -3047,7 +3060,7 @@ function planSay(d) {
     name: (variant(D.vid) || {}).name || 'No day set', addTip: 'Add an event to ' + plDay(d) + '. A press on a blank hour does the same, and a drag sets its length.',
     allDay: evs.filter(x => !x.at), sum: plLen(planned) + ' planned · ' + plLen(Math.max(0, (out - wake) - planned)) + ' open',
     aims, noAims: 'No main quests. Set them in QUESTS.', noRows: 'No quests on ' + plDay(d) + '.',
-    untimed: D.untimed.map(u => ({ L: u.L, name: u.L.name, how: u.blocks.length + ' blocks · ' + plLen(u.blocks.reduce((a, b) => a + b.dur, 0)), col: plLaneCol(u.blocks),
+    untimed: D.untimed.map(u => ({ L: u.L, name: u.L.name, how: u.blocks.length + ' blocks · ' + plLen(u.blocks.reduce((a, b) => a + b.dur, 0)), col: laneCol(u.L, u.blocks),
       tip: u.L.name + ' has no start time. Drop it on the day to start it there on ' + plDay(d) + '.' })),
     loose: D.loose.map(({ L, it }) => { const a = plAimOfBlock(it, L, D.aims, D.serv);
       return { L, it, name: it.name, how: daysShort(effDays(L, it)) + ' · ' + plLen(it.dur), col: a ? a.col : (it.color || 'var(--text-muted)'),
@@ -3094,7 +3107,7 @@ function planCal(D, qs, evs, google, dr) {
   });
   /* a routine's priority is its most important block's (P1 to P3, none last) */
   plPack(pieces, pc => Math.min(4, ...pc.blocks.map(b => plPri(b.it)))).forEach((pc, i) => {
-    pc.first = pieces.findIndex(x => x.L === pc.L) === i; pc.color = plLaneCol(pc.r.blocks);
+    pc.first = pieces.findIndex(x => x.L === pc.L) === i; pc.color = laneCol(pc.L, pc.r.blocks);
   });
   return { hasEv, events, quests, pieces };
 }
@@ -3428,7 +3441,7 @@ function flBack() { const h = g.Flow.here(FV.fid), s = h && h.walk ? h.walk.step
 
 g.BlockBook = {
   FB, FV, flAddBox, flArrowMenu, flAt, flAtMenu, flBack, flBoxMenu, flConnect, flDelArrow, flDelBox, flDelFlow, flDelSel, flDismiss, flDraw, flDrop, flEsc, flGap, flGapSet, flKind, flLines, flMake, flMenu, flMode, flName, flNew, flOpen, flPlanSay, flReach, flRemember, flRoute, flSay, flSel, flSetArrow, flSetBox, flShort, flStart, flTake, flTap, flTodaySay,
-  PL, PL_SNAP, plSlug, plDraw, plDefault, plDate, plDay, plCol, plHM, plLen, plGo, plAims, plServing, plAimOfBlock, plEvents, plSpan, plMoveEvent, plDropEvent, plSaveEvent, plQuests, plQEnd, plDayData, plShift, plShiftMany, plMoveRoutine, plNudgeRoutine, plMoveBlock, plSizeBlock, plBlockPay, plTopBlock, plSizeRoutine, plPatchQuest, plTimeQuest, plSizeQuest, plTopQuest, plThree, plUnpick, plPick, plSwap, plTickQuest, plAddQuest, plQuestMenu, plBlockMenu, plTickBlock, plNewBlock, PL_SPLIT0, plSplit, plQCol, plLaneCol, plPack, plPri, PL_SRC, plSrc, planSay, plLogSay, planCal, plTopWay, planPop,
+  PL, PL_SNAP, plSlug, plDraw, plDefault, plDate, plDay, plCol, plHM, plLen, plGo, plAims, plServing, plAimOfBlock, plEvents, plSpan, plMoveEvent, plDropEvent, plSaveEvent, plQuests, plQEnd, plDayData, plShift, plShiftMany, plMoveRoutine, plNudgeRoutine, plMoveBlock, plSizeBlock, plBlockPay, plTopBlock, plSizeRoutine, plPatchQuest, plTimeQuest, plSizeQuest, plTopQuest, plThree, plUnpick, plPick, plSwap, plTickQuest, plAddQuest, plQuestMenu, plBlockMenu, plTickBlock, plNewBlock, PL_SPLIT0, plSplit, plQCol, plLaneCol, laneCol, planLaneMenu, plPack, plPri, PL_SRC, plSrc, planSay, plLogSay, planCal, plTopWay, planPop,
   ui, LifeOS,
   /** the live board and the few flags that go with it, as plain names on `to` */
   share(to) {

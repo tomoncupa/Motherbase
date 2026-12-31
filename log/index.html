@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.59, 2026-12-31">
+<meta name="mb-version" content="1.0.60, 2026-12-31">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -2799,7 +2799,7 @@ function noteDialog(x, d, opts) {
   /* A new bullet starts as an Entry, every time. Tom, 2026-09-13: "Default
      type when making a bullet should be Entry." */
   let kind = x.kind || 'entry';
-  let ta = null;
+  let ta = null, whole = null;
   /* Tom, 2026-12-04: "I want to be able to set bullets as prioritized like
      in quests". `pri` is QUESTS's field, 1 to 3, missing for none. `cal`
      puts a line on the Calendar view; a line written from it starts on. */
@@ -2812,7 +2812,7 @@ function noteDialog(x, d, opts) {
     /* Tom, 2026-09-14: "Im unable to delete a bullet?" Emptying a line and
        saving it deletes it, with an undo, as well as the DELETE button. */
     if (!isNew && !readPri(ta.value.trim()).text) { h.close(); removeLine(x); return; }
-    const r = LogBook.saveLine(isNew ? null : x, d, { raw: ta.value, kind, pri, cal });
+    const r = LogBook.saveLine(isNew ? null : x, d, { raw: ta.value, kind, pri, cal, whole: whole.value() });
     if (r.error) { UI.toast(r.error, { bad: true }); if (r.gone) h.close(); return; }
     /* a priority typed in the words stays picked for the next line */
     const typed = readPri(ta.value.trim()).pri;
@@ -2826,7 +2826,7 @@ function noteDialog(x, d, opts) {
   UI.dialog({
     title: title, width: 520,
     body: (b, h) => {
-      b.appendChild(UI.segmented(NOTE_KINDS.map(k => ({ id: k.id, name: k.label })), kind, v => { kind = v; }));
+      b.appendChild(UI.segmented(NOTE_KINDS.map(k => ({ id: k.id, name: k.label })), kind, v => { kind = v; whole.kind(v); }));
       const opt = UI.el('div', 'nopts');
       const pr = UI.segmented([{ id: 0, name: 'No priority' }, { id: 1, name: 'P1' }, { id: 2, name: 'P2' }, { id: 3, name: 'P3' }], pri, v => { pri = +v; });
       pr.classList.add('prisel');
@@ -2838,6 +2838,8 @@ function noteDialog(x, d, opts) {
       b.appendChild(opt);
       ta = UI.field('note', { rows: 2, value: isNew ? '' : LogBook.lineText(x) });
       ta.style.marginTop = 'var(--s-3)';
+      whole = Journal.wholeSwitch(ta, isNew ? null : x, kind);
+      opt.appendChild(whole.el);
       ta.onkeydown = e => {
         if (e.key !== 'Enter' || e.shiftKey || e.altKey) return;
         if (e.isComposing || e.keyCode === 229) return;
