@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.17, 2026-12-31">
+<meta name="mb-version" content="1.0.18, 2026-12-31">
 <title>CHECK IN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -183,6 +183,16 @@ table.nums td:first-child,table.nums th:first-child{text-align:left;white-space:
   padding:var(--s-2) var(--s-4);border-radius:var(--radius-full);background:var(--surface-1);box-shadow:var(--e-2);
   font-family:var(--font-display);font-size:var(--f-4);font-weight:var(--w-bold);pointer-events:none}
 .csay:empty{display:none}
+/* the lenses, where a phone's own camera has them: over the picture, above the shutter */
+.clens{position:absolute;left:50%;bottom:var(--s-2);transform:translateX(-50%);display:flex;gap:var(--s-1);
+  padding:0 var(--s-1);border-radius:var(--radius-full);background:var(--surface-1);box-shadow:var(--e-1)}
+.clens[hidden]{display:none}
+.clens button{min-width:var(--tap);height:var(--tap);padding:0;border:0;background:none;cursor:pointer;
+  color:var(--text-2);font:inherit;font-size:var(--f-2);font-variant-numeric:tabular-nums}
+.clens button.on{color:var(--text-1);font-weight:var(--w-bold);text-decoration:underline;text-decoration-color:var(--accent);
+  text-decoration-thickness:var(--s-1);text-underline-offset:var(--s-1)}
+.stage.lenses .csay{bottom:calc(var(--tap) + var(--s-4))}
+.fbar .mb-btn.on{background:var(--accent);color:var(--accent-fg)}
 .ccount{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;
   font-family:var(--font-display);font-size:var(--f-9, var(--f-5));font-weight:var(--w-bold);color:var(--accent)}
 .ccount:empty{display:none}
@@ -1627,6 +1637,10 @@ function figure(p, caption) {
      sound          a beep that quickens as it lines up, and a spoken direction
      itself         everything green and still for a moment, a three beat count, a photo
      setup photo    where the phone sits and where he stands, if switched on in Settings
+     a real photo   the phone's own photo processing, not a frame off the video
+     lens           .5, 1 and 2 where the phone has them, pinch for between, and
+                    last time's zoom put back by itself
+     awake          the screen stays on while the camera is open
    Tom, 2026-09-15, on each of these. The setup photo is off unless switched on,
    because anything that adds a step before the photo is friction. */
 const Cam = (() => {
@@ -1635,6 +1649,7 @@ const Cam = (() => {
   let o = null, idx = 0, facing = 'user', setupStep = false;
   let ref = null, refMark = null, tilt = null, lastV = null, stillSince = 0, prevC = null;
   let lastBeep = 0, lastSpoke = 0, lastSaid = '', countT = null, counting = false, advanceT = null, lumNow = null, lumT = 0;
+  let zoom = 1, zoomR = null, lit = false, lampBtn, lens, wake = null, zoomBusy = false, zoomNext = false;
   const colours = {};
 
   function build() {
@@ -1661,7 +1676,11 @@ const Cam = (() => {
         { label: (optOn('voice', 1) ? 'Stop' : 'Start') + ' the spoken directions', fn: () => { Rec.setting(APP.id, 'voice', optOn('voice', 1) ? 0 : 1); try { speechSynthesis.cancel(); } catch (e2) {} } },
       ], { title: 'SOUND' });
     };
-    bar.appendChild(x); bar.appendChild(t); bar.appendChild(snd); bar.appendChild(flip);
+    lampBtn = el('button', 'mb-btn mb-press mb-tap flat', ICN('energy'));
+    lampBtn.setAttribute('aria-label', 'The phone’s light');
+    lampBtn.hidden = true;
+    lampBtn.onclick = () => { lit = !lit; lampBtn.classList.toggle('on', lit); lampBtn.setAttribute('aria-pressed', String(lit)); tune(); };
+    bar.appendChild(x); bar.appendChild(t); bar.appendChild(lampBtn); bar.appendChild(snd); bar.appendChild(flip);
 
     stage = el('div', 'stage');
     video = el('video');
@@ -1679,7 +1698,10 @@ const Cam = (() => {
     const again = el('button', 'mb-btn mb-press mb-tap', 'Retake');
     again.onclick = () => { clearTimeout(advanceT); review.classList.remove('on'); busy = false; };
     review.appendChild(reviewImg); review.appendChild(again);
-    [video, ghost, over, setupImg, chips, say, count, flashEl, review].forEach(n => stage.appendChild(n));
+    lens = el('div', 'clens');
+    lens.setAttribute('role', 'group'); lens.setAttribute('aria-label', 'Zoom');
+    pinch();
+    [video, ghost, over, setupImg, chips, say, lens, count, flashEl, review].forEach(n => stage.appendChild(n));
 
     const bot = el('div', 'fbot');
     const gs = el('div', 'side');
@@ -1726,6 +1748,7 @@ const Cam = (() => {
     /* Capture phase, so a remote's press reaches this before anything on the
        page can treat Enter as "press the focused button". */
     window.addEventListener('keydown', onRemote, true);
+    document.addEventListener('visibilitychange', onShow);
     build();
     const cs = getComputedStyle(document.body);
     ['--success', '--accent', '--text-1', '--warn'].forEach(k => { colours[k] = cs.getPropertyValue(k).trim() || 'white'; });
@@ -1735,11 +1758,12 @@ const Cam = (() => {
     autoBtn.classList.toggle('on', optOn('auto', 1));
     paintTimer();
     idx = o.start || 0;
-    alive = true; holdDraw++;
+    alive = true; busy = false; ref = null; refMark = null; holdDraw++;
     root.classList.add('on');
     release = Mobile.trap(() => close(true));
     Mobile.feedback('open');
     engine();
+    stayAwake();
     await startStream();
     if (!alive) return;
     const setup = peek('cref', null, 'setup');
@@ -1763,6 +1787,92 @@ const Cam = (() => {
     }
   }
 
+  /* ══════════════ lenses and light ══════════════
+     Safari reports the back cameras of an iPhone as one, with a zoom that
+     starts at 0.5 where there is an ultra wide lens, so the wide lens is a zoom
+     and not a second camera. Focus and exposure cannot be held from a web page:
+     WebKit has no setting for either. */
+  const track = () => stream && stream.getVideoTracks()[0];
+  function readLens() {
+    let c = {};
+    try { c = track().getCapabilities() || {}; } catch (e) {}
+    zoomR = c.zoom && c.zoom.max > (c.zoom.min || 1) ? { min: c.zoom.min || 1, max: c.zoom.max } : null;
+    zoom = 1; lit = false;
+    lampBtn.hidden = !c.torch; lampBtn.classList.remove('on'); lampBtn.setAttribute('aria-pressed', 'false');
+    lens.hidden = !zoomR; stage.classList.toggle('lenses', !!zoomR);
+    paintLens();
+  }
+  function paintLens() {
+    if (!zoomR) return;
+    const stops = [0.5, 1, 2].filter(z => z >= zoomR.min && z <= zoomR.max);
+    const near = stops.reduce((a, z) => z <= zoom + 0.001 ? z : a, stops[0]);
+    lens.innerHTML = '';
+    stops.forEach(z => {
+      const b = el('button', 'mb-press' + (z === near ? ' on' : ''), z === near ? r1(zoom) + '×' : String(z));
+      b.type = 'button';
+      b.setAttribute('aria-label', (z === near ? r1(zoom) : z) + ' times zoom');
+      b.setAttribute('aria-pressed', String(z === near));
+      b.onclick = () => setZoom(z);
+      lens.appendChild(b);
+    });
+  }
+  function setZoom(z) {
+    if (!zoomR) return;
+    zoom = clamp(z, zoomR.min, zoomR.max);
+    paintLens(); tune();
+  }
+  /* One change at a time, always ending on the newest. Zoom and light go
+     together, because a new set of constraints replaces the last one. */
+  async function tune() {
+    zoomNext = true;
+    if (zoomBusy) return;
+    zoomBusy = true;
+    while (zoomNext) {
+      zoomNext = false;
+      const t = track(), want = {};
+      if (!t) break;
+      if (zoomR) want.zoom = zoom;
+      if (!lampBtn.hidden) want.torch = lit;
+      try { await t.applyConstraints({ advanced: [want] }); } catch (e) { console.warn('[checkin] lens', e); }
+    }
+    zoomBusy = false;
+  }
+  /* the zoom the last photo in this pose was taken at */
+  function sameLens() { if (zoomR && ref && ref.cam === facing) setZoom(ref.zoom || 1); }
+  function pinch() {
+    const on = new Map();
+    let gap = 0, from = 1;
+    const apart = () => { const [a, b] = [...on.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+    stage.addEventListener('pointerdown', e => {
+      if (!zoomR || e.pointerType === 'mouse') return;
+      on.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (on.size === 2) { gap = apart(); from = zoom; }
+    });
+    window.addEventListener('pointermove', e => {
+      if (!on.has(e.pointerId)) return;
+      on.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (on.size === 2) setZoom(from * apart() / gap);
+    });
+    ['pointerup', 'pointercancel'].forEach(n => window.addEventListener(n, e => on.delete(e.pointerId)));
+  }
+
+  /* The phone is out of reach, so nothing touches it for minutes and iOS would
+     lock it. The lock is lost whenever the page is hidden, so it is asked for
+     again on the way back, and a camera iOS took away is reopened. */
+  async function stayAwake() {
+    try {
+      if (!navigator.wakeLock || wake) return;
+      const w = await navigator.wakeLock.request('screen');
+      if (!alive) return w.release();
+      wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; });
+    } catch (e) {}
+  }
+  function onShow() {
+    if (!alive || document.visibilityState !== 'visible') return;
+    stayAwake();
+    setTimeout(() => { const t = track(); if (alive && !document.hidden && t && (t.readyState === 'ended' || t.muted)) startStream(); }, 1000);
+  }
+
   async function startStream() {
     stopStream();
     stage.classList.toggle('mirror', facing === 'user');
@@ -1772,10 +1882,15 @@ const Cam = (() => {
       });
       if (!alive) return stopStream();
       video.srcObject = stream;
+      readLens(); sameLens();
       await video.play().catch(() => {});
     } catch (e) {
       console.warn('[checkin] camera', e);
-      UI.toast('The camera did not open. Check that Check In is allowed to use it.', { bad: true });
+      if (!alive) return;
+      close();
+      /* Safari will not ask a second time until the page is opened again */
+      UI.toast(e && e.name === 'NotAllowedError' ? 'The camera is blocked. Close Check In fully, open it again and press Allow.'
+        : 'The camera did not open. Close any other app using it and try again.', { bad: true });
     }
   }
   function stopStream() {
@@ -1829,6 +1944,8 @@ const Cam = (() => {
     try { speechSynthesis.cancel(); } catch (e) {}
     window.removeEventListener('deviceorientation', onTilt);
     window.removeEventListener('keydown', onRemote, true);
+    document.removeEventListener('visibilitychange', onShow);
+    if (wake) { wake.release().catch(() => {}); wake = null; }
     root.classList.remove('on');
     review.classList.remove('on');
     if (release && !fromBack) release();
@@ -1863,6 +1980,7 @@ const Cam = (() => {
     titleEl.textContent = pose.label.toUpperCase() + (o.poses.length > 1 && !o.only ? ', ' + (idx + 1) + ' OF ' + o.poses.length : '');
     subEl.textContent = ref ? 'Last time: ' + Day.label(refDate) + (ref.t ? ', ' + UI.clockLabel(new Date(ref.t).toTimeString().slice(0, 5)) : '') + '.' : 'The first photo in this pose. The next one lines up with it.';
     stillSince = 0; prevC = null; lastSaid = '';
+    sameLens();
   }
 
   function tick() {
@@ -2016,17 +2134,56 @@ const Cam = (() => {
   }
   function cancelCount() { counting = timed = false; clearTimeout(countT); if (count) count.textContent = ''; }
 
-  function capture() {
+  /* A web page can ask the phone for a photo (Safari since iOS 18.4), with the
+     processing the phone gives a photo and a video frame never gets. The frame
+     is taken first and is what gets saved when the photo is late, smaller,
+     another shape, or not the same picture: everything here lines up on what
+     was on screen, so the framing matters more than the finish. */
+  async function realPhoto(frame) {
+    const t = track();
+    if (!window.ImageCapture || !t || t.readyState !== 'live') return null;
+    let url = '';
+    try {
+      const blob = await Promise.race([new ImageCapture(t).takePhoto(), new Promise((_, no) => setTimeout(() => no(new Error('late')), 4000))]);
+      url = URL.createObjectURL(blob);
+      const img = await loadImg(url), w = img.naturalWidth, h = img.naturalHeight;
+      if (Math.max(w, h) < Math.max(frame.w, frame.h) * 0.9 || Math.abs((w / h) / (frame.w / frame.h) - 1) > 0.02) return null;
+      const s = shrinkSource(img, w, h);
+      return alike(frame.c, s.c) > 0.8 ? s : null;
+    } catch (e) { console.warn('[checkin] photo', e); return null; }
+    finally { if (url) URL.revokeObjectURL(url); }
+  }
+  /* 1 is the same picture whatever its brightness, about 0 is another one */
+  function alike(a, b) {
+    const read = src => {
+      const c = document.createElement('canvas'); c.width = c.height = 24;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0, 24, 24);
+      const d = g.getImageData(0, 0, 24, 24).data, l = [];
+      for (let i = 0; i < d.length; i += 4) l.push(d[i] + d[i + 1] * 2 + d[i + 2]);
+      const m = l.reduce((x, y) => x + y, 0) / l.length;
+      return l.map(x => x - m);
+    };
+    const p = read(a), q = read(b), dot = (x, y) => x.reduce((n, v, i) => n + v * y[i], 0);
+    return dot(p, q) / (Math.sqrt(dot(p, p) * dot(q, q)) || 1);
+  }
+
+  async function capture() {
     if (busy || !video || !video.videoWidth) return;
     busy = true;
     cancelCount();
-    const s = shrinkSource(video, video.videoWidth, video.videoHeight);
+    const frame = shrinkSource(video, video.videoWidth, video.videoHeight), t = Date.now();
+    const at = tilt ? { b: r1(tilt.b), g: r1(tilt.g) } : null, score = !setupStep && lastV && lastV.score != null && refMark ? lastV.score : null;
+    say.textContent = 'Hold still';
+    const from = stream, still = await realPhoto(frame), s = still || frame;
+    /* closed or switched to another camera while the phone was finishing it */
+    if (!alive || stream !== from) { if (alive) busy = false; return; }
+    say.textContent = '';
     flashEl.classList.add('on');
     setTimeout(() => flashEl.classList.remove('on'), 120);
+    /* the light check reads the live picture, so it is compared with one */
     const ph = {
-      img: s.img, w: s.w, h: s.h, t: Date.now(), cam: facing, src: 'camera', lum: lumOf(s.c),
-      tilt: tilt ? { b: r1(tilt.b), g: r1(tilt.g) } : null,
-      match: !setupStep && lastV && lastV.score != null && refMark ? lastV.score : null,
+      img: s.img, w: s.w, h: s.h, t: t, cam: facing, src: 'camera', lum: lumOf(frame.c), tilt: at, match: score,
+      zoom: zoomR ? r2(zoom) : 1, still: still ? 1 : 0,
     };
     Mobile.feedback('success');
     if (setupStep) {
