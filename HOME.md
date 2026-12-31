@@ -1022,3 +1022,14 @@ Tom: "Top task appears twice" and "How can I configure if I want bullets to appe
 
 - **The task in the band (NOW, NEXT, STILL TO DO) is left out of the list** while the band is shown; with Now and next off it is in the list as before. It still counts in the ring and the header. The band carries its routine and length, which only the row said.
 - **Card menu, Bullets:** In time order (the default), Before tasks, After tasks (`cfg.notes`: none, `before`, `after`). After means after the open tasks; done ones stay last. Not offered on the short card or with entries, events and ideas switched off.
+
+## 1.0.186, 2026-12-31: fewer widgets
+
+Tom: "What other widgets are dumb". He picked "Remove 7 and merge the repeats", then "Shift left": nothing a card showed may be lost.
+
+- **Off + WIDGET:** CALENDAR (its day list was cut off below the card, its dots were on every day), DAY PLAN, STREAKS, TICKED TODAY (DAY LOG), TASKS BY PROJECT, THE YEAR, APPS.
+- **Merged:** MONEY THIS MONTH (in, out, net), UPCOMING BILLS (with NEXT BILL's big first line and the bills too far off to have a todo), WEIGHT (AVG WEIGHT is "Averages, no chart" on its menu, `v: 'avg'`), IDEAS & EVENTS (`written`), ADD A BULLET (`add`, the kind picked over the box).
+- **What stands where an old card stood** is `Cards.RETIRED` (`shared/cards.js`), read in memory and saved on the next change, never on open. The native Main Menu and ROOM's `?widget=` address ask it too. A widget taken off goes there, never just deleted. THE YEAR and APPS leave their spot empty.
+- **Kept from the old ones:** STREAKS is TICK LIST's "Whatever is on a run" (`onrun`); each project's open count is on PROJECT TASKS' menu; the daily "Plan the day" switch is on TODAY'S SCHEDULE's menu.
+- **DAY PLAN is `hidden`, not gone:** one already on a board keeps working, since nothing else sets its times and the CLAUDE panel writes them.
+- **OPEN TASKS starts with what is due**, in QUESTS's Today order. By age alone, its 12 rows were his oldest of 649.

@@ -59,8 +59,53 @@ function nameOf(cfg) {
   const t = cfg.t;
   if (t === 'today' && cfg.q) return 'TODAY IN SHORT';
   if (t === 'logweek' && cfg.days === 3) return 'LOG 3 DAYS';
+  if (t === 'weight' && cfg.v === 'avg') return 'AVG WEIGHT \u00b7 ' + String(zoomDaysName(WEIGHT_DAYS, cfg.days || 7)).toUpperCase();
   if (t === 'weight') return weightName(zoomDays(cfg, cfg.days || 90));
   return FACE[t] ? FACE[t][0] : '';
+}
+
+/* ══════════════ widgets taken off ══════════════
+   A board that still carries one gets the widget that shows the same, in the
+   same spot. In memory only: the board is saved when he next changes it, never
+   on open. `to` is that widget, none when nothing takes the spot; `set` is how
+   it has to be set to show what the old card showed; `many` is for a card that
+   can stand beside another of its kind. Two that become one add up: a board
+   with MONEY IN and MONEY OUT gets one MONEY with both.
+   2026-10-01 took off the first three (Tom: "make sure we don't lose any actual
+   function"), 2026-12-31 the rest. The native Main Menu asks this too. */
+const without = (c, keep, all) => all.filter(k => keep.indexOf(k) < 0).concat((c.off || []).filter(k => all.indexOf(k) < 0));
+const MONEY = ['in', 'out', 'net'];
+const RETIRED = {
+  protein: { to: 'macros' }, calories: { to: 'macros' }, arcw: { to: 'todo' },
+  calendar: { to: 'logcal' }, log: { to: 'today' }, projects: { to: 'projtasks' }, year: {}, apps: {},
+  streaks: { to: 'ticks', set: () => ({ onrun: 1 }) },
+  moneyin: { to: 'money', set: c => ({ off: without(c, ['in'], MONEY) }) },
+  moneyout: { to: 'money', set: c => ({ off: without(c, ['out'], MONEY) }) },
+  moneynet: { to: 'money', set: c => ({ off: without(c, ['net'], MONEY) }) },
+  nextbill: { to: 'bills', set: c => ({ off: (c.off || []).map(k => k === 'more' ? 'list' : k) }) },
+  avgweight: { to: 'weight', many: 1, set: c => ({ v: 'avg', days: c.days || 7 }) },
+  ideas: { to: 'written', set: c => ({ off: without(c, ['idea'], ['idea', 'event']) }) },
+  events: { to: 'written', set: c => ({ off: without(c, ['event'], ['idea', 'event']) }) },
+  'add-todo': { to: 'add', set: () => ({ k: 'todo' }) }, 'add-entry': { to: 'add', set: () => ({ k: 'entry' }) },
+  'add-event': { to: 'add', set: () => ({ k: 'event' }) }, 'add-idea': { to: 'add', set: () => ({ k: 'idea' }) },
+};
+function retire(list) {
+  const has = {}, gone = c => c && Object.prototype.hasOwnProperty.call(RETIRED, c.t) && RETIRED[c.t];
+  list.forEach(c => { if (c && !gone(c) && !has[c.t]) has[c.t] = c; });
+  return list.map(c => {
+    const R0 = gone(c);
+    if (!R0) return c;
+    if (!R0.to) return null;
+    const n = Object.assign({}, c, { t: R0.to }, R0.set ? R0.set(c) : {}), was = R0.many ? null : has[R0.to];
+    if (n.off && !n.off.length) delete n.off;
+    if (was) {
+      /* what either one showed, the one card shows */
+      if (was.off) { was.off = was.off.filter(k => (n.off || []).indexOf(k) > -1); if (!was.off.length) delete was.off; }
+      return null;
+    }
+    if (!R0.many) has[R0.to] = n;
+    return n;
+  }).filter(Boolean);
 }
 
 /* ══════════════ TODAY, kept short ══════════════
@@ -497,7 +542,7 @@ function weight(cfg, days) {
     from: plan ? (pts.length && pts[0].d < plan.from ? pts[0].d : plan.from) : pts.length ? pts[0].d : t, to: plan && plan.to > end ? plan.to : end,
     avg: cfg.avg && pts.length > 1 ? weightAvg7(pts) : null, note: say && partOn(cfg, 'note') ? say.charAt(0).toUpperCase() + say.slice(1) : '' };
 }
-const WEIGHT_DAYS = [[30, '30 days'], [90, '90 days'], [180, '180 days'], [365, 'a year'], [3650, 'all of it']];
+const WEIGHT_DAYS = [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days'], [180, '180 days'], [365, 'a year'], [3650, 'all of it']];
 const weightName = days => 'WEIGHT \u00b7 ' + String(zoomDaysName(WEIGHT_DAYS, days)).toUpperCase();
 /* what its top line says while a point `[day, kg]` is pointed at */
 const weightSub = (M, p) => weightSaid(M.pts, p[1], p[0]) + (M.plan && p[0] >= M.plan.from && p[0] <= M.plan.to ? ' \u00b7 plan ' + planAt(M.plan, p[0]).toFixed(1) : '');
@@ -886,7 +931,7 @@ function act(a) {
 }
 
 g.Cards = {
-  FACE, nameOf,
+  FACE, nameOf, RETIRED, retire,
   open, act, partOn, linkIn, MIN2,
   today: todayCard, next, three, daily, evening, nextQ, dueOfRow, openTodo, atMins, thisweek,
   targets, macroToday, foodServe, logFood, foods, eat, eatLeft,
