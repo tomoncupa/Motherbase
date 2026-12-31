@@ -5,10 +5,38 @@ and win any disagreement.
 
 ## What it is
 
-BLOCK's flow, followed from the phone. Tom, 2026-11-18: "a widget on the home
-screen, as well as a way to answer block", "This can also be a phone app, a
-phone web app, and then put a field where we can put notes for the day and
-bullets as well." Nothing to do with STATUS's desktop widget.
+The day followed on the phone, one press a step: his own BLOCK routines, or a
+chart drawn in BLOCK's Flow tab. Tom, 2026-11-18: "a widget on the home
+screen, as well as a way to answer block", "This can also be a phone app".
+Nothing to do with STATUS's desktop widget.
+
+## 1.0.6, 2026-12-31: up to par
+
+Tom: "can both be improved and pulled up to par". No device had ever made a
+flow or opened this app, and it opened on "No flows." So:
+
+- **My routines needs nothing drawn** (`Flow.MINE`, shared/flow.js 0.7.0): today's
+  published BLOCK plan as a flow. Three ways on: the next block, the one after,
+  the next routine. Past a later routine's start, that one leads. A ticked block
+  is never offered, wherever it was ticked. A step ticks the block itself and
+  writes no STATUS entry, as ticking it in BLOCK or HOME writes none.
+- **Which flow opens:** the one picked here, else the chart BLOCK has open, else
+  My routines. The name at the top is always there and opens the list.
+- **The row at the top goes back a step**, always, naming where it lands. It takes
+  the tick and the entry with it, and has an Undo. It replaced the Undo bar on
+  each pick, which covered the box.
+- **The box sits at the bottom.** Words that match a block show it above the
+  box; a press, or Enter on the whole name, goes there. Any other words go off
+  the flow, as before.
+- **Clock and length** under each way (`when`), from the plan, or from an
+  arrow's gap or a box's time on a chart. HOME's card asks for neither.
+- **Redrawn only when what it says changes** (`saying`): every pick wrote rows and
+  the redraw 150ms later cut the flight short.
+- Gone, already hidden since 1.0.2: Notes for today, the bullet list, the sync line.
+- Drew on: Medvedev91/timetome (picking the next activity is what ends this one)
+  and thehig/routinely (length on each task, a way past one).
+
+## The rules from before
 
 - **A phone app**, on the home screen's roster with `phone: 1`, so it is in
   the phone bar, the APPS card and LINKS. Built to the phone rules: 44px

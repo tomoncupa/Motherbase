@@ -139,10 +139,10 @@ read in on the first press of STATUS (62 days of readings, half a year of rated 
 and an older day a month at a time. Report's first press reads every weigh-in, meal and line
 there is, and one set for each training day.
 
-Every other app but FORM and BULLET opens there with no browser (`PAPER` in `native/Page.cs`): their own
+Every other app but FORM opens there with no browser (`PAPER` in `native/Page.cs`): their own
 `index.html` is run and drawn by the engine in `native/`, so nothing about them is written
 twice. `NATIVE.md`, Paper, says what it can and cannot do. FORM needs video, so
-it is a web page, and so is BULLET, which is never opened on a PC.
+it is a web page.
 
 What a card says is `shared/cards.js`, in both. The page is still the board when:
 the window is under 1440 or 2880 and wider, a card on the 1920 board has no

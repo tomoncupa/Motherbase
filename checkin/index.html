@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.16, 2026-12-30">
+<meta name="mb-version" content="1.0.17, 2026-12-31">
 <title>CHECK IN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -23,6 +23,7 @@
 <script src="../shared/io.js"></script>
 <script src="../shared/health.js"></script>
 <script src="../shared/icons.js"></script>
+<script src="../shared/chart.js"></script>
 <script src="../shared/creatures.js"></script>
 
 <style>
@@ -56,7 +57,18 @@ header{
 
 main{flex:1;min-height:0;padding:var(--s-4) var(--s-4) calc(var(--s-6) + var(--safe-b))}
 .wrap{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s-4);align-items:start}
-@media (min-width:900px){.wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media (min-width:900px){
+  .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .wrap.one{max-width:640px;grid-template-columns:minmax(0,1fr)}
+  #nav button{flex:0 0 auto;min-width:160px}
+}
+/* two columns until there is room for three; the third column folds under the second */
+@media (min-width:900px) and (max-width:1399px){.wrap.three .col.c1{grid-row:span 2}}
+@media (min-width:1400px){.wrap.three{max-width:1800px;grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* an icon and its word are two things with a gap, on one centre line */
+.wrap .mb-btn,#bWho,.mb-sheet .acts .mb-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2)}
+/* the one filled button on a screen */
+.wrap .mb-btn.main{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .col{display:flex;flex-direction:column;gap:var(--s-4);min-width:0}
 
 .card{border-radius:var(--radius-lg);background:var(--surface-1);padding:var(--s-4);
@@ -71,12 +83,18 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
 
 /* photo slots, each a real button */
 .shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-2)}
+.wrap .acts .grow{white-space:nowrap;padding-inline:var(--s-2)}
+.shots.few{grid-template-columns:repeat(2,minmax(0,220px))}
+/* an empty slot shows last time's photo behind it: what this one lines up with */
+.slot img.was{opacity:.3}
+.slot>span:not(.when){position:relative}
+.slot:has(img.was){color:var(--text-1)}
 .slot{position:relative;aspect-ratio:3/4;border:0;border-radius:var(--radius-md);background:var(--surface-2);
   overflow:hidden;color:var(--text-muted);font:inherit;cursor:pointer;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-1)}
 .slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .slot .lab{position:relative;font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold);letter-spacing:var(--track-cap)}
-.slot.has .lab{position:absolute;left:var(--s-1);bottom:var(--s-1);padding:0 var(--s-1);
+.slot.has>.lab{position:absolute;left:var(--s-1);bottom:var(--s-1);padding:0 var(--s-1);
   border-radius:var(--radius-sm);background:var(--surface-1);color:var(--text-1)}
 .slot.add{border:var(--border-width) dashed var(--border-strong);background:none}
 /* the iPhone import: a tile per photo, its date on top, its pose below */
@@ -92,6 +110,11 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
 .frow input{width:6em;min-width:0;text-align:right}
 .frow.stack{flex-direction:column;align-items:stretch;gap:var(--s-2)}
 .frow textarea{width:100%}
+.frow.rate{gap:var(--s-2)}
+.rates{display:flex;gap:var(--s-1);flex:0 0 auto}
+.rates button{width:var(--tap);height:var(--tap);border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-md);
+  background:var(--surface-2);color:var(--text-2);font-family:var(--font-display);font-size:var(--f-3);font-weight:var(--w-bold);cursor:pointer}
+.rates button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .unit{color:var(--text-muted);font-size:var(--f-2);min-width:2em}
 .acts{display:flex;gap:var(--s-2);flex-wrap:wrap;align-items:center}
 .acts .grow{flex:1}
@@ -99,6 +122,21 @@ h2{font-family:var(--font-display);font-size:var(--f-1);font-weight:var(--w-bold
 .list{display:flex;flex-direction:column;gap:var(--s-2)}
 .item{display:flex;align-items:center;gap:var(--s-3);padding:0 0 0 var(--s-3);min-height:var(--tap);
   border-radius:var(--radius-md);background:var(--surface-2);cursor:pointer}
+.item img.th,.prow img.th{width:var(--tap);height:calc(var(--tap) * 1.3);object-fit:cover;border-radius:var(--radius-sm);background:var(--surface-3);flex:0 0 auto}
+.item.pic{padding:var(--s-1) 0 var(--s-1) var(--s-1)}
+/* every photo in a pose: a table with its headings said once */
+.ptab{display:flex;flex-direction:column;gap:var(--s-1)}
+.prow{display:grid;grid-template-columns:var(--tap) minmax(0,1fr) repeat(2,calc(var(--tap) * 1.3)) repeat(2,var(--tap));gap:var(--s-1);align-items:center;width:100%;
+  padding:var(--s-1);border:0;border-radius:var(--radius-md);background:var(--surface-2);color:var(--text-1);font:inherit;font-size:var(--f-2);text-align:left;cursor:pointer}
+.prow span{font-variant-numeric:tabular-nums}
+.prow .n{text-align:right}
+.prow small{display:block;color:var(--text-muted);font-size:var(--f-1)}
+.prow>span:nth-child(2){padding-left:var(--s-1)}
+.prow.head{background:none;cursor:default;color:var(--text-muted);font-size:var(--f-1);align-items:end}
+.chips.line{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.chips.line::-webkit-scrollbar{height:0}
+.chips.line .mb-btn{flex:0 0 auto}
+.wipe{width:100%;border-radius:var(--radius-md);background:var(--surface-2);touch-action:pan-y;cursor:ew-resize;display:block}
 .item.on{outline:2px solid var(--accent);outline-offset:-2px}
 .item .nm{flex:1;min-width:0}
 .item .nm small{display:block;color:var(--text-muted);font-size:var(--f-1)}
@@ -141,7 +179,7 @@ table.nums td:first-child,table.nums th:first-child{text-align:left;white-space:
 .cchip{padding:var(--s-1) var(--s-2);border-radius:var(--radius-full);background:var(--surface-1);color:var(--text-2);font-size:var(--f-1);box-shadow:var(--e-1)}
 .cchip.ok{background:var(--success);color:var(--bg)}
 .cchip.no{background:var(--warn);color:var(--bg)}
-.csay{position:absolute;left:50%;bottom:var(--s-4);transform:translateX(-50%);max-width:90%;text-align:center;
+.csay{position:absolute;left:50%;bottom:var(--s-4);transform:translateX(-50%);width:max-content;max-width:90%;text-align:center;
   padding:var(--s-2) var(--s-4);border-radius:var(--radius-full);background:var(--surface-1);box-shadow:var(--e-2);
   font-family:var(--font-display);font-size:var(--f-4);font-weight:var(--w-bold);pointer-events:none}
 .csay:empty{display:none}
@@ -161,6 +199,8 @@ table.nums td:first-child,table.nums th:first-child{text-align:left;white-space:
 .fbot input[type=range]{flex:1;min-width:0;height:var(--tap);accent-color:var(--accent)}
 .fbot .mb-btn.on{background:var(--accent);color:var(--accent-fg)}
 .fbot .side{display:flex;flex-direction:column;align-items:center;gap:0;min-width:0;flex:1}
+.fbot .side.two{flex-direction:row;justify-content:center;gap:var(--s-2)}
+.fbot .side.two .mb-btn{min-width:var(--tap);padding:0 var(--s-3)}
 .fbot .side small{font-size:var(--f-1);color:var(--text-muted)}
 
 /* ── the dots ── */
@@ -766,22 +806,85 @@ function draw() {
   bw.hidden = !Object.keys(ppl).length;
   bw.innerHTML = ICN('person') + '<span>' + esc(who ? nameOf(who) : 'You') + '</span>';
   const m = $('#main');
-  m.innerHTML = '';
-  const left = el('div', 'col'), right = el('div', 'col');
-  if (view === 'today') {
-    left.appendChild(drawForm());
-    right.appendChild(drawHistory());
-  } else if (view === 'progress') {
-    left.appendChild(drawProgress());
-    right.appendChild(drawPoseList());
-    right.appendChild(drawCompare());
-    measureMissing(who);
-  } else {
-    left.appendChild(TL.card());
-    right.appendChild(TL.options());
-  }
-  m.appendChild(left); m.appendChild(right);
+  /* he stays where he was when a press redraws the screen (Tom, 2026-12-19) */
+  Mobile.keepScroll($('main'), view + '|' + who, () => {
+    m.innerHTML = '';
+    const cols = [];
+    const col = (...cards) => { const n = el('div', 'col c' + (cols.length + 1)); cards.filter(Boolean).forEach(c => n.appendChild(c)); if (n.children.length) { cols.push(n); m.appendChild(n); } };
+    if (view === 'today') {
+      col(drawForm());
+      col(drawAnswers());
+      col(drawHistory());
+    } else if (!anyPhoto(who)) {
+      col(view === 'progress' ? drawProgress() : drawNoPhotos());
+      if (view === 'progress') col(drawChange());
+    } else if (view === 'progress') {
+      col(drawProgress(), drawChange());
+      col(drawCompare());
+      col(drawPoseList());
+      measureMissing(who);
+    } else {
+      col(TL.card());
+      col(TL.options());
+    }
+    m.className = 'wrap' + (cols.length === 1 ? ' one' : cols.length > 2 ? ' three' : '');
+  });
   paintIcons(m); paintIcons($('header'));
+}
+
+/* a photo in any pose, for this person */
+const anyPhoto = pid => Rec.all('cphoto').some(r => belongs(r.key, pid));
+
+/* The two ways to start: take one now, or bring in the old ones, which is
+   what makes PROGRESS and TIMELAPSE work on the first day. */
+function startActs(main) {
+  const acts = el('div', 'acts');
+  const take = el('button', 'mb-btn mb-press mb-tap grow' + (main ? ' main' : ''), ICN('camera') + '<span>Take photos</span>');
+  take.onclick = () => Cam.open({ date: day, poses: posesOf(''), start: 0 });
+  acts.appendChild(take);
+  if (!anyPhoto('')) {
+    const old = el('button', 'mb-btn mb-press mb-tap grow', ICN('photo') + '<span>Add old photos</span>');
+    old.onclick = () => addFromFiles(false);
+    acts.appendChild(old);
+  }
+  return acts;
+}
+function drawNoPhotos() {
+  const c = el('div', 'card');
+  c.appendChild(el('h2', null, 'TIMELAPSE' + (who ? ', ' + esc(nameOf(who).toUpperCase()) : '')));
+  c.appendChild(el('p', 'muted', 'No photos yet.'));
+  if (!who) c.appendChild(startActs(true));
+  return c;
+}
+
+/* ── small pictures ──
+   A stored photo is 1920 pixels tall, and a year of them opened full size for
+   a list of rows is hundreds of megabytes. Each row gets a small copy, made
+   once when it scrolls into sight and kept while the app is open. */
+const thumbs = new Map();
+const thumbEye = window.IntersectionObserver ? new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  thumbEye.unobserve(e.target);
+  thumbFill(e.target);
+}), { rootMargin: '200px' }) : null;
+function thumbFill(n) {
+  const [d, key] = n._ph, ph = peek('cphoto', d, key);
+  if (!ph) return;
+  const id = d + '|' + key + '|' + (ph.t || 0) + '|' + ph.img.length;
+  if (!thumbs.has(id)) thumbs.set(id, loadImg(ph.img).then(im => {
+    const c = document.createElement('canvas'), k = 160 / Math.max(im.naturalWidth, im.naturalHeight);
+    c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.8);
+  }));
+  thumbs.get(id).then(src => { n.src = src; }, () => thumbs.delete(id));
+}
+function thumb(d, key) {
+  const n = el('img', 'th');
+  n.alt = '';
+  n._ph = [d, key];
+  if (thumbEye) thumbEye.observe(n); else thumbFill(n);
+  return n;
 }
 
 $('#bWho').onclick = e => {
@@ -822,17 +925,13 @@ function drawForm() {
   c.appendChild(hd);
 
   if (mineView) {
-    const acts = el('div', 'acts');
-    const take = el('button', 'mb-btn mb-press mb-tap go grow', ICN('camera') + '<span>Take photos</span>');
-    take.onclick = () => Cam.open({ date: day, poses: posesOf(''), start: 0 });
-    acts.appendChild(take);
-    c.appendChild(acts);
+    c.appendChild(startActs(!posesOf('').every(p => photoOf(day, p.id, ''))));
     const lt = lastTime(day);
     if (lt) c.appendChild(el('p', 'muted', esc(lt)));
   }
 
   const pf = posesOf(who);
-  const shots = el('div', 'shots');
+  const shots = el('div', 'shots' + (pf.length < 2 ? ' few' : ''));
   pf.forEach(f => shots.appendChild(slot(f.id, f.label)));
   if (mineView) {
     const add = el('button', 'slot add mb-press', ICN('add') + '<span class="lab">POSE</span>');
@@ -842,13 +941,22 @@ function drawForm() {
     shots.appendChild(add);
   }
   c.appendChild(shots);
+  return c;
+}
 
-  if (mineView) {
-    const w = weightOn(day);
-    c.appendChild(numRow('Weight', w, wUnit(), w != null ? 'the same number STATUS has' : 'saved in STATUS too', v => setWeight(day, v)));
+/* the answers, in a card of their own so a PC can stand it beside the photos */
+function drawAnswers() {
+  const c = el('div', 'card');
+  c.appendChild(el('h2', null, 'ANSWERS'));
+  if (!who) {
+    const w = weightOn(day), was = w == null ? lastWeight(day) : null;
+    c.appendChild(numRow('Weight', w, wUnit(), w != null ? 'from STATUS' : was ? 'last ' + was.v + ', ' + Day.short(was.d) : '', v => setWeight(day, v)));
+    let said = false;
     fieldList().filter(f => f.on && f.kind !== 'photo').forEach(f => {
-      if (f.kind === 'number') c.appendChild(numRow(f.label, valOf(day, f.id, ''), f.unit || '', '', v => setVal(day, f.id, v)));
-      else if (f.kind === 'scale') c.appendChild(scaleRow(f));
+      if (f.kind === 'number') {
+        const last = lastVal(day, f.id);
+        c.appendChild(numRow(f.label, valOf(day, f.id, ''), f.unit || '', last ? 'last ' + last.v + ', ' + Day.short(last.d) : '', v => setVal(day, f.id, v)));
+      } else if (f.kind === 'scale') { c.appendChild(scaleRow(f, !said)); said = true; }
       else c.appendChild(textRow(f));
     });
     const acts = el('div', 'acts');
@@ -868,6 +976,17 @@ function drawForm() {
     c.appendChild(answersTable(who, day));
   }
   return c;
+}
+/* the newest figure before a day, shown beside an empty box and never put in it */
+function lastWeight(date) {
+  let d = null;
+  Rec.all('ev').forEach(r => { if (r.key === 'weight' && r.date && r.date < date && (!d || r.date > d) && weightOn(r.date) != null) d = r.date; });
+  return d ? { d: d, v: weightOn(d) } : null;
+}
+function lastVal(date, id) {
+  let hit = null;
+  Rec.all('cval').forEach(r => { if (String(r.key) === id && r.date && r.date < date && r.payload && r.payload.v != null && (!hit || r.date > hit.d)) hit = { d: r.date, v: r.payload.v }; });
+  return hit;
 }
 
 /* "Last check-in: 7:12am, 14 Sep". Nothing to fill in, and the easiest way
@@ -923,12 +1042,29 @@ function numRow(label, value, unit, note, onset) {
   return r;
 }
 
-function scaleRow(f) {
-  const r = el('div', 'frow stack');
-  r.appendChild(el('span', 'lbl', esc(f.label) + '<small>1 is poor, 5 is great</small>'));
-  const cur = valOf(day, f.id, '');
-  r.appendChild(UI.segmented([1, 2, 3, 4, 5].map(n => ({ id: String(n), name: String(n) })),
-    cur == null ? null : String(cur), id => setVal(day, f.id, +id)));
+/* One line a question. The words for 1 and 5 are said once, on the first.
+   Pressing the lit number again takes the answer back. */
+function scaleRow(f, say) {
+  const r = el('div', 'frow rate');
+  r.appendChild(el('span', 'lbl', esc(f.label) + (say ? '<small>1 poor, 5 great</small>' : '')));
+  const box = el('div', 'rates');
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', f.label + ', 1 is poor and 5 is great');
+  let cur = valOf(day, f.id, '');
+  const at = day;
+  [1, 2, 3, 4, 5].forEach(n => {
+    const b = el('button', 'mb-press' + (cur === n ? ' on' : ''), String(n));
+    b.type = 'button';
+    b.setAttribute('aria-pressed', cur === n ? 'true' : 'false');
+    b.onclick = () => {
+      cur = cur === n ? null : n;
+      box.querySelectorAll('button').forEach((x, i) => { x.classList.toggle('on', cur === i + 1); x.setAttribute('aria-pressed', cur === i + 1 ? 'true' : 'false'); });
+      Mobile.feedback('select');
+      setVal(at, f.id, cur);
+    };
+    box.appendChild(b);
+  });
+  r.appendChild(box);
   return r;
 }
 
@@ -946,7 +1082,11 @@ function slot(pose, name) {
   const b = el('button', 'slot mb-press' + (p ? ' has' : ''));
   b.type = 'button';
   if (p) { const img = el('img'); img.src = p.img; img.alt = name; b.appendChild(img); }
-  else b.appendChild(el('span', null, ICN('camera')));
+  else {
+    const was = poseDates(pose, who).filter(d => d < day).pop();
+    if (was) { const g = el('img', 'was'); g.src = photoOf(was, pose).img; g.alt = ''; b.appendChild(g); }
+    b.appendChild(el('span', null, ICN('camera')));
+  }
   b.appendChild(el('span', 'lab', esc(name.toUpperCase())));
   b.setAttribute('aria-label', (p ? 'The ' : 'Take the ') + name.toLowerCase() + ' photo');
   b.onclick = e => {
@@ -1020,11 +1160,13 @@ function drawHistory() {
   const c = el('div', 'card');
   c.appendChild(el('h2', null, who ? 'EVERY CHECK-IN FROM ' + esc(nameOf(who).toUpperCase()) : 'EVERY CHECK-IN'));
   const dates = checkinDates(who).reverse();
-  if (!dates.length) c.appendChild(el('p', 'muted', who ? 'Nothing from them yet.' : 'Nothing yet. Take a photo or answer a question and the check-in is saved.'));
+  if (!dates.length) c.appendChild(el('p', 'muted', who ? 'Nothing from them yet.' : 'No check-ins yet.'));
   const list = el('div', 'list');
   dates.forEach(d => {
-    const r = el('div', 'item' + (d === day ? ' on' : ''));
-    const n = posesOf(who).filter(f => Rec.has('cphoto', d, K(who, f.id))).length, w = weightOf(d, who);
+    const has = posesOf(who).filter(f => Rec.has('cphoto', d, K(who, f.id))), n = has.length;
+    const r = el('div', 'item' + (n ? ' pic' : '') + (d === day ? ' on' : ''));
+    if (n) r.appendChild(thumb(d, K(who, has[0].id)));
+    const w = weightOf(d, who);
     r.appendChild(el('span', 'nm', esc(Day.label(d)) + '<small>' + (n ? n + (n === 1 ? ' photo' : ' photos') : 'no photos') +
       (w != null ? ', ' + esc(w + ' ' + unitOf(who)) : '') + '</small>'));
     const more = el('button', 'mb-btn mb-press mb-tap flat', ICN('more'));
@@ -1048,7 +1190,7 @@ function drawHistory() {
     acts.appendChild(fold);
   }
   c.appendChild(acts);
-  c.appendChild(el('p', 'muted', 'Photos saved from Check In land on their own day and pose. Photos from your phone’s library are dated from inside the photo, and you tap each one to pick its pose.'));
+  c.appendChild(el('p', 'muted', 'An added photo goes to the day it was taken.'));
   return c;
 }
 
@@ -1093,12 +1235,12 @@ function drawProgress() {
   const poses = posesOf(who);
   if (!poses.some(p => p.id === progPose)) progPose = poses[0].id;
   c.appendChild(el('h2', null, 'PROGRESS' + (who ? ', ' + esc(nameOf(who).toUpperCase()) : '')));
-  c.appendChild(poseChips(progPose, id => { progPose = id; draw(); }, who));
+  if (poses.length > 1) c.appendChild(poseChips(progPose, id => { progPose = id; draw(); }, who));
   const note = el('p', 'muted engineNote', esc(engineLine()));
   note.hidden = !engineLine();
   c.appendChild(note);
 
-  c.appendChild(projChips());
+  if (anyPhoto(who)) c.appendChild(projChips());
 
   const pose = progPose, label = poseLabel(who, pose);
   const allDates = poseDates(pose, who);
@@ -1119,7 +1261,7 @@ function drawProgress() {
     f.type = 'button';
     if (col.ph) { const img = el('img'); img.src = col.ph.img; img.alt = col.name; f.appendChild(img); }
     else f.appendChild(el('div', 'nophoto', col.name === 'Goal' ? (who ? 'No goal photo' : 'Add a goal photo') : 'No photo yet'));
-    f.appendChild(el('span', 'cap', esc(col.name) + (col.ph && col.m ? (col.m.by === 'checked' ? ', dots checked' : ', dots by the app') : '')));
+    f.appendChild(el('span', 'cap', esc(col.name) + (col.ph && col.m ? (col.m.by === 'checked' ? ', dots checked' : '') : '')));
     if (col.open) f.onclick = col.open; else f.disabled = true;
     trio.appendChild(f);
   });
@@ -1147,8 +1289,10 @@ function drawProgress() {
     c.appendChild(el('p', 'muted', 'No check-in for this pose inside ' + esc(ph.name) + ' yet. ' +
       allDates.length + ' outside it.'));
   } else {
-    c.appendChild(el('p', 'muted', 'Once this pose has a photo, its measurements appear here.'));
+    c.appendChild(el('p', 'muted', 'No photos yet.'));
+    if (!who) c.appendChild(startActs(true));
   }
+  if (!anyPhoto(who)) return c;
 
   const acts = el('div', 'acts');
   const cl = el('button', 'mb-btn mb-press mb-tap', ICN('copy') + '<span>Copy for Claude</span>');
@@ -1165,7 +1309,7 @@ function drawProgress() {
    this screen rather than two. The chip says the dates because a block called
    CUT means nothing six months later without them. */
 function projChips() {
-  const box = el('div', 'chips');
+  const box = el('div', 'chips line');
   const cur = projNow();
   const pick = k => { Rec.setting(APP.id, 'proj', k); draw(); };
 
@@ -1279,19 +1423,78 @@ function drawPoseList() {
   c.appendChild(el('h2', null, (ph ? esc(ph.name.toUpperCase()) + ', EVERY ' : 'EVERY ') +
     esc(label.toUpperCase()) + ' PHOTO'));
   const dates = projDates(poseDates(progPose, who)).reverse();
-  if (!dates.length) { c.appendChild(el('p', 'muted', 'None yet.')); return c; }
-  c.appendChild(el('p', 'muted', 'Shoulders to waist, shoulders to hips and waist to hips, then how well the photo lined up with the one before.'));
-  const list = el('div', 'list');
+  if (!dates.length) { c.appendChild(el('p', 'muted', 'No photos yet.')); return c; }
+  const tab = el('div', 'ptab');
+  tab.appendChild(el('div', 'prow head', '<span></span><span>Date</span><span class="n">Shoulders to waist</span><span class="n">Shoulders to hips</span><span class="n">Waist to hips</span><span class="n">Match</span>'));
   dates.forEach(d => {
     const ph = photoOf(d, progPose), m = markOf(d, progPose), R = ratiosOf(m);
-    const r = el('div', 'item');
-    r.appendChild(el('span', 'nm', esc(Day.label(d)) + '<small>' + (m ? (m.by === 'checked' ? 'dots checked' : m.found === 0 ? 'no body found, dots to place' : 'dots by the app') : 'not measured yet') + '</small>'));
-    r.appendChild(el('span', 'fig3', R ? RATIOS.map(x => fmtR(R[x[0]])).join(' &middot; ') : '') );
-    r.appendChild(el('span', 'fig3', ph && ph.match != null ? esc(String(ph.match)) : ''));
+    const r = el('button', 'prow mb-press');
+    r.type = 'button';
+    r.appendChild(thumb(d, K(who, progPose)));
+    const state = !m ? 'not measured yet' : m.by === 'checked' ? 'dots checked' : m.found === 0 ? 'dots to place' : '';
+    r.appendChild(el('span', null, esc(Day.short(d)) + (state ? '<small>' + state + '</small>' : '')));
+    RATIOS.forEach(x => r.appendChild(el('span', 'n', R ? fmtR(R[x[0]]) : '')));
+    r.appendChild(el('span', 'n', ph && ph.match != null ? esc(String(ph.match)) : ''));
+    r.setAttribute('aria-label', label + ', ' + Day.label(d) + '. Check the dots.');
     r.onclick = () => Dots.open({ src: 'cphoto', date: d, key: K(who, progPose), title: label + ', ' + Day.label(d) });
-    list.appendChild(r);
+    tab.appendChild(r);
   });
-  c.appendChild(list);
+  c.appendChild(tab);
+  return c;
+}
+
+/* ── CHANGE ──
+   Any one number a check-in holds, drawn over time: weight, a tape measure,
+   a rating, or a ratio off the photos in the pose on screen. Weight on this
+   device is STATUS's, so it draws before the first photo is taken. The block
+   chosen above narrows it like everything else here. A line and the change,
+   never whether the change is good. */
+function seriesOf(id) {
+  let pts = [];
+  if (id === 'weight') {
+    const type = who ? 'cval' : 'ev', key = K(who, 'weight');
+    Rec.all(type).forEach(r => { if (r.key === key && r.date) { const v = weightOf(r.date, who); if (v > 0) pts.push([r.date, v]); } });
+  } else if (id.indexOf('r:') === 0) {
+    poseDates(progPose, who).forEach(d => { const R = ratiosOf(markOf(d, progPose)); if (R) pts.push([d, R[id.slice(2)]]); });
+  } else {
+    const key = K(who, id);
+    Rec.all('cval').forEach(r => { if (r.key === key && r.date && r.payload && isFinite(r.payload.v)) pts.push([r.date, +r.payload.v]); });
+  }
+  const ph = phaseByKey(projNow());
+  return pts.filter(p => p[0] <= Day.today() && (!ph || inPhase(p[0], ph))).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+}
+function drawChange() {
+  const all = [{ id: 'weight', name: 'Weight', unit: unitOf(who), dp: 1 }]
+    .concat(fieldsOf(who).filter(f => f.kind === 'number' || f.kind === 'scale').map(f => ({ id: f.id, name: f.label, unit: f.kind === 'scale' ? 'of 5' : f.unit || '', dp: f.kind === 'scale' ? 0 : 1 })))
+    .concat(RATIOS.map(([k, name]) => ({ id: 'r:' + k, name: name, unit: '', dp: 2 })))
+    .map(x => Object.assign(x, { pts: seriesOf(x.id) })).filter(x => x.pts.length > 1);
+  if (!all.length) return null;
+  const c = el('div', 'card'), cur = all.filter(x => x.id === opt('chart', 'weight'))[0] || all[0];
+  c.appendChild(el('h2', null, 'CHANGE'));
+  if (all.length > 1) {
+    const box = el('div', 'chips line');
+    all.forEach(x => {
+      const b = el('button', 'mb-btn mb-press mb-tap' + (x === cur ? ' on' : ''), esc(x.name));
+      b.type = 'button';
+      b.onclick = () => { if (x !== cur) { Rec.setting(APP.id, 'chart', x.id); draw(); } };
+      box.appendChild(b);
+    });
+    c.appendChild(box);
+  }
+  const pts = cur.pts, first = pts[0], last = pts[pts.length - 1], f = v => v.toFixed(cur.dp);
+  const moved = p => { const k = Math.pow(10, cur.dp), n = Math.round((p[1] - first[1]) * k) / k; return p === first ? 'first' : n ? (n > 0 ? 'up ' : 'down ') + f(Math.abs(n)) + ' since ' + Day.short(first[0]) : 'same as ' + Day.short(first[0]); };
+  const head = Chart.header({ label: cur.name, value: f(last[1]), unit: cur.unit, sub: moved(last), when: Day.short(last[0]) });
+  c.appendChild(head.el);
+  const box = el('div');
+  c.appendChild(box);
+  Chart.mount(box, { h: 180, cls: 'chart', label: cur.name }, g => {
+    g.xTime(first[0], last[0]);
+    g.yFit(pts.map(p => p[1]));
+    g.grid(); g.timeAxis();
+    g.area(pts); g.line(pts);
+    g.end(last);
+    g.scrub(pts, { onMove: (p, i) => head.set(f(pts[i][1]), moved(pts[i]), Day.short(pts[i][0])), onLeave: head.reset });
+  });
   return c;
 }
 
@@ -1299,12 +1502,7 @@ function drawCompare() {
   const c = el('div', 'card');
   c.appendChild(el('h2', null, 'COMPARE ANY TWO'));
   const dates = checkinDates(who);
-  if (dates.length < 2) {
-    c.appendChild(el('p', 'muted', dates.length
-      ? 'The first check-in is saved. The next one sits beside it here.'
-      : 'Once there are two check-ins, they sit side by side here.'));
-    return c;
-  }
+  if (dates.length < 2) return null;
   const a = dates.indexOf(cmpA) >= 0 ? cmpA : dates[0];
   const b = dates.indexOf(cmpB) >= 0 ? cmpB : dates[dates.length - 1];
   const pick = el('div', 'pick');
@@ -1320,9 +1518,14 @@ function drawCompare() {
   pick.appendChild(sel(b, v => { cmpB = v; }, 'Later check-in'));
   c.appendChild(pick);
 
+  const both = a !== b && posesOf(who).some(p => photoOf(a, p.id) && photoOf(b, p.id));
+  const wiping = both && opt('cmp', 'side') === 'wipe';
+  if (both) c.appendChild(UI.segmented([{ id: 'side', name: 'Side by side' }, { id: 'wipe', name: 'Slider' }], wiping ? 'wipe' : 'side',
+    v => { Rec.setting(APP.id, 'cmp', v); draw(); }));
   posesOf(who).forEach(({ id: pose, label: name }) => {
     const pa = photoOf(a, pose), pb = photoOf(b, pose);
     if (!pa && !pb) return;
+    if (wiping && pa && pb) { c.appendChild(wipePair(pose, name, a, b)); return; }
     const g = el('div', 'pair');
     [[a, pa], [b, pb]].forEach(([d, p]) => g.appendChild(figure(p, name + ', ' + Day.label(d))));
     c.appendChild(g);
@@ -1352,6 +1555,58 @@ function drawCompare() {
   }
   return c;
 }
+/* ── the slider ──
+   Two photos on top of each other with a line to drag, the way juxtapose and
+   img-comparison-slider do it. The later one is moved, scaled and turned so
+   its shoulders and hips sit on the earlier one's, by the timelapse's own
+   sums, so what differs across the line is the body and not the camera. */
+let wipeAt = 0.5;
+function wipePair(pose, name, a, b) {
+  const box = el('div', 'fig'), cv = el('canvas', 'wipe'), pid = who;
+  const f = d => { const k = K(pid, pose), ph = peek('cphoto', d, k); return { d: d, ph: ph, m: peek('cmark', d, k) }; };
+  const A = f(a), B = f(b);
+  cv.width = 1080; cv.height = Math.round(1080 * A.ph.h / A.ph.w);
+  cv.setAttribute('role', 'slider');
+  cv.tabIndex = 0;
+  cv.setAttribute('aria-label', name + ', ' + Day.label(a) + ' on the left, ' + Day.label(b) + ' on the right');
+  cv.setAttribute('aria-valuemin', '0'); cv.setAttribute('aria-valuemax', '100');
+  const keys = el('div', 'hd');
+  keys.innerHTML = '<span class="cap" style="flex:1">' + esc(Day.short(a)) + '</span><span class="cap">' + esc(Day.short(b)) + '</span>';
+  box.appendChild(cv); box.appendChild(keys);
+  let ims = null;
+  const paint = () => {
+    if (!ims) return;
+    const g = cv.getContext('2d'), W = cv.width, H = cv.height, s = W / A.ph.w, x = W * wipeAt;
+    /* the timelapse lines both up on its own 1080 by 1920 page, so undo what
+       that did to the first photo and both land on this one */
+    const [ma, mb] = TL.transforms([A, B]), k = s / ma[0], ox = -ma[4] * k, oy = -ma[5] * k;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, W, H);
+    g.save(); g.beginPath(); g.rect(0, 0, x, H); g.clip(); g.drawImage(ims[0], 0, 0, W, H); g.restore();
+    g.save(); g.beginPath(); g.rect(x, 0, W - x, H); g.clip();
+    g.transform(k, 0, 0, k, ox, oy); g.transform.apply(g, mb); g.drawImage(ims[1], 0, 0); g.restore();
+    const cs = getComputedStyle(cv);
+    g.fillStyle = cs.getPropertyValue('--accent').trim() || 'white';
+    g.fillRect(x - 3, 0, 6, H);
+    g.beginPath(); g.arc(x, H / 2, 26, 0, Math.PI * 2); g.fill();
+    cv.setAttribute('aria-valuenow', String(Math.round(wipeAt * 100)));
+  };
+  Promise.all([loadImg(A.ph.img), loadImg(B.ph.img)]).then(l => { ims = l; paint(); }, () => UI.toast('That photo could not be opened here.', { bad: true }));
+  const to = e => { const r = cv.getBoundingClientRect(); wipeAt = clamp((e.clientX - r.left) / r.width, 0, 1); paint(); };
+  /* a sync landing mid-drag must not take the picture out from under him */
+  let held = false;
+  const drop = () => { if (!held) return; held = false; holdDraw = Math.max(0, holdDraw - 1); window.removeEventListener('pointerup', drop); window.removeEventListener('pointercancel', drop); if (pending) soon(); };
+  cv.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    if (!held) { held = true; holdDraw++; window.addEventListener('pointerup', drop); window.addEventListener('pointercancel', drop); }
+    try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    to(e);
+  });
+  cv.addEventListener('pointermove', e => { if (held) to(e); });
+  cv.addEventListener('keydown', e => { const n = e.key === 'ArrowLeft' ? -0.05 : e.key === 'ArrowRight' ? 0.05 : 0; if (n) { e.preventDefault(); wipeAt = clamp(wipeAt + n, 0, 1); paint(); } });
+  return box;
+}
+
 const fmt = (v, u, dp) => { if (v == null) return ''; const k = Math.pow(10, dp || 1); return esc((dp === 2 ? (Math.round(v * k) / k).toFixed(2) : String(Math.round(v * k) / k)) + (u ? ' ' + u : '')); };
 function figure(p, caption) {
   const f = el('figure', 'fig');
@@ -1375,7 +1630,7 @@ function figure(p, caption) {
    Tom, 2026-09-15, on each of these. The setup photo is off unless switched on,
    because anything that adds a step before the photo is friction. */
 const Cam = (() => {
-  let root, stage, video, ghost, over, chips, say, count, flashEl, review, reviewImg, titleEl, subEl, range, autoBtn, shutter, setupImg, startBtn;
+  let root, stage, video, ghost, over, chips, say, count, flashEl, review, reviewImg, titleEl, subEl, range, autoBtn, timeBtn, timed = false, shutter, setupImg, startBtn;
   let stream = null, alive = false, release = null, loopT = null, busy = false, looking = false;
   let o = null, idx = 0, facing = 'user', setupStep = false;
   let ref = null, refMark = null, tilt = null, lastV = null, stillSince = 0, prevC = null;
@@ -1436,14 +1691,18 @@ const Cam = (() => {
     shutter = el('button', 'shutter mb-press');
     shutter.type = 'button';
     shutter.setAttribute('aria-label', 'Take the photo');
-    shutter.onclick = () => { if (setupStep && startBtn.dataset.ready) return; capture(); };
-    const as = el('div', 'side');
+    shutter.onclick = () => { if (setupStep && startBtn.dataset.ready) return; if (timed) return cancelCount(); const s = +opt('timer', 0); if (s && !setupStep && !busy) startCount(s); else capture(); };
+    const as = el('div', 'side two');
     autoBtn = el('button', 'mb-btn mb-press mb-tap', 'Auto');
     autoBtn.onclick = () => { const v = !optOn('auto', 1); Rec.setting(APP.id, 'auto', v ? 1 : 0); autoBtn.classList.toggle('on', v); if (!v) cancelCount(); };
+    /* Time to walk back when the body finder cannot fire the shutter: off, 3
+       or 10 seconds, the two every phone camera has. */
+    timeBtn = el('button', 'mb-btn mb-press mb-tap');
+    timeBtn.onclick = () => { const l = [0, 3, 10], n = l[(l.indexOf(+opt('timer', 0)) + 1) % 3]; Rec.setting(APP.id, 'timer', n); cancelCount(); paintTimer(); };
     startBtn = el('button', 'mb-btn mb-press mb-tap go', 'Start');
     startBtn.hidden = true;
     startBtn.onclick = () => { setupStep = false; startBtn.hidden = true; setupImg.classList.remove('on'); loadPose(); };
-    as.appendChild(autoBtn); as.appendChild(startBtn);
+    as.appendChild(autoBtn); as.appendChild(timeBtn); as.appendChild(startBtn);
     bot.appendChild(gs); bot.appendChild(shutter); bot.appendChild(as);
 
     root.appendChild(bar); root.appendChild(stage); root.appendChild(bot);
@@ -1451,6 +1710,12 @@ const Cam = (() => {
     paintIcons(root);
   }
 
+  function paintTimer() {
+    const n = +opt('timer', 0);
+    timeBtn.textContent = n ? n + 's' : 'Timer';
+    timeBtn.classList.toggle('on', !!n);
+    timeBtn.setAttribute('aria-label', n ? 'Timer, ' + n + ' seconds. Press to change it.' : 'Timer, off. Press to change it.');
+  }
   async function open(opts) {
     o = Object.assign({ date: Day.today(), poses: posesOf(''), start: 0 }, opts || {});
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1468,6 +1733,7 @@ const Cam = (() => {
     range.value = String(opt('ghost', 0.35));
     ghost.style.opacity = range.value;
     autoBtn.classList.toggle('on', optOn('auto', 1));
+    paintTimer();
     idx = o.start || 0;
     alive = true; holdDraw++;
     root.classList.add('on');
@@ -1722,7 +1988,7 @@ const Cam = (() => {
     const now = performance.now();
     if (setupStep) return;
     if (optOn('auto', 1) && v.allOk && stillSince && now - stillSince > 700 && !counting && !busy) startCount();
-    if (counting && !v.allOk) cancelCount();
+    if (counting && !timed && !v.allOk) cancelCount();
     if (optOn('beeps', 1) && v.score != null && !v.allOk && !counting) {
       const gap = 180 + (100 - v.score) * 9;
       if (now - lastBeep > gap) { Sfx.play('blip'); lastBeep = now; }
@@ -1733,21 +1999,22 @@ const Cam = (() => {
     }
   }
 
-  function startCount() {
-    counting = true;
-    let n = 3;
+  /* `secs` is the timer's; without it, the three quick beats once lined up */
+  function startCount(secs) {
+    counting = true; timed = !!secs;
+    let n = secs || 3;
     say.textContent = '';
     const beat = () => {
       if (!counting) return;
-      if (n === 0) { count.textContent = ''; counting = false; capture(); return; }
+      if (n === 0) { count.textContent = ''; counting = timed = false; capture(); return; }
       count.textContent = String(n);
       Sfx.play('tick');
       n--;
-      countT = setTimeout(beat, 500);
+      countT = setTimeout(beat, secs ? 1000 : 500);
     };
     beat();
   }
-  function cancelCount() { counting = false; clearTimeout(countT); if (count) count.textContent = ''; }
+  function cancelCount() { counting = timed = false; clearTimeout(countT); if (count) count.textContent = ''; }
 
   function capture() {
     if (busy || !video || !video.videoWidth) return;
@@ -2172,7 +2439,7 @@ const TL = (() => {
     const poses = posesOf(who);
     if (!poses.some(p => p.id === st.pose)) st.pose = poses[0].id;
     c.appendChild(el('h2', null, 'TIMELAPSE' + (who ? ', ' + esc(nameOf(who).toUpperCase()) : '')));
-    c.appendChild(poseChips(st.pose, id => { st.pose = id; st.i = 0; draw(); }, who));
+    if (poses.length > 1) c.appendChild(poseChips(st.pose, id => { st.pose = id; st.i = 0; draw(); }, who));
     const pl = el('div', 'player');
     st.canvas = el('canvas');
     st.canvas.width = OW; st.canvas.height = OH;
