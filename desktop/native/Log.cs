@@ -231,7 +231,7 @@ partial class Board
         lStrip = new StackPanel { Orientation = Orientation.Horizontal, Height = 44 };
         var strip = new Border { Child = lStrip, Height = 50, Background = Look.Brush("--surface-2"), CornerRadius = new CornerRadius(6), Padding = new Thickness(2, 3, 2, 3), Margin = new Thickness(0, 0, 8, 0) };
         DockPanel.SetDock(strip, Dock.Left); bar.Children.Add(strip);
-        put(cap("CALENDAR"), "Calendar", () => Rest("log", "mc"), 0);
+        put(cap("CALENDAR"), "Calendar", () => Go("[\"cal\",\"" + lDay + "\"]"), 0);
         put(cap("TIMELINE"), "Timeline", () => Rest("log", "tl"), 0);
         lFilter = put(Look.Icon("filter", 16, Look.Brush("--text-1")), "Filters", null, 52); lFilter.Click += (o, e) => LogFilter(lFilter);
         var add = put(Paint.Label("ADD", 12, .08, Look.Brush("--accent"), true), "Add a line", () => LineBox(null, lView == "d1" ? lDay : lToday), 0); add.BorderBrush = Look.Brush("--accent"); add.Background = Look.Brush("--surface-2");

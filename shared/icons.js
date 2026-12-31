@@ -222,6 +222,7 @@ const ROLES = {
   'app.block': 'grid',
   'app.status': 'gauge',
   'app.log': 'book',
+  'app.cal': 'calendar',
   'app.quest': 'flag',
   'app.train': 'dumbbell',
   'app.coach': 'person',
@@ -260,7 +261,7 @@ const ROLES = {
    so the home screen and tools/make-icons.html cannot disagree. Six slots
    for twelve apps, so two share a slot where they never sit side by side;
    HOME and STYLE wear the accent. */
-const APP_SLOT = { block: 1, system: 1, status: 2, portion: 2, mix: 2, train: 3, coach: 3, forge: 3, form: 3, log: 4, arc: 4, quest: 5, wealth: 5, checkin: 6, speak: 6, kitchen: 1, loadout: 6 };
+const APP_SLOT = { block: 1, system: 1, status: 2, portion: 2, mix: 2, train: 3, coach: 3, forge: 3, form: 3, log: 4, arc: 4, cal: 5, quest: 5, wealth: 5, checkin: 6, speak: 6, kitchen: 1, loadout: 6 };
 
 /* ── each app's own picture ──
    Tom's picks, 2026-09-23 (the reference page is tools/icon-set.html, and
@@ -299,7 +300,18 @@ const lego = (() => {
     .concat(studs(4.4, 2, LEGO_Y), studs(13.8, 2, LEGO_B))
     .map(b => '<rect class="n" x="' + b[0] + '" y="' + b[1] + '" width="' + b[2] + '" height="' + b[3] + '" fill="' + b[4] + '"/>').join('');
 })();
+/* CAL's number is today's (Tom, 2026-12-31: "would it be possible to have the
+   number of the logo change?"), drawn from strokes so it needs no font. A
+   picture file cannot change, so tools/make-icons.html saves a 31. */
+const DIGITS = ['M1.7 0a1.7 1.7 0 0 1 1.7 1.7v2.2a1.7 1.7 0 0 1-3.4 0V1.7A1.7 1.7 0 0 1 1.7 0z', 'M.7 1.1L2.2 0v5.6', 'M.1 1.5A1.65 1.65 0 0 1 3.4 1.7C3.4 3.3 0 4.2 0 5.6h3.4', 'M.1 0h3.2L1.6 2.2a1.7 1.7 0 1 1-1.6 2.3', 'M2.6 5.6V0L0 4h3.5',
+  'M3.1 0H.5L.2 2.5c1.4-.8 3.2-.2 3.2 1.4 0 1.9-2.4 2.3-3.4.9', 'M2.8 0C1 1 0 2.4 0 3.9a1.7 1.7 0 1 0 1.7-1.7C.9 2.2.3 2.7 0 3.4', 'M0 0h3.4L1.2 5.6', 'M1.7 0a1.25 1.25 0 1 1 0 2.5a1.25 1.25 0 1 1 0-2.5zM1.7 2.5a1.55 1.55 0 1 1 0 3.1a1.55 1.55 0 1 1 0-3.1z', 'M.6 5.6C2.4 4.6 3.4 3.2 3.4 1.7a1.7 1.7 0 1 0-1.7 1.7c.8 0 1.4-.5 1.7-1.2'];
+const calArt = n => '<path class="f" d="M4 8.5h16v9.5l-3 3H4z"/><path d="M20 18h-3v3"/>'
+  + '<rect class="n" x="3.45" y="2.95" width="5.7" height="6" fill="#F0B323"/><rect class="n" x="9.15" y="2.95" width="5.7" height="6" fill="#4C8DF0"/><rect class="n" x="14.85" y="2.95" width="5.7" height="6" fill="#E0533D"/>'
+  + String(n).split('').map((c, i, l) => '<path d="' + DIGITS[+c] + '" transform="translate(' + (l.length > 1 ? 7.6 + i * 5 : 10.3) + ' 11.8)"/>').join('');
 const APP_ART = {
+  /* CAL, 2026-12-31: his pick, number 4 of eight. BLOCK's colours across the
+     top, a white page, the date on it. */
+  cal:     { c: WHT, get g() { return calArt(new Date().getDate()); } },
   home:    { c: WHT, g: '<path class="f" d="M4 11l8-7 8 7v9.5H4z"/><path d="M10 20.5v-5.5h4v5.5"/>' },
   status:  { c: GOLD, g: '<rect class="f" x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 8h8M8 12h5M8 16h7"/>' },
   train:   { c: BLUE, g: barbell, big: 1 },

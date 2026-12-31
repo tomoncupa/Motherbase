@@ -29,6 +29,7 @@
 <script src="muscles.js"></script>
 <script src="muscle-key.js"></script>
 <script src="element.js"></script>
+<script src="cal.js"></script>
 <script src="cards.js"></script>
 <script src="body.js"></script>
 <script src="mobile.js"></script>
@@ -3326,7 +3327,7 @@ async function run() {
   ok('icons: buttons outnumber drawings, which is the point',
     Icons.reuse().perDrawing >= 2);
   ok('icons: every app in the dock has one',
-    ['home', 'block', 'status', 'log', 'quest', 'train', 'checkin', 'system', 'style',
+    ['home', 'block', 'status', 'log', 'cal', 'quest', 'train', 'checkin', 'system', 'style',
      'arc', 'wealth', 'form', 'portion', 'speak']
       .every(a => !!Icons.iconFor('app.' + a)));
   ok('icons: the minus, trophy and three lines TRAIN drew for itself are in the set',
@@ -5315,6 +5316,29 @@ async function run() {
     T.tick(after.filter(x => x.key === 'smoke-t1')[0], d);
     ok('today: a todo tick goes through the journal', !!(Rec.get('note', d, 'smoke-t1') || {}).done);
     Rec.del('tick', d, 'smoke-gym'); Rec.del('plan', d, 'routine'); Rec.del('note', d, 'smoke-t1'); Rec.del('note', d, 'smoke-t2');
+  }
+
+  /* ---- what stands on a calendar (shared/cal.js, 2026-12-31) ---- one list
+     asked by CAL, by HOME's CAL card and by the native Main Menu ---- */
+  {
+    const K = window.CalBook, ids = is => K.LAYERS.filter(l => is(l.id)).map(l => l.id).join();
+    ok('cal: loaded, summaries, events and contexts on to begin with', !!K && ids(id => K.on(null, id)) === 'sum,ev,spn');
+    ok('cal: a pick keeps only what was picked', JSON.stringify(K.flip(null, 'todo')) === '{"todo":1}' && JSON.stringify(K.flip({ todo: 1 }, 'todo')) === '{"todo":0}');
+    ok('cal: what an old card had switched off stays off, until picked', !K.on(null, 'spn', ['spn']) && !K.on(null, 'ev', ['cal']) && K.on({ spn: 1 }, 'spn', ['spn']));
+    const def = id => K.on(null, id), only = x => id => id === x;
+    ok('cal: an event and a line put on the calendar stand on it, a todo only when picked',
+      K.shows('event', {}, def) && K.shows('todo', { cal: 1 }, def) && !K.shows('todo', { pri: 1 }, def) && !K.shows('entry', {}, def) && K.shows('todo', {}, only('todo')) && K.shows('todo', { pri: 1 }, only('p1')) && !K.shows('event', {}, only('todo')));
+    const B = K.bars('2020-03-01', '2020-03-07', null, [{ from: '2020-02-20', to: '2020-03-03', name: 'a' }, { from: '2020-03-03', to: '2020-03-20', name: 'b' }, { from: '2020-03-04', to: '2020-03-04', name: 'c' }]);
+    ok('cal: bars that meet take rows of their own, and one that has ended gives its row back', B.bars.map(b => [b.p.name, b.i, b.n, b.l, b.cl, b.cr].join('.')).join() === 'a.0.3.0.true.false,b.2.5.1.false.true,c.3.1.0.false.false' && B.lanes[2] === 2 && B.lanes[0] === 1, JSON.stringify(B));
+    const R2 = K.ribbons(['x', 'y'], d => ({ pieces: d === 'x' ? [{ name: 'M', color: 'red', s: 360, e: 420 }, { name: 'W', color: 'blue', s: 600, e: 960 }] : [{ name: 'W', color: 'blue', s: 600, e: 700 }] }));
+    ok('cal: an hour is the same place in every day\'s strip, and the key names a routine once', R2.by.x[1].x === R2.by.y[0].x && R2.by.x[0].x === 0 && R2.key.length === 2);
+    const d = Day.shift(Day.today(), -731);
+    Rec.set('plan', d, 'routine', { name: 'S', blocks: [{ id: 'b1', lid: 'smL', lane: 'S', name: 'one', s: 480, dur: 30 }, { id: 'b2', lid: 'smL', lane: 'S', name: 'two', s: 510, dur: 30 }],
+      fit: { gap: 0, l: [{ id: 'smL', name: 'S', start: 480, items: [{ id: 'b1', dur: 30 }, { id: 'b2', dur: 30 }] }] } });
+    const at = () => Fit.plan(d).blocks.map(b => b.s).join(), was = at(), un = K.moveRoutine(d, 'smL', 600), moved = at();
+    un.undo();
+    ok('cal: a routine moved on a date moves in the plan every screen reads, and back', was === '480,510' && moved === '600,630' && at() === was, [was, moved, at()].join(' | '));
+    Rec.del('plan', d, 'routine');
   }
 
   /* ---- what HOME's cards say (shared/cards.js, element.js, 2026-12-30) ---- on a day two years back ----

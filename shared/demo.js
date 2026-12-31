@@ -812,7 +812,7 @@
     return rows;
   }
 
-  var APPS = ['home', 'block', 'status', 'train', 'quest', 'log', 'checkin', 'kitchen', 'wealth', 'coach', 'forge', 'arc', 'style',
+  var APPS = ['home', 'block', 'status', 'train', 'quest', 'log', 'cal', 'checkin', 'kitchen', 'wealth', 'coach', 'forge', 'arc', 'style',
     'form', 'portion', 'speak', 'system', 'mix', 'receipts', 'sheet', 'bullet', 'loadout'];
   function quiet() {
     var today = g.Day.today();

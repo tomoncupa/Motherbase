@@ -126,6 +126,8 @@ function extras(d, is) {
    lane, so it is cut wherever over half an hour stands empty, as PLAN cuts
    it. Its colour is the one he gave the routine, else the one most of its
    blocks wear. Every and Habits have no hour and come back in `loose`. */
+/* a colour safe to write into a style; anything else is grey */
+const colour = c => /^(#[0-9a-f]{3,8}|var\(--[\w-]+\)|(rgb|hsl)a?\([\d\s.,%/]+\))$/i.test(c || '') ? c : 'var(--text-muted)';
 const HOLE = 30;
 function laneColour(lid, list) {
   const b = list.find(x => x.lcolor);
@@ -193,5 +195,5 @@ function startOf(d, lid) {
 
 g.CalBook = { LAYERS: LAYERS, layer: layer, on: on, flip: flip, mine: mine, myOn: myOn, setMine: setMine,
   shows: shows, stretches: stretches, bars: bars, extras: extras, plan: plan, ribbons: ribbons,
-  moveRoutine: moveRoutine, startOf: startOf, laneColour: laneColour };
+  moveRoutine: moveRoutine, startOf: startOf, laneColour: laneColour, colour: colour };
 })(typeof window !== 'undefined' ? window : this);

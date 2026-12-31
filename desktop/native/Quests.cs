@@ -218,7 +218,8 @@ partial class Board
         if (app == "over") { app = view; view = ""; }
         if (app == "home") Home();
         else if (app == "quest" && !PAGED.Contains(view ?? "")) Quest(view ?? "");
-        else if (app == "log" && (view ?? "") != "mc" && view != "tl" && view != "settings") Log(view ?? "");
+        else if (app == "log" && view == "mc") Go("[\"cal\"]");      /* its Calendar is CAL now */
+        else if (app == "log" && view != "tl" && view != "settings") Log(view ?? "");
         else if (app == "status" && ((view ?? "") == "" || view == "now" || view == "food" || view == "money" || view == "trends")) Status((view ?? "") == "now" ? "" : view ?? "");
         else if (app == "block" && view != "settings") Block(view ?? "");
         else if (app == "coach" && (view ?? "") == "") Coach();

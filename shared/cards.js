@@ -732,19 +732,23 @@ function logweek(cfg) {
   };
 }
 
-/* ══════════════ LOG CALENDAR ══════════════ */
+/* ══════════════ CAL ══════════════
+   The month card. What stands on it is CalBook's layers (shared/cal.js): what
+   he turned on or off for this card (`cfg.show`), else summaries, events and
+   contexts. Google Calendar is read by the CAL app alone. */
+const calIs = cfg => id => id !== 'gcal' && g.CalBook.on(cfg && cfg.show, id, cfg && cfg.off);
+const calLayers = () => g.CalBook.LAYERS.filter(l => l.id !== 'gcal');
 /* which day each line sits on: LOG's indexJournal, copied (change both).
    Only the lines the card can show are looked at, so a redraw stays cheap
    however long the journal is. */
 function calDays(from, to, cfg) {
-  const out = {}, view = R().setting('log', 'showv'), kinds = (view && view.mc) || R().setting('log', 'show');
+  const out = {}, is = cfg ? calIs(cfg) : id => id === 'ev' || id === 'p1';
   const put = (d, x) => { if (d >= from && d <= to) (out[d] = out[d] || []).push(x); };
-  const cal = !cfg || partOn(cfg, 'cal'), p1 = !cfg || partOn(cfg, 'p1');
   notes().forEach(r => {
     const p = r.payload;
-    if (!p || !((cal && p.cal) || (p1 && +p.pri === 1))) return;
+    if (!p) return;
     const kind = p.kind === 'para' ? 'entry' : p.kind;
-    if (Array.isArray(kinds) && kinds.indexOf(kind) < 0) return;
+    if (!g.CalBook.shows(kind, p, is)) return;
     const left = kind === 'todo' && !p.done && !p.cancelled;
     if (left && (p.due === '' || J().fed(p))) return;
     const day = kind === 'todo' && p.done ? (p.doneOn || r.date) : left && p.due ? J().dueNow(p, r.date) : r.date;
@@ -757,7 +761,7 @@ function calDays(from, to, cfg) {
     (a.p.at ? (a.p.at < b.p.at ? -1 : a.p.at > b.p.at ? 1 : 0) : (a.p.done ? 1 : 0) - (b.p.done ? 1 : 0) || rk(a) - rk(b)) || (a.p.t || 0) - (b.p.t || 0)));
   return out;
 }
-/* one line as LOG's Calendar draws it (chipHTML) */
+/* one line as CAL draws it (chipHTML) */
 function calLine(x) {
   const p = x.p, pr = +p.pri, p1 = pr === 1 && !p.done;
   return { r: { date: x.r.date, key: x.r.key }, kind: x.kind, look: p1 ? 'p1' : x.kind, flat: !p.at, solid: p1 || x.kind === 'event', done: !!p.done, cancelled: !!p.cancelled,
@@ -765,41 +769,29 @@ function calLine(x) {
     act: x.kind === 'todo' ? ['cal', x.r.date, x.r.key] : null };
 }
 /* LOG's contexts, as {name, from, to, slot}; one still going ends today */
-function spans() {
-  const t = today();
-  return R().all('period').filter(r => r.payload && /^\d{4}-\d\d-\d\d$/.test(r.payload.from || ''))
-    .map(r => { const p = r.payload, to = p.to || t; return { name: p.name || '', from: p.from, to: to < p.from ? p.from : to, slot: +p.slot >= 1 && +p.slot <= 5 ? +p.slot : 1 }; })
-    .sort((a, b) => a.from < b.from ? -1 : a.from > b.from ? 1 : a.to > b.to ? -1 : 1);
-}
+const spans = () => g.CalBook.stretches(id => id === 'spn');
 /* the month `off` from this one, as weeks of days. `trn` is what was trained
    by day (Muscles.trained), kept by whoever draws, since reading every set
-   is the dear part. */
+   is the dear part. `ribs` is each day's strip of BLOCK's routines. */
 function month(off, cfg, trn) {
-  const t = today(), p2 = n => String(n).padStart(2, '0');
+  const t = today(), p2 = n => String(n).padStart(2, '0'), is = calIs(cfg);
   const first = new Date(+t.slice(0, 4), +t.slice(5, 7) - 1 + off, 1, 12), m0 = first.getFullYear() + '-' + p2(first.getMonth() + 1) + '-01';
   const len = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   const mon = R().setting('log', 'calFrom') === 'mon' ? 1 : 0, lead = (first.getDay() - mon + 7) % 7;
-  const n = Math.ceil((lead + len) / 7) * 7, a = shift(m0, -lead), by = calDays(a, shift(a, n - 1), cfg);
-  const S = partOn(cfg, 'spn') ? spans() : [], T = partOn(cfg, 'trn') ? trn || {} : {}, W = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], weeks = [];
+  const n = Math.ceil((lead + len) / 7) * 7, a = shift(m0, -lead), z = shift(a, n - 1), by = calDays(a, z, cfg || {});
+  const S = g.CalBook.stretches(is), T = is('trn') ? trn || {} : {}, W = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], weeks = [];
+  const rib = is('plan') ? g.CalBook.ribbons(D().range(a, z)).by : {};
   for (let w = 0; w < n; w += 7) {
-    const from = shift(a, w), to = shift(from, 6), lanes = [], deep = [0, 0, 0, 0, 0, 0, 0], bars = [], days = [];
-    S.forEach(p => {
-      if (p.from > to || p.to < from) return;
-      const i = Math.max(0, D().diff(p.from, from)), j = Math.min(6, D().diff(p.to, from));
-      let l = lanes.findIndex(e => e < i);
-      if (l < 0) l = lanes.length;
-      lanes[l] = j;
-      for (let k = i; k <= j; k++) deep[k] = Math.max(deep[k], l + 1);
-      bars.push({ p: p, a: i, n: j - i + 1, l: l, more: [p.from < from, p.to > to] });
-    });
+    const from = shift(a, w), B = g.CalBook.bars(from, shift(from, 6), is, S), days = [];
     for (let i = 0; i < 7; i++) {
       const d = shift(from, i), tr = T[d];
-      days.push({ d: d, n: +d.slice(8), out: d.slice(0, 7) !== m0.slice(0, 7), now: d === t, ahead: d > t, deep: deep[i], note: partOn(cfg, 'sum') ? dayNote(d) : '',
-        lines: by[d] || [], trained: tr ? { text: tr.parts.map(x => x.name).join(', '), say: 'Trained: ' + tr.lifts.map(x => x.name + ' ' + x.n).join(', ') } : null });
+      days.push({ d: d, n: +d.slice(8), out: d.slice(0, 7) !== m0.slice(0, 7), now: d === t, ahead: d > t, deep: B.lanes[i] || 0, note: is('sum') ? dayNote(d) : '',
+        lines: by[d] || [], extras: g.CalBook.extras(d, is), rib: rib[d] || [],
+        trained: tr ? { text: tr.parts.map(x => x.name).join(', '), say: 'Trained: ' + tr.lifts.map(x => x.name + ' ' + x.n).join(', ') } : null });
     }
-    weeks.push({ days: days, bars: bars });
+    weeks.push({ days: days, bars: B.bars.map(b => ({ p: b.p, a: b.i, n: b.n, l: b.l, more: [b.cl, b.cr] })) });
   }
-  return { off: off, from: a, to: shift(a, n - 1), title: MONTHS[first.getMonth()] + ' ' + first.getFullYear(),
+  return { off: off, from: a, to: z, title: MONTHS[first.getMonth()] + ' ' + first.getFullYear(),
     heads: W.map((x, i) => W[(i + mon) % 7]), weeks: weeks };
 }
 
@@ -870,6 +862,6 @@ g.Cards = {
   PERIODS, firstDay, periodOf, periodsDef, workCols, weightDays, wFill, setIsWarm, setCounts, sums, consistency, workdone, startUw,
   weightSaid, weightAvg7, weightPlan, planAt, planSaid, weightSeries, zoomDays, zoomDaysName, weight, weightDraw, weightSub, weightName, WEIGHT_DAYS,
   lastDays, dayLines, dayNote, weekNote, saveNote, logweek,
-  calDays, calLine, spans, month, settle,
+  calDays, calLine, calIs, calLayers, spans, month, settle,
 };
 })(typeof window !== 'undefined' ? window : this);
