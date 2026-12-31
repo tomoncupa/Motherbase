@@ -1010,3 +1010,14 @@ Tom, after swapping one TODAY card for another: "We need to distuiguish better b
 - **No two names alike, and no two cards of one app with one drawing.** Each card wears its own drawing in its app's colour, short ones too; the app's own picture is off the cards. `widgetFaults` fails a clash or a card with no drawing. The twelve cards Main Menu.exe draws have name and drawing in `Cards.FACE` and `Cards.nameOf` (`shared/cards.js`); the rest in `nm` and `WIC`.
 - **Red (`.row.late`, `--late`)** is an unticked task whose time has gone, time and words. An entry or event is never late. The minute timer redraws when one more goes late.
 [TESTED] demo board with his four lines at 9:35pm: 7:20am, 8:05am and 1:00pm red, the 9:41am entry plain, a 9:36pm task turned red by itself.
+
+## 1.0.184, 2026-12-31: fewer widgets
+
+Tom: "What other widgets are dumb". He picked "Remove 7 and merge the repeats", then "Shift left": nothing a card showed may be lost.
+
+- **Off + WIDGET:** CALENDAR (its day list was cut off below the card, its dots were on every day), DAY PLAN, STREAKS, TICKED TODAY (DAY LOG), TASKS BY PROJECT, THE YEAR, APPS.
+- **Merged:** MONEY THIS MONTH (in, out, net), UPCOMING BILLS (with NEXT BILL's big first line and the bills too far off to have a todo), WEIGHT (AVG WEIGHT is "Averages, no chart" on its menu, `v: 'avg'`), IDEAS & EVENTS (`written`), ADD A BULLET (`add`, the kind picked over the box).
+- **What stands where an old card stood** is `Cards.RETIRED` (`shared/cards.js`), read in memory and saved on the next change, never on open. The native Main Menu and ROOM's `?widget=` address ask it too. A widget taken off goes there, never just deleted. THE YEAR and APPS leave their spot empty.
+- **Kept from the old ones:** STREAKS is TICK LIST's "Whatever is on a run" (`onrun`); each project's open count is on PROJECT TASKS' menu; the daily "Plan the day" switch is on TODAY'S SCHEDULE's menu.
+- **DAY PLAN is `hidden`, not gone:** one already on a board keeps working, since nothing else sets its times and the CLAUDE panel writes them.
+- **OPEN TASKS starts with what is due**, in QUESTS's Today order. By age alone, its 12 rows were his oldest of 649.
