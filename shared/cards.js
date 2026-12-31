@@ -9,10 +9,9 @@
    A card answers with plain data: `none` when there is nothing to show,
    else its parts in the order they are read. What a press does is `act`, a
    list handed back to `Cards.act`, which writes it and answers with what to
-   say and how to take it back. What was unfolded, and the tasks passed over
-   with Swap, are kept in `Cards.open` until the program closes, never saved.
+   say and how to take it back. What was unfolded is kept in `Cards.open` until the program closes, never saved.
 
-   Needs records.js, day.js, journal.js, today.js, tasks.js, goals.js,
+   Needs records.js, day.js, journal.js, today.js, tasks.js, quests.js, goals.js,
    measure.js, dose.js, muscles.js and element.js. */
 (function (g) {
 'use strict';
@@ -29,7 +28,7 @@ const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 
 const whole = v => Math.round(Math.abs(v)).toLocaleString();
 /* a piece he turned off on the card's menu is named in `cfg.off` */
 const partOn = (cfg, id) => !(cfg && cfg.off && cfg.off.indexOf(id) > -1);
-const open = { skip: {} };
+const open = {};
 
 /* A block's own link first, then one written into its note, plain or as
    [label](address). Only http and https, and the suite's own addresses: a
@@ -113,6 +112,9 @@ function retire(list) {
    rest of the day are a line each; pressing one shows those instead. A
    missed row never takes the top from what is still ahead. `list` is
    Today.items, or the page's copy of it with its own ticks on. */
+/* a todo opens whole in QUESTS (Tom, 2026-12-31), and what its notes say it is */
+const goOf = x => x.kind === 'todo' && x.key ? ['quest', 'task:' + x.date + '|' + x.key] : null;
+const gistOn = x => { const p = goOf(x) && g.Quests && R().get('note', x.date, x.key); return p ? g.Quests.gistOf(p) : ''; };
 function todayCard(cfg, list) {
   const T = g.Today, now = T.clock(), end = x => x.at + (x.dur || 0);
   const items = (list || T.items()).filter(x => partOn(cfg, x.kind === 'block' ? 'blocks' : x.kind === 'todo' ? 'todos' : 'notes'));
@@ -123,7 +125,8 @@ function todayCard(cfg, list) {
   const top = run || ahead.filter(x => x.at != null)[0] || ahead[0];
   const rest = ahead.filter(x => x !== top), view = open.today;
   const part = view === 'missed' && missed.length ? missed : view === 'later' && rest.length > 6 ? rest.slice(6) : rest.slice(0, 6);
-  const row = x => ({ x: x, name: x.name, link: linkIn(x), kind: x.kind, at: x.at == null ? '' : MIN2(x.at),
+  const Q = g.Quests, said = x => x.kind === 'todo' && Q ? Q.sayOf({ text: x.name }) : x.name;
+  const row = x => ({ x: x, name: said(x), go: goOf(x), link: linkIn(x), kind: x.kind, at: x.at == null ? '' : MIN2(x.at),
     act: x.canTick ? ['tick', { kind: x.kind, act: x.act, date: x.date, key: x.key, done: x.done, canTick: 1, name: x.name }] : null,
     /* its time has gone and it is not ticked: drawn in red */
     late: missed.indexOf(x) > -1 ? 1 : 0 });
@@ -131,7 +134,7 @@ function todayCard(cfg, list) {
   if (rest.length > 6) foot.push({ text: (rest.length - 6) + ' more', open: view === 'later', act: ['fold', 'today', 'later'] });
   if (missed.length) foot.push({ text: missed.length + ' missed', open: view === 'missed', late: 1, act: ['fold', 'today', 'missed'] });
   return {
-    top: top ? Object.assign(row(top), { say: run ? 'Now, ' + T.inWords(end(top) - now) + ' left' : top.at != null ? 'Next, in ' + T.inWords(top.at - now) : 'Next' }) : null,
+    top: top ? Object.assign(row(top), { gist: gistOn(top), say: run ? 'Now, ' + T.inWords(end(top) - now) + ' left' : top.at != null ? 'Next, in ' + T.inWords(top.at - now) : 'Next' }) : null,
     none: top ? '' : !items.length ? 'Nothing on today' : missed.length ? 'Nothing more ahead today' : 'Everything on today is ticked',
     rows: part.map(row), times: part.some(x => x.at != null), foot: foot,
   };
@@ -147,60 +150,32 @@ const atMins = r => r.payload.at ? +r.payload.at.slice(0, 2) * 60 + +r.payload.a
 const nextQ = (a, b) => ((+a.payload.pri || 4) - (+b.payload.pri || 4)) || (atMins(a) - atMins(b)) ||
   ((a.payload.t || 0) - (b.payload.t || 0));
 const filterFor = cfg => partOn(cfg, 'qf') ? J().todayFilter() : {};
-/* one day's three. The filter hides an offer, never a task he picked; a task
-   picked for today is not offered for tomorrow as well */
-function three(day, cfg) {
-  const F = filterFor(cfg), no = Object.assign({}, open.skip[day]);
-  notes().forEach(r => {
-    if (r.payload.kind !== 'todo' || r.payload.done) return;
-    if (!J().filterShows(r.payload, F) || (day !== today() && r.payload.pick === today())) no[r.key] = 1;
-  });
-  return g.Tasks.three(day, no);
+/* The next three tasks, and nothing to pick. Tom, 2026-12-31: "what it's
+   actually supposed to do is to show just literally the next 3 to do items".
+   QUESTS's Today from the top: his three for the day if he picked them in
+   BLOCK, today's by the clock, then what is late, the newest first, then what
+   comes after today. `late` is a day or a time that has gone. */
+function nextTasks(cfg) {
+  const t = today(), F = filterFor(cfg), now = g.Today.clock();
+  const all = notes().filter(r => openTodo(r) && dueOfRow(r)), shown = all.filter(r => J().filterShows(r.payload, F));
+  const place = r => { const d = dueOfRow(r); return d === t ? (r.payload.pick === t ? 0 : 1) : d < t ? 2 : 3; };
+  const by = (a, b) => dueOfRow(a) < dueOfRow(b) ? -1 : dueOfRow(a) > dueOfRow(b) ? 1 : 0;
+  const L = shown.map(r => ({ r, p: place(r) })).sort((a, b) => a.p - b.p ||
+    (a.p === 2 ? by(b.r, a.r) : a.p === 3 ? by(a.r, b.r) : atMins(a.r) - atMins(b.r)) || nextQ(a.r, b.r)).map(x => x.r);
+  const isDue = r => dueOfRow(r) <= t;
+  return { list: L, due: L.filter(isDue).length, hidden: all.filter(isDue).length - shown.filter(isDue).length,
+    late: r => dueOfRow(r) < t || (dueOfRow(r) === t && atMins(r) < now) };
 }
-/* today's daily quests, each in its place once done: a round ticked today is
-   a copy that says which quest it is `of` */
-function daily(cfg) {
-  const t = today(), F = filterFor(cfg), of = {};
-  notes().forEach(r => {
-    const p = r.payload;
-    if (p.kind === 'todo' && p.of && !p.cancelled && (p.done ? p.doneOn : r.date) === t && !(of[p.of] && of[p.of].payload.done)) of[p.of] = r;
-  });
-  return notes().filter(r => openTodo(r) && J().isDaily(r.payload.rep) && J().filterShows(r.payload, F))
-    .sort((a, b) => nextQ(a, b) || String(a.key).localeCompare(String(b.key)))
-    .map(r => of[r.key] || (dueOfRow(r) && dueOfRow(r) <= t ? r : null)).filter(Boolean);
-}
-const evening = () => new Date().getHours() >= 18;
-function next(cfg, short) {
-  const t = today(), A = three(t, cfg), Q = daily(cfg), rows = [];
-  const eve = evening() || (A.picked.length >= 3 && A.picked.every(x => x.done));
-  const bullet = (r, grp, more) => rows.push(Object.assign({ k: 'bullet', r: { date: r.date, key: r.key, payload: r.payload }, grp: grp, act: ['todo', r.date, r.key], btns: [] }, more));
-  const of = x => ({ date: x.date, key: x.key, payload: x });
-  const day = (d, T, offers) => {
-    const nm = d === t ? 'today' : 'tomorrow', grp = 'the three for ' + nm;
-    T.picked.forEach(x => bullet(of(x), grp, { btns: x.done ? [] : [{ icon: 'close', say: 'Take off ' + nm, act: ['off', x.date, x.key, nm] }] }));
-    if (offers) T.offer.forEach(x => bullet(of(x), grp, { offer: 1, btns: (T.more > T.offer.length ? [{ icon: 'refresh', say: 'Offer a different task', act: ['skip', d, x.key] }] : [])
-      .concat({ label: 'PICK', say: 'Pick for ' + nm, act: ['pick', x.date, x.key, d, nm] }) }));
-  };
-  if (A.picked.length || (!eve && A.offer.length)) {
-    rows.push({ k: 'group', text: A.picked.length >= 3 || eve ? 'Your three for today' : 'Pick your three for today', tail: A.picked.length + ' picked' });
-    day(t, A, !eve);
-  }
-  if (eve) {
-    const tm = shift(t, 1), B = three(tm, cfg);
-    if (B.picked.length || B.offer.length) {
-      rows.push({ k: 'group', text: B.picked.length >= 3 ? 'Your three for tomorrow' : 'Pick your three for tomorrow', tail: B.picked.length + ' picked' });
-      day(tm, B, true);
-    }
-  }
-  if (Q.length && short) {
-    const left = Q.filter(r => !r.payload.done);
-    rows.push({ k: 'fold', text: 'Daily quests, ' + (left.length ? left.length + ' left' : 'all done'), open: !!open.daily, act: ['fold', 'daily', 1] });
-    if (open.daily) left.forEach(r => bullet(r, 'daily quests'));
-  } else if (Q.length) {
-    rows.push({ k: 'group', text: 'Daily quests', tail: Q.filter(r => r.payload.done).length + ' of ' + Q.length + ' done' });
-    Q.forEach(r => bullet(r, 'daily quests', { quest: 1 }));
-  }
-  return { none: rows.length ? '' : 'No tasks to pick.', rows: rows, cut: 'count' };
+function next(cfg) {
+  const N = nextTasks(cfg), t = today();
+  const sub = (N.due ? N.due + ' due' : 'none due') + (N.hidden ? ', ' + N.hidden + ' hidden by the filter' : '');
+  return { none: N.list.length ? '' : N.hidden ? 'Every task today is hidden by the QUESTS filter.' : 'No tasks due.', sub: sub,
+    rows: N.list.slice(0, (cfg || {}).n === 1 ? 1 : 3).map(r => {
+      const d = dueOfRow(r), Q = g.Quests;
+      return { k: 'bullet', r: { date: r.date, key: r.key, payload: r.payload }, late: N.late(r) ? 1 : 0,
+        when: d === t ? '' : D().short(d), gist: Q ? Q.gistOf(r.payload) : '', say: Q ? Q.sayOf(r.payload) : r.payload.text || '',
+        act: ['todo', r.date, r.key], go: ['quest', 'task:' + r.date + '|' + r.key] };
+    }) };
 }
 
 /* ══════════════ THIS WEEK, kept short ══════════════
@@ -904,18 +879,11 @@ function act(a) {
   const k = a[0], t = today();
   if (k === 'fold') { open[a[1]] = open[a[1]] === a[2] ? '' : a[2]; return null; }
   if (k === 'show') { open[a[1]] = a[2]; return null; }
-  if (k === 'skip') { (open.skip[a[1]] = open.skip[a[1]] || {})[a[2]] = 1; return null; }
   if (k === 'tick') { g.Today.tick(a[1], t, 'home'); return null; }
   if (k === 'cal') { J().tick(a[1], a[2], { day: t, src: 'home' }); return null; }
   if (k === 'todo') {
     const was = R().get('note', a[1], a[2]), res = J().tick(a[1], a[2], { day: t, publish: false });
     return res ? { say: [res.done ? 'Done: ' : 'Not done: ', (was && was.text) || '', ''], undo: res.undo } : null;
-  }
-  if (k === 'off' || k === 'pick') {
-    const was = R().get('note', a[1], a[2]);
-    if (!was) return null;
-    R().patch('note', a[1], a[2], k === 'off' ? { pick: '', due: '' } : g.Tasks.pickFor(Object.assign({}, was, { date: a[1], key: a[2] }), a[3]));
-    return { say: ['', was.text, k === 'off' ? ' is off ' + a[3] : ' picked for ' + a[4]], undo: () => R().set('note', a[1], a[2], was) };
   }
   if (k === 'food') {
     const fd = R().get('food', null, a[1]);
@@ -933,7 +901,7 @@ function act(a) {
 g.Cards = {
   FACE, nameOf, RETIRED, retire,
   open, act, partOn, linkIn, MIN2,
-  today: todayCard, next, three, daily, evening, nextQ, dueOfRow, openTodo, atMins, thisweek,
+  today: todayCard, goOf, gistOn, next, nextTasks, nextQ, dueOfRow, openTodo, atMins, thisweek,
   targets, macroToday, foodServe, logFood, foods, eat, eatLeft,
   drinks, dosesTaken, drinkName, dose, doses, mgPer, doseWrite,
   PERIODS, firstDay, periodOf, periodsDef, workCols, weightDays, wFill, setIsWarm, setCounts, sums, consistency, workdone, startUw,

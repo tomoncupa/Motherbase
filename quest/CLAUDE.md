@@ -147,6 +147,27 @@ the box with a cross that gives those words back to the text.
   every 15th, yearly
 - **"tom" is never tomorrow.** It is his name.
 
+## Calm rows and a task opened whole (2026-12-31)
+
+Tom: "quest has become a garbled overwhelming mess", and "I should be able to
+open the task from the widget and get a full context view of the quest".
+
+- **Today leads with what is left today.** The brief, today's main quest,
+  Overdue (its count, and how many came from yesterday) and Earlier today are
+  one shut line each. What he opens or shuts holds for that day only (`quest.fold`,
+  `Quests.flip`). No task is ticked, moved or deleted by any of this.
+- **A row is the name, what it belongs to, one line of what it is**
+  (`Quests.rowOf`, `gistOf`), a star when a priority is set, the date and the
+  menu. The source, "Has notes", "Ticks itself" and a repeat's words are off
+  the row and in the task. A link shows its words, never its address, and
+  keeps the address when the words are edited (`relink`).
+- **A press opens the task whole** (`Quests.full`, `factsOf`): name, notes as
+  written, subtasks to tick, and every setting to change. From HOME too:
+  `task:<date>|<key>`.
+- The page and Main Menu.exe draw the same answers. A new piece on a row goes
+  in `rowOf` or `factsOf`, never in one of the two. An icon the program has not
+  drawn before must be on `roles` in `desktop/native/Board.cs` or it is blank.
+
 ## Screens
 
 Inbox (no date), Today (Overdue with Reschedule, then today), Upcoming, and one

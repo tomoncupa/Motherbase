@@ -1033,3 +1033,11 @@ Tom: "What other widgets are dumb". He picked "Remove 7 and merge the repeats", 
 - **Kept from the old ones:** STREAKS is TICK LIST's "Whatever is on a run" (`onrun`); each project's open count is on PROJECT TASKS' menu; the daily "Plan the day" switch is on TODAY'S SCHEDULE's menu.
 - **DAY PLAN is `hidden`, not gone:** one already on a board keeps working, since nothing else sets its times and the CLAUDE panel writes them.
 - **OPEN TASKS starts with what is due**, in QUESTS's Today order. By age alone, its 12 rows were his oldest of 649.
+
+## 1.0.187, 2026-12-31: NEXT 3 TASKS is the next three, and a task opens
+
+Tom: "what it's actually supposed to do is to show just literally the next 3 to do items". This replaces 1.0.156's picking.
+
+- `Cards.next`: the first three open tasks in QUESTS's order. His own picks for today lead, then today's by the clock and priority, then overdue, newest first, then what is coming. No PICK, no swap, no tomorrow's three at 6pm, no daily quests fold. Late ones red (1.0.183). `cfg.n` 1 shows one.
+- **A press on a task on any card opens it whole in QUESTS** (`Cards.goOf`); the box still ticks it. A Claude-written task carries one line of what it is (`gistOn`).
+[TESTED] his real rows, web and Main Menu.exe in Wine at 1920 x 1080.
