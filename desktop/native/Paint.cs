@@ -19,7 +19,7 @@ namespace Paper
 /* a stack of drawings and further sheaves, first drawn first */
 class Sheaf
 {
-    public object Key; public readonly List<object> Items = new List<object>(); /* Drawing, Sheaf or Field */ public double X, Y, Dim = 1; public Geometry Clip; public Matrix? Turn; public bool Roll, Still; public double SX, SY, MaxX, MaxY, VW, VH, VX, VY; public int SV; public double[] Stick; /* y, height, top, bottom, room below, room above, view, x, left */ public uint Bar;
+    public object Key; public readonly List<object> Items = new List<object>(); /* Drawing, Sheaf or Field */ public double X, Y, Dim = 1; public Geometry Clip; public Matrix? Turn; public bool Roll, Still; public double SX, SY, MaxX, MaxY, VW, VH, VX, VY; public int SV; public bool FixX, FixY; /* only the page moves it: no bar, no wheel */ public double[] Stick; /* y, height, top, bottom, room below, room above, view, x, left */ public uint Bar;
     public bool Folds { get { return !Roll && !Still && Stick == null && Items.All(i => i is Drawing); } }
 }
 /* the box being typed in */
@@ -48,10 +48,12 @@ class Paint
     public uint Ground { get { uint c = d.Root.S == null ? 0 : d.Root.S.Back; return c >> 24 != 0 || d.Body.S == null ? c : d.Body.S.Back; } }
     void Open() { g = new DrawingGroup(); dc = g.Open(); }
     void Flush() { dc.Close(); if (g.Children.Count > 0) cur.Items.Add(Froze(g)); g = null; }
-    void Begin(Sheaf s) { Flush(); held.Push(new object[] { cur }); cur = s; Open(); }
+    /* a picture of a card is one drawing: what would be a layer of its own is drawn where it stands */
+    bool flat; string leaf;
+    void Begin(Sheaf s) { if (flat) { int n = 0; if (s.Turn != null) { dc.PushTransform(Froze(new MatrixTransform(s.Turn.Value))); n++; } if (s.Clip != null) { dc.PushClip(s.Clip); n++; } if (s.Dim < 1) { dc.PushOpacity(s.Dim); n++; } held.Push(new object[] { n }); return; } Flush(); held.Push(new object[] { cur }); cur = s; Open(); }
     void End()
     {
-        Flush(); Sheaf s = cur; cur = (Sheaf)held.Pop()[0]; if (s.Items.Count == 0 && !s.Roll) { Again(); return; } if (!s.Folds) { cur.Items.Add(s); Open(); return; } Again(); int n = 0; if (s.X != 0 || s.Y != 0) { dc.PushTransform(Froze(new TranslateTransform(s.X, s.Y))); n++; } if (s.Turn != null) { dc.PushTransform(Froze(new MatrixTransform(s.Turn.Value))); n++; } if (s.Clip != null) { dc.PushClip(s.Clip); n++; } if (s.Dim < 1) { dc.PushOpacity(s.Dim); n++; } foreach (Drawing x in s.Items) dc.DrawDrawing(x); while (n-- > 0) dc.Pop();
+        if (flat) { for (int k = (int)held.Pop()[0]; k > 0; k--) dc.Pop(); return; } Flush(); Sheaf s = cur; cur = (Sheaf)held.Pop()[0]; if (s.Items.Count == 0 && !s.Roll) { Again(); return; } if (!s.Folds) { cur.Items.Add(s); Open(); return; } Again(); int n = 0; if (s.X != 0 || s.Y != 0) { dc.PushTransform(Froze(new TranslateTransform(s.X, s.Y))); n++; } if (s.Turn != null) { dc.PushTransform(Froze(new MatrixTransform(s.Turn.Value))); n++; } if (s.Clip != null) { dc.PushClip(s.Clip); n++; } if (s.Dim < 1) { dc.PushOpacity(s.Dim); n++; } foreach (Drawing x in s.Items) dc.DrawDrawing(x); while (n-- > 0) dc.Pop();
     }
     /* carry on with the drawing before, so a page of small groups stays one drawing */
     void Again() { int n = cur.Items.Count; var was = n > 0 ? cur.Items[n - 1] as DrawingGroup : null; if (was == null) { Open(); return; } cur.Items.RemoveAt(n - 1); Open(); dc.DrawDrawing(was); }
@@ -76,10 +78,12 @@ class Paint
     {
         double mx = s.MoveX == null ? 0 : s.MoveX.Px(b.W), my = s.MoveY == null ? 0 : s.MoveY.Px(b.H); ox += mx; oy += my; bool turn = s.Scale != 1 || s.ScaleY != 1 || s.Turn != 0; if (s.Opacity <= 0) return; if (s.Opacity < 1 || turn)
         {
-            var h = new Sheaf { Key = b.N, Dim = s.Opacity }; if (turn) { var o = Css.Split(s.Origin, ' '); double cx = ox + b.X + At(o.Count > 0 ? o[0] : "50%", b.W, s), cy = oy + b.Y + At(o.Count > 1 ? o[1] : "50%", b.H, s); var m = Matrix.Identity; m.ScaleAt(s.Scale, s.ScaleY, cx, cy); m.RotateAt(s.Turn, cx, cy); h.Turn = m; } Begin(h); Whole(b, ox, oy); End(); return;
+            var h = new Sheaf { Key = b.N, Dim = s.Opacity }; if (turn) h.Turn = Bent(b, ox + b.X, oy + b.Y); Begin(h); Whole(b, ox, oy); End(); return;
         }
         if (s.Z != null || s.Position == "sticky" || s.Position == "fixed") Whole(b, ox, oy); else One(b, ox, oy);
     }
+    /* how a box is made bigger or turned, its corner at x and y. A press and a part that asks where it is go by the same sum. */
+    public static Matrix? Bent(Box b, double x, double y) { Style s = b.S; if (s.Scale == 1 && s.ScaleY == 1 && s.Turn == 0) return null; var o = Css.Split(s.Origin, ' '); double cx = x + At(o.Count > 0 ? o[0] : "50%", b.W, s), cy = y + At(o.Count > 1 ? o[1] : "50%", b.H, s); var m = Matrix.Identity; m.ScaleAt(s.Scale, s.ScaleY, cx, cy); m.RotateAt(s.Turn, cx, cy); return m; }
     static double At(string v, double of, Style s) { switch (v) { case "left": case "top": return 0; case "center": return of / 2; case "right": case "bottom": return of; } return Css.Length(v, s).Px(of); }
 
     void One(Box b, double ox, double oy)
@@ -88,7 +92,7 @@ class Paint
         if (b.Mode == 'r') { if (seen) Solid(b, x, y); if (seen && s.OutS != "none") Outline(s, x, y, b.W, b.H, b); return; }
         bool roll = n != null && n.Scrolls && n != d.Root, clip = roll || s.Clips && n != d.Root && !(n == d.Body && !n.Scrolls); if (clip)
         {
-            Rect r = new Rect(x + b.BL, y + b.BT, b.InnerW, b.InnerH); var q = Radii(s, b.W, b.H); double rad = Math.Max(0, q[0] - Math.Max(b.BL, b.BT)); var c = Froze(new RectangleGeometry(r, rad, rad)); if (roll) { Begin(new Sheaf { Key = n, Roll = true, Clip = c, SX = n.ScrollX, SY = n.ScrollY, SV = n.ScrollV, MaxX = n.MaxX, MaxY = n.MaxY, VX = r.X, VY = r.Y, VW = r.Width, VH = r.Height, Bar = s.Color }); Whole2(b, x, y); End(); } else { Begin(new Sheaf { Key = n, Clip = c }); Whole2(b, x, y); End(); }
+            Rect r = new Rect(x + b.BL, y + b.BT, b.InnerW, b.InnerH); var q = Radii(s, b.W, b.H); double rad = Math.Max(0, q[0] - Math.Max(b.BL, b.BT)); var c = Froze(new RectangleGeometry(r, rad, rad)); if (roll) { Begin(new Sheaf { Key = n, Roll = true, Clip = c, SX = n.ScrollX, SY = n.ScrollY, SV = n.ScrollV, MaxX = n.MaxX, MaxY = n.MaxY, VX = r.X, VY = r.Y, VW = r.Width, VH = r.Height, FixX = s.OverX == "hidden", FixY = s.OverY == "hidden", Bar = s.Color }); Whole2(b, x, y); End(); } else { Begin(new Sheaf { Key = n, Clip = c }); Whole2(b, x, y); End(); }
         }
         else if (n != null && n == d.Focus && Dom.Written(n))
         {
@@ -226,9 +230,17 @@ class Paint
     static readonly Dictionary<string, ImageSource> pics = new Dictionary<string, ImageSource>(); public string Folder = "";
     public ImageSource Picture(string src)
     {
-        if (string.IsNullOrEmpty(src)) return null; ImageSource p; string k = src.Length > 200 ? src.Length + "|" + src.Substring(0, 60) + src.Substring(src.Length - 100) : Folder + src; if (pics.TryGetValue(k, out p)) return p; if (pics.Count > 120) pics.Clear(); p = null; try { byte[] b = Pic.Bytes(src); if (b != null && src.StartsWith("data:image/svg")) p = Froze(new DrawingImage(Vector(Encoding.UTF8.GetString(b)))); else { if (b == null && src.IndexOf(':') < 0) { string f = Path.Combine(Folder, src.Split('?')[0]); if (File.Exists(f)) b = File.ReadAllBytes(f); } if (b != null) { var m = new BitmapImage(); m.BeginInit(); m.CacheOption = BitmapCacheOption.OnLoad; m.StreamSource = new MemoryStream(b); m.EndInit(); p = Froze(m); } } } catch (Exception) { p = null; } return pics[k] = p;
+        if (string.IsNullOrEmpty(src)) return null; ImageSource p; bool card = src.StartsWith("data:image/svg") && src.IndexOf("foreignObject", StringComparison.Ordinal) > 0; string k = card ? "" : src.Length > 200 ? src.Length + "|" + src.Substring(0, 60) + src.Substring(src.Length - 100) : Folder + src; if (!card && pics.TryGetValue(k, out p)) return p; if (pics.Count > 120) pics.Clear(); p = null; try { byte[] b = Pic.Bytes(src); if (b != null && src.StartsWith("data:image/svg")) p = Froze(new DrawingImage(Vector(Encoding.UTF8.GetString(b)))); else { if (b == null && src.IndexOf(':') < 0) { string f = Path.Combine(Folder, src.Split('?')[0]); if (File.Exists(f)) b = File.ReadAllBytes(f); } if (b != null) { var m = new BitmapImage(); m.BeginInit(); m.CacheOption = BitmapCacheOption.OnLoad; m.StreamSource = new MemoryStream(b); m.EndInit(); p = Froze(m); } } } catch (Exception) { p = null; } if (card) return p; return pics[k] = p;
     }
-    Drawing Vector(string xml) { var top = new Node(d, "#", d.Element); Html.Fill(d, top, xml, true); var n = top.All().FirstOrDefault(x => x.Tag == "svg"); var o = new DrawingGroup(); if (n == null) return o; double w = Hand.Of(n, "width", 24), h = Hand.Of(n, "height", 24); var was = dc; using (dc = o.Open()) Svg(n, 0, 0, w, h, new Style()); dc = was; return Froze(o); }
+    Drawing Vector(string xml) { var top = new Node(d, "#", d.Element); Html.Fill(d, top, xml, true); var n = top.All().FirstOrDefault(x => x.Tag == "svg"); var o = new DrawingGroup(); if (n == null) return o; double w = Hand.Of(n, "width", 24), h = Hand.Of(n, "height", 24); var was = dc; string had = leaf; int at = xml.IndexOf("<foreignObject", StringComparison.Ordinal), to = xml.LastIndexOf("</foreignObject", StringComparison.Ordinal); if (at >= 0) at = xml.IndexOf('>', at) + 1; leaf = at > 0 && to > at ? xml.Substring(at, to - at) : null; try { using (dc = o.Open()) { var all = Froze(new RectangleGeometry(new Rect(0, 0, w, h))); dc.PushClip(all); dc.DrawGeometry(Brushes.Transparent, null, all); /* its size is the size it says, not the size of its ink */ Svg(n, 0, 0, w, h, new Style()); dc.Pop(); } } finally { dc = was; leaf = had; } return Froze(o); }
+    /* a card inside an SVG, the way IO.shot makes a picture: laid out on its own sheet with the page's theme, and drawn here */
+    void Leaf(Rect r, double vw, double vh)
+    {
+        if (leaf == null || d.Leaf == null || r.Width <= 0 || r.Height <= 0) return; double w = Css.Wide, h = Css.Tall, rem = Css.Rem; Dom was = d; var in0 = within; bool f0 = flat; var l0 = late; try
+        {
+            Inner i = d.Leaf(leaf, vw, vh); Css.Wide = vw; Css.Tall = vh; Css.Rem = i.D.Root.S.Size; d = i.D; flat = true; within = r; dc.PushClip(Froze(new RectangleGeometry(r))); foreach (Node k in i.D.Body.Kids) if (k.B != null) Whole(k.B, r.X, r.Y); dc.Pop();
+        } finally { d = was; flat = f0; within = in0; late = l0; Css.Wide = w; Css.Tall = h; Css.Rem = rem; }
+    }
 
     Rect? within;
     void Within(Inner i, Rect r, double round)
@@ -292,6 +304,7 @@ class Paint
         Func<string, double, double, double> num = (k, of, or) => { string t = n.Get(k); return t == null ? or : t.EndsWith("%") ? Dom.Num(t.TrimEnd('%')) / 100 * of : Dom.Num(t.EndsWith("px") ? t.Substring(0, t.Length - 2) : t); };
         switch (n.Tag)
         {
+            case "foreignObject": Leaf(new Rect(num("x", vw, 0), num("y", vh, 0), num("width", vw, 0), num("height", vh, 0)), vw, vh); break;
             case "g": case "a": case "svg": foreach (Node k in n.Kids) Mark(k, top, vw, vh, s); break;
             case "use": { string id = (n.Get("href") ?? n.Get("xlink:href") ?? "").TrimStart('#'); Node u = top.All().FirstOrDefault(z => z.Get("id") == id) ?? d.Id(id); if (u == null) break; dc.PushTransform(Froze(new TranslateTransform(num("x", vw, 0), num("y", vh, 0)))); if (u.Tag == "symbol") foreach (Node k in u.Kids) Mark(k, top, vw, vh, s); else Mark(u, top, vw, vh, s); dc.Pop(); break; }
             case "text": if (!s.Hidden) Lettering(n, s, num("x", vw, 0) + num("dx", vw, 0), num("y", vh, 0) + num("dy", vh, 0), vw, vh, top); break; case "image": { var p = Picture(n.Get("href") ?? n.Get("xlink:href")); if (p != null) dc.DrawImage(p, new Rect(num("x", vw, 0), num("y", vh, 0), num("width", vw, p.Width), num("height", vh, p.Height))); break; }

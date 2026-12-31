@@ -189,7 +189,7 @@ class Dom
         Get("scrollTop", n => { if (n == Body) n = Root; return n.ScrollY; }, (n, v) => Scroll(n, n.ScrollX, Num(v))); Get("scrollLeft", n => n.ScrollX, (n, v) => Scroll(n, Num(v), n.ScrollY));
         Meth("scrollTo", (n, a) => { var o = Arg(a, 0) as ObjectInstance; if (o != null) Scroll(n, o.Get("left").IsUndefined() ? n.ScrollX : Num(o.Get("left")), o.Get("top").IsUndefined() ? n.ScrollY : Num(o.Get("top"))); else Scroll(n, Num(Arg(a, 0)), Num(Arg(a, 1))); return null; }); Meth("scrollBy", (n, a) => { var o = Arg(a, 0) as ObjectInstance; if (o != null) Scroll(n, n.ScrollX + Num(o.Get("left")), n.ScrollY + Num(o.Get("top"))); else Scroll(n, n.ScrollX + Num(Arg(a, 0)), n.ScrollY + Num(Arg(a, 1))); return null; });
         Meth("scrollIntoView", (n, a) => { var o = Arg(a, 0) as ObjectInstance; IntoView(n, o == null ? "start" : Str(o.Get("block")) == "" ? "start" : Str(o.Get("block"))); return null; });
-        Meth("getBoundingClientRect", (n, a) => { Still(n); if (n.B == null) return Rect(0, 0, 0, 0); var p = Spot(n, true); return Rect(p[0], p[1], n.B.W, n.B.H); }); Meth("getClientRects", (n, a) => { Settle(); if (n.B == null) return new JsArray(E, 0, 0); var p = Spot(n, true); return new JsArray(E, new JsValue[] { Rect(p[0], p[1], n.B.W, n.B.H) }); });
+        Meth("getBoundingClientRect", (n, a) => { Still(n); if (n.B == null) return Rect(0, 0, 0, 0); var p = Spot(n, true); return Rect(p[0], p[1], p[2], p[3]); }); Meth("getClientRects", (n, a) => { Settle(); if (n.B == null) return new JsArray(E, 0, 0); var p = Spot(n, true); return new JsArray(E, new JsValue[] { Rect(p[0], p[1], p[2], p[3]) }); });
         /* being told */
         Meth("addEventListener", (n, a) => { Hear(n.Ears ?? (n.Ears = new List<Ear>()), a); return null; }); Meth("removeEventListener", (n, a) => { if (n.Ears != null) n.Ears.RemoveAll(e => e.Name == Str(a[0]) && e.F == Arg(a, 1)); return null; }); Meth("dispatchEvent", (n, a) => Fire(n, (ObjectInstance)a[0]));
         foreach (string x in "setPointerCapture releasePointerCapture requestFullscreen getAnimations".Split(' ')) { string w = x; Meth(w, (n, a) => { if (w == "setPointerCapture") Held = n; if (w == "releasePointerCapture") Held = null; return w == "getAnimations" ? new JsArray(E, 0, 0) : null; }); } Meth("hasPointerCapture", (n, a) => Held == n);
@@ -207,7 +207,7 @@ class Dom
         Fn(EventProto, "composedPath", (t, a) => { var l = new List<JsValue>(); for (Node n = ((ObjectInstance)t).Get("target") as Node; n != null; n = n.Up) l.Add(n); return new JsArray(E, l.ToArray()); });
     }
     string InkOf(Node n, string k) { if (k == "cssText") return n.Get("style") ?? ""; if (k == "setProperty" || k == "removeProperty" || k == "getPropertyValue" || k == "length") return null; return n.Inked(Kebab(k)); }
-    public int SelN; public Node Held; public Func<Sheet, string, byte[]> Shot; string Shoot(Node n, string k) { if (n.Canvas == null) n.Canvas = new Sheet(n); return Shot == null ? "data:," : "data:image/" + (k.Contains("jpeg") ? "jpeg" : "png") + ";base64," + Convert.ToBase64String(Shot(n.Canvas, k)); } public Func<Sheet, int, int, int, int, byte[]> Pixels; /* what a canvas holds, as RGBA */
+    public int SelN; public Node Held; public Func<Sheet, string, byte[]> Shot; public Func<string, double, double, Inner> Leaf; string Shoot(Node n, string k) { if (n.Canvas == null) n.Canvas = new Sheet(n); return Shot == null ? "data:," : "data:image/" + (k.Contains("jpeg") ? "jpeg" : "png") + ";base64," + Convert.ToBase64String(Shot(n.Canvas, k)); } public Func<Sheet, int, int, int, int, byte[]> Pixels; /* what a canvas holds, as RGBA */
     static string OptionValue(Node o) { return o.Get("value") ?? o.Words.Trim(); }
     public void Lines(Node n, string t) { bool more = false; foreach (string l in t.Split('\n')) { if (more) n.Give(Make("br"), n.Kids.Count); more = true; if (l != "") n.Give(Say(l), n.Kids.Count); } }
     public static bool Written(Node n) { string v = n.Get("contenteditable"); return v != null && v != "false" && n.Tag != "input" && n.Tag != "textarea"; }
@@ -229,15 +229,15 @@ class Dom
     /* top left on the page; `seen` less what is scrolled, which is where it is on screen */
     public static double[] Spot(Node n, bool seen)
     {
-        double x = 0, y = 0; Box b = n.B; if (b == null) return new double[] { 0, 0 };
+        double x = 0, y = 0; Box b = n.B; if (b == null) return new double[] { 0, 0, 0, 0 }; double w = b.W, h = b.H;
         for (; b != null; b = b.Up)
         {
-            x += b.X; y += b.Y; if (b.S.MoveX != null || b.S.MoveY != null) { x += b.S.MoveX == null ? 0 : b.S.MoveX.Px(b.W); y += b.S.MoveY == null ? 0 : b.S.MoveY.Px(b.H); }
+            x += b.X; y += b.Y; if (seen) { var m = Paint.Bent(b, b.X, b.Y); if (m != null) { var r = System.Windows.Rect.Transform(new System.Windows.Rect(x, y, w, h), m.Value); x = r.X; y = r.Y; w = r.Width; h = r.Height; } } if (b.S.MoveX != null || b.S.MoveY != null) { x += b.S.MoveX == null ? 0 : b.S.MoveX.Px(b.W); y += b.S.MoveY == null ? 0 : b.S.MoveY.Px(b.H); }
             if (b.S.Position == "sticky" && b.N != null) { var o = Lay.Stick(b); x += o[0]; y += o[1]; }
-            if (b.S.Position == "fixed") return new[] { x, y };
+            if (b.S.Position == "fixed") return new[] { x, y, w, h };
             Box u = b.Up; if (seen && u != null && u.N != null && u.N.Scrolls) { x -= u.N.ScrollX; y -= u.N.ScrollY; }
         }
-        if (seen) { y -= n.D.Root.ScrollY; x -= n.D.Root.ScrollX; } return new[] { x, y };
+        if (seen) { y -= n.D.Root.ScrollY; x -= n.D.Root.ScrollX; } return new[] { x, y, w, h };
     }
     public void Scroll(Node n, double x, double y)
     {
