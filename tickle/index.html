@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mb-version" content="1.0.0, 2026-12-31">
+<title>Tickle Timer</title>
+<meta name="theme-color" content="#080B10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tickle Timer">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-maskable-192.png">
+<!-- Loaded as print, then switched on, so no signal never holds up the page. -->
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&display=swap">
+
+<!--  A guest in this repo, like mathgames/. It loads nothing from ../shared,
+      stores nothing and sends nothing. See tickle/CLAUDE.md.                -->
+
+<style>
+:root{
+  --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
+  --bg:#080B10; --raised:#1B2634; --line:#2B3A4D;
+  --t1:#DBE7F0; --t2:#B8C9D8; --acc:#F0B323; --acc-fg:#17120A;
+  --r1:6px; --press:120ms; --move:240ms;
+  --dial:min(84vw, 58vh, 480px);
+  --display:'Chakra Petch', ui-rounded, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+*{box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent}
+html,body{height:100%; background:var(--bg); color:var(--t1); font-family:var(--display);
+  overflow:hidden; -webkit-user-select:none; user-select:none; touch-action:manipulation}
+main{height:100%; display:flex; flex-direction:column; align-items:center; justify-content:space-evenly;
+  gap:var(--s4);
+  padding:calc(var(--s4) + env(safe-area-inset-top,0px)) calc(var(--s5) + env(safe-area-inset-right,0px))
+          calc(var(--s5) + env(safe-area-inset-bottom,0px)) calc(var(--s5) + env(safe-area-inset-left,0px))}
+h1{font-size:24px; font-weight:700; line-height:1.2}
+
+.dial{position:relative; width:var(--dial); height:var(--dial); flex:none}
+.dial svg{position:absolute; inset:0; width:100%; height:100%; overflow:visible}
+.track,.left{fill:none; stroke-width:10}
+.track{stroke:var(--raised)}
+.left{stroke:var(--acc); stroke-linecap:round}
+.vane{fill:var(--t1)}
+.quill,.barb{fill:none; stroke-linecap:round}
+.quill{stroke:var(--t2); stroke-width:3}
+.barb{stroke:var(--bg); stroke-width:2}
+
+.face{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center}
+/* Each digit has a slot of its own, so the clock never shuffles sideways. */
+#clock{display:flex; font-weight:700; line-height:1; font-size:calc(var(--dial) * .27)}
+#clock span{width:.67em; text-align:center}
+#clock .colon{width:.36em}
+#say{height:1.5em; font-size:20px; line-height:1.5; color:var(--t2); font-weight:600}
+
+button{width:min(100%, 360px); min-height:64px; flex:none; border:1px solid transparent; border-radius:var(--r1);
+  font:700 24px/1.2 var(--display); color:var(--acc-fg); background:var(--acc); cursor:pointer;
+  transition:transform var(--press) ease-out}
+button:active{transform:scale(.96)}
+button:focus-visible{outline:3px solid var(--t1); outline-offset:3px}
+.running button{color:var(--t1); background:var(--raised); border-color:var(--line)}
+
+.feather{transform-box:view-box}
+.running .feather{animation:tickle 460ms ease-in-out infinite alternate}
+@keyframes tickle{from{transform:rotate(-13deg)} to{transform:rotate(13deg)}}
+.done .dial{animation:giggle var(--move) ease-in-out 3}
+@keyframes giggle{25%{transform:translateX(-8px) rotate(-2deg)} 75%{transform:translateX(8px) rotate(2deg)}}
+@media (prefers-reduced-motion:reduce){
+  .running .feather,.done .dial{animation:none}
+  button{transition:none}
+}
+/* A phone on its side: the dial beside the button. */
+@media (orientation:landscape) and (max-height:520px){
+  :root{--dial:min(76vh, 46vw)}
+  main{display:grid; grid-template-columns:auto minmax(0,320px); justify-content:center; align-content:center; column-gap:var(--s6)}
+  .dial{grid-row:1 / 3}
+  h1{align-self:end} button{align-self:start}
+}
+</style>
+</head>
+<body>
+<main id="app">
+  <h1>Tickle Timer</h1>
+  <div class="dial">
+    <svg viewBox="0 0 320 320" aria-hidden="true">
+      <circle class="track" cx="160" cy="160" r="140"/>
+      <circle class="left" id="left" cx="160" cy="160" r="140" pathLength="1000" stroke-dasharray="1000 1000" transform="rotate(-90 160 160)"/>
+      <!-- Turned about the dial's centre; the feather inside it wiggles about its own middle. -->
+      <g id="tip">
+        <g transform="translate(160 20)"><g class="feather" style="transform-origin:0 0">
+          <path class="vane" d="M0 34C-15 22-18-2-9-22C-6-29-3-33 0-37C3-33 6-29 9-22C18-2 15 22 0 34Z"/>
+          <path class="barb" d="M-15 12L-4 17M15 4L4 9M-12-10L-3-5"/>
+          <path class="quill" d="M0 46V-24"/>
+        </g></g>
+      </g>
+    </svg>
+    <div class="face">
+      <div id="clock" role="timer"></div>
+      <div id="say" role="status"></div>
+    </div>
+  </div>
+  <button id="go" type="button">Start</button>
+</main>
+
+<script>
+'use strict';
+/* The clock says SHOWN seconds and takes REAL ones.
+   It opens at true speed and drags harder the longer it runs, so the first
+   ticks give nothing away: a shown second lasts 1.0 real seconds at the start
+   and 4.0 at the end. Real time for d shown seconds is d + DRAG*d*d, and
+   shownAfter() is that turned round. */
+const SHOWN = 120, REAL = 300;
+const DRAG = (REAL - SHOWN) / (SHOWN * SHOWN);
+function shownAfter(real){
+  if (real <= 0) return 0;
+  if (real >= REAL) return SHOWN;
+  return (Math.sqrt(1 + 4 * DRAG * real) - 1) / (2 * DRAG);
+}
+
+const $ = id => document.getElementById(id);
+const app = $('app'), go = $('go'), clock = $('clock'), say = $('say'), left = $('left'), tip = $('tip');
+let state = 'idle', began = 0, frame = 0, bell = 0, painted = '';
+
+function paint(gone){
+  const secs = Math.ceil(SHOWN - gone - 1e-6);
+  const text = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+  if (text !== painted){
+    painted = text;
+    clock.replaceChildren(...[...text].map(c => {
+      const s = document.createElement('span');
+      s.textContent = c;
+      if (c === ':') s.className = 'colon';
+      return s;
+    }));
+    clock.setAttribute('aria-label', text);
+  }
+  const part = Math.max(0, 1 - gone / SHOWN);
+  left.setAttribute('stroke-dasharray', part * 1000 + ' 1000');
+  left.style.visibility = part ? '' : 'hidden';   /* a round cap draws a dot at nothing */
+  tip.setAttribute('transform', 'rotate(' + part * 360 + ' 160 160)');
+}
+
+function set(next, label, words){
+  state = next;
+  app.className = next === 'idle' ? '' : next;
+  go.textContent = label;
+  say.textContent = words;
+}
+
+/* Read off the wall clock, so a locked phone or a hidden tab cannot stretch it further. */
+function tick(){
+  if (state !== 'running') return;
+  const real = (Date.now() - began) / 1000;
+  if (real >= REAL) return finish();
+  paint(shownAfter(real));
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(tick);
+}
+function halt(){ cancelAnimationFrame(frame); clearTimeout(bell); sleepOk(); }
+
+function start(){
+  sound();                       /* a phone only allows sound asked for inside a press */
+  began = Date.now();
+  set('running', 'Stop', '');
+  bell = setTimeout(tick, REAL * 1000 + 20);   /* a hidden page gets no frames */
+  stayAwake();
+  tick();
+}
+function reset(){ halt(); hush(); set('idle', 'Start', ''); paint(0); }
+function finish(){
+  halt();
+  paint(SHOWN);
+  set('done', 'Done', "Time's up");
+  laugh();
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
+}
+
+/* ── the laugh: three rising and falling giggles, made here, no file ── */
+let ac = null, out = null;
+function sound(){
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+  } catch (e) { ac = null; }
+}
+function laugh(){
+  if (!ac) return;
+  sound();
+  out = ac.createGain();
+  out.gain.value = .35;
+  out.connect(ac.destination);
+  for (let round = 0; round < 3; round++) for (let i = 0; i < 6; i++){
+    const t = ac.currentTime + .05 + round * .95 + i * .13, hz = [660, 784, 880, 784, 698, 587][i];
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(hz * 1.18, t);
+    o.frequency.exponentialRampToValueAtTime(hz, t + .1);
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.exponentialRampToValueAtTime(1, t + .015);
+    g.gain.exponentialRampToValueAtTime(.0001, t + .12);
+    o.connect(g).connect(out);
+    o.start(t); o.stop(t + .13);
+  }
+}
+function hush(){ if (out) out.disconnect(); out = null; if (navigator.vibrate) navigator.vibrate(0); }
+
+/* ── keep the screen lit while it runs, where the browser can ── */
+let lock = null;
+function stayAwake(){
+  if (!navigator.wakeLock) return;
+  navigator.wakeLock.request('screen').then(l => {
+    if (state === 'running') { sleepOk(); lock = l; } else l.release();
+  }).catch(() => {});
+}
+function sleepOk(){ if (lock) lock.release().catch(() => {}); lock = null; }
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state === 'running') { tick(); if (state === 'running') stayAwake(); }
+});
+
+go.addEventListener('click', () => state === 'idle' ? start() : reset());
+paint(0);
+</script>
+</body>
+</html>
