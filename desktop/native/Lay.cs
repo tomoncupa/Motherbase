@@ -73,9 +73,7 @@ static class Type
     static Face[] odd; static readonly Dictionary<int, Face> odds = new Dictionary<int, Face>();
     static Face Odd(int c) { Face f; if (odds.TryGetValue(c, out f)) return f; if (odd == null) odd = new[] { "seguisym.ttf", "msgothic.ttc", "msyh.ttc", "malgun.ttf", "seguiemj.ttf" }.Select(x => Load(Path.Combine(Windows, x), 400)).Concat(new[] { Load("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 400) }).Where(x => x != null).ToArray(); f = odd.FirstOrDefault(x => x.Has(c)); return odds[c] = f; }
     public static double Zero(Style s) { if (s == null) return 8; var f = Of(s).F[0]; return f.Wide(f.Glyph('0')) * s.Size; }
-    static readonly Dictionary<Style, Dictionary<string, double>> kept = new Dictionary<Style, Dictionary<string, double>>();
-    public static void Forget() { kept.Clear(); }
-    public static double Wide(string s, Style t) { if (s.Length == 0) return 0; Dictionary<string, double> m; if (!kept.TryGetValue(t, out m)) kept[t] = m = new Dictionary<string, double>(StringComparer.Ordinal); double w; if (m.TryGetValue(s, out w)) return w; w = 0; foreach (var g in Runs(s, t)) for (int i = 0; i < g.W.Length; i++) w += g.W[i]; return m[s] = w; }
+    public static double Wide(string s, Style t) { if (s.Length == 0) return 0; var m = t.Wides ?? (t.Wides = new Dictionary<string, double>(StringComparer.Ordinal)); double w; if (m.TryGetValue(s, out w)) return w; w = 0; foreach (var g in Runs(s, t)) for (int i = 0; i < g.W.Length; i++) w += g.W[i]; return m[s] = w; }
     /* the letters as glyphs, split where the font changes; widths are pixels, letter spacing in */
     public static List<Glyphs> Runs(string s, Style t)
     {

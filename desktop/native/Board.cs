@@ -758,6 +758,7 @@ partial class Board : Grid
             Dispatcher.BeginInvoke(new Action(() => { if (r != "") Undo(Bag.Read(r).W("say")); if (o == off) Show(s, true); }));
         });
     }
+    public void Say(string s) { Undo(new List<string> { s }, false); }
     void Undo(List<string> say, bool back = true)
     {
         toastSays.Children.Clear();

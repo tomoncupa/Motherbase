@@ -28,7 +28,7 @@ class Runner
     readonly Thread t; readonly ConcurrentQueue<Action> todo = new ConcurrentQueue<Action>(); readonly AutoResetEvent bell = new AutoResetEvent(false); volatile bool stop, shown = true, asleep; public Site S; public Paint P; public Hand H; public int Typed, Step; public void Again() { fresh = true; } readonly Action<Shot> show; readonly Action<Runner> begin; string said = null; bool fresh = true;
     /* what the engine keeps is shared by every page there is, so they take turns */
     static readonly object turn = new object();
-    public Runner(Site s, Action<Runner> first, Action<Shot> to) { S = s; show = to; begin = first; t = new Thread(Loop, 48 << 20) { IsBackground = true, Name = "page " + s.App }; t.SetApartmentState(ApartmentState.STA); t.Start(); }
+    public Runner(Site s, Action<Runner> first, Action<Shot> to) { S = s; show = to; begin = first; t = new Thread(Loop, 16 << 20) /* all of it is the PC's from the start, so 48 MB a page was 1 GB with every app open */ { IsBackground = true, Name = "page " + s.App }; t.SetApartmentState(ApartmentState.STA); t.Start(); }
     public void Do(Action a) { todo.Enqueue(a); bell.Set(); }
     public void Shown() { shown = true; bell.Set(); }
     public bool Asleep { set { Do(() => { asleep = value; S.Hidden = value; S.Turn(() => S.D.Fire(S.D.Doc, S.D.Event("visibilitychange"))); fresh = true; }); } }
