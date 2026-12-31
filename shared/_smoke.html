@@ -5441,6 +5441,28 @@ async function run() {
     ['smoke-up', 'smoke-ev'].forEach(k => Rec.del('note', d, k)); Rec.del('plan', d, 'routine');
   }
 
+  /* ---- the type of day (shared/fit.js, setDay, 2027-01-01) ---- picked in
+     STATUS's check with BLOCK closed: every screen's plan turns, ticks and
+     moves stay, and BLOCK's own template row is what it turns to. */
+  {
+    const d = Day.shift(Day.today(), -730), dow = Day.dow(d), on = [0, 0, 0, 0, 0, 0, 0], all = [1, 1, 1, 1, 1, 1, 1]; on[(dow + 1) % 7] = 1;
+    const tpl = (name, bs) => ({ name, gap: 0, blocks: bs, l: [{ id: 'smL', name: 'S', start: 480, items: bs.map(b => ({ id: b.id, dur: b.dur })) }] });
+    const blk = (id, name, days) => ({ id, lid: 'smL', lane: 'S', name, actId: 'smoke-' + name, dur: 30, days: days || all });
+    const A = [blk('a1', 'gym')], B = [blk('b1', 'rest'), blk('b2', 'gym'), blk('b3', 'other', on)];
+    Rec.set('routine', null, 'smA', { name: 'Smoke A', ord: 90001 }); Rec.set('routine', null, 'smB', { name: 'Smoke B', ord: 90002 });
+    Rec.set('plan', null, 'day|smA', tpl('Smoke A', A)); Rec.set('plan', null, 'day|smB', tpl('Smoke B', B));
+    Rec.set('plan', d, 'routine', { date: d, vid: 'smA', name: 'Smoke A', blocks: [Object.assign({ s: 480 }, A[0]), { id: 'h', actId: 'smoke-h', name: 'water', s: null, dur: 0 }], fit: { gap: 0, l: tpl('', A).l } });
+    Rec.set('tick', d, 'smoke-gym', { src: 'smoke' }); Rec.set('shift', d, 'b|a1', { at: '17:00' });
+    const back = Fit.setDay(d, 'smB'), p = Fit.plan(d);
+    ok('day type: a pick turns the published plan with BLOCK closed', p.vid === 'smB' && p.name === 'Smoke B' && p.blocks.map(b => b.name).sort().join() === 'gym,rest,water', JSON.stringify(p.blocks));
+    ok('day type: a block he moved stays moved, and its tick is there', (p.blocks.filter(b => b.name === 'gym')[0] || {}).s === 1020 && Rec.has('tick', d, 'smoke-gym'));
+    ok('day type: what runs is the pick', Fit.runs(d) === 'smB' && Fit.days(d).filter(x => /^sm[AB]$/.test(x.id)).length === 2);
+    back();
+    ok('day type: undone, the day is as it was', Fit.plan(d).vid === 'smA' && !Rec.get('shift', d, 'day') && !Rec.get('shift', d, 'b|b2') && !!Rec.get('shift', d, 'b|a1'));
+    Rec.del('shift', d, 'b|a1'); Rec.del('tick', d, 'smoke-gym'); Rec.del('plan', d, 'routine');
+    ['smA', 'smB'].forEach(k => { Rec.del('plan', null, 'day|' + k); Rec.del('routine', null, k); });
+  }
+
   /* ---- HOME's TODAY card (shared/today.js, 2026-12-30) ---- on a day two years back ----
      One rule for what is on a day and what a tick writes, read by HOME and by ROOM's native wallpaper. */
   {

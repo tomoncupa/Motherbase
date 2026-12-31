@@ -238,6 +238,7 @@ function _off(i){var l=_cards(),was=JSON.parse(JSON.stringify(l)),g=l.splice(i,1
         if (far != "" && string.CompareOrdinal(far, from) < 0) Ask(t, q, "set", "date >= ? and date < ?", far, from);
         if (far != "") { Ask(t, q, "session", "date >= ? and date < ?", far, Ago(45)); Ask(t, q, "ev", "key = 'weight' and date < ?", from); }
         foreach (string x in new[] { "tick", "session", "dose", "kplan", "plan", "shift", "wrun", "recap", "brief" }) Ask(t, q, x, "date >= ?", Ago(45));
+        Ask(t, q, "plan", "date = ''");          /* a type of day picked with BLOCK closed (shared/fit.js) */
         Ask(t, q, "note", "date < ? and deleted = 0 and row like '%\"kind\":\"todo\"%' and row not like '%\"done\":1,%' and row not like '%\"done\":1}%'", from);
         Ask(t, q, "note", "date < ? and updated_at >= ?", from, late);
         Ask(t, q, "note", "date < ? and key like 'aimrev-%'", from);          /* a review asked once, deleted ones too, so it is not asked again */

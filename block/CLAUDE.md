@@ -260,3 +260,10 @@ Tom: "assigned colors to the blocks themselves so it's clear when I look at it o
 - **Picking one never touches its blocks' colours.** Not picked, the routine looks as it always did and Plan takes the colour most of its blocks wear (`laneCol`).
 - Picked, it colours the routine's head on the Day, its bar in Plan, and a square by its name in the Week, in Main Menu.exe too.
 - **The published plan carries it** as `blocks[].lcolor`, picked or worked out. CALENDAR reads that and nothing else of BLOCK's.
+
+## A day picked for one date (1.0.56, 2027-01-01)
+
+Which day a date runs, in order: one picked for it (`shift` row `day`), a
+one-off, the weekday's, `block.usual`, the open day. `Fit.runs` (shared/fit.js)
+is the same rule for apps without BLOCK; change both together. A pick never
+touches ticks or moves, and never changes what other dates run.

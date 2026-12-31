@@ -57,7 +57,7 @@ function nOpen(first,night){N.night=night||nNight();N.first=!!first;N.morn=Check
 function nDay(){Rec.setting('status','desk.newday',Day.today())}
 function nGone(){var ids=Check.asks(N.morn,null).map(function(f){return f.id});return N.fs.some(function(f){return ids.indexOf(f.id)<0&&N.vals[f.id]==null})}
 function nView(){N.fs=Check.asks(N.morn,null);return{ask:N.morn.length?'New day.':'How are you?',brief:N.morn.length?Check.brief():null,doing:Strip.ask().toUpperCase(),
- fs:N.fs.map(function(f){return{id:String(f.id),label:String(f.label||f.id).toUpperCase(),typed:Check.typed(f),unit:f.unit||'',val:N.vals[f.id]==null?'':String(N.vals[f.id]),
+ fs:N.fs.map(function(f){return{id:String(f.id),label:String(f.label||f.id).toUpperCase(),typed:Check.typed(f),pick:f.measure==='pick'?1:0,unit:f.unit||'',val:N.vals[f.id]==null?'':String(N.vals[f.id]),
  opts:Check.typed(f)?[]:Check.options(f).map(function(o){return{v:o[0],w:o[1],s:o[2]}})}})}}
 function nType(id,text){var f=N.fs.filter(function(x){return String(x.id)===id})[0],v=f?Check.read(f,text):null;if(v==null)delete N.vals[id];else N.vals[id]=v}
 function nPress(id,v){N.vals[id]=v}
@@ -77,7 +77,7 @@ function nLookSkip(){Check.look.skip(N.x)}
 function nOver(){var c=Check.over();return{show:!!c.show,pos:c.pos,top:c.top,text:c.text,back:c.back,z:Check.SIZES[c.size],rows:c.show?Grade.toS(Day.today(),Journal.clockLabel).map(function(r){
  return{letter:r.letter,label:String(r.label||'').toUpperCase(),text:r.text,dim:r.letter==='S'||!!r.fixed}}):[]}}";
 
-    public static readonly string[] Files = { "dose.js", "grade.js", "notice.js", "check.js" };
+    public static readonly string[] Files = { "fit.js", "dose.js", "grade.js", "notice.js", "check.js" };
 
     readonly Strip strip;
     readonly Rules rules;
@@ -136,6 +136,11 @@ function nOver(){var c=Check.over();return{show:!!c.show,pos:c.pos,top:c.top,tex
     {
         Func<string, bool> any = x => t == null || t.Contains(x);
         if (any("setting")) yield return new[] { "type = 'setting' and (key like 'lifeos.halflife%' or key = 'lifeos.steplan')" };
+        /* BLOCK's types of day, for the question that picks one (shared/fit.js, days) */
+        if (any("setting")) yield return new[] { "type = 'setting' and key in ('block.week', 'block.current', 'block.usual')" };
+        if (any("routine")) yield return new[] { "type = 'routine'" };
+        if (any("plan")) yield return new[] { "type = 'plan' and date = ''" };
+        if (any("shift")) yield return new[] { "type = 'shift' and date >= ?", Ago(1) };
         if (any("field")) yield return new[] { "type = 'field'" };
         foreach (string x in new[] { "ev", "day", "deskon", "meal", "session", "set", "brief", "screen" })
             if (any(x)) yield return new[] { "type = '" + x + "' and date >= ?", Ago(x == "set" || x == "meal" ? 1 : 2) };
