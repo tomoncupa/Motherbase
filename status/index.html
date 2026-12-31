@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.154, 2026-12-30">
+<meta name="mb-version" content="1.0.155, 2026-12-31">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -3450,6 +3450,13 @@ addEventListener('message', e => {
      (shared/ui.js, GO; Tom, 2026-10-26, "STATUS Check-In") */
   if (m && m.lifeos === 1 && m.show === 'check') { if (!checkOn) checkOpen(); return; }
   if (m && m.lifeos === 1 && m.show === 'settings') { openSettings(); return; }
+  /* SHARE PICTURE pressed on a screen Main Menu draws itself: `share:weight:trends`,
+     or a date for that day's card; the last part is the tab to go back to */
+  if (m && m.lifeos === 1 && /^share:/.test(m.show || '')) {
+    const what = m.show.split(':')[1];
+    if (what === 'weight') shareWeight(StatusBook.TD.estimate()); else shareCard(what);
+    return;
+  }
   if (!m || m.lifeos !== 1 || !m.show || !NAV.some(t => t[0] === m.show)) return;
   if (m.show === 'food' && !countCal()) return;
   if (m.show === 'money' && !S.get('moneyTab', 1)) return;
@@ -5348,15 +5355,7 @@ function drawTrends(m) {
   const c2 = card('Weight', w.sub);
   c2.appendChild(spanSeg(w.spans, w.back, n => { S.set('lookback', n); TD._dirty = true; }));
   c2.appendChild(weightChart(e));
-  if (w.keys.length) {
-    const lg = el('div', 'legend');
-    w.keys.forEach(k => {
-      const it = el('span', 'lgi');
-      it.innerHTML = '<i class="' + k[0] + '"></i>' + esc(k[1]);
-      lg.appendChild(it);
-    });
-    c2.appendChild(lg);
-  }
+  if (w.keys.length) c2.appendChild(weightKeys(w));
   w.derived.forEach(l => note(c2, l, 'note derived'));
   w.notes.forEach(l => note(c2, l));
 
@@ -5365,19 +5364,7 @@ function drawTrends(m) {
      Drawn fresh, with its key, on the shared panel. */
   const wbar = el('div', 'btns');
   const wsh = el('button', 'btn mb-press mb-tap', 'SHARE PICTURE');
-  wsh.onclick = () => IO.share({
-    app: APP.id,
-    name: 'status-weight-' + Day.today(),
-    width: 390,
-    build: o => {
-      const pc = card('Weight', w.sub);
-      if (o.glass) pc.classList.add('seethru');
-      pc.appendChild(weightChart(e));
-      const lg = c2.querySelector('.legend');
-      if (lg) pc.appendChild(lg.cloneNode(true));
-      return pc;
-    },
-  });
+  wsh.onclick = () => shareWeight(e);
   wbar.appendChild(wsh);
   c2.appendChild(wbar);
   m.appendChild(c2);
@@ -5431,6 +5418,30 @@ function drawTrends(m) {
    trend became — exactly backwards. The scale is configurable now, and when
    it is left on auto it fits the data first and only widens for the goal if
    the goal is close enough not to crush everything else. */
+function weightKeys(w) {
+  const lg = el('div', 'legend');
+  w.keys.forEach(k => {
+    const it = el('span', 'lgi');
+    it.innerHTML = '<i class="' + k[0] + '"></i>' + esc(k[1]);
+    lg.appendChild(it);
+  });
+  return lg;
+}
+function shareWeight(e) {
+  const w = StatusBook.weightReport(e);
+  IO.share({
+    app: APP.id,
+    name: 'status-weight-' + Day.today(),
+    width: 390,
+    build: o => {
+      const pc = card('Weight', w.sub);
+      if (o.glass) pc.classList.add('seethru');
+      pc.appendChild(weightChart(e));
+      if (w.keys.length) pc.appendChild(weightKeys(w));
+      return pc;
+    },
+  });
+}
 function weightChart(e) {
   const wrap = el('div');
   const p = StatusBook.weightPlan(e);

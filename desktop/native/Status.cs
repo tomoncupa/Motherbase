@@ -523,7 +523,7 @@ partial class Board
             if (q.W("pending").Count > 0) { var t = Paint.Say("", 14, Look.Brush("--text-2")); t.Inlines.Add(new Run("No reading yet: ")); t.Inlines.Add(new Run(string.Join(", ", q.W("pending").ToArray())) { FontWeight = FontWeights.SemiBold }); t.Inlines.Add(new Run(". Each counts as an F until it has one, so the letter climbs as they come in.")); note(t); }
             if (q.B("rest")) note(Paint.Say("Rest day, so it tops out at A.", 14, Look.Brush("--text-2")));
             if (q.L("rows").Count == 0) note(Paint.Say("Log a measurement and this fills in.", 14, Look.Brush("--text-2")));
-            card.Children.Add(Presses(Boxed("CLOSE", "Close", close)));
+            var share = SharePic(d, sTab, close); share.Margin = new Thickness(0); card.Children.Add(Presses(share, Boxed("CLOSE", "Close", close)));
         }, "_swork", d);
     }
     void DaySumBox()
