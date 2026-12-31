@@ -691,6 +691,8 @@ const CSS =
   '.mb-bullet .at{font-style:normal;font-family:var(--font-mono);font-size:var(--f-1);' +
     'color:var(--accent);margin-left:var(--s-2);white-space:nowrap}' +
   '.mb-bullet .at.wrote{opacity:.6}' +
+  '.mb-whole{display:inline-flex;align-items:center;gap:var(--s-2);font-size:var(--f-3);color:var(--text-2);cursor:pointer}' +
+  '.mb-whole[hidden]{display:none}' +
   '.mb-bullet .feel{font-size:var(--f-1);color:var(--text-muted);margin-left:var(--s-2);white-space:nowrap}' +
   '.mb-bullet .mood{font-style:normal;font-family:var(--font-mono);display:inline-flex;align-items:center;gap:2px}' +
   '.mb-bullet .mood svg{display:block}';
@@ -738,8 +740,68 @@ function timeText(x) {
   if (dur) return { s: dur, wrote: false };
   /* its time deleted by hand (STATUS, 2026-10-19): no time, not when it was written */
   if (x.notime) return { s: '', wrote: false };
-  if (x.t) return { s: clockLabel(hhmm(x.t)), wrote: true };
-  return { s: '', wrote: false };
+  const w = wroteAt(x);
+  return { s: clockLabel(w), wrote: !!w };
+}
+/* When a line with no time was written, "HH:MM". Nothing for one written
+   ahead of its day: that clock belongs to another day. Tom, 2026-12-31, on
+   his birthday, typed three days early and reading "4:51pm": "I should be
+   able to remove the time or denote an event as whole day". */
+function wroteAt(x) {
+  if (!x || !x.t) return '';
+  if (x.made) {
+    const d = new Date(x.t), day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    if (x.made > day) return '';
+  }
+  return hhmm(x.t);
+}
+/* The times of a line saved from a box of words. `pz` is what readLine read,
+   `whole` the switch beside it: true for whole day (no time), false for off,
+   undefined where there is no switch. A time typed wins over the switch. A
+   time taken out of the words leaves no time, never the clock it was written
+   at. `notime: 1` is how that is kept. */
+function lineTimes(cur, kind, pz, whole) {
+  const c = cur || {}, timed = timesOn(), todo = kind === 'todo', typed = timed && !!(pz.at || pz.dur);
+  if (whole && !typed) return { at: null, dur: null, by: todo && c.done ? c.by || null : null, notime: 1 };
+  /* a range on a todo is its start and its end, as add saves it */
+  const span = typed && todo && pz.at && pz.dur;
+  const out = {
+    /* time tracking off, the times it has are kept, since they are not in the box */
+    at: timed ? pz.at : (c.at || null), dur: span ? null : timed ? pz.dur : (c.dur || null),
+    by: !todo ? null : span ? endAt(pz.at, pz.dur) : timed && c.at && c.by ? null : (c.by || null),
+  };
+  const none = !out.at && !out.dur && (!!(c.at || c.dur) || (whole === undefined && !!c.notime));
+  if (none || c.notime) out.notime = none ? 1 : 0;
+  return out;
+}
+/* The switch: "Whole day" on an event, "No time" on anything else. On takes
+   the time out of the words in `ta`; typing one turns it off. A ticked todo
+   shows when it was ticked, so it has none. {el, value(), kind(k)} */
+function wholeSwitch(ta, x, kind) {
+  css();
+  const UI = g.UI, el = document.createElement('label'), name = document.createElement('span');
+  let on = !!(x && x.p) && !timeText(Object.assign({}, x.p, { kind: x.kind })).s, touched = false;
+  const sw = UI.toggle(on, v => {
+    on = v; touched = true;
+    if (v) ta.value = readLine(ta.value).text;
+    UI.focusSoon(ta);
+  });
+  el.className = 'mb-whole';
+  el.appendChild(sw); el.appendChild(name);
+  const label = k => {
+    name.textContent = k === 'event' ? 'Whole day' : 'No time';
+    sw.setAttribute('aria-label', name.textContent);
+    el.hidden = k === 'todo' && !!(x && x.p && x.p.done);
+  };
+  ta.addEventListener('input', () => {
+    if (!on) return;
+    const pz = readLine(ta.value);
+    if (!pz.at && !pz.dur) return;
+    on = false; touched = true;
+    sw.on = false; sw.classList.remove('on'); sw.setAttribute('aria-checked', 'false');
+  });
+  label(kind);
+  return { el: el, kind: label, value: () => on ? true : touched ? false : undefined };
 }
 
 /* The clock a line sorts by in time order. Tom, 2026-09-14: its start, "use
@@ -1001,7 +1063,7 @@ g.Journal = {
   hhmm: hhmm, clockLabel: clockLabel, durLabel: durLabel,
   publishTimed: publishTimed, publishNotes: publishNotes, add: add, paidOf: paidOf,
   occursAfter: occursAfter, nextRound: nextRound, dueNow: dueNow, isDaily: isDaily, fed: fed, tick: tick,
-  css: css, markHTML: markHTML, timeText: timeText, sortClock: sortClock, textHTML: textHTML,
+  css: css, markHTML: markHTML, timeText: timeText, wroteAt: wroteAt, lineTimes: lineTimes, wholeSwitch: wholeSwitch, sortClock: sortClock, textHTML: textHTML,
   moveTo: moveTo, moveToTomorrow: moveToTomorrow, movedAfter: movedAfter,
   cancel: cancel, menuItems: menuItems, askDay: askDay, dedupe: dedupe,
 };

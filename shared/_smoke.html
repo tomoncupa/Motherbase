@@ -1538,6 +1538,13 @@ async function run() {
     const r = LogBook.readPri('call Ana p2 now'), t = LogBook.timesFor('event', null, 1200, 60);
     return r.pri === 2 && r.text === 'call Ana now' && t.at === '20:00' && t.dur === 300 && LogBook.timesFor('todo', null, 840, 930).by === '15:30';
   })());
+  /* Whole day (2026-12-31): one rule for LOG, HOME and Cal */
+  ok('journal: a time taken away leaves none, a typed one comes back, and a line written ahead of its day has no clock', (() => {
+    const t = new Date(2026, 11, 31, 16, 51).getTime(), e = x => Journal.timeText(Object.assign({ kind: 'event', t }, x)).s, L = Journal.lineTimes, no = { at: null, dur: null };
+    return e({ made: '2027-01-03' }) === '' && e({ made: '2026-12-31' }) === '4:51pm' && e({ made: '2026-12-31', notime: 1 }) === '' &&
+      L({ at: '15:00' }, 'event', no).notime === 1 && L({}, 'event', no, true).notime === 1 && L({}, 'event', no).notime === undefined &&
+      L({ notime: 1 }, 'event', { at: '15:00', dur: null }, true).at === '15:00' && L({ notime: 1 }, 'event', { at: '15:00', dur: null }, true).notime === 0;
+  })());
   /* STATUS's rules out of its page (2026-12-30): the page and Main Menu.exe
      both draw from these, so a tile, a letter or a saved line is one answer. */
   ok('status: Today answers with a big number and its tiles, in an order of its own', (() => {

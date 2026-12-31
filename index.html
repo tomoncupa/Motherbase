@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.181, 2026-12-30">
+<meta name="mb-version" content="1.0.182, 2026-12-31">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -6867,7 +6867,7 @@ function logDaySheet(d, as) {
 }
 function logLineSheet(x) {
   const at = x.r.date, key = x.r.key;
-  let kind = x.kind, pri = +x.p.pri || 0, cal = !!x.p.cal, ta = null;
+  let kind = x.kind, pri = +x.p.pri || 0, cal = !!x.p.cal, ta = null, whole = null;
   const remove = () => {
     const keep = Rec.get('note', at, key);
     if (!keep) return;
@@ -6883,20 +6883,15 @@ function logLineSheet(x) {
     const cur = Rec.get('note', at, key);
     h.close();
     if (!cur) { toast('That line is gone', { bad: true }); return; }
-    const pz = Journal.readLine(q.text, x.day), timed = Journal.timesOn();
-    Rec.patch('note', at, key, {
-      kind: kind, text: pz.text,
-      at: timed ? pz.at : (cur.at || null), dur: timed ? pz.dur : (cur.dur || null),
-      by: kind === 'todo' ? (cur.by || null) : null,
-      pri: pri, cal: cal ? 1 : 0,
-    });
+    const pz = Journal.readLine(q.text, x.day);
+    Rec.patch('note', at, key, Object.assign({ kind: kind, text: pz.text, pri: pri, cal: cal ? 1 : 0 }, Journal.lineTimes(cur, kind, pz, whole.value())));
     Journal.publishNotes(at, 'home');
     Mobile.feedback('success');
   };
   UI.dialog({
     title: 'EDIT \u00b7 ' + Day.label(x.day, { weekday: 'short', day: 'numeric', month: 'long' }).toUpperCase(), width: 520,
     body: (b, h) => {
-      b.appendChild(UI.segmented(KIND_SEG(x.day), kind, v => { kind = v; }));
+      b.appendChild(UI.segmented(KIND_SEG(x.day), kind, v => { kind = v; whole.kind(v); }));
       const ps = UI.segmented(PRI_SEG, pri, v => { pri = +v; });
       ps.classList.add('lcgap');
       b.appendChild(ps);
@@ -6910,6 +6905,9 @@ function logLineSheet(x) {
       ta.setAttribute('aria-label', 'The words');
       ta.classList.add('lcgap');
       enterAdds(ta, () => save(h));
+      whole = Journal.wholeSwitch(ta, x, kind);
+      whole.el.classList.add('lcon');
+      b.appendChild(whole.el);
       b.appendChild(ta);
       UI.focusSoon(ta);
     },

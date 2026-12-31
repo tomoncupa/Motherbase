@@ -1833,7 +1833,7 @@ const feelAsked = () => S.get('bulletFeel', 1) !== 0;
 /** the boxes a line opens with. `wrote` is when it was written, the start a
     line with none falls back to */
 function lineForm(x) {
-  const wrote = !x.key ? '' : (x.t ? Journal.hhmm(x.t) : '');
+  const wrote = !x.key ? '' : Journal.wroteAt(x);
   return { at: x.at || '', by: x.by || Journal.endAt(x.at, x.dur) || '', wrote: wrote, start: x.at || (x.notime ? '' : wrote),
     end: Journal.endAt(x.at || wrote, x.dur) || (x.kind === 'todo' ? x.by || '' : '') };
 }
