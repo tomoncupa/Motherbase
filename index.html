@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.183, 2026-12-31">
+<meta name="mb-version" content="1.0.184, 2026-12-31">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -532,7 +532,7 @@ body.dragging #cardframes{z-index:0}
 .rowlist.ruled > .rgrp.gap{padding:var(--s-2) 0 0}
 .rowlist.ruled > .rgrp i{flex:0 0 auto;width:var(--s-2);height:var(--s-2);border-radius:50%;background:var(--c,var(--dim2))}
 .rowlist.ruled > .row.here .chk:not(.on):not(.jk){border-color:var(--acc)}
-.rowlist.ruled > .row.here .chk.jk{color:var(--acc)}
+.rowlist.ruled > .row.here:not(.late) .chk.jk{color:var(--acc)}
 /* the QUESTS cards' lines: the first sits flush, the box wears the card's colour */
 .rowlist.qrows > .row:first-child{border-top:0}
 .rowlist.qrows > .row .k{color:var(--c,var(--acc))}
@@ -646,7 +646,16 @@ body.dragging #cardframes{z-index:0}
   border:0;border-top:1px solid var(--line);color:var(--dim);font:inherit;
   font-size:var(--f-1);letter-spacing:.06em;text-align:center;cursor:pointer;
   min-height:var(--tap,44px)}
-.row.late:not(.done) .t{color:var(--warn,var(--acc));opacity:.9}
+/* a task whose time has gone, unticked: red, its time and its words (Tom,
+   2026-12-31: "It's 9:35, I'd like these tasks to show up in red"). Mixed
+   toward the ink on a light theme, where red alone is too pale to read. */
+#grid{--late:var(--danger)}
+html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt))}
+.row.late:not(.done) .t,.row.late:not(.done) .n,.row.late:not(.done) .d,.row.late:not(.done) .rlink,
+.row.late:not(.done) .tx,.row.late:not(.done) .tx *,.row.late:not(.done) > .k,
+.nowband.late .nname,.nowband.late .nname b,.nowband.late .nlab i,.qfold.late{color:var(--late)}
+.row.late:not(.done) .chk:not(.jk){border-color:var(--late)}
+.row.late:not(.done) .chk.jk{color:var(--late)}
 /* EVERY & ANYTIME: an owed block says so in the same colour */
 .row.owed:not(.done) .d{color:var(--warn,var(--acc))}
 .row.done .n{text-decoration:line-through;text-decoration-color:var(--dim2);color:var(--dim)}
@@ -933,7 +942,6 @@ body.dragging #cardframes{z-index:0}
 /* A card kept short (`cfg.q`): the title steps back so what is in the card
    comes first, the side note goes, and colour is left to what is live. */
 #grid > .w.short > .w-head{color:var(--dim);font-size:var(--f-1);box-shadow:none;padding:var(--s-4) var(--s-4) var(--s-2)}
-#grid > .w.short > .w-head .wic{color:var(--dim)}
 #grid > .w.short > .w-head .sub,#grid > .w.short > .w-head .c{display:none}
 #grid > .w.short > .w-head .wdots{margin-left:auto}
 /* the remove button beside the menu, as on every other card: with the line
@@ -2499,7 +2507,7 @@ const WIDGETS = {
      because an unscheduled task is still a task and an entry is a note about
      something that already happened. */
   today: {
-    nm: 'TODAY', w: 5, h: 5, to: ['block'],          /* spans every app, so it wears the accent: the board's one hero card */
+    nm: Cards.FACE.today[0], w: 5, h: 5, to: ['block'],          /* spans every app, so it wears the accent: the board's one hero card */
     /* Done and to do count the rows that can be ticked, blocks and todos.
        An entry, an event or an idea is a note in the day's order with
        nothing to tick, so counted as open the day could never be done. */
@@ -2514,6 +2522,9 @@ const WIDGETS = {
       const done = it.filter(x => x.done).length;
       return done + ' / ' + it.length + ' done';
     },
+    nmFor: cfg => Cards.nameOf({ t: 'today', q: isShort(cfg) }),
+    /* the short one is a card of its own to a reader, so it is offered as one */
+    presets: [{ nm: 'TODAY IN SHORT', note: 'What to do now, big, and the next six under it.', cfg: { q: 1 } }],
     title: () => { const t = todayPlan(); return t && t.date === LifeOS.day() ? (t.name || '') : ''; },
     /* The short TODAY: what is on now (or next), big, and the next six. What
        was missed and the rest of the day are a line each; pressing one shows those
@@ -2536,7 +2547,7 @@ const WIDGETS = {
       } else body.appendChild(el('div', 'empty', M.none));
       const list = el('div', 'rowlist ruled');
       M.rows.forEach(x => {
-        const r = el('div', 'row wraps');
+        const r = el('div', 'row wraps' + (x.late ? ' late' : ''));
         r.dataset.grp = x.name;
         if (x.act) r.appendChild(tick(x));
         else r.appendChild(el('span', 'kmark', typeof Journal !== 'undefined' ? Journal.markHTML(x.kind) : ''));
@@ -2547,7 +2558,7 @@ const WIDGETS = {
       list.dataset.cutOrder = 'more';
       const more = el('div', 'empty sz-cut'); more.dataset.more = '1'; list.appendChild(more);
       const foot = el('div', 'qfoot');
-      M.foot.forEach(f => foot.appendChild(foldLine(f.text, f.open, () => Cards.act(f.act))));
+      M.foot.forEach(f => { const b = foldLine(f.text, f.open, () => Cards.act(f.act)); if (f.late) b.classList.add('late'); foot.appendChild(b); });
       if (M.rows.length) body.appendChild(list);
       if (foot.children.length) { body.appendChild(foot); body.classList.add('qhas'); }
     },
@@ -2565,7 +2576,7 @@ const WIDGETS = {
          be told what to do, so that goes first and the ring goes under it. */
       const nn = nowNext(tasks);
       if (nn && partOn(cfg, 'now')) {
-        const band = el('div', 'nowband' + (nn.state === 'running' ? ' live' : ''));
+        const band = el('div', 'nowband' + (nn.state === 'running' ? ' live' : nn.missed ? ' late' : ''));
         if (nn.state === 'done') {
           band.innerHTML = '<div class="nlab">DONE</div><div class="nname">Everything on today is ticked</div>';
         } else {
@@ -2654,9 +2665,7 @@ const WIDGETS = {
           }
           lane = tg;
         }
-        /* `late` is quiet on purpose. It is the difference between a list and
-           a telling-off, and a day you are behind on is the day you most need
-           to still want to open this. */
+        /* red, since 2026-12-31; it was a quiet amber time before */
         const late = isMissed(x);
         const r = el('div', 'row' + (x.done ? ' done' : '') +
           (x === mark ? ' here' : '') + (late ? ' late' : ''));
@@ -2834,7 +2843,7 @@ const WIDGETS = {
   },
 
   log: {
-    nm: 'DAY LOG', w: 4, h: 3, to: ['log'],
+    nm: 'TICKED TODAY', w: 4, h: 3, to: ['log'],
     /* STATUS publishes a per-kind counter as well — note-todo, note-event —
        so a journal widget can say "3 todos" without knowing what they are.
        Those are counts, not events, and listing them beside the individual
@@ -2882,7 +2891,7 @@ const WIDGETS = {
      and `session`; nothing here writes any of them, which is what lets the
      home screen show the training log without becoming a second author of it. */
   training: {
-    nm: 'TRAINING', w: 5, h: 5, app: 'train', to: ['train'],
+    nm: 'LAST WORKOUT', w: 5, h: 5, app: 'train', to: ['train'],
     sub: () => {
       const d = trainLastDay();
       if (!d) return 'nothing logged yet';
@@ -3005,7 +3014,7 @@ const WIDGETS = {
      poses behind the right click options". Standing unless the card's menu
      says otherwise; the choice is the card's, so two copies can differ. */
   bodyheat: {
-    nm: 'BODY HEATMAP', w: 4, h: 4, app: 'train', to: ['train'],
+    nm: Cards.FACE.bodyheat[0], w: 4, h: 4, app: 'train', to: ['train'],
     days: [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days']], day0: 7,
     parts: [['fig', 'Body'], ['list', 'Muscle list'], ['rec', 'Hours to recover'], ['off', 'Not on the body']],
     sub: cfg => 'working sets · last ' + ((cfg && cfg.days) || 7) + ' days',
@@ -3071,7 +3080,7 @@ const WIDGETS = {
      one: STATUS owns every measurement and this screen only looks at them. */
 
   weight: {
-    nm: 'WEIGHT', w: 5, h: 3, app: 'status', to: ['status', 'trends'],
+    nm: Cards.FACE.weight[0], w: 5, h: 3, app: 'status', to: ['status', 'trends'],
     /* ── the range is a property of THIS widget ──
        Tom, 2026-09-05: "I'd rather have different charts if we're in Main
        Menu and different tabs if we're in STATUS." Right, and it follows from
@@ -3297,7 +3306,7 @@ const WIDGETS = {
   },
 
   spend: {
-    nm: 'SPEND', w: 4, h: 3, app: 'status', to: ['status', 'money'],
+    nm: 'SPENDING', w: 4, h: 3, app: 'status', to: ['status', 'money'],
     days: [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days']], day0: 7,
     parts: [['total', 'Total'], ['vs', 'Against the stretch before'], ['acct', 'By account']],
     sub: cfg => { const n = (cfg && cfg.days) || 7; return 'the last ' + n + ' days against the ' + n + ' before'; },
@@ -3358,7 +3367,7 @@ const WIDGETS = {
      it draws, and reads the `dose` rows for what has gone down, so a tick
      made anywhere shows here at once. */
   drinks: {
-    nm: 'DRINKS', w: 4, h: 3, app: 'mix', fit: 1, to: ['over', 'mix'],
+    nm: 'NEXT DRINKS', w: 4, h: 3, app: 'mix', fit: 1, to: ['over', 'mix'],
     plan: () => Cards.drinks(),
     sub: () => {
       const p = WIDGETS.drinks.plan();
@@ -3406,7 +3415,7 @@ const WIDGETS = {
      grams in the box and their mg at the plan's own strength, and tells
      STATUS the same way (Cards.doseWrite). */
   toweigh: {
-    nm: 'ELEMENT DOSES', w: 4, h: 4, app: 'mix', fit: 1, to: ['over', 'mix'],
+    nm: Cards.FACE.toweigh[0], w: 4, h: 4, app: 'mix', fit: 1, to: ['over', 'mix'],
     plan: () => WIDGETS.drinks.plan(),
     sub: () => {
       const p = WIDGETS.toweigh.plan();
@@ -3548,7 +3557,7 @@ const WIDGETS = {
     /* `min`, columns and rows: the smallest it can be with every row in
        view and nothing scrolling inside (Tom, 2026-11-09, with a picture of
        it at two time frames) */
-    nm: 'WORK DONE', w: 6, h: 6, fit: 1, min: { w: 4, h: 6 },
+    nm: Cards.FACE.workdone[0], w: 6, h: 6, fit: 1, min: { w: 4, h: 6 },
     periods: PERIODS.map(p => p[0]),
     parts: [['trained', 'Times trained'], ['meals', 'Meals tracked'], ['logged', 'Days logged'], ['bullets', 'Bullets written'],
       ['sleep', 'Sleep'], ['weight', 'Weight'], ['mood', 'Mood'], ['energy', 'Energy'], ['kcal', 'Calories'], ['p', 'Protein'], ['steps', 'Steps']],
@@ -3585,7 +3594,7 @@ const WIDGETS = {
      stretch, changed from the card's menu (Tom: "Just say 1 week and make
      that changeable"); it still ends yesterday, for the reason above. */
   lockedin: {
-    nm: 'CONSISTENCY', w: 4, h: 4,
+    nm: Cards.FACE.lockedin[0], w: 4, h: 4,
     days: [[7, '1 week'], [14, '2 weeks'], [30, '1 month'], [90, '3 months'], [182, '6 months'], [365, '1 year']], day0: 7,
     parts: [['train', 'Training'], ['meals', 'Meals tracked'], ['kcal', 'Calories'], ['steps', 'Steps'],
       ['change', 'Change against before']],
@@ -3616,7 +3625,7 @@ const WIDGETS = {
      a todo and what you want from an idea are different questions. */
 
   todo: {
-    nm: 'TODO', w: 4, h: 4, app: 'quest', to: ['quest', 'today'],
+    nm: 'OPEN TASKS', w: 4, h: 4, app: 'quest', to: ['quest', 'today'],
     sub: () => {
       const n = openTodos().length;
       return n ? n + ' open' : 'nothing open';
@@ -3631,7 +3640,9 @@ const WIDGETS = {
         const from = todoSource(x);
         /* drawn on its own day, so an open todo carried to today wears the
            box, as STATUS draws it on today; the arrow is for a day gone */
-        const r = tickRow(x, x.date);
+        const r = tickRow(x, x.date), p = x.payload, due = p.due || x.date, now = Today.clock();
+        /* its day, or its time today, has gone */
+        if (p.due && due < LifeOS.day() || p.at && due === LifeOS.day() && Cards.atMins(x) < now) r.classList.add('late');
         if (from && partOn(cfg, 'src')) r.appendChild(el('span', 'tag', esc(from)));
         if (age > 0 && partOn(cfg, 'age')) r.appendChild(el('span', 'd', age + 'd'));
         wrap.appendChild(r);
@@ -3655,7 +3666,7 @@ const WIDGETS = {
      the day (shared/tasks.js, three), picked here, the daily quests under
      them, and from 6pm, or once the three are done, tomorrow's three. */
   next: {
-    nm: 'NEXT 3 TASKS', w: 4, h: 5, app: 'quest', to: ['quest', 'today'],
+    nm: Cards.FACE.next[0], w: 4, h: 5, app: 'quest', to: ['quest', 'today'],
     rows(cfg) {
       const t = LifeOS.day(), F = partOn(cfg, 'qf') ? Journal.todayFilter() : {};
       const all = noteRows().filter(r => openTodo(r) && dueOfRow(r) && dueOfRow(r) <= t);
@@ -3762,7 +3773,7 @@ const WIDGETS = {
      card's menu. bulletList with those two choices; untouched it is the
      same list. */
   ideas: {
-    nm: 'IDEAS', w: 4, h: 3, app: 'status', to: ['status', 'now'],
+    nm: 'IDEAS WRITTEN', w: 4, h: 3, app: 'status', to: ['status', 'now'],
     days: [[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, 'a year'], [36500, 'All of them']], day0: 36500,
     menu: (cfg, redraw) => [partToggle(cfg, 'date', 'Show dates', redraw)],
     rows(kind, cfg) {
@@ -3786,7 +3797,7 @@ const WIDGETS = {
   },
 
   events: {
-    nm: 'EVENTS', w: 4, h: 3, app: 'status', to: ['status', 'now'],
+    nm: 'EVENTS WRITTEN', w: 4, h: 3, app: 'status', to: ['status', 'now'],
     days: [[7, '7 days'], [30, '30 days'], [90, '90 days'], [365, 'a year'], [36500, 'All of them']], day0: 36500,
     menu: (cfg, redraw) => [partToggle(cfg, 'date', 'Show dates', redraw)],
     sub: cfg => { const n = WIDGETS.ideas.rows('event', cfg).length; return n ? n + ' logged' : 'none logged'; },
@@ -4385,7 +4396,7 @@ const WIDGETS = {
 
   /* ── QUESTS ── */
   upcoming: {
-    nm: 'UPCOMING', w: 4, h: 4, app: 'quest', to: ['quest'],
+    nm: 'UPCOMING TASKS', w: 4, h: 4, app: 'quest', to: ['quest'],
     days: [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days']], day0: 7,
     parts: [['heads', 'Day headings'], ['src', 'Where it came from']],
     list(cfg) {
@@ -4419,7 +4430,7 @@ const WIDGETS = {
      the rule QUESTS's Goals screen shows, plus PLAN THE WEEK, which opens
      QUESTS's week draft. Nothing here needs Todoist. */
   thisweek: {
-    nm: 'THIS WEEK', w: 4, h: 5, app: 'quest', to: ['quest', 'goals'],
+    nm: Cards.FACE.thisweek[0], w: 4, h: 5, app: 'quest', to: ['quest', 'goals'],
     sub: () => {
       const A = Goals.aims();
       if (!A.length) return 'no goals set';
@@ -4575,7 +4586,7 @@ const WIDGETS = {
   },
 
   projects: {
-    nm: 'PROJECTS', w: 4, h: 3, app: 'quest', to: ['quest'],
+    nm: 'TASKS BY PROJECT', w: 4, h: 3, app: 'quest', to: ['quest'],
     count() {
       const t = LifeOS.day(), n = {}, old = {};
       noteRows().forEach(r => {
@@ -4618,7 +4629,7 @@ const WIDGETS = {
 
   /* the morning brief the PC writes, and the todos QUESTS made of it */
   brief: {
-    nm: 'BRIEF', w: 5, h: 5, app: 'quest', mine: 1, to: ['quest'],
+    nm: 'MORNING BRIEF', w: 5, h: 5, app: 'quest', mine: 1, to: ['quest'],
     sub: () => Rec.get('brief', LifeOS.day(), '') ? 'this morning' : 'none today',
     parts: [['text', 'The brief'], ['todo', 'To do']],
     draw(body, cfg) {
@@ -4717,7 +4728,7 @@ const WIDGETS = {
   /* ── FLOW: BLOCK's day planned as branches (Tom, 2026-11-17). Every rule is
      shared/flow.js, the same file BLOCK's Flow tab and STATUS's widget follow. */
   flow: {
-    nm: 'FLOW', w: 4, h: 5, app: 'block', to: ['block', 'flow'],
+    nm: Cards.FACE.flow[0], w: 4, h: 5, app: 'block', to: ['block', 'flow'],
     fid() { return window.Flow ? Flow.openFlow() : null; },
     sub: () => {
       const id = WIDGETS.flow.fid(); if (!id) return 'none set up';
@@ -5277,11 +5288,11 @@ const WIDGETS = {
      it. Half a second after the last key, at once on leaving the box, and
      Enter saves and leaves (Shift+Enter is a new line), as in LOG. */
   logweek: {
-    nm: 'LOG WEEK', w: 4, h: 7, app: 'log', fit: 1, to: ['log'],
+    nm: Cards.FACE.logweek[0], w: 4, h: 7, app: 'log', fit: 1, to: ['log'],
     /* 7 days of summaries, or 3 with every entry and event under its day
        (Tom, 2026-12-29: "I can see my log entries ... for the past 3 days") */
     days: [[3, Day.line ? '3 days, with entries' : '3 days'], [7, '7 days']], day0: 7,
-    nmFor: cfg => cfg && cfg.days === 3 ? 'LOG 3 DAYS' : 'LOG WEEK',
+    nmFor: cfg => Cards.nameOf({ t: 'logweek', days: cfg && cfg.days }),
     week: n => Cards.lastDays(n),
     note: d => Cards.dayNote(d),
     sub: cfg => { const d = Cards.lastDays(cfg && cfg.days), n = d.filter(x => Day.line ? Cards.dayNote(x) : Cards.dayLines(x).length).length; return n + ' of ' + d.length + ' days written'; },
@@ -5374,7 +5385,7 @@ const WIDGETS = {
      LOG 1.0.40 does: weights by kind, LOG's spans as bars, and days to come
      hold todos, events and spans. CALENDAR (dots and training, any bullet) is the other one. */
   logcal: {
-    nm: 'LOG CALENDAR', w: 8, h: 7, app: 'log', to: ['log'],
+    nm: Cards.FACE.logcal[0], w: 8, h: 7, app: 'log', to: ['log'],
     parts: (Day.line ? [['sum', 'The day\u2019s line']] : []).concat([['cal', 'Bullets on the calendar'], ['p1', 'P1 bullets'], ['trn', 'What you trained'], ['spn', 'Contexts']]),
     byDay: (from, to, cfg) => Cards.calDays(from, to, cfg),
     /* one line, drawn as LOG's Calendar draws it (chipHTML) */
@@ -5490,7 +5501,7 @@ const WIDGETS = {
   },
 
   macros: {
-    nm: 'MACROS', w: 4, h: 3, app: 'status', fit: 1, to: ['status', 'food'],
+    nm: 'MACROS TODAY', w: 4, h: 3, app: 'status', fit: 1, to: ['status', 'food'],
     sub: () => Math.round(macroToday('kcal')).toLocaleString() + ' kcal so far today',
     parts: [['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat'], ['kcal', 'Calories']],
     draw(body, cfg) {
@@ -5508,7 +5519,7 @@ const WIDGETS = {
   },
 
   meals: {
-    nm: 'MEALS', w: 4, h: 3, app: 'status', to: ['status', 'food'],
+    nm: 'MEALS EATEN', w: 4, h: 3, app: 'status', to: ['status', 'food'],
     today: () => Rec.all('meal', { date: LifeOS.day() }).sort((a, b) => (a.payload.t || 0) - (b.payload.t || 0)),
     /* today, or the last few days with a heading a day; and the pieces of a row */
     days: [[1, 'Today'], [2, 'Today and yesterday'], [7, '7 days']], day0: 1,
@@ -5546,7 +5557,7 @@ const WIDGETS = {
      has matched), set inside the range. TRAIN decides what a record is;
      this only lists them. */
   records: {
-    nm: 'RECORDS', w: 4, h: 3, app: 'train', to: ['train'],
+    nm: 'TRAINING RECORDS', w: 4, h: 3, app: 'train', to: ['train'],
     days: [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days'], [365, 'a year']], day0: 30,
     menu: (cfg, redraw) => [partToggle(cfg, 'date', 'Show dates', redraw)],
     list(cfg) {
@@ -5603,7 +5614,7 @@ const WIDGETS = {
 
   /* ── CHECK IN ── the owner's own check-ins; a client's rows carry a pid| key */
   checkins: {
-    nm: 'CHECK IN', w: 3, h: 2, app: 'checkin', fit: 1, to: ['checkin'],
+    nm: 'LAST CHECK IN', w: 3, h: 2, app: 'checkin', fit: 1, to: ['checkin'],
     /* a check-in of photos only is a check-in too */
     last() {
       let d = null;
@@ -5659,7 +5670,7 @@ const WIDGETS = {
   },
 
   recap: {
-    nm: 'RECAP', w: 4, h: 3, app: 'log', to: ['log'],
+    nm: 'WEEK RECAP', w: 4, h: 3, app: 'log', to: ['log'],
     /* LOG's weeks, not Monday's: 1-7, 8-14, 15-21, 22-28 and the 29th to
        the month's end (Tom, 2026-09-13), a week's recap dated on its first
        day, or on LOG's first day when that falls inside the week. Read by
@@ -5696,7 +5707,7 @@ const WIDGETS = {
 
   /* ── Tom's own apps ── */
   speakw: {
-    nm: 'SPEAK', w: 4, h: 2, app: 'speak', fit: 1, to: ['speak'],
+    nm: 'SPEAK THIS WEEK', w: 4, h: 2, app: 'speak', fit: 1, to: ['speak'],
     days: [[7, '7 days'], [14, '14 days'], [30, '30 days'], [90, '90 days']], day0: 7,
     parts: [['takes', 'Takes'], ['mins', 'Minutes'], ['days', 'Days'], ['pass', 'Passed']],
     week(cfg) {
@@ -5720,7 +5731,7 @@ const WIDGETS = {
 
   /* 1:1 sessions delivered, the rows WEALTH bills from and COACH writes */
   sessions: {
-    nm: 'SESSIONS', w: 4, h: 3, app: 'wealth', to: ['wealth'],
+    nm: 'COACHING SESSIONS', w: 4, h: 3, app: 'wealth', to: ['wealth'],
     sub: () => { const t = LifeOS.day(); return Rec.all('sesh').filter(r => r.date && r.date <= t && r.date.slice(0, 7) === t.slice(0, 7)).length + ' this month'; },
     parts: [['week', 'This week'], ['month', 'This month'], ['last', 'Last month'], ['list', 'By client']],
     draw(body, cfg) {
@@ -5748,7 +5759,7 @@ const WIDGETS = {
 
   /* the bill todos WEALTH writes, so paying one here ticks the same row */
   bills: {
-    nm: 'BILLS', w: 4, h: 3, app: 'wealth', to: ['wealth'],
+    nm: 'UPCOMING BILLS', w: 4, h: 3, app: 'wealth', to: ['wealth'],
     /* how far ahead, from the card's menu; one already late always shows */
     days: [[7, '7 days'], [14, '14 days'], [30, '30 days'], [36500, 'All of them']], day0: 36500,
     list: cfg => { const n = (cfg && cfg.days) || 36500, end = LifeOS.shift(LifeOS.day(), n);
@@ -5766,7 +5777,7 @@ const WIDGETS = {
   },
 
   pots: {
-    nm: 'POTS', w: 4, h: 3, app: 'wealth', fit: 1, to: ['wealth'],
+    nm: 'SAVINGS POTS', w: 4, h: 3, app: 'wealth', fit: 1, to: ['wealth'],
     bal() {
       const P = Rec.map('pot') || {}, bal = {};
       Rec.all('move').forEach(r => { const m = r.payload; if (!m.pot || !P[m.pot]) return; bal[m.pot] = (bal[m.pot] || 0) + (m.dir === 'out' ? -1 : 1) * (Number(m.amt) || 0); });
@@ -5822,7 +5833,7 @@ const WIDGETS = {
     },
   },
   moneynet: {
-    nm: 'NET', w: 3, h: 2, app: 'wealth', to: ['wealth'],
+    nm: 'NET MONEY', w: 3, h: 2, app: 'wealth', to: ['wealth'],
     parts: [['now', 'This month'], ['last', 'Last month']],
     about: 'Money in less money out this month, the NET tile in WEALTH.',
     sub: () => WM.monthLabel(WM.month()),
@@ -6533,7 +6544,7 @@ Object.assign(WIDGETS, {
      in the main food entry?" The same way here: most logged first, then A
      to Z. One tap logs the serving STATUS would open on. */
   foods: {
-    nm: 'FOODS', w: 4, h: 4, app: 'status', to: ['status', 'food'],
+    nm: 'LOG A FOOD', w: 4, h: 4, app: 'status', to: ['status', 'food'],
     about: 'Your foods, most logged first. One tap logs a serving of it to today.',
     list: () => Cards.foods(),
     sub: () => {
@@ -6569,7 +6580,7 @@ Object.assign(WIDGETS, {
      most protein for the calories first. One tap logs the serving FOODS
      would. A planned one opens KITCHEN, which owns the tick. */
   eat: {
-    nm: 'EAT', w: 4, h: 5, app: 'status', to: ['status', 'food'],
+    nm: Cards.FACE.eat[0], w: 4, h: 5, app: 'status', to: ['status', 'food'],
     about: 'Calories and protein left today, what KITCHEN has planned, and your foods that still fit. One tap logs one.',
     parts: [['plan', 'Planned in KITCHEN'], ['fits', 'Foods that fit']],
     sub: () => { const L = Cards.eatLeft(); return Math.round(L.ate).toLocaleString() + ' kcal eaten'; },
@@ -6602,7 +6613,7 @@ Object.assign(WIDGETS, {
   /* Tom's e, 2026-10-06. The same tick BLOCK, STREAKS and EVERY & ANYTIME
      read, written the way the board already writes one. */
   ticks: {
-    nm: 'TICKS', w: 4, h: 3, app: 'block', to: ['block'],
+    nm: 'TICK LIST', w: 4, h: 3, app: 'block', to: ['block'],
     about: 'The activities you pick, each ticked done for today with one tap.',
     /* everything a tick can be for: named activities, Every and Habits
        blocks, and anything ticked in the last 60 days. Not the journal's
@@ -7517,7 +7528,18 @@ const WIDGET_SHAPE = {
   days: 'list', periods: 'list', presets: 'list', to: 'list', parts: 'list or function', min: 'object',
 };
 function widgetFaults() {
-  const out = [];
+  const out = [], names = {}, marks = {};
+  /* told apart at a glance (Tom, 2026-12-31): no two names alike, and no two
+     cards of one app with one drawing */
+  Object.keys(WIDGETS).filter(k => !/^app-/.test(k)).forEach(k => {
+    const W = WIDGETS[k], a = W.app || W.grp || '', d = typeof Icons !== 'undefined' && WIC[k] ? a + ' ' + Icons.svg(WIC[k], { size: 16 }) : '';
+    if (names[W.nm]) out.push(k + ' and ' + names[W.nm] + ' are both called ' + W.nm);
+    names[W.nm] = k;
+    if (!WIC[k]) out.push(k + ' has no drawing of its own in WIC');
+    if (!d || !W.app || /^add-/.test(k)) return;
+    if (marks[d]) out.push(k + ' and ' + marks[d] + ' wear the same drawing');
+    marks[d] = k;
+  });
   const is = (v, t) => t === 'list' ? Array.isArray(v)
     : t === 'list or function' ? Array.isArray(v) || typeof v === 'function' : typeof v === t;
   Object.keys(WIDGETS).forEach(k => {
@@ -7602,12 +7624,20 @@ function widgetMenu(i, x, y) {
 }
 
 const NARROW = () => matchMedia('(max-width:820px)').matches;
-/* the icon of a widget that draws for no one app, by what it is about */
-const WIC = { lockedin: 'energy', workdone: 'done', todo: 'done', next: 'done', next1: 'done', projtasks: 'done', ideas: 'edit', events: 'today', streaks: 'star',
-  sticky: 'edit', clock: 'timer', timer: 'timer', stopwatch: 'timer', intervals: 'timer', alarms: 'timer',
-  countdown: 'timer', worldclock: 'timer', desktime: 'timer', calendar: 'calendar', year: 'calendar', life: 'calendar',
-  links: 'link', apps: 'menu', upcoming: 'calendar', projects: 'filter', onthisday: 'history', recap: 'history',
-  log: 'history', ticks: 'done', 'add-todo': 'add', 'add-entry': 'add', 'add-event': 'add', 'add-idea': 'add' };
+/* each card's own drawing, a role in shared/icons.js. No two cards of one
+   app share one (widgetFaults checks, the ADD ones aside); the app itself is the colour. The
+   twelve the Windows program draws too are in Cards.FACE. */
+const WIC = Object.assign({
+  log: 'done', training: 'train', trainvol: 'chart', records: 'record', phase: 'flag',
+  avgweight: 'chart', sleep: 'sleep', spend: 'spend', desktime: 'timer', ideas: 'edit', events: 'note', measure: 'pr-vol',
+  halflife: 'auto', dayplan: 'today', macros: 'target', meals: 'log', foods: 'star', logfield: 'app.status',
+  drinks: 'app.mix', todo: 'log', next1: 'forward', projtasks: 'filter', upcoming: 'calendar', newchapter: 'star', projects: 'layout', brief: 'brief',
+  rhythms: 'repeat', ticks: 'done', onthisday: 'history', recap: 'note', checkins: 'checkin', speakw: 'mic',
+  sessions: 'person', bills: 'log', pots: 'goal', moneyin: 'download', moneyout: 'upload', moneynet: 'money', nextbill: 'calendar', meralco: 'energy',
+  streaks: 'streak', beside: 'chart', sticky: 'edit', clock: 'timer', timer: 'pause', stopwatch: 'play', intervals: 'repeat', alarms: 'alert',
+  countdown: 'flag', worldclock: 'map', calendar: 'calendar', year: 'layout', life: 'person', links: 'link', apps: 'menu',
+  'add-todo': 'add', 'add-entry': 'add', 'add-event': 'add', 'add-idea': 'add',
+}, Object.keys(Cards.FACE).reduce((o, k) => { o[k] = Cards.FACE[k][1]; return o; }, {}));
 /* ── PLAN THE DAY ──
    Tom, 2026-11-04: "an event that asks me to plan and prompt my day. It
    should ask me if block has the day scheduled or if anything is happening
@@ -7867,10 +7897,13 @@ function drawHome() {
     let sub = W.sub ? W.sub(cfg) : '';
     if (Rec.missed && Rec.missed() !== miss0) sub = '';
     /* every card says what it is before it is read (Tom, 2026-10-18: "I also
-       want to immediately see it's the CONSISTENCY widget"): its app's icon,
-       or one of its own, in the card's colour (`.wic`) */
-    const icRole = WIC[cfg.t] || (String(cfg.t).indexOf('app-') === 0 ? '' : 'info');
-    const ic = W.app ? appIco(app(W.app), 16) : (icRole && typeof Icons !== 'undefined' ? Icons.svg(icRole, { size: 16, weight: 2 }) : '');
+       want to immediately see it's the CONSISTENCY widget"): a drawing of
+       its own, in its app's colour (`.wic`). It was the app's icon, so five
+       cards of one app all opened the same (2026-12-31). An app framed in a
+       card keeps the app's. */
+    const own = WIC[cfg.t], frame = String(cfg.t).indexOf('app-') === 0;
+    const ic = own && typeof Icons !== 'undefined' ? Icons.svg(own, { size: 16, weight: 2 })
+      : W.app ? appIco(app(W.app), 16) : !frame && typeof Icons !== 'undefined' ? Icons.svg('info', { size: 16, weight: 2 }) : '';
     head.innerHTML = (ic ? '<span class="wic" aria-hidden="true">' + ic + '</span>' : '') +
       (to ? '<span class="wgo" role="link" tabindex="0">' + esc(name) + '</span>' : esc(name)) +
       (title ? ' <span class="c">' + esc(title) + '</span>' : '') +
@@ -8699,6 +8732,8 @@ function widgetPicker(spot) {
     b.innerHTML = '<span class="ic">' + icon + '</span><span class="t"><b>' + esc(name) + '</b><span>' + esc(line || '') + '</span></span>';
     return b;
   };
+  /* the drawing the card itself wears, in its app's colour */
+  const tinted = k => { const c = WIDGETS[k].app && appTint(app(WIDGETS[k].app)), i = ico(WIC[k] || 'app.' + (WIDGETS[k].app || 'home'), '▤'); return c ? '<span style="color:' + c + '">' + i + '</span>' : i; };
   const group = t => el('div', 'mgroup mb-group', esc(t));
   /* Grouped by the app a widget reads, then the desk things, because at
      nearly fifty a flat list was a scroll to find anything (2026-09-25). */
@@ -8757,7 +8792,7 @@ function widgetPicker(spot) {
       if (!gi) box.appendChild(group(g));
       const line = (ABOUT[k] || '') + (n ? ' On the board' + (n > 1 ? ' ' + n + ' times' : '') + '.' : '');
       const row = el('div', 'wpick');
-      const b = optBtn(ico('app.' + (W.app || 'home'), '▤'), W.nm, line);
+      const b = optBtn(tinted(k), W.nm, line);
       b.onclick = () => add({ t: k, w: W.w * U, h: W.h * U }, W.nm);
       row.appendChild(b);
       if (widgetChoices(W, { t: k }, () => {}).length) {
@@ -8775,7 +8810,7 @@ function widgetPicker(spot) {
       /* a widget may offer ready-made versions of itself */
       (W.presets || []).forEach(ps => {
         const pr = el('div', 'wpick');
-        const pb = optBtn(ico('app.' + (W.app || 'home'), '▤'), ps.nm, ps.note || '');
+        const pb = optBtn(tinted(k), ps.nm, ps.note || '');
         pb.onclick = () => add(Object.assign({ t: k, w: W.w * U, h: W.h * U }, ps.cfg, ps.cfg.w ? { w: ps.cfg.w * U } : {}, ps.cfg.h ? { h: ps.cfg.h * U } : {}), ps.nm);
         pr.appendChild(pb);
         const sp = el('span', 'wgear none');
@@ -9480,7 +9515,9 @@ clock(); setInterval(clock, 20000);
 /* midnight: today rolls over, so the home screen must too */
 setInterval(() => {
   /* and at 6pm, when NEXT 3 TASKS starts asking for tomorrow's three */
-  const d = LifeOS.day() + (WIDGETS.next.evening() ? ' pm' : '');
+  if (document.hidden || view !== 'home') return;
+  /* and when a task's time goes by, so it turns red then and not at the next press */
+  const now = Today.clock(), d = LifeOS.day() + (WIDGETS.next.evening() ? ' pm' : '') + ' ' + Today.items().filter(x => Today.missed(x, now)).length;
   if (view === 'home' && $('#home').dataset.d !== d) { $('#home').dataset.d = d; redrawHome(); refreshDataBtn(); }
 }, 60000);
 </script>

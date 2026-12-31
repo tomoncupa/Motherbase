@@ -5341,6 +5341,12 @@ async function run() {
     const M = C.month(0, {}, {}), days = [].concat(...M.weeks.map(w => w.days));
     ok('cards: the month is whole weeks holding every day once, today marked', days.length % 7 === 0 && days.filter(x => x.now).length === 1 && new Set(days.map(x => x.d)).size === days.length);
     ok('cards: an unticked dose plan has grams for every dose', ElementPlan.plan().drinks.every(s => s.doses.every(x => isFinite(x.g) && x.nut)));
+    const T0 = Today.clock, tick0 = (at, done) => ({ kind: 'todo', name: 'x', at: at, dur: 0, done: !!done, todo: true, canTick: true, date: d, key: 'x' + at });
+    Today.clock = () => 1295; C.open.today = 'missed';
+    const late = C.today({}, [tick0(440), tick0(485, 1), Object.assign(tick0(581), { kind: 'entry', canTick: false }), tick0(1380), tick0(null)]);
+    C.open.today = was; Today.clock = T0;
+    ok('cards: only an unticked task whose time has gone is late', late.rows.length === 1 && late.rows[0].late === 1 && late.rows[0].at === '7:20am' && !late.top.late && late.foot.some(f => f.late && f.text === '1 missed'));
+    ok('cards: no two cards share a name, and TODAY short is not called the same as TODAY full', new Set(Object.keys(C.FACE).map(t => C.nameOf({ t: t }))).size === Object.keys(C.FACE).length && C.nameOf({ t: 'today' }) !== C.nameOf({ t: 'today', q: 1 }));
     ok('cards: a closed drink says what is still to go in it, in grams', (C.doses({}).rows || []).filter(x => x.k === 'fold' && x.grp).every(x => Array.isArray(x.holds) && x.holds.every(h => / \d+\.\d{3} g$/.test(h))));
   }
 
