@@ -1041,3 +1041,8 @@ Tom: "what it's actually supposed to do is to show just literally the next 3 to 
 - `Cards.next`: the first three open tasks in QUESTS's order. His own picks for today lead, then today's by the clock and priority, then overdue, newest first, then what is coming. No PICK, no swap, no tomorrow's three at 6pm, no daily quests fold. Late ones red (1.0.183). `cfg.n` 1 shows one.
 - **A press on a task on any card opens it whole in QUESTS** (`Cards.goOf`); the box still ticks it. A Claude-written task carries one line of what it is (`gistOn`).
 [TESTED] his real rows, web and Main Menu.exe in Wine at 1920 x 1080.
+
+## 1.0.188, 2026-12-31: the last two repeats
+
+- **NEXT TASK** is NEXT 3 TASKS with "How many, Only the next one" (`n: 1`). A board with both keeps the three.
+- **NEXT DRINKS** is ELEMENT DOSES, which lists every drink still to take with its grams. `Cards.drinks()` still feeds that card.

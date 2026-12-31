@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.187, 2026-12-31">
+<meta name="mb-version" content="1.0.188, 2026-12-31">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -881,12 +881,11 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
 .hrow{display:flex;align-items:center;gap:10px;padding:6px 2px}
 .hrow+.hrow{border-top:1px solid var(--line)}
 /* DRINKS: a drink is a row you tap to open ELEMENT over the home screen */
-.row.drink{cursor:pointer;align-items:flex-start}
 .row.weigh{align-items:flex-start}
-.row.drink .n,.row.weigh .n{white-space:normal}
-.row.drink .n small,.row.weigh .n small{display:block;color:var(--dim2);font-size:var(--f-1);font-family:var(--f1);letter-spacing:.06em;margin-top:var(--s-1)}
-.row.drink .dl,.row.weigh .dl{display:block;margin-top:var(--s-1);font-size:var(--f-1);color:var(--dim)}
-.row.drink .dl i,.row.weigh .dl i{font-style:normal;color:var(--txt);font-variant-numeric:tabular-nums}
+.row.weigh .n{white-space:normal}
+.row.weigh .n small{display:block;color:var(--dim2);font-size:var(--f-1);font-family:var(--f1);letter-spacing:.06em;margin-top:var(--s-1)}
+.row.weigh .dl{display:block;margin-top:var(--s-1);font-size:var(--f-1);color:var(--dim)}
+.row.weigh .dl i{font-style:normal;color:var(--txt);font-variant-numeric:tabular-nums}
 /* ELEMENT: AM and NIGHT, a drink's name, then one line per powder */
 .mixw .mixh{font-family:var(--f1);font-size:var(--f-1);letter-spacing:.16em;color:var(--acc);margin-top:var(--s-2)}
 .mixw .mixh:first-child{margin-top:0}
@@ -3306,47 +3305,6 @@ const WIDGETS = {
     },
   },
 
-  /* ══════════════ DRINKS ══════════════
-     Tom, 2026-09-22: the next two drinks ELEMENT says to take, and a tap
-     opens ELEMENT over the home screen rather than as a place you go.
-     The sums live in ELEMENT, so this reads the plan it publishes each time
-     it draws, and reads the `dose` rows for what has gone down, so a tick
-     made anywhere shows here at once. */
-  drinks: {
-    nm: 'NEXT DRINKS', w: 4, h: 3, app: 'mix', fit: 1, to: ['over', 'mix'],
-    plan: () => Cards.drinks(),
-    sub: () => {
-      const p = WIDGETS.drinks.plan();
-      if (!p) return 'no plan today';
-      const left = p.filter(d => !d.done).length;
-      return left ? left + ' of ' + p.length + ' to take' : 'all taken';
-    },
-    parts: [['sub', 'Details'], ['doses', 'Amounts']],
-    draw(body, cfg) {
-      const p = WIDGETS.drinks.plan();
-      const list = el('div', 'rowlist');
-      const openIt = () => openOver('mix');
-      if (!p) {
-        body.appendChild(el('div', 'empty', 'No drinks planned today. <span class="link">Open ELEMENT</span>'));
-        body.querySelector('.link').onclick = openIt;
-        return;
-      }
-      const next = p.filter(d => !d.done).slice(0, 2);
-      if (!next.length) { body.appendChild(el('div', 'empty', 'All drinks taken today')); return; }
-      next.forEach(d => {
-        const r = el('div', 'row drink');
-        r.setAttribute('role', 'button');
-        r.tabIndex = 0;
-        r.innerHTML = '<div class="n"><b>' + esc(d.nm) + '</b>' + (partOn(cfg, 'sub') ? '<small>' + esc(d.sub) + '</small>' : '') +
-          (partOn(cfg, 'doses') ? '<span class="dl">' + d.doses.map(x => esc(x.name) + ' <i>' + x.g.toFixed(3) + 'g</i>').join(' · ') + '</span>' : '') + '</div>';
-        r.onclick = openIt;
-        r.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openIt(); } };
-        list.appendChild(r);
-      });
-      body.appendChild(list);
-    },
-  },
-
   /* ══════════════ ELEMENT DOSES (was TO WEIGH) ══════════════
      Tom, 2026-10-25: ELEMENT's powders still to weigh today, with a tick.
      Tom, 2026-11-09: "It should tell me what my default AM doses are, then
@@ -3362,7 +3320,7 @@ const WIDGETS = {
      STATUS the same way (Cards.doseWrite). */
   toweigh: {
     nm: Cards.FACE.toweigh[0], w: 4, h: 4, app: 'mix', fit: 1, to: ['over', 'mix'],
-    plan: () => WIDGETS.drinks.plan(),
+    plan: () => Cards.drinks(),
     sub: () => {
       const p = WIDGETS.toweigh.plan();
       if (!p) return 'no plan today';
@@ -3615,7 +3573,10 @@ const WIDGETS = {
      him to pick. What is next is `Cards.nextTasks`. */
   next: {
     nm: Cards.FACE.next[0], w: 4, h: 5, app: 'quest', to: ['quest', 'today'],
-    menu: (cfg, redraw) => [partToggle(cfg, 'qf', 'Follow the QUESTS filter', redraw)],
+    nmFor: cfg => Cards.nameOf({ t: 'next', n: cfg.n }),
+    menu: (cfg, redraw) => [{ label: 'How many', sub: [[3, 'Next 3'], [1, 'Only the next one']].map(o => ({
+      label: o[1], check: (cfg.n === 1 ? 1 : 3) === o[0], fn: () => { if (o[0] === 1) cfg.n = 1; else delete cfg.n; redraw(); } })) },
+      partToggle(cfg, 'qf', 'Follow the QUESTS filter', redraw)],
     sub: cfg => Cards.next(cfg).sub,
     draw(body, cfg) {
       const M = Cards.next(cfg);
@@ -3625,7 +3586,6 @@ const WIDGETS = {
       wrap.dataset.cutOrder = 'count';
       /* every tick can be taken back (Cards.act) */
       const press = a => { const res = Cards.act(a); drawHome(); if (res) UI.undo(res.say.map((w, i) => i === 1 ? '<b>' + esc(w) + '</b>' : esc(w)).join(''), () => { res.undo(); drawHome(); }); };
-      /* a NEXT card from the day it took a count from its menu keeps it */
       M.rows.slice(0, cfg && cfg.n === 1 ? 1 : 3).forEach(x => {
         const n = bulletRow(x.r, x.r.date, () => press(x.act));
         n.classList.add('wraps'); n.dataset.key = x.r.key;
@@ -3637,12 +3597,6 @@ const WIDGETS = {
       const more = el('div', 'empty sz-cut'); more.dataset.more = '1'; wrap.appendChild(more);
       body.appendChild(wrap);
     },
-  },
-  next1: {
-    nm: 'NEXT TASK', w: 3, h: 2, app: 'quest', to: ['quest', 'today'],
-    menu: (cfg, redraw) => WIDGETS.next.menu(cfg, redraw),
-    sub: cfg => WIDGETS.next.sub(cfg),
-    draw: (body, cfg) => WIDGETS.next.draw(body, Object.assign({}, cfg, { n: 1 })),
   },
   projtasks: {
     nm: 'PROJECT TASKS', w: 3, h: 4, app: 'quest', to: ['quest'],
@@ -7313,7 +7267,7 @@ const WIC = Object.assign({
   training: 'train', trainvol: 'chart', records: 'record', phase: 'flag',
   sleep: 'sleep', spend: 'spend', desktime: 'timer', measure: 'pr-vol',
   halflife: 'auto', dayplan: 'today', written: 'edit', macros: 'target', meals: 'log', foods: 'star', logfield: 'app.status',
-  drinks: 'app.mix', todo: 'log', next1: 'forward', projtasks: 'filter', upcoming: 'calendar', newchapter: 'star', brief: 'brief',
+  todo: 'log', projtasks: 'filter', upcoming: 'calendar', newchapter: 'star', brief: 'brief',
   rhythms: 'repeat', ticks: 'done', onthisday: 'history', recap: 'note', checkins: 'checkin', speakw: 'mic',
   sessions: 'person', bills: 'log', pots: 'goal', money: 'money', meralco: 'energy',
   beside: 'chart', sticky: 'edit', clock: 'timer', timer: 'pause', stopwatch: 'play', intervals: 'repeat', alarms: 'alert',
@@ -8303,12 +8257,10 @@ const ABOUT = {
   weight: 'Every weigh-in as a dot with the line through them, and a cut plan if you set one. Its menu has a 7-day average line, or your averages with no chart.',
   sleep: 'Your nights of sleep: the average night and the nights on target.',
   spend: 'Money out this week against last week.',
-  drinks: 'The next two drinks ELEMENT says to take.',
   lockedin: 'How consistent you are: training sessions a week, meals tracked a day, calorie deficit or surplus, and steps, averaged over the weeks you pick, beside the stretch before.',
   workdone: 'What got done and what your numbers averaged, over 7 and 30 days and longer.',
   todo: 'Open todos, what is due first, tickable, each naming where it came from.',
   next: 'The next three tasks: today’s by the clock, then late ones, then what comes after. Follows the QUESTS filter.',
-  next1: 'Only the next task: today’s by the clock, then late ones. Follows the QUESTS filter.',
   projtasks: 'Open tasks in one QUESTS project, picked from the card’s menu: due today first, then by date.',
   sticky: 'A note you type straight onto the board.',
   clock: 'The time and the date.',
