@@ -1042,7 +1042,12 @@ Tom: "what it's actually supposed to do is to show just literally the next 3 to 
 - **A press on a task on any card opens it whole in QUESTS** (`Cards.goOf`); the box still ticks it. A Claude-written task carries one line of what it is (`gistOn`).
 [TESTED] his real rows, web and Main Menu.exe in Wine at 1920 x 1080.
 
-## 1.0.188, 2026-12-31: ELEMENT DOSES' grams look like a box
+## 1.0.188, 2026-12-31: the last two repeats
+
+- **NEXT TASK** is NEXT 3 TASKS with "How many, Only the next one" (`n: 1`). A board with both keeps the three.
+- **NEXT DRINKS** is ELEMENT DOSES, which lists every drink still to take with its grams. `Cards.drinks()` still feeds that card.
+
+## 1.0.189, 2026-12-31: ELEMENT DOSES' grams look like a box
 
 Tom: "This widget could be a lot better, the number inputs don't even look like they're editable". The short card and the native one drew the box's edge only on hover. Both now draw it always (`.mixq .mb-input`; the `grams` style in `Board.cs`). A closed drink is a small table (`lines` from `Cards.doses`), one powder a line, its grams under the boxes' own; when that would leave a drink off the card, every closed drink goes back to one line (`.mixq.tight`, `DoseRows(d, true)`). The drink's time sits beside its name open or closed. Rule: a box he can type in looks like one before the mouse is on it.
 [TESTED] Main Menu.exe under Wine with made-up rows: click, type, Enter, open another drink (the typed amount stays), tick (the `dose` row is written), at heights 13, 10, 8 and 7. Web in headless Chromium; `_review.html` 278/278 at 1280, 294/294 at 390. WebKit on the PC 294/294.
