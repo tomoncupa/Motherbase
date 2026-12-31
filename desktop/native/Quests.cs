@@ -208,8 +208,10 @@ partial class Board
 
     /* Everything that opens an app comes through here: QUESTS is drawn in this
        window, the rest are pages for now. */
+    string early;       /* pressed before the rules were in: opened once they are */
     void Go(string to)
     {
+        if (!ready) { early = to; return; }
         object[] a = null;
         try { a = new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<object[]>(to); } catch (ArgumentException) { }
         string app = a != null && a.Length > 0 ? a[0] as string : "", view = a != null && a.Length > 1 ? a[1] as string : "";

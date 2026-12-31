@@ -485,7 +485,7 @@ partial class Board : Grid
         {
             bool ok = brain.Start();
             string s = ok ? brain.Board(0) : null;
-            Dispatcher.BeginInvoke(new Action(() => { ready = true; if (s == null) Fail("Store.exe has made no copy of the rows yet"); else { stale = false; Show(s, true); } }));
+            Dispatcher.BeginInvoke(new Action(() => { ready = true; if (s == null) Fail("Store.exe has made no copy of the rows yet"); else { stale = false; Show(s, true); if (early != null) { string to = early; early = null; Go(to); } } }));
         });
     }
     static string[] Apps()
