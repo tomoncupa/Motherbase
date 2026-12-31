@@ -1189,15 +1189,26 @@ partial class Board : Grid
             if (d.S("none").StartsWith("No plan", StringComparison.Ordinal)) { var b = Boxed("OPEN ELEMENT", "Open ELEMENT", () => Go("[\"over\",\"mix\"]")); b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 12, 0, 0); s.Children.Add(b); }
             return s;
         }
+        /* the closed drinks as little tables, or each on one line when that is
+           what it takes to show every drink (index.html, .mixq.tight) */
+        var rows = DoseRows(d, false);
+        double high = 0; foreach (var r in rows) high += Paint.High(r, w);
+        if (high <= h + .5) return Fit(rows, null, w, h, " more");
+        return Fit(DoseRows(d, true), null, w, h + 8, " more");      /* half the edge below goes to the drinks too */
+    }
+    List<FrameworkElement> DoseRows(Bag d, bool tight)
+    {
         var rows = new List<FrameworkElement>();
+        bool boxes = false;
         foreach (Bag x in d.L("rows"))
         {
             string k = x.S("k");
             if (k == "drink")
             {
-                var p = new DockPanel { Height = 32 };
-                if (x.S("when") != "") { var t = Paint.Say(x.S("when"), 12, Look.Brush("--accent"), Look.Display, FontWeights.Medium); DockPanel.SetDock(t, Dock.Right); p.Children.Add(t); }
+                var p = new StackPanel { Orientation = Orientation.Horizontal, Height = tight ? 20 : 32, Margin = new Thickness(0, tight ? 0 : 4, 0, 0) };
                 p.Children.Add(Paint.Label(x.S("text"), 12, .06, Look.Brush("--text-1")));
+                if (x.S("when") != "") { var t = Paint.Say(x.S("when"), 12, Look.Brush("--accent"), Look.Display, FontWeights.Medium); t.Margin = new Thickness(8, 0, 0, 0); p.Children.Add(t); }
+                foreach (FrameworkElement e in p.Children) e.VerticalAlignment = VerticalAlignment.Center;
                 rows.Add(p);
             }
             else if (k == "fold")
@@ -1211,20 +1222,43 @@ partial class Board : Grid
                 {
                     /* what is still to go in it; an amount is never split over two lines */
                     var both = new StackPanel(); both.Children.Add(says);
-                    var t = Paint.Wrap(Paint.Say(string.Join(", ", holds.ConvertAll(v => v.Replace(' ', '\u00a0'))), 12, Look.Brush("--text-2")), 16); t.Margin = new Thickness(0, 4, 0, 0);
-                    both.Children.Add(t);
+                    if (tight)
+                    {
+                        var t = Paint.Wrap(Paint.Say(string.Join(", ", holds.ConvertAll(v => v.Replace(' ', '\u00a0'))), 12, Look.Brush("--text-2")), 16); t.Margin = new Thickness(0, 2, 0, 0);
+                        both.Children.Add(t);
+                    }
                     var f = Fold(x.S("text") + ", " + string.Join(", ", holds), x.B("open"), () => Act(a), both);
-                    f.Height = double.NaN; f.MinHeight = 44; f.Padding = new Thickness(0, 8, 0, 8);
+                    f.Height = double.NaN; f.MinHeight = 44; f.Padding = new Thickness(0, tight ? 3 : 8, 0, tight ? 3 : 8);
                     var inside = (DockPanel)f.Content; var arrow = (FrameworkElement)inside.Children[1];
                     inside.Children.Clear(); DockPanel.SetDock(arrow, Dock.Right); inside.Children.Add(arrow); inside.Children.Add(both); inside.LastChildFill = true;
-                    rows.Add(Ruled(f, true));
+                    if (!tight)
+                    {
+                        /* a line a powder, its grams under the boxes' own; the arrow stays up by the name */
+                        f.Content = null; inside.Children.Clear(); inside.Children.Add(arrow); arrow.VerticalAlignment = VerticalAlignment.Top;
+                        both.Children.Clear(); inside.Children.Add(says);
+                        var all = new StackPanel(); all.Children.Add(inside);
+                        bool first = true;
+                        foreach (Bag y in x.L("lines"))
+                        {
+                            var l = new DockPanel { Height = 20, Margin = new Thickness(0, first ? 4 : 0, 0, 0) }; first = false;
+                            var u = Unit(); DockPanel.SetDock(u, Dock.Right); l.Children.Add(u);
+                            var g = Paint.Say(y.S("g"), 14, Look.Brush("--text-1")); g.Margin = new Thickness(8, 0, GRAMS_IN, 0); DockPanel.SetDock(g, Dock.Right); l.Children.Add(g);
+                            l.Children.Add(Paint.Say(y.S("text"), 14, Look.Brush("--text-2")));
+                            all.Children.Add(l);
+                        }
+                        f.Content = all;
+                    }
+                    var line = Ruled(f, true); if (boxes) line.Margin = new Thickness(0, tight ? 4 : 8, 0, 0); boxes = false;
+                    rows.Add(line);
                 }
                 else rows.Add(Ruled(Fold(x.S("text"), x.B("open"), () => Act(a), says, x.S("tail")), true));
             }
-            else rows.Add(Dose(x));
+            else { var one = Dose(x); if (tight) one.Margin = new Thickness(0, 2, 0, 0); rows.Add(one); boxes = true; }
         }
-        return Fit(rows, null, w, h, " more");
+        return rows;
     }
+    const double GRAMS_IN = 7;      /* from a grams box's edge in to its last digit: its line, padding and caret room */
+    static TextBlock Unit() { var u = Paint.Say("g", 12, Look.Brush("--text-muted")); u.Width = 8; u.Margin = new Thickness(5, 0, 0, 0); u.VerticalAlignment = VerticalAlignment.Center; return u; }
     FrameworkElement Dose(Bag x)
     {
         Bag y = x.O("x");
@@ -1234,7 +1268,7 @@ partial class Board : Grid
         if (!on && typed.TryGetValue(key, out kept)) g = kept;
         double held = g;
         Func<double, string> three = v => v.ToString("F3", CultureInfo.InvariantCulture);
-        var p = new DockPanel { MinHeight = 44 };
+        var p = new DockPanel { MinHeight = 44, Margin = new Thickness(0, 4, 0, 0) };
         var box = new TextBox { Style = (Style)Resources["grams"], Text = three(g), Width = 74, Height = 44, FontSize = 16, TextAlignment = TextAlignment.Right, VerticalContentAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(box, "Grams of " + x.S("name"));
         var mg = Paint.Say("", 12, Look.Brush("--text-muted")); 
@@ -1244,7 +1278,7 @@ partial class Board : Grid
         Action<double, bool> write = (v, tick) => { typed.Remove(key); Act("[\"dose\"," + Rules.Quote(x.S("slot")) + "," + x.Json("x") + "," + v.ToString("R", CultureInfo.InvariantCulture) + "," + (tick ? "true" : "false") + "]"); };
         var ck = Tick((on ? "Untick " : "Taken: ") + x.S("name"), on, () => { if (!on && y.S("nut") == "") { Go("[\"over\",\"mix\"]"); return; } write(read() ?? held, !on); });
         DockPanel.SetDock(ck, Dock.Left); p.Children.Add(ck);
-        var u = Paint.Say("g", 12, Look.Brush("--text-muted")); u.Margin = new Thickness(4, 0, 0, 0); DockPanel.SetDock(u, Dock.Right); p.Children.Add(u);
+        var u = Unit(); DockPanel.SetDock(u, Dock.Right); p.Children.Add(u);
         DockPanel.SetDock(box, Dock.Right); p.Children.Add(box);
         var n = new StackPanel { Margin = new Thickness(10, 4, 0, 4), VerticalAlignment = VerticalAlignment.Center };
         n.Children.Add(Paint.Wrap(Paint.Say(x.S("name"), 14, Look.Brush(on ? "--text-2" : "--text-1")), 18)); n.Children.Add(mg);
@@ -1664,8 +1698,8 @@ partial class Board : Grid
   <Style x:Key='grams' TargetType='TextBox'>
     <Setter Property='Foreground' Value='TEXT1'/><Setter Property='CaretBrush' Value='TEXT1'/><Setter Property='SelectionBrush' Value='ACCENT'/><Setter Property='FocusVisualStyle' Value='{x:Null}'/>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='TextBox'>
-      <Border x:Name='b' Background='Transparent' BorderBrush='Transparent' BorderThickness='1' CornerRadius='6' Padding='4,0'><ScrollViewer x:Name='PART_ContentHost' VerticalAlignment='Center' Focusable='False'/></Border>
-      <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='LINE'/></Trigger><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='ACCENT'/></Trigger></ControlTemplate.Triggers>
+      <Border x:Name='b' Background='SURF3' BorderBrush='STRONG' BorderThickness='1' CornerRadius='6' Padding='4,0'><ScrollViewer x:Name='PART_ContentHost' VerticalAlignment='Center' Focusable='False'/></Border>
+      <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='MUTED'/></Trigger><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='ACCENT'/></Trigger></ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType='ToolTip'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ToolTip'>
@@ -1682,7 +1716,7 @@ partial class Board : Grid
     <Style.Triggers><Trigger Property='Orientation' Value='Horizontal'><Setter Property='Width' Value='Auto'/><Setter Property='Height' Value='10'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'>
     <Track x:Name='PART_Track'><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Border Background='STRONG' CornerRadius='3' Margin='2'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter></Trigger></Style.Triggers></Style>
 </ResourceDictionary>";
-        foreach (string[] k in new[] { new[] { "SURF2", "--surface-2" }, new[] { "SURF3", "--surface-3" }, new[] { "ACCENT", "--accent" }, new[] { "STRONG", "--border-strong" }, new[] { "LINE", "--border" }, new[] { "TEXT1", "--text-1" } }) x = x.Replace("'" + k[0] + "'", "'" + Look.Token(k[1]) + "'");
+        foreach (string[] k in new[] { new[] { "SURF2", "--surface-2" }, new[] { "SURF3", "--surface-3" }, new[] { "ACCENT", "--accent" }, new[] { "STRONG", "--border-strong" }, new[] { "LINE", "--border" }, new[] { "MUTED", "--text-muted" }, new[] { "TEXT1", "--text-1" } }) x = x.Replace("'" + k[0] + "'", "'" + Look.Token(k[1]) + "'");
         return (ResourceDictionary)XamlReader.Parse(x);
     }
 }
