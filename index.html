@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.195, 2026-12-31">
+<meta name="mb-version" content="1.0.196, 2026-12-31">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -7075,7 +7075,7 @@ function resetBoard() {
    window dragged narrower afterwards changes board the way it always did. */
 const HOST_SIZES = !!(window.chrome && chrome.webview && window.top === window);
 const APP_WINDOW = !HOST_SIZES && matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches;
-const WANT_W = { tab: 1280, std: 1920, uw: 3440, wide: 3840 };
+const WANT_W = { tab: 1280, std: 1920, uw: 3440, wide: 3840 }, WANT_H = { tab: 800, std: 1080, uw: 1440 };
 let sizedBy = '';
 function sizeWindow(b) {
   if (HOST_SIZES) {
@@ -7084,9 +7084,12 @@ function sizeWindow(b) {
   } else if (APP_WINDOW) {
     sizedBy = b;
     try {
-      const sw = screen.availWidth, w = Math.min(WANT_W[b] + (outerWidth - innerWidth), sw);
-      moveTo(Math.max(screen.availLeft || 0, Math.min(screenX, (screen.availLeft || 0) + sw - w)), screen.availTop || 0);
-      resizeTo(w, screen.availHeight);
+      /* the screen that board is for, whole, on the side the window is nearest */
+      const L = screen.availLeft || 0, T = screen.availTop || 0, sw = screen.availWidth, sh = screen.availHeight;
+      const w = Math.min(WANT_W[b], sw), h = w === sw ? sh : Math.min(WANT_H[b] || sh, sh);
+      const right = L + sw - screenX - outerWidth < screenX - L;
+      moveTo(Math.max(L, Math.min(right ? screenX + outerWidth - w : screenX, L + sw - w)), Math.max(T, Math.min(screenY, T + sh - h)));
+      resizeTo(w, h);
     } catch (e) { sizedBy = ''; }
   }
 }
