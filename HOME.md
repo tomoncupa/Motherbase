@@ -1001,3 +1001,8 @@ Tom: "Why are the numbers middle aligned". Google centres them over bars that fi
 ## 1.0.182, 2026-12-31: a line can be whole day
 
 The LOG CALENDAR line sheet has the "Whole day" switch LOG's box has, saved by `Journal.lineTimes`. Rules in `log/CLAUDE.md`, Whole day.
+
+## 1.0.183, 2026-12-31: HALF-LIFE says its days
+
+Tom: "Half life widget should have a better sense of date and time frame". The dates sat under the last strip only, and on a full card that chart is the first thing left off (`cutCards`), so no chart had any. Now every chart has a line at each midnight and its days named under it ("Mon 28", with the month when there is room, every 2, 3 or 7 days when there is not), counted back from today. The axis runs to the end of today, so a day is always one width. The title says the time frame ("7 days, Dec 25 to today"; a card under 4 wide says only "7 days"). A last dose says how many days ago. "now" beside it is gone: it read as part of the last dose. No strip is taller than before.
+[TESTED] headless Chromium, made-up doses: 7, 14 and 30 days at 3, 5 and 8 wide, a hovered point, and 390 wide.
