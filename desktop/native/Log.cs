@@ -309,7 +309,7 @@ partial class Board
         /* a day's name, its number held to the right of its slot, so every row lines up */
         lLeft = lRight = 0;
         foreach (object o in (System.Collections.IEnumerable)b.Raw("wide")) { var p = (object[])o; lLeft = Math.Max(lLeft, Seen((string)p[0])); lRight = Math.Max(lRight, Seen((string)p[1])); }
-        double off = !put && lScroll != null ? lScroll.VerticalOffset : 0; string shape = lView + b.Json("cols") + b.Json("sides") + b.Json("px") + (int)ActualWidth + "x" + (int)ActualHeight;
+        double off = !put && lScroll != null ? lScroll.VerticalOffset : 0; bool atEnd = off > 0 && off >= lScroll.ScrollableHeight - 1; string shape = lView + b.Json("cols") + b.Json("sides") + b.Json("px") + (int)ActualWidth + "x" + (int)ActualHeight;
         if (lView == "m") MonthShow(b, put, shape);
         else
         {
@@ -319,7 +319,7 @@ partial class Board
             if (lView == "d1") DayShow(b, was); else if (lView == "w1") WeekShow(b, was); else YearShow(b);
             if (b.S("none") != "" && lView != "y") { var e = Quiet(b.S("none")); e.HorizontalAlignment = HorizontalAlignment.Center; e.VerticalAlignment = VerticalAlignment.Center; e.IsHitTestVisible = false; SetRowSpan(e, 2); SetColumnSpan(e, 2); lBody.Children.Add(e); }
             lBody.UpdateLayout();
-            if (lView == "y" && put) YearPlace(lDay); else if (off > 0) lScroll.ScrollToVerticalOffset(off);
+            if (lView == "y" && put) YearPlace(lDay); else if (off > 0) lScroll.ScrollToVerticalOffset(atEnd ? lScroll.ScrollableHeight : off);      /* a line come in while he is at the end keeps the end */
         }
         if (mine && !IsKeyboardFocusWithin) Focus();
     }
@@ -564,7 +564,7 @@ partial class Board
     Dictionary<string, Stretch> lMonths; Canvas lDays; double lRow; int lCount; bool lDesc; List<Bag> lCols, lSides; double lSide; string lTop = "";
     void MonthShow(Bag b, bool put, string shape)
     {
-        int was = lCount; double off = lScroll != null ? lScroll.VerticalOffset : 0;
+        int was = lCount; double off = lScroll != null ? lScroll.VerticalOffset : 0, row = lRow;
         lCount = Apart(lFirst, lToday) + 1; shape += lFirst + b.S("desc") + lToday;
         bool same = shape == lDrawn && lMonths != null;
         if (!same)
@@ -585,7 +585,8 @@ partial class Board
         else foreach (var m in lMonths) { if (lMark != "" && lMark.StartsWith(m.Key)) m.Value.Said = ""; MonthAsk(m.Key, m.Value); }
         lTop = "";
         if (put || !same && was == 0) { lHold = lDay; lScroll.ScrollToVerticalOffset(Place(Apart(lFirst, lDay)) * lRow); }
-        else if (!same) lScroll.ScrollToVerticalOffset(off);
+        /* the rows are another height now: the end stays the end, anywhere else keeps its day */
+        else if (!same) lScroll.ScrollToVerticalOffset(off > 0 && lDay == (lDesc ? lFirst : lToday) ? lScroll.ScrollableHeight : off / row * lRow);
         lScroll.UpdateLayout(); Scrolled(false); lHold = "";
     }
     string lHold = "";
