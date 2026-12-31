@@ -44,7 +44,9 @@ const LAYERS = [
   { id: 'entry', name: 'Entries' },
   { id: 'idea', name: 'Ideas' },
   { id: 'aim', name: 'Goal dates' },
-  { id: 'trn', name: 'Trained', grp: 1 },
+  /* `own`: on to begin with in CAL itself, not on HOME's card (Tom, 2026-12-31:
+     "I want to see what muscle group I trained in calendar view") */
+  { id: 'trn', name: 'Trained', grp: 1, own: 1 },
   { id: 'phase', name: 'Training blocks' },
   { id: 'grade', name: 'Day grade' },
   { id: 'weight', name: 'Weight' },
@@ -62,8 +64,8 @@ function on(show, id, old) {
 const flip = (show, id, old) => Object.assign({}, show || {}, { [id]: on(show, id, old) ? 0 : 1 });
 /* CAL's own, beside whatever a card keeps for itself */
 const mine = () => R().setting('cal', 'show') || null;
-const myOn = id => on(mine(), id);
-const setMine = id => R().setting('cal', 'show', flip(mine(), id));
+const myOn = id => { const s = mine(); return s && s[id] != null ? !!+s[id] : !!((layer(id) || {}).def || (layer(id) || {}).own); };
+const setMine = id => R().setting('cal', 'show', Object.assign({}, mine() || {}, { [id]: myOn(id) ? 0 : 1 }));
 
 /* ══════════════ THE JOURNAL ══════════════ */
 const shows = (kind, p, is) => !!((is('ev') && (kind === 'event' || p.cal)) || (is('p1') && kind === 'todo' && +p.pri === 1) || (is(kind) && kind !== 'event'));

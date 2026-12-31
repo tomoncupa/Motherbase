@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.1, 2026-12-31">
+<meta name="mb-version" content="1.0.2, 2026-12-31">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -105,7 +105,7 @@ header{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-
 .cd .cn{align-self:center;flex:0 0 auto;display:grid;place-items:center;min-width:var(--s-5);height:var(--s-5);margin:var(--s-1) 0;padding:0 var(--s-1);background:none;border:0;
   border-radius:var(--radius-full);font-family:var(--font-body);font-weight:var(--w-body);font-size:var(--f-2);line-height:1;color:var(--text-1);cursor:pointer;white-space:nowrap}
 .cd .cn:hover{background:var(--surface-3)}
-.cd.o .cn{color:var(--text-muted)}
+.cd.o:not(.today) .cn{color:var(--text-muted)}
 .today>.cn{background:var(--accent);color:var(--accent-fg);font-weight:var(--w-bold)}
 .today>.cn:hover{background:var(--accent-hover)}
 .cd.over,.gtc.over{background:color-mix(in srgb,var(--accent) 12%,transparent)}
@@ -305,17 +305,18 @@ body.ph .yr{flex:1;min-width:0}
 body.ph .yr b{min-width:0;flex:1;font-size:var(--f-3);text-align:left}
 body.ph .dk{display:none}
 body.ph .cal{flex-direction:column;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-.pm{flex:0 0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:0 var(--s-2) var(--s-2)}
+.pm{flex:0 0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:0 0 var(--s-2)}
 .pm .w{padding:var(--s-2) 0;text-align:center;font-size:var(--f-1);color:var(--text-muted)}
 .pm button{display:flex;flex-direction:column;align-items:center;gap:var(--border-width);min-width:0;min-height:var(--s-8);padding:var(--s-1) 0;background:none;border:0;border-radius:var(--radius-md);font:inherit;color:var(--text-1);cursor:pointer}
 .pm .n{display:grid;place-items:center;min-width:var(--s-6);height:var(--s-6);border-radius:var(--radius-full);font-size:var(--f-4)}
-.pm .o{color:var(--text-muted)}
+.pm .o:not(.today){color:var(--text-muted)}
 .pm .s{background:var(--surface-2)}
 .pm .today .n{background:var(--accent);color:var(--accent-fg);font-weight:var(--w-bold)}
 .pm .m{display:flex;justify-content:center;gap:calc(var(--border-width) * 2);height:var(--s-1)}
 .pm .m i{width:var(--s-1);height:var(--s-1);border-radius:var(--radius-full);background:var(--c)}
 .pm .x{align-self:stretch;height:calc(var(--border-width) * 3);background:var(--c)}
 .pm .x.no{background:none}
+.pm .mu{display:flex;flex-direction:column;align-items:center;max-width:100%;font-size:var(--f-1);line-height:var(--lh-tight);letter-spacing:0;color:var(--text-2)}
 .pm .grb{width:88%;height:var(--s-1);margin:0;background:none}
 .pd{flex:1 0 auto;display:flex;flex-direction:column;gap:var(--s-3);padding:var(--s-3) var(--s-4) calc(var(--s-7) + var(--safe-b));border-top:var(--border-width) solid var(--border)}
 .pdh{display:flex;align-items:center;gap:var(--s-2)}
@@ -410,10 +411,12 @@ function read() {
   byDay.forEach(l => l.sort((x, y) => (x.p.at ? 1 : 0) - (y.p.at ? 1 : 0) || (x.p.at || '').localeCompare(y.p.at || '') || (+x.p.pri === 1 ? 0 : RANK[x.kind]) - (+y.p.pri === 1 ? 0 : RANK[y.kind])));
 }
 const linesOn = d => byDay.get(d) || [];
-let trainAsked = false;
+/* every set he ever logged, asked for once the month is on screen: asked any
+   sooner, Rec.ready waits for them and so does the first drawing */
+let opened = false, trainAsked = false;
 function trained(d) {
   if (!on('trn')) return null;
-  if (!trainAsked && !Rec.loaded('set')) { trainAsked = true; Rec.need('set').then(() => { LogBook.freshTrain(); soon(); }); }
+  if (opened && !trainAsked && !Rec.loaded('set')) { trainAsked = true; Rec.need('set').then(() => { LogBook.freshTrain(); soon(); }); }
   return LogBook.trainedDay(d);
 }
 
@@ -595,6 +598,12 @@ function dayList(d) {
   const bars = CalBook.stretches(on).filter(p => p.from <= d && p.to >= d);
   return '<div class="gdl" data-from="' + d + '">' + bars.map(p => barHTML(p)).join('') + sumHTML(d) + linesOn(d).map(chipHTML).join('') + trainHTML(d) + extraHTML(d) + '</div>';
 }
+/* what he trained, on the day itself: a muscle group a line, most sets first,
+   three at most, the rest in the list under the month */
+function muscles(d) {
+  const t = trained(d), l = t ? t.parts : [];
+  return l.length ? '<span class="mu">' + l.slice(0, l.length > 3 ? 2 : 3).map(x => '<span>' + esc(x.name) + '</span>').join('') + (l.length > 3 ? '<span>+' + (l.length - 2) + '</span>' : '') + '</span>' : '';
+}
 function phoneHTML() {
   const [a, z] = days(), m = at.slice(0, 7), all = CalBook.bars(a, z, on), rib = on('plan') ? CalBook.ribbons(Day.range(a, z), planOf) : { by: {} };
   let g = '';
@@ -603,9 +612,9 @@ function phoneHTML() {
     let b = '';
     for (let l = 0; l < Math.min(3, all.lanes[i] || 0); l++) { const x = all.bars.find(q => q.l === l && i >= q.i && i < q.i + q.n); b += x ? '<span class="x" style="--c:var(--gf-s' + x.p.slot + ')"></span>' : '<span class="x no"></span>'; }
     const dots = [].concat(on('sum') && noteOf(d) ? ['<i style="--c:var(--text-2)"></i>'] : [], linesOn(d).map(x => '<i class="' + chipCls(x).split(' ')[0] + '"></i>')).slice(0, 4).join('');
-    g += '<button type="button" data-d="' + d + '" class="' + (d.slice(0, 7) !== m ? 'o' : '') + (d === TODAY ? ' today' : '') + (d === at ? ' s' : '') + '" aria-label="' + attr(longDay(d)) + '"><span class="n">' + +d.slice(8) + '</span><span class="m">' + dots + '</span>' + b + (rib.by[d] ? ribHTML(rib, d).replace(/^<button[^>]*>/, '<span class="grb">').replace('</button>', '</span>') : '') + '</button>';
+    g += '<button type="button" data-d="' + d + '" class="' + (d.slice(0, 7) !== m ? 'o' : '') + (d === TODAY ? ' today' : '') + (d === at ? ' s' : '') + '" aria-label="' + attr(longDay(d)) + '"><span class="n">' + +d.slice(8) + '</span><span class="m">' + dots + '</span>' + b + muscles(d) + (rib.by[d] ? ribHTML(rib, d).replace(/^<button[^>]*>/, '<span class="grb">').replace('</button>', '</span>') : '') + '</button>';
   });
-  const pl = planOf(at), list = dayList(at), empty = !/<(div|button) (data-l|class="(gc|gsp|cs|ctr|gx))/.test(list) && !pl;
+  const pl = planOf(at), list = dayList(at), empty = !/class="(gc|gsp|cs|ctr|gx)[ "]/.test(list) && !pl;
   return '<div class="pm">' + g + '</div><div class="pd"><div class="pdh"><b>' + esc(longDay(at)) + '</b><button type="button" class="mb-btn mb-press mb-tap" data-act="show" aria-label="What shows">' + Icons.svg('filter', { size: 16 }) + '</button><button type="button" class="mb-btn go mb-press mb-tap" data-act="add">ADD</button></div>' +
     (empty ? '<p class="quiet">Nothing on this day.</p>' : list) + (pl ? '<div class="gpb" data-from="' + at + '">' + planHTML(at, pl.pieces.concat(pl.loose)) + '</div>' : '') + '</div>';
 }
@@ -657,7 +666,7 @@ function layBars() {
 function fit() {
   const m = cal.querySelector('.gmain'), month = mode() === 'month';
   if (!m) return;
-  const w = m.clientWidth / (mode() === 'day' ? 1 : 7), top = w < 130 ? 1 : w < 190 ? 2 : w < 260 ? 3 : 4, low = Math.min(top, m.clientWidth >= 1500 ? 2 : 1);
+  const w = m.clientWidth / (mode() === 'day' ? 1 : 7), top = month ? (w < 110 ? 1 : w < 130 ? 2 : w < 170 ? 3 : 4) : w < 130 ? 1 : w < 190 ? 2 : w < 260 ? 3 : 4, low = Math.min(top, m.clientWidth >= 1500 ? 2 : 1);
   let fs = top;
   for (; fs >= low; fs--) { m.dataset.fs = fs; layBars(); if (!month || m.scrollHeight <= m.clientHeight + 1) break; }
   if (fs < low) { m.dataset.fs = low; more(m); layBars(); }
@@ -1273,7 +1282,10 @@ function openAt(s) {
 window.addEventListener('message', e => { const m = e.data; if (m && m.lifeos === 1 && m.show) openAt(String(m.show)); });
 const PLACE = Mobile.keepPlace({ id: APP.id, off: !isPhone(), scroll: '#cal', get: () => ({ d: at }), put: (s, age) => { if (age > 1800000) return false; if (s.d) at = s.d; } });
 render();
-Rec.ready(() => { PLACE.settle(); soon(); });
+/* the redraw ready asks for has to be seen before the sets are read: reading
+   them holds everything else up, and Main Menu tidies its first picture then */
+const seen = fn => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(fn, 300)));
+Rec.ready(() => { PLACE.settle(); soon(); setTimeout(() => seen(() => { opened = true; if (on('trn') && !Rec.loaded('set')) trained(at); }), 80); });
 </script>
 </body>
 </html>

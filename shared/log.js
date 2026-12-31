@@ -809,7 +809,7 @@ function spanRows(a, z) {
 let trainMap = null;
 const freshTrain = () => { trainMap = null; };
 function trainedDay(d) {
-  if (!g.Muscles || !g.Muscles.trained || calHide().indexOf('trn') > -1 || !Rec.loaded('set')) return null;
+  if (!g.Muscles || !g.Muscles.trained || !Rec.loaded('set')) return null;
   if (!trainMap) trainMap = g.Muscles.trained(Rec);
   return trainMap[d] || null;
 }
@@ -885,7 +885,7 @@ function putLine(x, ch, d) {
   const cur = Rec.get('note', x.date, x.key);
   if (!cur) return { error: 'That line is gone' };
   const next = Object.assign({}, cur, ch), todo = next.kind === 'todo', open = todo && !next.done && !next.cancelled;
-  if (d > TODAY && !open && next.kind !== 'event') return { error: 'Only open todos and events go on a day to come' };
+  if (d > TODAY && todo && !open) return { error: 'A done todo cannot go on a day to come' };
   let date = x.date;
   if (open) {
     if (d !== x.day || (x.kind !== 'todo' && d !== x.date)) { next.moved = Journal.movedAfter(cur, x.date, d, TODAY); next.due = d; if (!next.moved.length) delete next.moved; }
@@ -927,7 +927,6 @@ function calSave(x, o) {
     const pz = Journal.readLine(text, d);
     if (pz.at && (at == null || (!x && o.at === o.was))) { text = pz.text; at = mins(pz.at); end = pz.dur ? at + pz.dur : null; }
   }
-  if (d > TODAY && kind !== 'todo' && kind !== 'event') return { error: 'Only todos and events go on a day to come' };
   if (x) {
     const p = x.p, e0 = endOf(p);
     const same = at === (p.at ? mins(p.at) : null) && (end == null ? null : end % 1440) === (e0 == null ? null : e0 % 1440) && kind === x.kind;
