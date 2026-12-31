@@ -1061,3 +1061,16 @@ Tom: "I want it to just be summaries and events and contexts", "I should be able
 
 Tom: "This widget could be a lot better, the number inputs don't even look like they're editable". The short card and the native one drew the box's edge only on hover. Both now draw it always (`.mixq .mb-input`; the `grams` style in `Board.cs`). A closed drink is a small table (`lines` from `Cards.doses`), one powder a line, its grams under the boxes' own; when that would leave a drink off the card, every closed drink goes back to one line (`.mixq.tight`, `DoseRows(d, true)`). The drink's time sits beside its name open or closed. Rule: a box he can type in looks like one before the mouse is on it.
 [TESTED] Main Menu.exe under Wine with made-up rows: click, type, Enter, open another drink (the typed amount stays), tick (the `dose` row is written), at heights 13, 10, 8 and 7. Web in headless Chromium; `_review.html` 278/278 at 1280, 294/294 at 390. WebKit on the PC 294/294.
+
+## 1.0.191, 2026-12-31: PROJECT TASKS switches at its name
+
+Tom: "I like this widget, it could be improved. We should also make changing the relevant project easier".
+
+- **A press on the name opens his projects** with how many are open, the empty ones last (`W.pick`, `W.pickSay`: any card whose name is a choice can have them). The name used to open QUESTS; that is the menu's last line now, at this project, and so is "N more in QUESTS". A drag from the name still moves the card.
+- **As many tasks as the card has room for,** not four. On a phone, four.
+- **Late is red** (`taskLate`: its day has gone, or its time today) and the header counts it apart: "7 open, 1 late", where it said "1 due today" for a task two days late. A task due today says "today". The day on a late row is red on short cards too.
+[TESTED] demo board, made-up project of 11: 7x8, 7x17, 5x9 short, 390 wide; switched, dragged, opened in QUESTS at the project.
+
+## 1.0.191, 2026-12-31: one list of apps
+
+Tom: "Remove the division between Tom apps and universal apps for me". The dock had his own apps behind a line since 2026-09-14, and none could cross it. The line and the two groups are gone, here and in Main Menu.exe's dock: one list, any app dragged anywhere. `mine` stays on the roster, since the client build drops those apps by it, so a client's dock is as it was. LINKS keeps its two lists: they are two addresses.
