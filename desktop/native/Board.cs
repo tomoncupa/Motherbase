@@ -1167,7 +1167,8 @@ partial class Board : Grid
            what it takes to show every drink (index.html, .mixq.tight) */
         var rows = DoseRows(d, false);
         double high = 0; foreach (var r in rows) high += Paint.High(r, w);
-        return Fit(high > h + .5 ? DoseRows(d, true) : rows, null, w, h, " more");
+        if (high <= h + .5) return Fit(rows, null, w, h, " more");
+        return Fit(DoseRows(d, true), null, w, h + 8, " more");      /* half the edge below goes to the drinks too */
     }
     List<FrameworkElement> DoseRows(Bag d, bool tight)
     {
@@ -1178,7 +1179,7 @@ partial class Board : Grid
             string k = x.S("k");
             if (k == "drink")
             {
-                var p = new StackPanel { Orientation = Orientation.Horizontal, Height = 32, Margin = new Thickness(0, 4, 0, 0) };
+                var p = new StackPanel { Orientation = Orientation.Horizontal, Height = tight ? 24 : 32, Margin = new Thickness(0, tight ? 0 : 4, 0, 0) };
                 p.Children.Add(Paint.Label(x.S("text"), 12, .06, Look.Brush("--text-1")));
                 if (x.S("when") != "") { var t = Paint.Say(x.S("when"), 12, Look.Brush("--accent"), Look.Display, FontWeights.Medium); t.Margin = new Thickness(8, 0, 0, 0); p.Children.Add(t); }
                 foreach (FrameworkElement e in p.Children) e.VerticalAlignment = VerticalAlignment.Center;
@@ -1201,7 +1202,7 @@ partial class Board : Grid
                         both.Children.Add(t);
                     }
                     var f = Fold(x.S("text") + ", " + string.Join(", ", holds), x.B("open"), () => Act(a), both);
-                    f.Height = double.NaN; f.MinHeight = 44; f.Padding = new Thickness(0, 8, 0, 8);
+                    f.Height = double.NaN; f.MinHeight = 44; f.Padding = new Thickness(0, tight ? 4 : 8, 0, tight ? 4 : 8);
                     var inside = (DockPanel)f.Content; var arrow = (FrameworkElement)inside.Children[1];
                     inside.Children.Clear(); DockPanel.SetDock(arrow, Dock.Right); inside.Children.Add(arrow); inside.Children.Add(both); inside.LastChildFill = true;
                     if (!tight)
@@ -1221,7 +1222,7 @@ partial class Board : Grid
                         }
                         f.Content = all;
                     }
-                    var line = Ruled(f, true); if (boxes) line.Margin = new Thickness(0, 8, 0, 0); boxes = false;
+                    var line = Ruled(f, true); if (boxes) line.Margin = new Thickness(0, tight ? 4 : 8, 0, 0); boxes = false;
                     rows.Add(line);
                 }
                 else rows.Add(Ruled(Fold(x.S("text"), x.B("open"), () => Act(a), says, x.S("tail")), true));
