@@ -234,6 +234,8 @@ class Strip : Window
         if (any("setting")) yield return new[] { "type = 'setting' and (key like 'status.%' or key like 'block.flow%')" };
         if (any("activity")) yield return new[] { "type = 'activity' and key like 'note-%'" };
         if (any("tick")) yield return new[] { "type = 'tick' and date >= ?", DateTime.Now.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) };
+        /* a box ticks the block of its name in the day's plan (shared/flow.js, acts) */
+        if (any("plan")) yield return new[] { "type = 'plan' and date >= ?", DateTime.Now.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) };
         if (any("flow") || any("fbox") || any("farrow")) yield return new[] { "type in ('flow', 'fbox', 'farrow')" };
         if (any("fwalk")) yield return new[] { "type = 'fwalk' and date >= ?", DateTime.Now.AddDays(-61).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) };
         /* SPEAK's Todoist tasks stay out of his lines once he has a take */
