@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.155, 2026-12-31">
+<meta name="mb-version" content="1.0.156, 2026-12-31">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -3450,6 +3450,13 @@ addEventListener('message', e => {
      (shared/ui.js, GO; Tom, 2026-10-26, "STATUS Check-In") */
   if (m && m.lifeos === 1 && m.show === 'check') { if (!checkOn) checkOpen(); return; }
   if (m && m.lifeos === 1 && m.show === 'settings') { openSettings(); return; }
+  /* `bullet` opens a new Entry on today, where the retired BULLET page sends
+     people. After the rows and his place are back, so a line he left half
+     written wins over an empty one. */
+  if (m && m.lifeos === 1 && m.show === 'bullet') {
+    Rec.ready(() => { if (sheetH || checkOn) return; TAB = 'now'; VIEW = null; draw(); noteSheet({ kind: 'entry', text: '' }, Day.today()); });
+    return;
+  }
   /* SHARE PICTURE pressed on a screen Main Menu draws itself: `share:weight:trends`,
      or a date for that day's card; the last part is the tab to go back to */
   if (m && m.lifeos === 1 && /^share:/.test(m.show || '')) {
@@ -8460,17 +8467,6 @@ function drawBulletsTab(pane) {
     S.get('bulletPaid', 1) !== 0, v => { S.set('bulletPaid', v ? 1 : 0); again(); }));
   pane.appendChild(el('div', 'note',
     'Enter saves a bullet and Shift+Enter starts a new line.'));
-
-  /* BULLET, the page that only writes a bullet, is an address rather than
-     an app on the home screen (Tom, 2026-09-25: "it can just be a link"), so
-     this is where anyone finds it. A new tab, because on a phone that is the
-     browser, where Add to Home Screen lives. */
-  pane.appendChild(el('label', 'fl', 'Home screen'));
-  const bl = el('button', 'mb-btn mb-press mb-tap', 'OPEN BULLET');
-  bl.type = 'button';
-  bl.onclick = () => { window.open(new URL('../bullet/', location.href).href, '_blank'); };
-  pane.appendChild(UI.row('An icon that only writes bullets',
-    'Opens BULLET in the browser. Then Share, Add to Home Screen.', bl));
 }
 /* What each kind of bullet asks for when it is written, with the switches
    above them, is shared/journal.js (`Journal.asks`), so LOG and the home

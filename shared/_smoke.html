@@ -2020,6 +2020,30 @@ async function run() {
     Flow.reach(x.f, x.b.salt, x.a.ts, t0 + 3);
     return sug && sug.arrow.id === x.a.bt && sug.short && nw.length === 1 && nw[0] === x.b.games && !half && Flow.floorMet(day);
   }));
+  /* a plan the way BLOCK publishes one: two routines with a clock and one without */
+  const flowPlan = day => Rec.set('plan', day, 'routine', { date: day, blocks: [['p', 'Post', 'Later', null], ['t', 'Brush Teeth', 'Morning', 0], ['w', 'Weigh In', 'Morning', 1], ['f', 'Fix Bed', 'Morning', 2], ['k', 'Walk', 'AM Walk', 1438], ['e', 'Brush Teeth', 'Evening', 1439]]
+    .map(b => ({ id: b[0], lid: b[2], lane: b[2], name: b[1], s: b[3], dur: 1, actId: Flow.slug(b[1]) + '.' + Flow.slug(b[2]) })) });
+  ok('flow: his routines are a flow with nothing drawn, a step ticks the block itself, and taking it back leaves a tick made elsewhere', flowRun(() => {
+    const M = Flow.MINE, day = Day.today(), t0 = new Date(day + 'T12:00:00').getTime(), none = Flow.get(M);
+    flowPlan(day);
+    const listed = Flow.list().length, at = h => h.ways.map(w => w.b).join();
+    const start = at(Flow.here(M, t0));
+    const un = Flow.reach(M, 't', null, t0), h1 = Flow.here(M, t0 + 1), ticked = !!Rec.get('tick', day, 'brush-teeth.morning') && !Rec.get('tick', day, 'brush-teeth.evening');
+    Rec.set('tick', day, 'weigh-in.morning', { src: 'block' });
+    const skips = at(Flow.here(M, t0 + 2));
+    Flow.reach(M, 'w', null, t0 + 3)();
+    const kept = !!Rec.get('tick', day, 'weigh-in.morning'), notes = Rec.all('note').length;
+    un();
+    return !none && !listed && start === 't,w,k' && h1.box.id === 't' && at(h1) === 'w,f,k' && ticked && skips === 'f,k,e' && kept && !notes && !Flow.here(M, t0 + 4).box && !Rec.get('tick', day, 'brush-teeth.morning');
+  }));
+  ok('flow: a drawn box named like a block ticks the block BLOCK reads, and the words typed find it', flowRun(() => {
+    const f = Flow.make('Low day'), day = Day.today(), t0 = new Date(day + 'T12:00:00').getTime(), b = Flow.addBox(f, { name: 'Fix bed', kind: 'g' });
+    flowPlan(day);
+    const un = Flow.reach(f, b, null, t0), on = !!Rec.get('tick', day, 'fix-bed.morning') && !Rec.get('tick', day, 'fix-bed');
+    const off = Flow.find(Flow.MINE, 'teeth', 3).map(x => x.id).join();
+    un();
+    return on && !Rec.get('tick', day, 'fix-bed.morning') && off === 't,e' && Flow.find(f, 'FIX', 3)[0].id === b && !Flow.find(f, '', 3).length;
+  }));
   ok('flow: typed words take him off the flow, the ways back are the block he left, what he did after them before and the floor, and three times makes an offer', flowRun(() => {
     const x = flowMake(), t0 = Date.now() - 60e3;
     Flow.patchBox(x.f, x.b.salt, { floor: 1 });

@@ -94,8 +94,6 @@ CASES = [
         const i = document.querySelector('.mb-sheet input'); i.value = '320'; i.dispatchEvent(new Event('input', { bubbles: true })); }""", SHEET),
     ('checkin', 'progress', "() => { document.querySelector('#nav button[data-v=progress]').click(); }", "[view, document.querySelector('#nav button.on').dataset.v]"),
     ('speak', 'the bank', "() => { document.querySelector('#nav button[data-v=bank]').click(); }", "[view, document.querySelector('#nav button.on').dataset.v]"),
-    ('bullet', 'a bullet half written, as a todo', """() => { [...document.querySelectorAll('.mb-seg button')][1].click();
-        ta.value = 'buy rice'; ta.dispatchEvent(new Event('input', { bubbles: true })); }""", "[kind, ta.value, document.querySelector('.mb-seg button.on').textContent]"),
     ('flow', 'something else, half typed', "() => { ta.value = 'walking'; ta.dispatchEvent(new Event('input', { bubbles: true })); }", '[ta.value]'),
     ('system', 'a notice just typed', "() => { ta.value = 'Daily quest: Test'; ta.dispatchEvent(new Event('input', { bubbles: true })); }", '[ta.value]'),
     ('train', 'a lift', "() => { TRAIN.show('training', { ex: 'px' }); }", '[TRAIN.screen, TRAIN.exId]'),
