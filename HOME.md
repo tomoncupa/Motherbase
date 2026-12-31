@@ -1052,7 +1052,7 @@ Tom: "what it's actually supposed to do is to show just literally the next 3 to 
 Tom: "I want it to just be summaries and events and contexts", "I should be able to right click the calendar widget and pick what's shown on it currently". The card's key is still `logcal`.
 - Summaries, events and contexts to begin with. Everything `CalBook.LAYERS` has but Google Calendar is a tick at the top of the right-click menu (`lead` on a widget: rows put first), saved on that card (`cfg.show`). The menu comes back after each tick, and the press that closes it does nothing else (`picks` in `UI.menu`).
 - **Off the card unless he picks it:** P1 todos and what he trained, both on before. LOG's own Show panel no longer reaches this card. A summary he had taken off (`cfg.off`) stays off.
-- His words are whole: a square shows a line in full or not at all, with "+N" for the rest. Bars wrap too.
+- Bars wrap. A line that does not fit is shortened, never dropped (1.0.193).
 - BLOCK is a strip along the foot of each day, in his colours; a press opens BLOCK's Plan on that date. The title opens CAL.
 - Main Menu.exe draws all of it (`Month` in `Board.cs`).
 [TESTED] headless Chromium at 1920 and 390 wide and Main Menu under Wine at 3440, made-up rows. [UNTESTED] his board.
@@ -1085,3 +1085,10 @@ Tom, two recordings: "What do we get from the widget moving like this on mouse o
 - **How many rows fit (`cutCards`):** the space under a row's words may stand in the card's edge. Counted twice, the third goal went at 282px with room for it. Same in Board.cs, `Fit(own)`.
 - **`growRows`:** on a short card whose list is last, a strip too low for another row goes to the rows, 24px each at most. Board.cs: `Fit(grow)`, on GOALS THIS WEEK and NEXT 3 TASKS.
 [TESTED] demo board: title, chart and rows measured before, during and after the mouse on 12 cards, 383 to 541 wide, none moved; three goals of his size all stand at 282 and fill 324.
+
+## 1.0.193, 2026-12-31: CAL shows words, not "+1" over an empty square
+
+Tom: "the widgets are sloppy". At 10 by 11 with his rows, 27 of 35 squares read "+1" over nothing: a summary needing three lines in a two-line square was left off whole.
+- The first thing that does not fit shows as many of its lines as do, ending in "…"; "+N" counts only the ones after it (`cut` in `WIDGETS.logcal`, `Short` in `Board.cs`).
+- Short of room, the weeks take turns, a line each, so one long day cannot leave the week under it with no line. Too short for every week's dates, the weeks around today stay.
+[TESTED] his rows, web at 1701 wide and 26 sizes, Main Menu.exe under Wine at 1701. [UNTESTED] Main Menu.exe on Windows; it needs a build.
