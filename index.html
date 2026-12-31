@@ -5516,6 +5516,8 @@ const WIDGETS = {
         let t = 0;
         for (let l = 0; l < hs.length; l++) { y[l] = t; t += (hs[l] || 0) + 2; }
         bs.forEach(b => { b.style.top = top + y[+b.dataset.l] + 'px'; });
+        /* the other weeks give way first, so a name is never cut by its own week */
+        w.style.minHeight = top + t + 'px';
         w.querySelectorAll('.lcpad').forEach(p => { p.style.height = (+p.dataset.l < hs.length ? y[+p.dataset.l] : t) - 2 + 'px'; });
       });
       if (NARROW()) return;
@@ -8053,7 +8055,7 @@ function drawHome() {
   /* a widget drawn later is cut to its size once it is drawn */
   if (later.length) setTimeout(() => {
     later.forEach(f => f());
-    if (!NARROW()) cutCards([].slice.call(g.querySelectorAll(':scope > .w')));
+    cutCards([].slice.call(g.querySelectorAll(':scope > .w')));
   }, 0);
   fitGrid();
 }
@@ -8173,7 +8175,7 @@ function fitGrid() {
   if (NARROW()) {
     g.style.removeProperty('--row'); g.style.minHeight = ''; g.style.gridTemplateColumns = ''; g.style.width = '';
     g.querySelectorAll(':scope > .w').forEach(n => { delete n.dataset.sz; delete n.dataset.hs; });
-    COLS = 4; SCALE = 1; placeCards(); return;
+    COLS = 4; SCALE = 1; cutCards([].slice.call(g.querySelectorAll(':scope > .w'))); placeCards(); return;
   }
   const gap = parseFloat(getComputedStyle(g).rowGap) || 12;
   /* the room inside #home's padding: a flat 28 missed the 60px kept clear
