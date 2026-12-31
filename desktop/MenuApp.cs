@@ -279,7 +279,7 @@ class Menu : Form
             if (!e2.IsSuccess && !up)
             {
                 if (e2.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
-                BeginInvoke(new Action(() => { if (up || !home.Visible) return; asked = false; orders.Clear(); home.Waiting(false); home.Say("Can't open this offline"); LetGo(); }));
+                BeginInvoke(new Action(() => { if (up || !home.Visible) return; bool pressed = asked; asked = false; orders.Clear(); home.Waiting(false); if (pressed) home.Say("Can't open this offline"); LetGo(); }));
                 return;
             }
             c.ExecuteScriptAsync(HOOK);
