@@ -342,7 +342,7 @@ straps go on after a couple of working sets. (HISTORY.md: Setup on one line, and
   1.0.123, Tom 2026-12-31: "a toggle to show the last 1 or 2 sets as phantoms
   in this empty space ... we can see if we were below par last time, comments
   will remain in history view"). TRACK's More or Settings, Show Last Time: Off,
-  1 or 2 sessions (`train.lastSets`; none is 1, and 0 at the client address).
+  1 or 2 sessions (`train.lastSets`; none is 1, for clients too since 1.0.124: Tom, "on by default").
   Set N against set N, as `againstSet` pairs them. **A set with a phantom does
   not print its comment or last time's**; its bubble stays lit and opens it. A
   warmup, or a set with nothing last time, prints its comment as before. A red
