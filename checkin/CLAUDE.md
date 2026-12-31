@@ -158,6 +158,31 @@ keep easy. Drawn on: `juxtapose` and `img-comparison-slider` (the slider),
   put a stored photo straight into a list row.
 - Three columns from 1400px, two from 900px.
 
+## The camera since 1.0.18 (2026-12-31)
+
+Tom: "Check in won't really be useful as an IOS app until we get full camera
+functionality right". Read from WebKit's source, not tried on an iPhone:
+
+- **A real photo.** `ImageCapture.takePhoto` (Safari 18.4 and later) goes
+  through the phone's own photo processing. `realPhoto` saves it only when it
+  is the same shape and picture as the frame on screen (`alike`, over 0.8),
+  because everything lines up on that frame. `still` on the row says which was
+  saved, so a backup shows whether it works on a real phone.
+- **Lenses are a zoom.** iPhones with an ultra wide report one back camera
+  whose zoom starts at 0.5. Pills .5, 1, 2, pinch for between, WebKit stops at
+  10. The row keeps `zoom`, and the next photo in that pose opens on it.
+- **Zoom and light go in one `applyConstraints`** (`tune`): a new set replaces
+  the last. The light shows only where the camera has one.
+- **The screen stays awake**, and a camera iOS took away while he was in
+  another app is reopened on the way back.
+- **Not possible from a web page:** holding focus or exposure (WebKit has no
+  setting for either), the volume buttons as a shutter, or being asked for the
+  camera once and never again. A home-screen app is asked on every launch
+  (WebKit bug 327237, open, no reply from Apple on 2026-12-31).
+
+Drew on: WebKit's own source for how `takePhoto` and zoom behave,
+Luukalindgren/seeni for permissions, JamesMitofsky/tag-archive for sizes.
+
 ## Send to coach, straight to COACH (1.0.12, 2026-09-30)
 
 Signed in, a check-in goes into the coach's in-tray through this phone's
@@ -181,7 +206,7 @@ changed. Not on a phone, not against the real Firebase.
 |---|---|---|---|
 | `cfield` | — | field id | `{label, kind, unit, ord, on}`. `kind`: photo, number, scale, text |
 | `cval` | day | field id, or `pid\|id` | `{v}`. A client's weight is `pid\|weight` |
-| `cphoto` | day | pose id, or `pid\|pose` | `{img, w, h, t, cam, src, lum, tilt, match}` |
+| `cphoto` | day | pose id, or `pid\|pose` | `{img, w, h, t, cam, src, lum, tilt, match, zoom, still}` |
 | `cmark` | day, or none for a goal | same key as its photo | `{pts:{sh,wa,hi:{y,l,r}}, guess, lm, by, found, at}`. `by`: auto, checked, manual |
 | `cref` | — | `goal:pose`, `setup`, or `pid\|goal:pose` | a goal photo or the setup photo, shaped like `cphoto` |
 | `cperson` | — | pid | `{name, animal, unit, fields, seen}` |
@@ -211,7 +236,8 @@ timelapse's look.
 
 Written down so nobody claims otherwise. Nothing here has run on an iPhone.
 
-- Whether an iPhone home-screen app asks for the camera every time it opens.
+- Whether `takePhoto`, the 0.5 zoom and the light behave on his iPhone as the
+  source says. Look at `still` and `zoom` on his first `cphoto` rows.
 - Whether iOS Safari's MediaRecorder hands over an MP4 that Instagram takes.
 - How fast the body finder runs live on his phone; it looks every 220ms and
   skips a look while one is still running.
