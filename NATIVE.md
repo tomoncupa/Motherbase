@@ -264,6 +264,12 @@ built by `desktop/build-native.ps1`.
   runs `shared/todoist.js`, `food.js` and `tasks.js` as they are). It stands
   aside while a STATUS.exe that does the same is open. `--plain` is the strip
   alone.
+- The strip and STATUS's window are never on the screen together (Tom,
+  2026-12-31). STATUS.exe holds the mutex `Motherbase.STATUS.Seen` while its
+  window shows and sets `Motherbase.STATUS.Turn` when that changes; the strip
+  hides (`Turns`, `Aside` in `Widget.cs`) and only its window goes, never the
+  desk's work. Ctrl+B then writes the bullet in STATUS
+  (`Motherbase.STATUS.Bullet`).
 - STATUS.exe hands over when `STATUS strip.exe` sits beside it: it starts the
   strip and ends, or, with the strip up, is only the whole app
   (`StatusApp.cs`, `lite`; the page has `native=1`). `use-web-widget.txt`
