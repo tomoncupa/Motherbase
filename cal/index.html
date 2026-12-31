@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.0, 2026-12-31">
+<meta name="mb-version" content="1.0.1, 2026-12-31">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -186,6 +186,8 @@ header{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s-
 /* a time with no room under the words wraps out of sight rather than half show */
 .gc.bk .w{flex:1;min-width:0;align-self:stretch;overflow:hidden;display:flex;flex-flow:column wrap;align-content:flex-start;column-gap:var(--s-5);row-gap:var(--border-width)}
 .gc.bk .t{white-space:normal;overflow-wrap:anywhere;font-weight:var(--w-bold);flex:0 0 auto;width:100%;max-height:100%;max-height:round(down,100%,1lh);overflow:hidden}
+/* words that do not fit their hours step down a size before a line is lost */
+.gc.bk.tiny .t{font-size:var(--f-1)}
 .gc.bk .h{white-space:nowrap;width:100%;overflow:hidden;text-overflow:ellipsis}
 .gc.bk.sh .w{flex-flow:row nowrap;column-gap:var(--s-2)}
 .gc.bk.sh .t,.gc.bk.sh .h{width:auto}
@@ -558,7 +560,7 @@ function hoursHTML() {
     const loose = n === 1 && pl && pl.loose.length ? '<button type="button" class="gx" data-x="loose">' + Icons.svg('repeat', { size: 14 }) + '<span class="t">' + pl.loose.map(l => esc(l.name) + ' ' + l.blocks.filter(b => b.done).length + ' of ' + l.blocks.length).join(', ') + '</span></button>' : '';
     hd += '<div class="gdh' + t + '" data-from="' + d + '"><span>' + WEEKDAYS[Day.dow(d)].slice(0, 3) + '</span><button type="button" class="cn" aria-label="Open ' + attr(longDay(d)) + '">' + +d.slice(8) + '</button></div>';
     top += '<div class="cd live" data-from="' + d + '">' + inner(d, bars.lanes[i] || 0, all.filter(x => !x.p.at)) + loose + '</div>';
-    body += '<div class="gtc' + (plan ? ' pl' : '') + '" data-from="' + d + '">' + (pl ? pl.pieces.map(pieceHTML).join('') : '') + blocksOf(all.filter(x => x.p.at)).map(blockHTML).join('') +
+    body += '<div class="gtc' + (pl && pl.pieces.length ? ' pl' : '') + '" data-from="' + d + '">' + (pl ? pl.pieces.map(pieceHTML).join('') : '') + blocksOf(all.filter(x => x.p.at)).map(blockHTML).join('') +
       (draft && draft.d === d && draft.at ? '<div class="gc fl bk ' + draftCls() + '" style="' + blockCss(mins(draft.at), draft.m || 30) + '"><div class="w"><span class="t">' + esc(draft.text || 'New') + '</span></div></div>' : '') +
       (t ? '<div class="gnow"></div>' : '') + '</div>';
   }
@@ -663,6 +665,7 @@ function fit() {
     cal.querySelectorAll('.gta .cd').forEach(c => cut(c, 4));
     layBars();
     cal.querySelectorAll('.gpl b').forEach(b => { b.hidden = b.offsetHeight > b.parentNode.clientHeight + 2; });
+    cal.querySelectorAll('.gc.bk .t').forEach(t => { if (t.scrollHeight > t.clientHeight + 1 || t.scrollWidth > t.clientWidth + 1) t.closest('.bk').classList.add('tiny'); });
     const ts = $('gts');
     if (hourTop == null) { const hh = ts.querySelector('.ghr').offsetHeight / 24, [a, z] = days(); hourTop = Math.max(0, (a <= TODAY && z >= TODAY ? Math.min(17, new Date().getHours() - 2) : 7) * hh - hh / 4); }
     ts.scrollTop = hourTop;
