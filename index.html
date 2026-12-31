@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.194, 2026-12-31">
+<meta name="mb-version" content="1.0.196, 2026-12-31">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -162,6 +162,8 @@ nav button{
   nav button .nm{display:none}
   nav button{padding:5px 8px}
 }
+nav.bare button .nm{display:none}
+nav.bare button{padding:5px 8px}
 /* Everything in the header that is not an app gives way before an app does:
    the wordmark goes down to its mark, the clock goes, and WIDGET and DATA go
    down to the icons they already carry for a phone. The apps are what the
@@ -360,7 +362,10 @@ nav button.dropinto{box-shadow:inset 2px 0 0 var(--acc)}
   margin-block:calc(var(--s-2) * -1);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .w-head.two > .wnm,.w-head.says > .wnm{flex:0 0 auto}
 .w-head.tight > .wnm{letter-spacing:.06em}
-.w-head.low > .wnm{flex:0 1 auto;max-width:50%}
+.w-head.bare .sub,.w-head.bare > .c{display:none}
+.w-head.bare .wdots,.w-head:not(:has(.sub)) .wdots{margin-left:auto}
+.w-head.small > .wnm{font-size:var(--f-1);letter-spacing:0}
+.w-head.small > .x{display:none}   /* its menu has Remove */
 /* Controls appear when you say you are rearranging, and not before. A control
    that only exists on hover does not exist at all on a phone. */
 body.editing .w-head .x,body.editing .w-head .mv{display:block}
@@ -416,6 +421,7 @@ body.editing .w{box-shadow:var(--e-3),0 0 0 1px var(--acc)}
      (`data-hs`), not the zoomed one: zoomed in, a card kept its answer line */
   #grid > .w[data-hs=s] .w-head{padding:var(--s-2) var(--s-3) var(--s-1)}
   #grid > .w[data-hs=s] .w-head .sub{display:none}
+  #grid > .w[data-hs=s] .w-head .wdots{margin-left:auto}
   #grid > .w[data-sz=s] .w-body{overflow:hidden;gap:var(--s-1);padding-bottom:var(--s-2);container-type:size}
   #grid > .w[data-sz=s] .w-body > .fits{min-height:0}
   /* a card too short for its title shows only its answer; REARRANGE
@@ -522,7 +528,7 @@ body.dragging #cardframes{z-index:0}
 .twnew,.twspan{flex:none;font-size:var(--f-1);color:var(--dim2)}
 .twmid{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s-2)}
 .twwks{display:inline-flex;gap:var(--s-1)}
-.twwk{min-width:var(--s-5);height:var(--s-5);display:inline-flex;align-items:center;justify-content:center;font-family:var(--f1);
+.twwk{min-width:var(--s-5);padding:0 var(--s-1);height:var(--s-5);display:inline-flex;align-items:center;justify-content:center;font-family:var(--f1);
   font-size:var(--f-1);color:var(--dim2);border:var(--border-width,1px) solid var(--line);border-radius:var(--radius-sm,4px)}
 .twwk.got{color:var(--txt);background:color-mix(in srgb,var(--success) 18%,transparent);border-color:color-mix(in srgb,var(--success) 45%,transparent)}
 .twwk.now{box-shadow:0 0 0 var(--border-width,1px) var(--dim)}
@@ -549,8 +555,8 @@ body.dragging #cardframes{z-index:0}
 .rowlist.qrows > .row:first-child{border-top:0}
 .rowlist.qrows > .row .k{color:var(--c,var(--acc))}
 /* a row that opens its task whole (openTask), and what the task's notes say it is */
-.row.opens,.qtopw.opens,.nname.opens{cursor:pointer}
-@media (hover:hover) and (pointer:fine){ .row.opens:hover .tx,.row.opens:hover > .n,.qtopw.opens:hover .qtopn,.nname.opens:hover{text-decoration:underline;text-decoration-color:var(--dim2);text-underline-offset:3px} }
+.opens{cursor:pointer}
+@media (hover:hover) and (pointer:fine){ .row.opens:hover .tx,.row.opens:hover > .n,.qtopw.opens:hover .qtopn,.nname.opens:hover,.lwln.opens:hover span,.rtext.opens:hover,.empty.opens:hover,.twn.opens:hover{text-decoration:underline;text-decoration-color:var(--dim2);text-underline-offset:3px} }
 .gist{display:block;font-size:var(--f-2);font-weight:var(--w-body,400);line-height:var(--lh-body,1.5);color:var(--dim)}
 /* a row is a plate in its own colour, the way a block is in BLOCK: drawHome
    puts mb-plate on it, and --c is the block's colour or the widget's app's */
@@ -570,6 +576,8 @@ body.dragging #cardframes{z-index:0}
 .row .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .rt{flex:0 0 auto;font-family:var(--f1);font-size:var(--f-2);color:var(--dim);font-variant-numeric:tabular-nums}
 .row .rt.rec{color:var(--txt)}
+/* a figure after words of its own keeps one width, so the words before it line up */
+.qpick .rt{min-width:5ch;margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
 /* LINKS: an app's icon in front of its name */
 .row .lic{flex:0 0 auto;display:flex;color:var(--c,var(--dim))}
 /* A bullet on the home screen is the same bullet as everywhere else: the mark
@@ -717,6 +725,7 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
 .lap b{color:var(--txt);font-weight:400}
 .lap i{font-style:normal;color:var(--dim2)}
 .row .abig{font-family:var(--f1);font-size:var(--f-3);color:var(--txt);letter-spacing:.04em;flex:0 0 auto;min-width:6ch;font-variant-numeric:tabular-nums}
+.row.wcl .abig{min-width:8ch}
 .row .abig small{font-size:var(--f-1);color:var(--dim2);margin-left:var(--s-1)}
 .dptop{display:flex;flex-direction:column;align-items:center;gap:var(--s-2);padding-bottom:var(--s-3);border-bottom:var(--border-width,1px) solid var(--line);margin-bottom:var(--s-2)}
 .dpletter{font-family:var(--f1);font-size:calc(var(--f-5) * 4);line-height:1;color:var(--txt);flex:0 0 auto;
@@ -750,16 +759,23 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
 .lwmore{display:block;font-size:var(--f-1);line-height:1.45;letter-spacing:0;text-transform:none;color:var(--mut)}
 .lwln i{flex:0 0 8ch;font-style:normal;font-family:var(--f1);color:var(--dim2);white-space:nowrap}
 .lwln span{min-width:0;overflow-wrap:anywhere}
+.spdays{display:flex;flex-wrap:wrap;gap:var(--s-3);margin-top:var(--s-3)}
+.spdays label{flex:1 1 12ch;display:flex;flex-direction:column;gap:var(--s-1);font-size:var(--f-1);color:var(--mut)}
 .lwlab{font-family:var(--f1);font-size:var(--f-1);letter-spacing:.14em;text-transform:uppercase;color:var(--dim2);flex:0 0 8ch;white-space:nowrap;
   min-height:var(--tap,44px);padding:0;background:none;border:0;text-align:left;cursor:pointer;display:flex;align-items:center}
 .lwweek .lwlab{flex:none;color:var(--acc)}
 .lwday .lwlab{flex-direction:column;align-items:flex-start;justify-content:center}
 .lwday.today .lwlab{color:var(--acc)}
-.lwtx{flex:1 1 auto;min-width:0;width:100%;min-height:var(--tap,44px);padding:calc((var(--tap,44px) - 1.45em) / 2) 0;margin:0;resize:none;overflow:hidden;
-  border:0;outline:0;background:transparent;color:var(--txt);font-family:inherit;font-size:var(--f-2);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.lwtx{flex:1 1 auto;min-width:0;width:100%;min-height:calc(var(--tap,44px) - var(--s-1) * 2);padding:calc((var(--tap,44px) - var(--s-1) * 2 - 1.45em) / 2) var(--s-2);margin:var(--s-1) 0;resize:none;overflow:hidden;
+  border:0;outline:0;background:var(--surface-2);box-shadow:inset 0 0 0 var(--border-width,1px) var(--border-strong);border-radius:var(--radius-sm);color:var(--txt);font-family:inherit;font-size:var(--f-2);line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
 .lwtx::placeholder{color:var(--dim2);opacity:1}
-.lwtx:focus{box-shadow:inset 0 calc(var(--border-width,1px) * -2) 0 var(--acc)}
-.lwweek .lwtx{padding-top:0}
+.lwtx:focus{box-shadow:inset 0 0 0 var(--border-width,1px) var(--acc)}
+@media (pointer:coarse){ .lwtx{min-height:var(--tap,44px);padding-block:calc((var(--tap,44px) - 1.45em) / 2)} }
+.lwweek .lwtx{margin-top:0}
+/* a box he can type in looks like one before the mouse is on it */
+.stickybox{width:100%;height:100%;min-height:70px;resize:none;border:0;outline:0;padding:var(--s-2);background:var(--surface-2);
+  box-shadow:inset 0 0 0 var(--border-width,1px) var(--border-strong);border-radius:var(--radius-sm);color:var(--txt);font-family:inherit;line-height:1.5}
+.stickybox:focus{box-shadow:inset 0 0 0 var(--border-width,1px) var(--acc)}
 .lcal{flex:1 1 0;min-height:0;container-type:inline-size;display:flex;font-size:var(--f-1)}
 /* LOG's Calendar on the board since 2026-12-29: events, P1s and spans solid,
    other todos tinted, a timed line a dot and its words, the day's line grey.
@@ -850,13 +866,20 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
 .meter i{display:block;height:100%;background:var(--c,var(--acc))}
 .bline{display:flex;gap:var(--s-2);align-items:baseline;font-size:var(--f-2);line-height:var(--lh-body);color:var(--txt)}
 .bline i{flex:0 0 auto;width:var(--s-1);height:var(--s-1);border-radius:50%;background:var(--acc);transform:translateY(-2px)}
+.bline .bt{min-width:0;overflow-wrap:anywhere}
 .bline.plain{color:var(--dim)}
 .rpart{display:flex;flex-direction:column;gap:var(--s-1)}
 .rpart>.mb-group{margin:0}
 .rtext{font-size:var(--f-2);line-height:var(--lh-body);color:var(--txt)}
 .ringline{font-size:var(--f-4);color:var(--txt);line-height:var(--lh-body)}
-.calhead{display:flex;align-items:center;gap:var(--s-2)}
-.calhead b{flex:1;text-align:center;font-family:var(--f1);font-size:var(--f-1);letter-spacing:.16em;color:var(--txt);font-weight:400}
+#grid > .w > .w-body > .tbar{flex:none}
+#grid > .w > .w-body.w-body.lowbar{padding-bottom:var(--s-1)}
+.lcg.low{--nh:20px}
+.calhead{display:flex;align-items:center;justify-content:center;gap:var(--s-1);flex:1;min-width:0;margin-block:calc(var(--s-2) * -1)}
+.calhead b{text-align:center;font-family:var(--f1);font-size:var(--f-1);letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;color:var(--txt);font-weight:400}
+.calhead .tbtn{min-height:32px;height:32px;min-width:32px;padding:0 var(--s-2);cursor:pointer}
+.w-head:has(.calhead) .sub,.w-head.shortmo .calhead .mo{display:none}
+.w-head.shortmo .calhead b{letter-spacing:.04em}
 /* a theme may draw a stat as a bordered box and may not pad it, so the
    padding is here: without it the words sat 1px from the border */
 .stat{padding:var(--s-1) var(--s-2);border-radius:var(--radius-md,6px)}
@@ -882,6 +905,7 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
    shed lines whole, and nothing is drawn over the tile below */
 .lc-t{background:var(--surface-2,var(--panel));padding:var(--s-3);display:flex;flex-direction:column;justify-content:safe center;gap:var(--s-1);min-width:0;
   container-type:size;overflow:hidden}
+.lc-t.lc-tight .lc-l{letter-spacing:0;white-space:nowrap}
 .lc-t.lc-tight{padding-top:var(--s-1);padding-bottom:var(--s-1);gap:0}
 .lc-t:only-child,.lc-t:nth-child(3):last-child{grid-column:1 / -1}
 .lc-l{font-family:var(--f1);font-size:var(--f-1);letter-spacing:.14em;color:var(--dim)}
@@ -1529,6 +1553,7 @@ function goTo(to) {
   if (!to) return;
   if (to[0] === 'home' && to[1] === 'planday') { go('home'); PLANDAY.open(); return; }
   if (to[0] === 'over') { openOver(to[1]); return; }
+  if (to[0] === 'edit') { editHere(to[1], to[2], to[3]); return; }
   go(to[0]);
   if (!to[1]) return;
   const f = frames[to[0]]; if (!f) return;
@@ -1682,8 +1707,17 @@ function fitNav() {
   const gen = ++fitGen;
   const over = () => n.scrollWidth > n.clientWidth + 1;
   n.classList.remove('scrolly');
+  /* the names come back when the header is as wide as they needed, not on
+     every resize, or they would flash */
+  const count = n.children.length;
+  if (n.classList.contains('bare') && (h.clientWidth >= +n.dataset.need || +n.dataset.count !== count)) n.classList.remove('bare');
   setTimeout(() => {
-    if (gen === fitGen && over()) n.classList.add('scrolly');
+    if (gen !== fitGen || !over()) return;
+    if (!n.classList.contains('bare')) { n.dataset.need = h.clientWidth + n.scrollWidth - n.clientWidth; n.dataset.count = count; }
+    /* the names, then the fade: with his own apps in the one list, 24 names
+       ran past a 1701px window and nine apps were out of sight (2026-12-31) */
+    n.classList.add('bare');
+    if (over()) n.classList.add('scrolly');
   }, 0);
 }
 
@@ -1942,8 +1976,9 @@ function tickTodo(r) { Journal.tick(r.date, r.key, { day: LifeOS.day(), publish:
    link in its words still goes where it says */
 function opens(node, to, name) {
   if (!to) return node;
+  node._to = to;
   node.classList.add('opens');
-  node.setAttribute('role', 'button'); node.tabIndex = 0; node.setAttribute('aria-label', 'Open ' + name);
+  node.setAttribute('role', 'button'); node.tabIndex = 0; node.setAttribute('aria-label', (to[0] === 'edit' ? 'Edit ' : 'Open ') + name);
   const hit = e => e.target.closest('a,button') !== null && e.target.closest('a,button') !== node;
   node.addEventListener('click', e => { if (!hit(e)) goTo(to); });
   node.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !hit(e)) { e.preventDefault(); goTo(to); } });
@@ -1964,7 +1999,7 @@ function bulletRow(r, day, tick) {
   row.appendChild(k);
   const say = p.kind === 'todo' ? Quests.sayOf(p) : p.text;
   row.appendChild(el('span', 'tx', Journal.textHTML(say === p.text ? p : Object.assign({}, p, { text: say }), day)));
-  return p.kind === 'todo' && r.key ? opens(row, taskAt(r), say) : row;
+  return r.key ? opens(row, p.kind === 'todo' ? taskAt(r) : Cards.noteGo(r), say) : row;
 }
 
 /* IDEAS and EVENTS: newest first, the words wrapping so a phone shows all
@@ -2320,7 +2355,7 @@ const peso = n => (n < 0 ? '-' : '') + '\u20b1' + Math.round(Math.abs(n)).toLoca
 function nextOrder(rows) {
   const t = LifeOS.day();
   return rows.filter(r => dueOfRow(r) < t).sort(nextQ)
-    .concat(rows.filter(r => dueOfRow(r) === t).sort((a, b) => (atMins(a) - atMins(b)) || nextQ(a, b)));
+    .concat(rows.filter(r => dueOfRow(r) === t).sort((a, b) => (atMins(a) - atMins(b)) || Tasks.handDay(a.payload, b.payload) || nextQ(a, b)));
 }
 /* ticking rows; a late one says how late, and with `all`, a later one its day.
    Ruled lines, not plates (Tom, 2026-11-17: "why they wide purple and
@@ -2562,6 +2597,7 @@ const WIDGETS = {
         w.appendChild(el('div', 'qtopn', words(M.top)));
         if (M.top.gist) w.appendChild(el('span', 'gist', esc(M.top.gist)));
         opens(w, M.top.go, M.top.name);
+        if (M.top.kind === 'block') w._block = M.top.x;
         if (M.top.act) h.appendChild(tick(M.top));
         h.appendChild(w);
         body.appendChild(h);
@@ -2574,6 +2610,7 @@ const WIDGETS = {
         else r.appendChild(el('span', 'kmark', typeof Journal !== 'undefined' ? Journal.markHTML(x.kind) : ''));
         r.appendChild(el('div', 'n', words(x)));
         if (M.times) r.appendChild(el('div', 'd', x.at));
+        if (x.kind === 'block') r._block = x.x;
         list.appendChild(opens(r, x.go, x.name));
       });
       list.dataset.cutOrder = 'more';
@@ -2614,6 +2651,7 @@ const WIDGETS = {
             /* its row is not in the list under it, so what the row said is here */
             (nn.it.tag || nn.it.dur ? '<span class="nsub">' + esc([nn.it.tag, nn.it.dur ? DUR(nn.it.dur) : ''].filter(Boolean).join(', ')) + '</span>' : '') + '</div>';
           opens(band.querySelector('.nname'), Cards.goOf(nn.it), said(nn.it));
+          if (nn.it.kind === 'block') band.querySelector('.nname')._block = nn.it;
           /* The band is the tick target too, so following the day never means
              hunting for the right row in the list under it. */
           if (nn.it.tick) {
@@ -2718,6 +2756,7 @@ const WIDGETS = {
         const href = linkIn(x);
         r.appendChild(el('div', 'n', href ? UI.linkHTML(href, esc(said(x)), 'rlink') : esc(said(x))));
         opens(r, Cards.goOf(x), said(x));
+        if (x.kind === 'block') r._block = x;
         if (x.dur) r.appendChild(el('div', 'd', DUR(x.dur)));
         if (x.tick) {
           /* Tom, 2026-09-17: "Today widget has the check at the right, why not
@@ -3638,7 +3677,7 @@ const WIDGETS = {
       const press = a => { const res = Cards.act(a); drawHome(); if (res) UI.undo(res.say.map((w, i) => i === 1 ? '<b>' + esc(w) + '</b>' : esc(w)).join(''), () => { res.undo(); drawHome(); }); };
       M.rows.slice(0, cfg && cfg.n === 1 ? 1 : 3).forEach(x => {
         const n = bulletRow(x.r, x.r.date, () => press(x.act));
-        n.classList.add('wraps'); n.dataset.key = x.r.key;
+        n.classList.add('wraps'); n.dataset.key = n.dataset.grp = x.r.key;
         if (x.late) n.classList.add('late');
         if (x.gist) n.querySelector('.tx').appendChild(el('span', 'gist', esc(x.gist)));
         if (x.when) n.appendChild(el('span', 'd', esc(x.when)));
@@ -3760,12 +3799,11 @@ const WIDGETS = {
       ta.placeholder = '';
       ta.spellcheck = false;
       ta.setAttribute('aria-label', 'Sticky note');
+      ta.className = 'stickybox';
       /* The card's own type, except on a touch screen, where mobile.js sets
          every box to 16px or more so Safari does not zoom the page on a tap;
          an inline `font:inherit` beat that rule and the box was 14px. */
       ta.style.cssText =
-        'width:100%;height:100%;min-height:70px;resize:none;border:0;outline:0;padding:0;' +
-        'background:transparent;color:var(--txt);font-family:inherit;line-height:1.5;' +
         (matchMedia('(pointer:coarse)').matches ? '' : 'font-size:inherit;');
       /* On a phone a card is as tall as what is in it and the page is what
          scrolls, so the box grows with the note rather than scrolling inside
@@ -4280,6 +4318,7 @@ const WIDGETS = {
         r.innerHTML = '<span class="qgn"><b>' + esc(x.text) + '</b>' + x.small.map(l => '<small>' + esc(l) + '</small>').join('') + '</span>' +
           '<span class="qgc" style="--mk:' + x.tint + '">' + esc(x.call) + '</span>';
         r.onclick = ev => { ev.stopPropagation(); goTo(x.go); };
+        r._to = x.go;
         r.dataset.grp = x.grp;
         list.appendChild(r);
       });
@@ -4306,7 +4345,7 @@ const WIDGETS = {
         const h = Goals.health(a, L), nx = Goals.next(a, L);
         const g = el('div', 'twg');
         const top = el('div', 'twtop');
-        top.appendChild(el('span', 'twn', esc(a.text)));
+        top.appendChild(opens(el('span', 'twn', esc(a.text)), ['quest', 'goals'], a.text));
         if (h.v) {
           const c = el('button', 'twcall', esc(Goals.NAME[h.v]));
           c.type = 'button';
@@ -4427,8 +4466,8 @@ const WIDGETS = {
         const l = line.trim();
         if (!l) return;
         if (/^#\s/.test(l)) body.appendChild(el('div', 'mb-group', esc(l.replace(/^#\s+/, ''))));
-        else if (/^[-*]\s/.test(l)) body.appendChild(el('div', 'bline', '<i></i>' + esc(l.replace(/^[-*]\s+/, ''))));
-        else body.appendChild(el('div', 'bline plain', esc(l)));
+        else if (/^[-*]\s/.test(l)) body.appendChild(el('div', 'bline', '<i></i><span class="bt">' + esc(l.replace(/^[-*]\s+/, '')) + '</span>'));
+        else body.appendChild(el('div', 'bline plain', '<span class="bt">' + esc(l) + '</span>'));
       });
       const items = Array.isArray(b.todo) ? b.todo : [];
       if (items.length && partOn(cfg, 'todo')) {
@@ -4437,7 +4476,7 @@ const WIDGETS = {
         items.forEach((it, i) => {
           const k = 'brief-' + t + '-' + i, p = Rec.get('note', t, k);
           if (p) list.appendChild(tickRow({ date: t, key: k, payload: p }, t));
-          else list.appendChild(el('div', 'bline', '<i></i>' + esc((it && it.text) || it || '')));
+          else list.appendChild(el('div', 'bline', '<i></i><span class="bt">' + esc((it && it.text) || it || '') + '</span>'));
         });
         body.appendChild(list);
       }
@@ -4561,7 +4600,7 @@ const WIDGETS = {
     nmFor: cfg => {
       const f = WIDGETS.measure.field(cfg);
       const span = zoomDaysName(WIDGETS.measure.days, zoomDays(cfg, (cfg && cfg.days) || 30));
-      return (f ? String(f.label || f.id).toUpperCase() : 'MEASURE') + ' \u00b7 ' + span;
+      return (f ? String(f.label || f.id).toUpperCase() : 'MEASURE') + ' \u00b7 ' + span.toUpperCase();
     },
     sub: cfg => {
       const f = WIDGETS.measure.field(cfg), pts = WIDGETS.measure.series(cfg);
@@ -5118,7 +5157,7 @@ const WIDGETS = {
         body.appendChild(r);
         requestAnimationFrame(fit);
       };
-      const words = (box, d, x) => { const n = el('div', 'lwln', '<i>' + esc(x.at) + '</i><span>' + esc(x.text) + '</span>'); n.dataset.d = d; box.appendChild(n); };
+      const words = (box, d, x) => { const n = el('div', 'lwln', '<i>' + esc(x.at) + '</i><span>' + esc(x.text) + '</span>'); n.dataset.d = d; box.appendChild(opens(n, x.go, x.text)); };
       M.weeks.forEach(w => row('lwweek', 'week', w.d, w.lab, w.text, 'No week summary yet'));
       M.days.forEach(d => {
         const m = el('small', 'lwmore sz-cut'); m.dataset.d = d.d;
@@ -5197,6 +5236,7 @@ const WIDGETS = {
       n.appendChild(el('span', 'tx', esc(v.text)));
       n.title = (at ? at + ' ' : '') + (p.text || '');
       n.onclick = ev => { ev.stopPropagation(); edit(x); };
+      n._to = Cards.goOf({ kind: x.kind, date: x.r.date, key: x.r.key });
       return n;
     },
     /* what TRAIN has on each day (`Muscles.trained`), kept until a set or a
@@ -5213,7 +5253,8 @@ const WIDGETS = {
       n.style.cssText = '--f:var(--gf-s' + p.slot + ');--i:var(--gi-s' + p.slot + ');' + css;
       n.dataset.l = l;
       n.title = p.name + ', ' + Day.short(p.from) + ' to ' + Day.short(p.to);
-      n.onclick = ev => { ev.stopPropagation(); goTo(['log', p.from > LifeOS.day() ? LifeOS.day() : p.from]); };
+      n.onclick = ev => { ev.stopPropagation(); goTo(n._to); };
+      n._to = ['edit', 'period', null, p.key];
       return n;
     },
     draw(body, cfg) {
@@ -5224,16 +5265,21 @@ const WIDGETS = {
         lcInks();
         const turn = k => { s.off += k; render(); W.cut(body); };
         const arrow = (icon, ch, say, k) => {
-          const b = tbtn((typeof Icons !== 'undefined' && Icons.svg(icon, { size: 14 })) || ch, () => turn(k));
+          const b = tbtn((typeof Icons !== 'undefined' && Icons.svg(icon, { size: 14 })) || ch, () => turn(k), 'mb-tap');
           b.setAttribute('aria-label', say);
           return b;
         };
         const head = el('div', 'calhead');
         head.appendChild(arrow('back', '\u2039', 'The month before', -1));
-        head.appendChild(el('b', null, esc(M.title)));
-        if (s.off) head.appendChild(tbtn('TODAY', () => turn(-s.off)));
+        const mo = String(M.title).split(' ');
+        head.appendChild(el('b', null, esc(mo[0].slice(0, 3)) + '<span class="mo">' + esc(mo[0].slice(3)) + '</span> ' + esc(mo.slice(1).join(' '))));
+        if (s.off) head.appendChild(tbtn('TODAY', () => turn(-s.off), 'mb-tap'));
         head.appendChild(arrow('next', '\u203a', 'The month after', 1));
-        body.appendChild(head);
+        /* in the title row, so the row it had goes to the days (Tom,
+           2026-12-31: "a lot of empty space here we could be utilizing better") */
+        const top = body._head, was = top && top.querySelector('.calhead');
+        if (was) was.remove();
+        if (top) top.insertBefore(head, top.querySelector('.x')); else body.appendChild(head);
         const g = el('div', 'lcal');
         g.dataset.ownCut = '1';
         const grid = el('div', 'lcg');
@@ -5314,7 +5360,15 @@ const WIDGETS = {
         const w = mid >= wks.length / 2 && !wks[0].querySelector('.lcd.now') ? wks[0] : wks[wks.length - 1].querySelector('.lcd.now') ? wks[0] : wks[wks.length - 1];
         w.classList.add('lch'); wks = wks.filter(x => x !== w);
       }
-      if (WIDGETS.logcal.slim(g)) return;
+      const low = g.getBoundingClientRect().bottom + 1;
+      g.querySelectorAll('.lcspan').forEach(b => { if (b.getBoundingClientRect().bottom > low) b.classList.add('lch'); });
+      if (WIDGETS.logcal.slim(g)) {
+        /* a dot is whole or not there, and the dates stand closer first */
+        const over = () => [].slice.call(g.querySelectorAll('.lcd .lcb, .lcd .lcs:not(.lctr)')).filter(e => e.offsetHeight && e.getBoundingClientRect().bottom > e.closest('.lcd').getBoundingClientRect().bottom);
+        grid.classList.remove('low');
+        if (over().length) { grid.classList.add('low'); over().forEach(e => e.classList.add('lch')); }
+        return;
+      }
       /* Short of room, the weeks take turns, a line each, up to what each has
          to say. Shrunk in proportion, one long day left the week under it no
          line at all. */
@@ -5532,7 +5586,7 @@ const WIDGETS = {
       const r = Rec.all('recap').filter(x => x.key === 'week' && x.date >= start && x.date <= end)
         .sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
       const text = r ? Journal.weekText(r.payload) : '';
-      return text ? { text: text } : null;
+      return text ? { text: text, date: r.date } : null;
     },
     sub: () => { const t = LifeOS.day(); return WIDGETS.recap.week(WIDGETS.recap.weekOf(t), t) ? 'this week is written' : 'this week is not written yet'; },
     parts: [['today', 'Today'], ['week', 'This week'], ['last', 'Last week']],
@@ -5543,15 +5597,17 @@ const WIDGETS = {
       /* each heading and its words held together, so the gap under a
          heading is a step and not the card's gap on top of the heading's
          own margin: this week's third line sat on the bottom edge */
-      const part = (head, text, none) => {
+      const part = (head, text, none, go) => {
         const p = el('div', 'rpart');
         p.appendChild(el('div', 'mb-group', head));
-        p.appendChild(el('div', text ? 'rtext' : 'empty', text ? textBlock(text) : none));
+        const w = el('div', text ? 'rtext' : 'empty', text ? textBlock(text) : none);
+        p.appendChild(opens(w, go, head.toLowerCase()));
         body.appendChild(p);
       };
-      if (partOn(cfg, 'today')) part('TODAY', (done && done.text) || (Day.line && day && day.note) || '', 'Nothing written today');
-      if (partOn(cfg, 'week')) part('THIS WEEK', tw && tw.text, 'Not written');
-      if (lw && lw.text && partOn(cfg, 'last')) part('LAST WEEK', lw.text, '');
+      if (partOn(cfg, 'today')) part('TODAY', (done && done.text) || (Day.line && day && day.note) || '', 'Nothing written today',
+        ['edit', Day.line && day && day.note && !(done && done.text) ? 'day' : 'cell', t]);
+      if (partOn(cfg, 'week')) part('THIS WEEK', tw && tw.text, 'Not written', ['edit', 'week', (tw && tw.date) || from]);
+      if (lw && lw.text && partOn(cfg, 'last')) part('LAST WEEK', lw.text, '', ['edit', 'week', lw.date]);
     },
   },
 
@@ -6086,7 +6142,7 @@ const WIDGETS = {
           const wall = new Date(d.getTime() + (off - here) * 60000);
           const dd = Math.round((new Date(wall.getFullYear(), wall.getMonth(), wall.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
           const diff = (off - here) / 60;
-          const r = el('div', 'row');
+          const r = el('div', 'row wcl');
           r.innerHTML = '<span class="abig">' + esc(MIN2(wall.getHours() * 60 + wall.getMinutes())) + '</span>' +
             '<span class="n">' + esc((W.ZONES.filter(x => x[0] === z)[0] || [z, z])[1]) + '</span>' +
             '<span class="d">' + [partOn(cfg, 'day') ? (dd > 0 ? 'tomorrow' : dd < 0 ? 'yesterday' : 'today') : '',
@@ -6667,6 +6723,71 @@ function logDaySheet(d, as, cfg) {
       { label: 'DONE' },
       { label: 'ADD', kind: 'go', fn: h => { if (mode === 'sum') saveSum(h); else add(); return false; } },
     ]),
+  });
+}
+/* ── changing one of his lines where it stands ──
+   `goTo(['edit', what, date, key])`: a journal line, a context, a day's or a
+   week's words. Main Menu's own window sends the same (Quests.cs, Go). */
+function editHere(what, d, key) {
+  if (what === 'note') {
+    const p = Rec.get('note', d, key);
+    if (!p) { toast('That line is gone', { bad: true }); return; }
+    logLineSheet({ r: { date: d, key: key, payload: p }, kind: p.kind, p: p, day: d });
+  } else if (what === 'period') spanSheet(key);
+  else wordsSheet(what, d);
+}
+function wordsSheet(what, d) {
+  const cur = what === 'cell' ? (Rec.get('cell', d, 'done') || {}).text || '' : what === 'day' ? Cards.dayNote(d) : Cards.weekNote(d);
+  let ta = null;
+  const save = h => {
+    const v = ta.value.trim();
+    if (what !== 'cell') Cards.saveNote(what, d, v);
+    else if (v) Rec.patch('cell', d, 'done', { text: v });
+    else if (cur) Rec.del('cell', d, 'done');
+    Mobile.feedback('success');
+    h.close();
+  };
+  UI.dialog({
+    title: (what === 'week' ? 'WEEK OF ' : '') + Day.label(d, { weekday: 'short', day: 'numeric', month: 'long' }).toUpperCase(), width: 520,
+    body: (b, h) => {
+      ta = UI.field('note', { rows: 4, value: cur });
+      ta.setAttribute('aria-label', what === 'week' ? 'The week\u2019s summary' : 'What got done');
+      enterAdds(ta, () => save(h));
+      b.appendChild(ta);
+      UI.focusSoon(ta);
+    },
+    actions: [{ label: 'CANCEL' }, { label: 'SAVE', kind: 'go', fn: h => { save(h); return false; } }],
+  });
+}
+/* a context: its name and its days. LOG's Timeline has its colour. */
+function spanSheet(key) {
+  const p = Rec.get('period', null, key);
+  if (!p) { toast('That context is gone', { bad: true }); return; }
+  const date = (v, say) => { const i = document.createElement('input'); i.type = 'date'; i.className = 'mb-input'; i.value = v || ''; i.setAttribute('aria-label', say); return i; };
+  const name = UI.field('text', { value: p.name || '' }), from = date(p.from, 'The day it started'), to = date(p.to, 'The day it ended, empty while it is still going');
+  name.setAttribute('aria-label', 'Name');
+  const save = h => {
+    const nm = name.value.trim(), t = LifeOS.day();
+    if (!nm) { name.focus(); return; }
+    if (!from.value || (from.value > t && !to.value)) { toast(from.value ? 'Pick the day it ends' : 'Pick the day it started', { bad: true }); return; }
+    if (to.value && to.value < from.value) { toast('It ends before it starts', { bad: true }); return; }
+    Rec.patch('period', null, key, { name: nm, from: from.value, to: to.value });
+    Mobile.feedback('success');
+    h.close();
+  };
+  UI.dialog({
+    title: 'EDIT CONTEXT', width: 520,
+    body: (b, h) => {
+      enterAdds(name, () => save(h));
+      const two = el('div', 'spdays');
+      [['From', from], ['To', to]].forEach(x => { const l = el('label', null, x[0]); l.appendChild(x[1]); two.appendChild(l); });
+      b.appendChild(name); b.appendChild(two);
+      UI.focusSoon(name);
+    },
+    actions: [
+      { label: 'OPEN IN LOG', fn: () => { goTo(['log', p.from > LifeOS.day() ? LifeOS.day() : p.from]); } },
+      { label: 'CANCEL' }, { label: 'SAVE', kind: 'go', fn: h => { save(h); return false; } },
+    ],
   });
 }
 function logLineSheet(x) {
@@ -7321,6 +7442,37 @@ function widgetFaults() {
 /* a widget's own menu, and nothing if it throws: one card cannot take the
    menu down with it */
 const menuOf = (W, cfg, redraw) => { try { const m = W.menu ? W.menu(cfg, redraw) : []; return Array.isArray(m) ? m : []; } catch (e) { console.warn('[home] ' + cfg.t + ' menu', e); return []; } };
+/* ── right click on something of his ──
+   Tom, 2026-12-31: "Right click functionality should also not just be limited
+   to how they exist as widgets". What a press opens (`_to`, from `opens`)
+   says what the thing is; the writes are QUESTS's and the journal's own. */
+function itemAt(t) {
+  for (let a = t; a && a.nodeType === 1 && !a.matches('.w-body, .w-head, .w'); a = a.parentElement) {
+    if (a._to) return a;
+    const in_ = a.matches('.row, .nowband, .qtop, .rpart, .twg') && [].slice.call(a.querySelectorAll('.opens')).filter(e => e._to);
+    if (in_ && in_.length === 1) return in_[0];
+  }
+  return null;
+}
+function itemMenu(node, i, X, Y) {
+  /* what it can do is shared (Cards.menuOf); this draws it and asks for a day */
+  const b = node._block, x = { go: node._to, name: b && b.name, act: b && b.canTick ? ['tick', b] : null };
+  const M = Cards.menuOf(x), at = String(node._to[1] || '').match(/^task:([^|]*)\|(.+)$/);
+  if (!M.l.length) return widgetMenu(i, X, Y);
+  const run = (id, arg) => () => {
+    const r = Cards.menuDo(x, id, arg);
+    Mobile.feedback(id === 'tick' ? 'tick' : 'select'); drawHome();
+    if (r && r.undo) UI.undo((r.say || []).map((w, n) => n === 1 ? '<b>' + esc(w) + '</b>' : esc(w)).join(''), () => { r.undo(); drawHome(); });
+  };
+  const pick = o => () => { const d = at ? at[1] : node._to[2], k = at ? at[2] : node._to[3]; Journal.askDay(Object.assign({}, Rec.get('note', d, k), { date: d, key: k }), v => run('date', { due: v })()); };
+  const out = [];
+  M.l.forEach(l => {
+    if (l.sep) out.push('-');
+    out.push({ label: l.label, kind: l.bad ? 'bad' : undefined, sub: l.items && l.items.map(o => ({ label: o.label, check: !!o.on, fn: o.pick ? pick(o) : run(l.id, o.arg) })),
+      fn: l.go ? () => goTo(l.go) : run(l.id, l.arg) });
+  });
+  UI.menu(X, Y, out.concat(['-', { label: 'Card menu', fn: () => setTimeout(() => widgetMenu(i, X, Y), 0) }]), { title: M.title });
+}
 function widgetMenu(i, x, y) {
   const cfg = layout[i]; if (!cfg) return;
   const W = WIDGETS[cfg.t]; if (!W) return;
@@ -7381,7 +7533,7 @@ function widgetMenu(i, x, y) {
        it looks the same arrangement and everything in it is 100% */
     !NARROW() && SCALE < 0.95 ? { label: 'Fit board to screen', fn: fitBoard } : null,
     { label: 'Add another widget', fn: () => widgetPicker() },
-    { label: 'Remove', kind: 'bad', fn: () => {
+    { label: 'Remove this card', kind: 'bad', fn: () => {
         const gone = layout.splice(i, 1)[0];
         saveLayout(); drawHome(); Mobile.haptic('warn');
         UI.undo('<b>' + esc(W.nm) + '</b> removed',
@@ -7754,6 +7906,7 @@ function drawHome() {
     n.appendChild(head);
 
     const body = el('div', 'w-body');
+    body._head = head;
     if (cfg.zoom && !NARROW()) body.style.zoom = cfg.zoom;
     const fill = () => {
       const m0 = Rec.missed ? Rec.missed() : 0;
@@ -7774,12 +7927,18 @@ function drawHome() {
     n.appendChild(body);
 
     /* Right click with a mouse, hold with a thumb, same menu either way. */
-    n.oncontextmenu = ev => { ev.preventDefault(); widgetMenu(+n.dataset.i, ev.clientX, ev.clientY); };
+    /* on something of his, that thing's menu, with the card's as its last
+       line; anywhere else, the card's (Tom, 2026-12-31) */
+    n.oncontextmenu = ev => { ev.preventDefault(); const it = itemAt(ev.target); if (it) itemMenu(it, +n.dataset.i, ev.clientX, ev.clientY); else widgetMenu(+n.dataset.i, ev.clientX, ev.clientY); };
     if (typeof Mobile !== 'undefined' && Mobile.hold) {
       /* a thumb's, never a mouse's, which right-clicks: a title grabbed and
          held half a second, or pulled away in one quick move, opened the menu
          over the drag (2026-12-30) */
       Mobile.hold(head, ev => { if (ev && ev.type === 'pointerdown' && ev.pointerType === 'mouse') return; widgetMenu(+n.dataset.i, 0, 0); });
+      Mobile.hold(body, ev => {
+        if (!ev || ev.type !== 'pointerdown' || ev.pointerType === 'mouse') return;
+        const it = itemAt(ev.target); if (it) itemMenu(it, +n.dataset.i, ev.clientX, ev.clientY);
+      });
     }
 
     const size = el('div', 'w-size');
@@ -8049,18 +8208,23 @@ function headSay(sub, text, back) {
   sub.textContent = text;
   if (back) { head.classList.remove('says'); head.style.height = ''; if (nm) nm.style.width = ''; }
 }
-/* a title that would wrap beside its line keeps to one, the line taking two */
+/* A card's name keeps to one line. What stands beside it gives way first: on
+   two lines, then off; then the name's letters come closer, then smaller.
+   Only his own words, a project's name, wrap after that. */
 function headFit(n) {
   const head = n.querySelector(':scope > .w-head'), nm = head && head.querySelector('.wnm'), sub = head && head.querySelector('.sub');
-  if (!nm || !sub || head.classList.contains('says')) return;
-  head.classList.remove('two', 'tight', 'low');
-  if (!sub.textContent || !sub.offsetWidth) return;
-  const one = parseFloat(getComputedStyle(nm).fontSize) * 1.9;
-  if (nm.offsetHeight <= one && head.scrollWidth <= head.clientWidth) return;
-  const full = () => head.scrollWidth > head.clientWidth || sub.scrollHeight > sub.clientHeight + 1 || sub.offsetWidth < 60;
-  head.classList.add('two');
-  if (full()) head.classList.add('tight');       /* the title's letters closer */
-  if (full()) { head.classList.remove('tight'); head.classList.add('low'); }     /* and then two lines of title */
+  if (!nm || head.classList.contains('says')) return;
+  head.classList.remove('two', 'tight', 'bare', 'small');
+  /* CAL: the month's short name when the whole one has no room */
+  if (head.querySelector('.calhead')) { head.classList.remove('shortmo'); if (head.scrollWidth > head.clientWidth + 1 || nm.offsetHeight > 30) head.classList.add('shortmo'); return; }
+  const has = (sub && sub.textContent && sub.offsetWidth) || head.querySelector(':scope > .c');
+  const one = () => nm.offsetHeight <= parseFloat(getComputedStyle(nm).fontSize) * 1.9 && head.scrollWidth <= head.clientWidth + 1;
+  const ok = () => one() && !(head.classList.contains('two') && (sub.scrollHeight > sub.clientHeight + 1 || sub.offsetWidth < 60));
+  for (const step of has ? [[], ['two'], ['two', 'tight'], ['bare'], ['bare', 'tight'], ['bare', 'tight', 'small']] : [[], ['tight'], ['tight', 'small']]) {
+    head.classList.remove('two', 'tight', 'bare', 'small');
+    if (step.length) head.classList.add.apply(head.classList, step);
+    if (ok()) return;
+  }
 }
 /* The strip under a short list's last row, too low for another, goes to the
    rows in equal parts, 24px each at most (Tom, 2026-12-31: "If I make it
@@ -8078,13 +8242,14 @@ function growRows(n, body, bottom, bz) {
 function cutCards(nodes) {
   nodes.forEach(n => {
     n.querySelectorAll('.sz-cut, .sz-wrap').forEach(e => e.classList.remove('sz-cut', 'sz-wrap'));
+    n.querySelectorAll('.sz-short').forEach(e => { e.classList.remove('lcfit', 'sz-short'); e.style.removeProperty('--n'); });
     n.querySelectorAll('[data-grown]').forEach(e => { e.style.minHeight = ''; delete e.dataset.grown; });
     n.querySelectorAll('[data-fit]').forEach(e => { e.style.fontSize = e.dataset.fit === '-' ? '' : e.dataset.fit; delete e.dataset.fit; });
     /* every size since 2026-11-16 (Tom: "I don't want, as much as possible,
        intra widget scrolling"): a card never scrolls inside, so whatever
        its size and zoom leave no room for is left off whole */
     const body = n.querySelector(':scope > .w-body');
-    if (NARROW()) { if (body && n.dataset.w === 'logcal') WIDGETS.logcal.cut(body); return; }
+    if (NARROW()) { if (body && n.dataset.w === 'logcal') { headFit(n); WIDGETS.logcal.cut(body); } return; }
     if (!body || body.classList.contains('appslot')) return;
     headFit(n);
     bigTop(n);
@@ -8108,7 +8273,8 @@ function cutCards(nodes) {
        chart that fills a card zoomed out counted as a few pixels over and
        was left off whole (HALF-LIFE at 50%, 2026-11-16) */
     const bz = parseFloat(body.style.zoom) || 1;
-    const bottom = body.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(body).paddingBottom) || 0) * bz + 1;
+    const bottomOf = () => body.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(body).paddingBottom) || 0) * bz + 1;
+    let bottom = bottomOf();
     const walk = box => {
       [].slice.call(box.children).forEach((e, k) => {
         if (e.classList.contains('sz-cut') || e.classList.contains('qfoot')) return;
@@ -8125,6 +8291,7 @@ function cutCards(nodes) {
            zoomed to 150% kept its column heads and nothing else (2026-11-16) */
         /* and FLOW's ways out: a list too long lost every way (2026-12-30) */
         if ((/^(TBODY|THEAD|TFOOT)$/.test(e.tagName) || e.classList.contains('flc-ways')) && r.top < bottom) { walk(e); return; }
+        if (!body.querySelector('.sz-short') && shorten(e, bottom, bz)) return;
         if (k === 0 && (box === body || box === body.firstElementChild)) return;
         e.classList.add('sz-cut');
       });
@@ -8132,33 +8299,54 @@ function cutCards(nodes) {
     /* ELEMENT DOSES closes its little tables up before a drink is left off */
     const dq = body.querySelector('.mixq');
     if (dq) { dq.classList.remove('tight'); dq.classList.toggle('tight', dq.getBoundingClientRect().bottom > bottom); }
+    /* a table's headings give way before a row of figures does */
+    if ([].slice.call(body.querySelectorAll('table')).some(t => t.getBoundingClientRect().bottom > bottom)) body.querySelectorAll('tr.grp').forEach(g => g.classList.add('sz-cut'));
+    /* the box he types in stays; the line that says the last one goes first */
+    const bar = body.querySelector(':scope > .tbar'), said = body.querySelector(':scope > .qline');
+    body.classList.remove('lowbar');
+    if (bar && said && bar.getBoundingClientRect().bottom > bottom) said.classList.add('sz-cut');
+    if (bar && body.children.length < 3 && bar.getBoundingClientRect().bottom > bottom) { body.classList.add('lowbar'); bottom = bottomOf(); }
     walk(body);
     cutInOrder(body, bottom);
-    /* a group heading with none of its rows left under it goes too */
-    body.querySelectorAll('.rgrp').forEach(g => {
-      let x = g.nextElementSibling;
-      while (x && x.classList.contains('sz-cut')) x = x.nextElementSibling;
-      if (!x || x.classList.contains('rgrp')) g.classList.add('sz-cut');
-    });
-    body.querySelectorAll('tr.grp').forEach(g => {
-      let x = g.nextElementSibling;
-      while (x && x.classList.contains('sz-cut')) x = x.nextElementSibling;
-      if (!x || x.classList.contains('grp')) g.classList.add('sz-cut');
+    /* a heading and its rows go together: one left with none of them goes,
+       and rows whose own heading had no room go with it */
+    const HD = '.rgrp, .mb-group';
+    let headsUp = false;
+    body.querySelectorAll(HD).forEach(g => {
+      const mine = [];
+      for (let x = g.nextElementSibling; x && !x.matches(HD); x = x.nextElementSibling) mine.push(x);
+      if (g.classList.contains('sz-cut')) mine.forEach(x => x.classList.add('sz-cut'));
+      else if (mine.length && !mine.some(x => !x.classList.contains('sz-cut'))) {
+        g.classList.add('sz-cut');
+        /* the first of them: its heading gives its room to a row instead */
+        if (!headsUp) { headsUp = true; mine.forEach(x => x.classList.remove('sz-cut')); mine.forEach(x => { if (x.getBoundingClientRect().bottom > bottom) x.classList.add('sz-cut'); }); }
+      } else headsUp = true;
     });
     /* A tile with a fixed height (CONSISTENCY's four) sheds its own lines
-       when they outgrow it, the change first, then the label, never the
+       when they outgrow it, the change first, then the unit, then the label, never the
        number: zoomed in, they spilled over the tile below (2026-11-16). */
     body.querySelectorAll('.lc-t').forEach(t => {
       /* the padding gives way before any line does */
       t.classList.remove('lc-tight');
       if (t.scrollHeight > t.clientHeight + 1) t.classList.add('lc-tight');
-      const lines = [].slice.call(t.children).filter(e => !e.classList.contains('lc-v')).reverse();
+      const lines = [].slice.call(t.querySelectorAll('.lc-l, .lc-u, .lc-d')).sort((a, b) => 'dul'.indexOf(a.className[3]) - 'dul'.indexOf(b.className[3]));
       for (const e of lines) {
         if (t.scrollHeight <= t.clientHeight + 1) break;
         e.classList.add('sz-cut');
       }
+      lines.filter(e => e.classList.contains('sz-cut')).reverse().forEach(e => { e.classList.remove('sz-cut'); if (t.scrollHeight > t.clientHeight + 1) e.classList.add('sz-cut'); });
     });
     cutSides(n, body);
+    /* a point whose words went leaves no dot behind */
+    body.querySelectorAll('.bline .bt.sz-cut').forEach(e => { e.classList.remove('sz-cut'); e.parentElement.classList.add('sz-cut'); });
+    body.querySelectorAll('.mb-group').forEach(g => {
+      let mine = 0, left = 0;
+      for (let x = g.nextElementSibling; x && !x.matches(HD); x = x.nextElementSibling) { mine++; if (x.offsetHeight && x.innerText.trim()) left++; }
+      if (!mine || left) return;
+      g.classList.add('sz-cut');
+      const x = g.nextElementSibling, none = ![].slice.call(body.children).some(e => e.offsetHeight && e.innerText.trim());
+      if (none) { x.classList.remove('sz-cut'); if (x.getBoundingClientRect().bottom > bottom && !shorten(x, bottom, bz)) x.classList.add('sz-cut'); }
+    });
     growRows(n, body, bottom, bz);
   });
 }
@@ -8217,10 +8405,32 @@ function cutSides(n, body) {
       o.e.style.fontSize = Math.max(12, Math.floor(fs * 0.82)) + 'px';
     });
   }
+  /* a row's name outlasts what is said beside it */
+  body.querySelectorAll('.row > .n').forEach(e => {
+    const d = e.parentElement.querySelector(':scope > .d:not(.sz-cut)');
+    if (d && e.offsetHeight && e.scrollWidth > e.clientWidth + 1 && e.clientWidth < 90) d.classList.add('sz-cut');
+  });
   const texts = cutTexts(n, body);
   const left = texts.filter(o => !o.cut).length;
   if (!left) return;
-  texts.reverse().forEach(o => { if (o.cut) o.e.classList.add('sz-cut'); });
+  const gone = texts.reverse().filter(o => o.cut).map(o => o.e);
+  gone.forEach(e => e.classList.add('sz-cut'));
+  /* with those gone, one of them may have room after all */
+  if (gone.length < 40) gone.slice().reverse().forEach(e => { e.classList.remove('sz-cut'); if (cutTexts(n, body).some(o => o.cut)) e.classList.add('sz-cut'); });
+}
+/* The first piece of prose with no room left shows as many of its lines as
+   there is room for, ending in "…", rather than going whole and leaving the
+   room empty (CAL, the brief, a week's recap; 2026-12-31). */
+function shorten(e, bottom, z) {
+  if (!e.matches('.bline, .rtext')) return false;
+  const t = e.matches('.bline') ? e.querySelector('.bt') : e;
+  if (!t) return false;
+  const q = t.getBoundingClientRect(), lh = parseFloat(getComputedStyle(t).lineHeight) * z, n = Math.floor((bottom - q.top) / lh + .05);
+  if (!(n > 0) || n >= Math.round(q.height / lh)) return false;
+  t.style.setProperty('--n', n); t.classList.add('lcfit', 'sz-short');
+  if (e.getBoundingClientRect().bottom <= bottom + 1) return true;
+  t.classList.remove('lcfit', 'sz-short');
+  return false;
 }
 /* every piece of words the card shows, and whether a box cuts it (across
    or down); words a box hides whole are not listed */
@@ -8244,7 +8454,7 @@ function cutTexts(n, body) {
     }
     const sw = Math.min(q.right, r) - Math.max(q.left, l), sh = Math.min(q.bottom, b) - Math.max(q.top, t);
     if (sw <= 0.5 || sh <= 0.5) continue;
-    texts.push({ e: x.parentElement, cut: sw < q.width - 2 || sh < q.height - 2 });
+    texts.push({ e: x.parentElement, cut: sw < q.width - 2 || sh < q.height - Math.max(2, q.height * .15) });
   }
   return texts;
 }
