@@ -419,6 +419,8 @@ class Menu : Form
         int x = Left + l, y = Top + t, end = Right - r;
         if (full) { x = wa.Left; y = wa.Top; }
         else if (wa.Right - end < x - wa.Left) x = end - w;
+        /* a hair off the side is the side: older presses left 7 pixels */
+        if (x - wa.Left < 16) x = wa.Left; else if (wa.Right - x - w < 16) x = wa.Right - w;
         x = Math.Max(wa.Left, Math.Min(x, wa.Right - w));
         y = Math.Max(wa.Top, Math.Min(y, wa.Bottom - h));
         Bounds = new Rectangle(x - l, y - t, w + l + r, h + t + b);
