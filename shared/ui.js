@@ -1348,10 +1348,10 @@ function drawApp(appId, pane) {
 const SPOTS = [
   /* the home screen is the root's index.html, not a folder (Plan the day, 2026-11-04) */
   ['home', 'HOME', [['planday', 'Plan the day']]],
-  ['status', 'STATUS', [['check', 'Status check'], ['now', 'Today'], ['food', 'Food'], ['money', 'Money'], ['trends', 'Report']]],
+  ['status', 'STATUS', [['check', 'Status check'], ['now', 'Today'], ['bullet', 'New bullet'], ['food', 'Food'], ['money', 'Money'], ['trends', 'Report']]],
   ['quest', 'QUESTS', [['today', 'Today'], ['inbox', 'Inbox'], ['upcoming', 'Upcoming']]],
   ['kitchen', 'KITCHEN', [['shelf', 'Shelf'], ['plan', 'Plan'], ['guide', 'Guide']]],
-  ['train', 'TRAIN'], ['checkin', 'CHECK IN'], ['block', 'BLOCK'], ['log', 'LOG'], ['cal', 'CAL', [['month', 'Month'], ['week', 'Week'], ['day', 'Day']]], ['bullet', 'BULLET'],
+  ['train', 'TRAIN'], ['checkin', 'CHECK IN'], ['block', 'BLOCK'], ['log', 'LOG'], ['cal', 'CAL', [['month', 'Month'], ['week', 'Week'], ['day', 'Day']]],
   ['mix', 'ELEMENT'], ['speak', 'SPEAK'], ['coach', 'COACH'], ['forge', 'FORGE'], ['loadout', 'TOOLS'], ['wealth', 'WEALTH'],
   ['arc', 'ARC'], ['portion', 'FOODDÉX'], ['sheet', 'SHEET'], ['system', 'NOTICE'], ['form', 'FORM'],
   ['style', 'STYLE'], ['receipts', 'RECEIPTS'],
@@ -1368,7 +1368,8 @@ Object.assign(UI, {
   SPOTS: SPOTS,
   /** `mb:status/check` as {app, show, name}: "STATUS · Status check". Null for anything else. */
   spot(link) {
-    const m = SPOT_RE.exec(String(link || '').trim());
+    /* BULLET was a page of its own until 2026-12-31; a link saved to it opens STATUS's */
+    const m = SPOT_RE.exec(String(link || '').trim().replace(/^mb:bullet$/, 'mb:status/bullet'));
     if (!m) return null;
     const a = SPOTS.find(s => s[0] === m[1]);
     if (!a) return null;

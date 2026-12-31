@@ -160,7 +160,7 @@ updates/           what each session changed and why, a timestamped file each
 <app>/index.html   one app per folder; <app>/CLAUDE.md is that app's brief
 ```
 
-**Phone or desktop:** `train/`, `bullet/` and `flow/` are phone apps; BULLET is never opened on a PC (Tom, 2026-10-02). `status/`, `quest/`, `checkin/`, `system/`, `speak/` and `kitchen/` are for
+**Phone or desktop:** `train/` and `flow/` are phone apps. `status/`, `quest/`, `checkin/`, `system/`, `speak/` and `kitchen/` are for
 everywhere. Every other app, including the home screen and `wealth/`, is a
 desktop app. See hard constraint 10. What each one is for, in Tom's words, is
 the table at the top of "The apps" in `DOCTRINE.md`.
@@ -1226,7 +1226,7 @@ own brief since 2026-09-22.
 | `forge/` | FORGE, the program builder. Weeks of days of exercises, sent through COACH to TRAIN. Tom only, desktop only. Brief: `forge/CLAUDE.md`. |
 | `receipts/` | RECEIPTS, GCash and bank slips turned into rows; shop receipts and labels are KITCHEN's. Tom only. Brief: `receipts/CLAUDE.md`. |
 | `flow/` | FLOW, BLOCK's flow on the phone: the travel card (`Flow.card`), today's notes and bullets. Phone, client build. Brief: `flow/CLAUDE.md`. |
-| `bullet/` | BULLET, one screen that writes a bullet. An address on no roster or dock, found from STATUS, Settings, BULLETS. Client build. Brief: `bullet/CLAUDE.md`. |
+| `bullet/` | Not an app since 2026-12-31 (Tom: "remove bullet"). The note an old Home Screen icon opens: sends what was written there, points at STATUS. Stays in the client build. Brief: `bullet/CLAUDE.md`. |
 | `review/` | REVIEW, the belief database: claims about training and nutrition, the studies for and against each, every study's shortcomings, a PRESENT mode. Tom only, desktop; read-only on a phone. Brief: `review/CLAUDE.md`. |
 | `sheet/` | CHARACTER SHEET. Feats from TRAIN and STATUS as NOTICE windows, with a history; the pixel character is paused. Held out of the client build for now. Brief: `sheet/CLAUDE.md`. |
 | `kitchen/` | KITCHEN, the shelf, groceries and receipts, the week of meals and targets and gaps. Client build. Brief: `kitchen/CLAUDE.md`. |

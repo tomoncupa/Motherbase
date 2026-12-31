@@ -26,7 +26,7 @@ That writes `../Motherbase-Client`, a complete working suite with:
 
 | | |
 |---|---|
-| **Apps** | HOME, BLOCK, STATUS, LOG, QUESTS, TRAIN, CHECK IN, KITCHEN, FLOW, BULLET, TOOLS, STYLE |
+| **Apps** | HOME, BLOCK, STATUS, LOG, QUESTS, TRAIN, CHECK IN, KITCHEN, FLOW, TOOLS, STYLE |
 | **Not included** | FORM, ARC, FOODDÉX, WEALTH, SPEAK, NOTICE, ELEMENT, RECEIPTS, COACH, FORGE, SHEET and REVIEW (Tom's own), and the LINKS widget |
 | **Themes** | Default, System, Chalkboard, Sketch, Doodle, Dot grid, Blank page |
 | **Added** | `guide.html`, the client's setup page: phone, sign in, then `Motherbase Setup.exe` on the PC; the sheet is an optional fold at the foot (rewritten 2026-11-03) |
