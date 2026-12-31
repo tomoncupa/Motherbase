@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -45,9 +46,20 @@ partial class Board
     {
         if (!ready) return; if (paper == null) { paper = new Grid { Visibility = Visibility.Collapsed }; Grid.SetRow(paper, Grid.GetRow(scroll)); ((Panel)scroll.Parent).Children.Add(paper); }
         PaperApp p; if (!papers.TryGetValue(app, out p)) { p = papers[app] = new PaperApp(app == "log" && !string.IsNullOrEmpty(show) ? "log?show=" + (show == "tl" ? show : "mc") : app, ActualWidth, RowDefinitions[Grid.GetRow(scroll)].ActualHeight, PaperOut);      /* never a hidden part's size: that is 0, and the page then opened as a phone's and drew itself twice */
-            if (app.StartsWith("train?")) p.Wrote = s => { if (s.Contains("\"cset\"")) Billed(); }; p.Idle = () => { if (pOn == p) return; papers.Remove(app); paper.Children.Remove(p.View); p.Close(); }; paper.Children.Add(p.View); }
+            if (app.StartsWith("train?")) p.Wrote = s => { if (s.Contains("\"cset\"")) Billed(); }; p.Idle = () => { if (pOn == p) return; papers.Remove(app); paper.Children.Remove(p.View); p.Close(); Swept(); }; Fewer(); paper.Children.Add(p.View); }
         if (pOn != p) { UIElement was = p.Drawn ? null : pOn != null ? pOn.View : qOn || sOn || bOn || cOn || lOn ? (UIElement)Host : scroll; Unghost(); Leave(); pOn = p; scroll.Visibility = Visibility.Collapsed; paper.Visibility = Visibility.Visible; foreach (UIElement x in paper.Children) x.Visibility = x == p.View ? Visibility.Visible : Visibility.Collapsed; p.Seen(true); Docks(dockApps); if (was != null) { Ghost(was); p.View.First = () => { p.Drawn = true; if (pOn == p) Unghost(); }; } }
         p.View.Focus(); if (!string.IsNullOrEmpty(show)) p.Show(show);
+    }
+    /* The last six pages stay ready; past that, the one left longest ago goes. Twenty at once held 1.8 GB. */
+    const int KEEP = 6;
+    void Fewer() { while (papers.Count > KEEP) { var old = papers.Values.Where(x => x != pOn && x.View.Visibility != Visibility.Visible && (DateTime.UtcNow - x.Left).TotalSeconds > 20 /* what it was saving is saved */).OrderBy(x => x.Left).FirstOrDefault(); if (old == null) return; old.Idle(); } }
+    /* .NET gives nothing back while a program rests, so a page's memory is asked for, once, when he is not pressing anything */
+    DispatcherTimer sweep; [StructLayout(LayoutKind.Sequential)] struct LastIn { public uint Size, Time; } [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastIn i);
+    static double Idle() { var i = new LastIn(); i.Size = (uint)Marshal.SizeOf(i); return GetLastInputInfo(ref i) ? unchecked((uint)Environment.TickCount - i.Time) / 1000d : 99; }
+    void Swept()
+    {
+        if (sweep == null) { sweep = new DispatcherTimer(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromSeconds(20) }; sweep.Tick += (o, e) => { if (IsKeyboardFocusWithin && Idle() < 10) return; sweep.Stop(); ThreadPool.QueueUserWorkItem(x => { System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce; GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); }); }; }
+        sweep.Stop(); sweep.Start();
     }
     /* an app takes a moment to open the first time: what was on the screen stays, and takes no presses, until its first picture lands */
     UIElement ghost; Border hush;
@@ -85,7 +97,8 @@ class PaperApp
         rest = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMinutes(10) }; rest.Tick += (o, e) => { rest.Stop(); Idle(); };
     }
     public bool Drawn;
-    public void Seen(bool on) { if (on) rest.Stop(); else rest.Start(); }
+    public DateTime Left = DateTime.MaxValue; /* when he last left it */
+    public void Seen(bool on) { Left = on ? DateTime.MaxValue : DateTime.UtcNow; if (on) rest.Stop(); else rest.Start(); }
     public void Show(string at) { View.R.Do(() => site.Say(at)); }
     public void Run(string js) { View.R.Do(() => site.Turn(() => site.E.Execute(js))); }
     public void Close() { rest.Stop(); feed.Dispose(); View.Close(rows.Dispose); }

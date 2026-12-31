@@ -23,7 +23,7 @@ class Shade { public bool In; public double X, Y, Blur, Spread; public uint C; }
 /* how one element looks, worked out. Never changed once made, so many elements share one. */
 class Style
 {
-    public Dictionary<string, string> Vars;
+    public Dictionary<string, string> Vars; public Dictionary<string, double> Wides; /* how wide words are in it (Type.Wide): kept here, so it goes when the style goes */
     /* handed down */
     public uint Color = 0xFF000000; public string Family = "Segoe UI"; public double Size = 16; public int Weight = 400; public bool Italic, Tab, Hidden; public double LineK = double.NaN, LinePx = double.NaN, Spacing; public string Align = "start", White = "normal", Case = "none", Cursor = "auto", ListStyle = "disc", Pointer = "auto", Select = "auto", Wrap = "normal", Break = "normal";
     public string Fill = "#000", Stroke = "none", Cap = "butt", Join = "miter", Dash = "none"; public double StrokeW = 1, FillA = 1, StrokeA = 1; public string Anchor = "start"; public uint Accent, Caret; public Shade[] TextShade; public string Collapse = "separate"; public uint Line2; public string Line = "none";
@@ -42,7 +42,7 @@ class Style
     static readonly Style fresh = new Style();
     public Style Child()
     {
-        var s = (Style)fresh.MemberwiseClone(); s.Under = new Dictionary<string, Style>(StringComparer.Ordinal); s.Margin = (Len[])fresh.Margin.Clone(); s.Pad = (Len[])fresh.Pad.Clone(); s.Inset = (Len[])fresh.Inset.Clone(); s.Radius = (Len[])fresh.Radius.Clone(); s.BorderW = (double[])fresh.BorderW.Clone(); s.BorderS = (string[])fresh.BorderS.Clone(); s.BorderC = new uint?[4]; s.Spot = (string[])fresh.Spot.Clone();
+        var s = (Style)fresh.MemberwiseClone(); s.Wides = null; s.Under = new Dictionary<string, Style>(StringComparer.Ordinal); s.Margin = (Len[])fresh.Margin.Clone(); s.Pad = (Len[])fresh.Pad.Clone(); s.Inset = (Len[])fresh.Inset.Clone(); s.Radius = (Len[])fresh.Radius.Clone(); s.BorderW = (double[])fresh.BorderW.Clone(); s.BorderS = (string[])fresh.BorderS.Clone(); s.BorderC = new uint?[4]; s.Spot = (string[])fresh.Spot.Clone();
         s.Vars = Vars; s.Color = Color; s.Family = Family; s.Size = Size; s.Weight = Weight; s.Italic = Italic; s.Tab = Tab; s.Hidden = Hidden; s.LineK = LineK; s.LinePx = LinePx; s.Spacing = Spacing; s.Align = Align; s.White = White; s.Case = Case; s.Cursor = Cursor; s.ListStyle = ListStyle; s.Pointer = Pointer; s.Select = Select; s.Wrap = Wrap; s.Break = Break;
         s.Fill = Fill; s.Stroke = Stroke; s.Cap = Cap; s.Join = Join; s.Dash = Dash; s.StrokeW = StrokeW; s.FillA = FillA; s.StrokeA = StrokeA; s.Anchor = Anchor; s.Accent = Accent; s.Caret = Caret; s.TextShade = TextShade; s.Collapse = Collapse; s.Line = Line; s.Line2 = Line2; return s;
     }
