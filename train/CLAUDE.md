@@ -343,9 +343,10 @@ straps go on after a couple of working sets. (HISTORY.md: Setup on one line, and
   in this empty space ... we can see if we were below par last time, comments
   will remain in history view"). TRACK's More or Settings, Show Last Time: Off,
   1 or 2 sessions (`train.lastSets`; none is 1, for clients too since 1.0.124: Tom, "on by default").
-  Set N against set N, as `againstSet` pairs them. **A set with a phantom does
-  not print its comment or last time's**; its bubble stays lit and opens it. A
-  warmup, or a set with nothing last time, prints its comment as before. A red
+  Set N against set N, as `againstSet` pairs them. **A phantom takes the
+  place of last time's comment only; today's own comment always prints**
+  (1.0.126, Tom: "Why are my comments not visible", after 1.0.123 hid both):
+  beside one phantom on a wide window, else on a line of its own. A red
   mark on last time's says it was below the session before it: `setDelta`
   down and not `volUp`. The setting is the one the store adapter does NOT
   give each client (`LOOKER`): one switch for Tom's TRAIN and every client in
