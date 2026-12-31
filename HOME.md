@@ -1002,6 +1002,13 @@ Tom: "Why are the numbers middle aligned". Google centres them over bars that fi
 
 The LOG CALENDAR line sheet has the "Whole day" switch LOG's box has, saved by `Journal.lineTimes`. Rules in `log/CLAUDE.md`, Whole day.
 
+## 1.0.184, 2026-12-31: TODAY'S SCHEDULE says the top task once, bullets where he wants
+
+Tom: "Top task appears twice" and "How can I configure if I want bullets to appear before/after tasks or in chronological order".
+
+- **The task in the band (NOW, NEXT, STILL TO DO) is left out of the list** while the band is shown; with Now and next off it is in the list as before. It still counts in the ring and the header. The band carries its routine and length, which only the row said.
+- **Card menu, Bullets:** In time order (the default), Before tasks, After tasks (`cfg.notes`: none, `before`, `after`). After means after the open tasks; done ones stay last. Not offered on the short card or with entries, events and ideas switched off.
+
 ## 1.0.183, 2026-12-31: cards told apart, late tasks in red
 
 Tom, after swapping one TODAY card for another: "We need to distuiguish better between widgets, especially ones from the same module", and "It's 9:35, I'd like these tasks to show up in red".

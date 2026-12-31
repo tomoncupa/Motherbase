@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.183, 2026-12-31">
+<meta name="mb-version" content="1.0.184, 2026-12-31">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -631,6 +631,7 @@ body.dragging #cardframes{z-index:0}
 .nowband .nname{flex:1;min-width:0;font-size:15px;line-height:1.25;
   overflow:hidden;text-overflow:ellipsis}
 .nowband .nname b{font-variant-numeric:tabular-nums;color:var(--dim);font-weight:400}
+.nowband .nsub{display:block;font-size:var(--f-1);color:var(--dim);margin-top:2px}
 .nowband .nchk{flex:none;width:var(--tap,44px);height:var(--tap,44px);
   border-radius:var(--radius-md);border:1px solid var(--line);
   background:transparent;color:var(--acc);font-size:16px;cursor:pointer}
@@ -2523,6 +2524,12 @@ const WIDGETS = {
       return done + ' / ' + it.length + ' done';
     },
     nmFor: cfg => Cards.nameOf({ t: 'today', q: isShort(cfg) }),
+    /* where the entries, events and ideas sit among the tasks (Tom,
+       2026-12-31). The short card is tasks first and has no such choice. */
+    menu: (cfg, redraw) => isShort(cfg) || !partOn(cfg, 'notes') ? [] : [{ label: 'Bullets', sub:
+      [['', 'In time order'], ['before', 'Before tasks'], ['after', 'After tasks']].map(o => ({
+        label: o[1], check: (cfg.notes || '') === o[0],
+        fn: () => { if (o[0]) cfg.notes = o[0]; else delete cfg.notes; redraw(); } })) }],
     /* the short one is a card of its own to a reader, so it is offered as one */
     presets: [{ nm: 'TODAY IN SHORT', note: 'What to do now, big, and the next six under it.', cfg: { q: 1 } }],
     title: () => { const t = todayPlan(); return t && t.date === LifeOS.day() ? (t.name || '') : ''; },
@@ -2589,7 +2596,9 @@ const WIDGETS = {
           band.innerHTML =
             '<div class="nlab">' + lab + (when ? '<i>' + esc(when) + '</i>' : '') + '</div>' +
             '<div class="nname">' + (nn.it.at != null ? '<b>' + MIN2(nn.it.at) + '</b> ' : '') +
-            (bhref ? UI.linkHTML(bhref, esc(nn.it.name), 'rlink') : esc(nn.it.name)) + '</div>';
+            (bhref ? UI.linkHTML(bhref, esc(nn.it.name), 'rlink') : esc(nn.it.name)) +
+            /* its row is not in the list under it, so what the row said is here */
+            (nn.it.tag || nn.it.dur ? '<span class="nsub">' + esc([nn.it.tag, nn.it.dur ? DUR(nn.it.dur) : ''].filter(Boolean).join(', ')) + '</span>' : '') + '</div>';
           /* The band is the tick target too, so following the day never means
              hunting for the right row in the list under it. */
           if (nn.it.tick) {
@@ -2641,17 +2650,32 @@ const WIDGETS = {
          happened, not a slot it ran past */
       const isMissed = x => !!x.tick && !x.done && x.at != null && x.at + (x.dur || 0) < clock;
       const missed = items.filter(isMissed);
-      const shown = (cfg.tidy && missed.length)
+      let shown = (cfg.tidy && missed.length)
         ? items.filter(x => !x.done && !isMissed(x))
             .concat(missed)
             .concat(items.filter(x => x.done))
         : items;
+      /* bullets before the tasks, or after the open ones; done stays last */
+      if (cfg.notes) {
+        const isNote = x => x.kind !== 'block' && !x.todo, notes = shown.filter(isNote);
+        const open = shown.filter(x => !isNote(x) && !x.done), over = shown.filter(x => !isNote(x) && x.done);
+        shown = (cfg.notes === 'before' ? notes.concat(open) : open.concat(notes)).concat(over);
+      }
 
       /* `ruled`: rows on thin lines, not each in a box, and a routine's name
          once above its run of rows instead of a chip on every row (Tom,
          2026-11-09, "A, trial": TODAY only, to see it beside the boxed cards) */
       const list = el('div', 'rowlist ruled');
-      const mark = nn && nn.it ? nn.it : null;
+      let mark = nn && nn.it ? nn.it : null;
+      /* the task in the band is not said again in the list (Tom, 2026-12-31:
+         "Top task appears twice"); the list opens at the row after it */
+      let after = null;
+      if (mark && partOn(cfg, 'now')) {
+        const k = shown.indexOf(mark);
+        after = shown[k + 1] || null;
+        shown = shown.filter(x => x !== mark);
+        mark = null;
+      }
       let here = null, lane = null;
       /* no row with a time, no time column: an empty 60px gutter otherwise */
       const anyAt = shown.some(x => x.at != null);
@@ -2669,7 +2693,7 @@ const WIDGETS = {
         const late = isMissed(x);
         const r = el('div', 'row' + (x.done ? ' done' : '') +
           (x === mark ? ' here' : '') + (late ? ' late' : ''));
-        if (x === mark) here = r;
+        if (x === mark || x === after) here = r;
         /* the block's own colour is the row's plate, the way it is in BLOCK;
            a bullet has none and takes the widget's */
         if (x.colour) r.style.setProperty('--c', x.colour);
@@ -2704,7 +2728,7 @@ const WIDGETS = {
         }
         list.appendChild(r);
       });
-      if (partOn(cfg, 'list')) body.appendChild(list);
+      if (partOn(cfg, 'list') && shown.length) body.appendChild(list);
 
       /* One tap, in the place it matters, and only on a day where it means
          anything. A setting for this would be a thing to go and find on the
@@ -2721,7 +2745,7 @@ const WIDGETS = {
 
       /* Open it and the thing you are on is already on screen. Only the list
          scrolls - scrollIntoView would take the whole page with it. */
-      if (here && list.isConnected && list.scrollHeight > list.clientHeight) {
+      if (here && cfg.notes !== 'before' && list.isConnected && list.scrollHeight > list.clientHeight) {
         list.scrollTop = Math.max(0, here.offsetTop - 6);
       }
     },
