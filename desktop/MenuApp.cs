@@ -275,6 +275,13 @@ class Menu : Form
         {
             Log("page loaded: " + (e2.IsSuccess ? "yes" : "NO, " + e2.WebErrorStatus));
             if (home == null) return;
+            /* no page to show, so the board stays: hiding it left a black window with no way back (2026-12-31) */
+            if (!e2.IsSuccess && !up)
+            {
+                if (e2.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
+                BeginInvoke(new Action(() => { if (up || !home.Visible) return; asked = false; orders.Clear(); home.Waiting(false); home.Say("Can't open this offline"); LetGo(); }));
+                return;
+            }
             c.ExecuteScriptAsync(HOOK);
             up = true;
             Orders();
