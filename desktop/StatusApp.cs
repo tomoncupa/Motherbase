@@ -168,6 +168,25 @@ class App : Form
     }
     static EventWaitHandle show;     /* set by a second start: come to the front */
 
+    /* ── never both on the screen ──
+       Tom, 2026-12-31: "These 2 aren't allowed to show up on the same time
+       like this". While this window can be seen it holds `Seen`, and the strip
+       is away until it lets go (`Turns`, native/Widget.cs). Windows lets go of
+       it by itself if this program dies, so the strip always comes back. */
+    readonly Mutex seen = new Mutex(false, "Motherbase.STATUS.Seen");
+    readonly EventWaitHandle turn = new EventWaitHandle(false, EventResetMode.AutoReset, "Motherbase.STATUS.Turn");
+    bool held;
+    void Turn()
+    {
+        if (!lite) return;
+        bool on = Visible && WindowState != FormWindowState.Minimized;
+        if (on == held) return;
+        if (on) { try { held = seen.WaitOne(1000); } catch (AbandonedMutexException) { held = true; } }
+        else { seen.ReleaseMutex(); held = false; }
+        turn.Set();
+    }
+    protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); Turn(); }
+
     [STAThread]
     static void Main()
     {
@@ -901,6 +920,7 @@ class App : Form
     {
         base.OnResize(e);
         OvPlace(false);
+        Turn();   /* minimised, or back from it */
     }
 
     /* â”€â”€ settings, one line each, beside the program â”€â”€ */
@@ -928,6 +948,14 @@ class App : Form
         gone.Interval = KEEP;
         gone.Tick += (s, e) => Quit();
         ThreadPool.RegisterWaitForSingleObject(show, (s, t) => { try { BeginInvoke((Action)Back); } catch (InvalidOperationException) { } }, null, Timeout.Infinite, false);
+        /* Ctrl+B is the strip's; with the strip away the bullet is written here */
+        var bullet = new EventWaitHandle(false, EventResetMode.AutoReset, "Motherbase.STATUS.Bullet");
+        ThreadPool.RegisterWaitForSingleObject(bullet, (s, t) => { try { BeginInvoke((Action)Bullet); } catch (InvalidOperationException) { } }, null, Timeout.Infinite, false);
+    }
+    void Bullet()
+    {
+        Back();
+        if (ready) web.CoreWebView2.ExecuteScriptAsync("window.deskBullet && deskBullet()");
     }
     void ZoomPlain() { zoom = Math.Max(1, Math.Min(ZoomMax(), zoom)); Padding = new Padding(GRIP); }
     void Away()

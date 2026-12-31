@@ -48,7 +48,7 @@ static class Program
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         var app = new Application();
         app.DispatcherUnhandledException += (o, e) => { Native.Log(e.Exception.ToString()); e.Handled = true; };
-        var s = new Strip(desk);
+        var s = new Strip(desk, new Turns());
         home.Watch(args, () => (bool)s.Dispatcher.Invoke(new Func<bool>(() => s.Busy)), () => s.Dispatcher.BeginInvoke(new Action(s.Close)));
         app.Run(s);
     }
@@ -87,8 +87,48 @@ static class Prefs
     }
 }
 
+/* ── never both on the screen ──
+   Tom, 2026-12-31: "These 2 aren't allowed to show up on the same time like
+   this". STATUS.exe holds `Seen` while its window can be seen (`Turn`,
+   StatusApp.cs), and Windows lets go of it if STATUS.exe dies. One thread,
+   asleep until STATUS.exe says something changed; nothing is polled. A test
+   copy listens to names of its own, never to his STATUS. */
+class Turns
+{
+    readonly Mutex seen;
+    readonly EventWaitHandle turn, bullet;
+    public Turns()
+    {
+        string own = Array.IndexOf(Environment.GetCommandLineArgs(), "--dir") > -1 ? "." + Native.Dir.GetHashCode() : "";
+        seen = new Mutex(false, "Motherbase.STATUS.Seen" + own);
+        turn = new EventWaitHandle(false, EventResetMode.AutoReset, "Motherbase.STATUS.Turn" + own);
+        bullet = new EventWaitHandle(false, EventResetMode.AutoReset, "Motherbase.STATUS.Bullet" + own);
+    }
+    bool Free(int ms)
+    {
+        try { if (!seen.WaitOne(ms)) return false; } catch (AbandonedMutexException) { }
+        seen.ReleaseMutex();
+        return true;
+    }
+    public bool Open { get { return !Free(0); } }
+    public void Bullet() { bullet.Set(); }
+    public void Watch(Action<bool> away)
+    {
+        var t = new Thread(() =>
+        {
+            for (; ; turn.WaitOne())
+            {
+                if (!Free(0)) { away(true); Free(Timeout.Infinite); }
+                away(false);
+            }
+        }, 256 * 1024);
+        t.IsBackground = true; t.Start();
+    }
+}
+
 class Strip : Window
 {
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);
 
@@ -117,10 +157,15 @@ class Strip : Window
     long clockFrom;
     ObjectInstance flow;
     readonly IDisposable prefs;
+    readonly Turns turns;
+    bool aside;                        /* the whole app is open, so this is not */
 
-    public Strip(bool d)
+    public Strip(bool d, Turns w)
     {
-        atDesk = d;
+        atDesk = d; turns = w;
+        /* a new build taking over while STATUS is open: never seen starting */
+        aside = turns.Open;
+        ShowActivated = !aside;
         Title = "STATUS strip";
         WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false;
         Width = WIDE; SizeToContent = SizeToContent.Height;
@@ -136,7 +181,7 @@ class Strip : Window
 
         second.Interval = TimeSpan.FromSeconds(1);
         second.Tick += (o, e) => Tick();
-        SourceInitialized += (o, e) => { Corners(); Place(); };
+        SourceInitialized += (o, e) => { Corners(); Place(); if (aside) Left = -10000; };
         prefs = Prefs.Watch(() => Dispatcher.BeginInvoke(new Action(() =>
         {
             bool t = Prefs.Get("ontop", "1") != "0";
@@ -155,6 +200,8 @@ class Strip : Window
     {
         ContentRendered -= Begin;
         Pin();
+        if (aside) { Hide(); Place(); }
+        turns.Watch(away => Dispatcher.BeginInvoke(new Action(() => Aside(away))));
         rows.Changed(t => Dispatcher.BeginInvoke(new Action(() => Hear(t))));
         Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
         {
@@ -163,6 +210,20 @@ class Strip : Window
             rules = new Rules("status", files.ToArray());
             Hear(null);
         }));
+    }
+
+    /* What is half typed stays in the box, and it comes back where it was
+       without taking the keyboard from what he is doing. The status check,
+       Ctrl+B, the overlay and the rest of the desk go on meanwhile. */
+    void Aside(bool away)
+    {
+        if (away == aside) return;
+        aside = away;
+        if (away) { Hide(); return; }
+        ShowActivated = false;
+        Show();
+        Pin();
+        if (desk != null) desk.Lay();
     }
 
     /* the rows the strip's rules read, a question a line */
@@ -207,6 +268,9 @@ class Strip : Window
     /* Ctrl+B from anywhere: the strip comes to the front with the cursor in it */
     public void Front()
     {
+        /* with the whole app open the bullet is written there; Windows lets
+           only the program that got the key press hand the front on */
+        if (aside) { AllowSetForegroundWindow(-1); turns.Bullet(); return; }
         if (ways.Visibility == Visibility.Visible) Ways(false);
         Topmost = true; Activate(); if (!onTop) Topmost = false;
         box.Focus();
