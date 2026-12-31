@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.192, 2026-12-31">
+<meta name="mb-version" content="1.0.193, 2026-12-31">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -349,6 +349,18 @@ nav button.dropinto{box-shadow:inset 2px 0 0 var(--acc)}
 .w-head .x,.w-head .mv{display:none;color:var(--dim2);font-size:15px;line-height:1;
   width:32px;height:32px;flex:0 0 auto;border-radius:var(--radius-sm,6px);background:var(--panel2);
   margin:calc(var(--s-2) * -1) 0}
+/* The remove button's place is always kept and only its drawing comes with the
+   mouse, so nothing on a card moves when the mouse is over it (Tom,
+   2026-12-31: "What do we get from the widget moving like this on mouse
+   over"). A phone has it while rearranging and keeps no place for it. */
+@media(min-width:821px){ .w-head .x{display:block;width:24px;padding:0;opacity:0} }
+/* two lines beside the title, in the height of one: its own line when the
+   title would wrap (headFit), and what the chart says under the mouse (headSay) */
+.w-head.two .sub,.w-head.says .sub{flex:1 1 0;min-width:0;white-space:normal;text-align:right;text-wrap:balance;line-height:var(--lh-tight,1.2);
+  margin-block:calc(var(--s-2) * -1);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.w-head.two > .wnm,.w-head.says > .wnm{flex:0 0 auto}
+.w-head.tight > .wnm{letter-spacing:.06em}
+.w-head.low > .wnm{flex:0 1 auto;max-width:50%}
 /* Controls appear when you say you are rearranging, and not before. A control
    that only exists on hover does not exist at all on a phone. */
 body.editing .w-head .x,body.editing .w-head .mv{display:block}
@@ -368,9 +380,10 @@ body.editing .w-head .wdots{display:none}
    went onto three lines; while rearranging the line steps aside */
 body.editing .w-head .sub{display:none}
 body.editing .w-head button:first-of-type{margin-left:auto}
-body.editing .w-head .x{color:var(--bad)}
+body.editing .w-head .x{color:var(--bad);opacity:1}
 body.editing .w{box-shadow:var(--e-3),0 0 0 1px var(--acc)}
-:where(html.mouse) .w:hover .w-head .x{display:block;opacity:.6}
+:where(html.mouse) .w:hover .w-head .x{opacity:.6}
+.w-head .x:focus-visible{opacity:1}
 :where(html.mouse) .w-head .x:hover{opacity:1;color:var(--bad)}
 /* A scrolling box inside a scrolling page means two scrolls arguing over one
    finger, and the inner one always wins by accident. On a phone the card is
@@ -949,8 +962,7 @@ html[data-mode=light] #grid{--late:color-mix(in srgb,var(--danger) 60%,var(--txt
 #grid > .w.short > .w-head .wdots{margin-left:auto}
 /* the remove button beside the menu, as on every other card: with the line
    at the right gone it landed on the name, and no drag started there */
-:where(html.mouse) #grid > .w.short:hover > .w-head .x{margin-left:auto}
-:where(html.mouse) #grid > .w.short:hover > .w-head .wdots{margin-left:0}
+@media(min-width:821px){ #grid > .w.short > .w-head .x{margin-left:auto} #grid > .w.short > .w-head .wdots{margin-left:0} }
 #grid > .w.short:before{display:none}
 #grid > .w.short > .w-body{padding:0 var(--s-4) var(--s-4)}
 .w.short .row{padding-left:0;padding-right:0}
@@ -3182,8 +3194,8 @@ const WIDGETS = {
         const line = Cards.weightDraw(c, M);
         c.scrub(line, {
           onMove: p => { const s = subOf(); if (!s) return; if (kept == null) kept = s.textContent;
-            s.textContent = Cards.weightSub(M, p); },
-          onLeave: () => { const s = subOf(); if (s && kept != null) s.textContent = kept; kept = null; },
+            headSay(s, Cards.weightSub(M, p)); },
+          onLeave: () => { const s = subOf(); if (s && kept != null) headSay(s, kept, true); kept = null; },
         });
       });
       if (M.note) body.appendChild(el('div', 'tsub', esc(M.note)));
@@ -3281,8 +3293,8 @@ const WIDGETS = {
         c.bars(bars, null, null, { highlight: target ? (p => p[1] != null && p[1] >= target) : 'last' });
         if (target && partOn(cfg, 'target')) c.rule(target);
         c.scrub(bars.filter(b => b[1] != null), {
-          onMove: p => { const s = subOf(); if (!s) return; if (kept == null) kept = s.textContent; s.textContent = Number(p[1]).toFixed(1) + ' hrs, ' + Day.label(days[p[0]].d); },
-          onLeave: () => { const s = subOf(); if (s && kept != null) s.textContent = kept; kept = null; },
+          onMove: p => { const s = subOf(); if (!s) return; if (kept == null) kept = s.textContent; headSay(s, Number(p[1]).toFixed(1) + ' hrs, ' + Day.label(days[p[0]].d)); },
+          onLeave: () => { const s = subOf(); if (s && kept != null) headSay(s, kept, true); kept = null; },
         });
       });
     },
@@ -4589,8 +4601,8 @@ const WIDGETS = {
         if (line.length > 1) { c.area(line); c.line(line); } else c.dots(line);
         c.end(line[line.length - 1], String(+pts[pts.length - 1].v.toFixed(dp)));
         c.scrub(line, {
-          onMove: p => { const s = subOf(); if (!s) return; if (kept == null) kept = s.textContent; s.textContent = +Number(p[1]).toFixed(dp) + (f.unit ? ' ' + f.unit : '') + ', ' + Day.label(p[0]); },
-          onLeave: () => { const s = subOf(); if (s && kept != null) s.textContent = kept; kept = null; },
+          onMove: p => { const s = subOf(); if (!s) return; if (kept == null) kept = s.textContent; headSay(s, +Number(p[1]).toFixed(dp) + (f.unit ? ' ' + f.unit : '') + ', ' + Day.label(p[0])); },
+          onLeave: () => { const s = subOf(); if (s && kept != null) headSay(s, kept, true); kept = null; },
         });
       });
     },
@@ -7660,7 +7672,7 @@ function drawHome() {
     const ic = own && typeof Icons !== 'undefined' ? Icons.svg(own, { size: 16, weight: 2 })
       : W.app ? appIco(app(W.app), 16) : !frame && typeof Icons !== 'undefined' ? Icons.svg('info', { size: 16, weight: 2 }) : '';
     head.innerHTML = (ic ? '<span class="wic" aria-hidden="true">' + ic + '</span>' : '') +
-      (to ? '<span class="wgo" role="link" tabindex="0">' + esc(name) + '</span>' : esc(name)) +
+      (to ? '<span class="wnm wgo" role="link" tabindex="0">' + esc(name) + '</span>' : '<span class="wnm">' + esc(name) + '</span>') +
       (title ? ' <span class="c">' + esc(title) + '</span>' : '') +
       '<span class="sub">' + esc(sub) + '</span>';
     if (to) {
@@ -8021,9 +8033,49 @@ function bigTop(n) {
   for (let s = Math.floor(high); s > low; s -= 2) { e.style.fontSize = s + 'px'; if (fits()) return; }
   e.style.fontSize = '';
 }
+/* What a chart says in the card's header while the mouse is on it. The title
+   and the header keep the size they had, so the chart under them does too; a
+   longer line takes two lines in the same height. `back` is the rest line. */
+function headSay(sub, text, back) {
+  const head = sub.parentElement, nm = head.querySelector('.wnm'), on = head.classList.contains('says');
+  if (!NARROW() && !back && !on) {
+    head.style.height = head.offsetHeight + 'px';
+    if (nm) nm.style.width = nm.getBoundingClientRect().width + 'px';
+    head.classList.add('says');
+  }
+  sub.textContent = text;
+  if (back) { head.classList.remove('says'); head.style.height = ''; if (nm) nm.style.width = ''; }
+}
+/* a title that would wrap beside its line keeps to one, the line taking two */
+function headFit(n) {
+  const head = n.querySelector(':scope > .w-head'), nm = head && head.querySelector('.wnm'), sub = head && head.querySelector('.sub');
+  if (!nm || !sub || head.classList.contains('says')) return;
+  head.classList.remove('two', 'tight', 'low');
+  if (!sub.textContent || !sub.offsetWidth) return;
+  const one = parseFloat(getComputedStyle(nm).fontSize) * 1.9;
+  if (nm.offsetHeight <= one && head.scrollWidth <= head.clientWidth) return;
+  const full = () => head.scrollWidth > head.clientWidth || sub.scrollHeight > sub.clientHeight + 1 || sub.offsetWidth < 60;
+  head.classList.add('two');
+  if (full()) head.classList.add('tight');       /* the title's letters closer */
+  if (full()) { head.classList.remove('tight'); head.classList.add('low'); }     /* and then two lines of title */
+}
+/* The strip under a short list's last row, too low for another, goes to the
+   rows in equal parts, 24px each at most (Tom, 2026-12-31: "If I make it
+   bigger I get an awkward empty bottom margin") */
+function growRows(n, body, bottom, bz) {
+  if (!n.classList.contains('short')) return;
+  const list = body.querySelector(':scope > .rowlist.qrows'), seen = e => !e.classList.contains('sz-cut');
+  if (!list || [].slice.call(body.children).filter(seen).pop() !== list) return;
+  const kids = [].slice.call(list.children).filter(seen), rows = kids.filter(e => e.classList.contains('row'));
+  if (!rows.length) return;
+  const each = Math.min(24, (bottom - 1 - kids[kids.length - 1].getBoundingClientRect().bottom) / bz / rows.length);
+  if (each < 1) return;
+  rows.map(e => e.getBoundingClientRect().height / bz).forEach((h, i) => { rows[i].style.minHeight = (h + each) + 'px'; rows[i].dataset.grown = '1'; });
+}
 function cutCards(nodes) {
   nodes.forEach(n => {
     n.querySelectorAll('.sz-cut, .sz-wrap').forEach(e => e.classList.remove('sz-cut', 'sz-wrap'));
+    n.querySelectorAll('[data-grown]').forEach(e => { e.style.minHeight = ''; delete e.dataset.grown; });
     n.querySelectorAll('[data-fit]').forEach(e => { e.style.fontSize = e.dataset.fit === '-' ? '' : e.dataset.fit; delete e.dataset.fit; });
     /* every size since 2026-11-16 (Tom: "I don't want, as much as possible,
        intra widget scrolling"): a card never scrolls inside, so whatever
@@ -8031,6 +8083,7 @@ function cutCards(nodes) {
     const body = n.querySelector(':scope > .w-body');
     if (NARROW()) { if (body && n.dataset.w === 'logcal') WIDGETS.logcal.cut(body); return; }
     if (!body || body.classList.contains('appslot')) return;
+    headFit(n);
     bigTop(n);
     /* CAL leaves lines off square by square (`data-own-cut`) */
     if (n.dataset.w === 'logcal') WIDGETS.logcal.cut(body);
@@ -8059,7 +8112,10 @@ function cutCards(nodes) {
         const r = e.getBoundingClientRect();
         /* a list box can fit and scroll inside: its rows are what spill */
         const spills = e.scrollHeight > e.clientHeight + 1;
-        if (r.bottom <= bottom && !(box === body && spills)) return;
+        /* the space under a row's words may stand in the card's own edge:
+           counted twice, the third goal went with room for it (2026-12-31) */
+        const own = e.classList.contains('row') && box !== body ? ((parseFloat(getComputedStyle(e).paddingBottom) || 0) + 2) * bz : 0;
+        if (r.bottom - own <= bottom && !(box === body && spills)) return;
         /* the first thing in a card is its answer: kept, and looked into */
         if (box === body && r.top < bottom && e.children.length > 1) { walk(e); return; }
         /* a table's rows are what go, never its whole body: WORK DONE
@@ -8100,6 +8156,7 @@ function cutCards(nodes) {
       }
     });
     cutSides(n, body);
+    growRows(n, body, bottom, bz);
   });
 }
 /* A list where order matters (ELEMENT DOSES, `data-cut-order`) is cut from

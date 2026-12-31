@@ -160,7 +160,7 @@ updates/           what each session changed and why, a timestamped file each
 <app>/index.html   one app per folder; <app>/CLAUDE.md is that app's brief
 ```
 
-**Phone or desktop:** `train/`, `bullet/` and `flow/` are phone apps; BULLET is never opened on a PC (Tom, 2026-10-02). `status/`, `quest/`, `checkin/`, `system/`, `speak/` and `kitchen/` are for
+**Phone or desktop:** `train/` and `flow/` are phone apps. `status/`, `quest/`, `checkin/`, `system/`, `speak/` and `kitchen/` are for
 everywhere. Every other app, including the home screen and `wealth/`, is a
 desktop app. See hard constraint 10. What each one is for, in Tom's words, is
 the table at the top of "The apps" in `DOCTRINE.md`.
@@ -389,7 +389,7 @@ An app may read any type. It writes only the types it owns.
 | `kpiece` | **OUTER HEAVEN** (`jobs/knowledge.py`), through Backup.exe's inbox; **arc** reads it | `skool|<course>|<page>` or `ramble|<thread id>`, undated | `{src, title, text, subj, ref, born}` — one piece of what Tom made for ARC's knowledge banks: a Skool lesson page (`src: 'skool'`, `subj` from its course, `ref` the course) or a RAMBLES thread (`src: 'ramble'`, no subj). See `arc/CLAUDE.md`, Knowledge banks |
 | `postspeech` | **OUTER HEAVEN**, through Backup.exe's inbox; **speak** reads it | the post's id, dated the post day | how Tom spoke in one posted Story or reel, shaped like a `take`: `{m, hits, ev, tx, kind, link, raw, how}`; `raw` false for a reel CLIP cut (ums and gaps removed). Ums are a floor, pauses from Whisper word times. Spec in the SPEAK side-session notes |
 | `draftmade` | **OUTER HEAVEN**, through Backup.exe's inbox; **speak** reads it | the take's key, undated | `{take, doc, post, day, kind, permalink, grade, at}` — a SPEAK draft was posted. SPEAK marks its own `draft` done from it; the inbox never writes `draft` |
-| `flow` `fbox` `farrow` `fwalk` | **block** (`shared/flow.js`); **home** and **status** write `fwalk` on a pick | `flow` the flow id; `fbox` `farrow` `fid\|id`; `fwalk` the flow id, dated the day the walk began | `flow` `{name, start, ord, short}`; `fbox` `{name, kind: g r t d, x, y, at, floor}`; `farrow` `{a, b, label, gap (minutes, 0 immediately), sleep: 'short' or 'enough'}`; `fwalk` `{steps: [{box, arrow, t, j, jd, n}]}`, `j` the STATUS entry the step wrote, `n` the lines written while there `[{k, d}]`. See `block/CLAUDE.md`, the Flow tab |
+| `flow` `fbox` `farrow` `fwalk` | **block** (`shared/flow.js`); **home** and **status** write `fwalk` on a pick | `flow` the flow id; `fbox` `farrow` `fid\|id`; `fwalk` the flow id, dated the day the walk began | `flow` `{name, start, ord, short}`; `fbox` `{name, kind: g r t d, x, y, at, floor}`; `farrow` `{a, b, label, gap (minutes, 0 immediately), sleep: 'short' or 'enough'}`; `fwalk` `{steps: [{box, arrow, t, j, jd, n, k, nm}]}` (key `my-routines` for his BLOCK plan followed with no chart, `k` the ticks the step wrote), `j` the STATUS entry the step wrote, `n` the lines written while there `[{k, d}]`. See `block/CLAUDE.md`, the Flow tab |
 | `kcook` | **kitchen** | uid, dated the day cooked | `{food, n, t, items: [{food, mult}]}` — a batch of a recipe cooked |
 | `kwant` | **kitchen** | uid, undated | `{text, food, t}` — one thing typed on the To buy list. `food` only when the words are one food's name |
 | `receipt` | **receipts**; the reader on the PC through Store.exe; **kitchen** files shop receipts and labels | the photo's name, undated | `{file, src: receipt gcash bank label other, date, merchant, total, lines: [{text, plain, qty, unit, each, amount, edible}], label, unsure, state: new filed skipped, spend, shelf}` — one photo the PC read. A GCash or bank slip is filed in RECEIPTS |
@@ -1225,8 +1225,8 @@ own brief since 2026-09-22.
 | `loadout/` | TOOLS (LOADOUT until 2026-11-30), tools for changing a pattern; equipped tools are QUESTS todos. Client build, desktop only, also `Personal Design Toolkit.exe` on its own. Brief: `loadout/CLAUDE.md`. |
 | `forge/` | FORGE, the program builder. Weeks of days of exercises, sent through COACH to TRAIN. Tom only, desktop only. Brief: `forge/CLAUDE.md`. |
 | `receipts/` | RECEIPTS, GCash and bank slips turned into rows; shop receipts and labels are KITCHEN's. Tom only. Brief: `receipts/CLAUDE.md`. |
-| `flow/` | FLOW, BLOCK's flow on the phone: the travel card (`Flow.card`), today's notes and bullets. Phone, client build. Brief: `flow/CLAUDE.md`. |
-| `bullet/` | BULLET, one screen that writes a bullet. An address on no roster or dock, found from STATUS, Settings, BULLETS. Client build. Brief: `bullet/CLAUDE.md`. |
+| `flow/` | FLOW, the day followed on the phone, one press a step: his BLOCK routines, or a chart from BLOCK's Flow tab. Phone, client build. Brief: `flow/CLAUDE.md`. |
+| `bullet/` | Not an app since 2026-12-31 (Tom: "remove bullet"). The note an old Home Screen icon opens: sends what was written there, points at STATUS. Stays in the client build. Brief: `bullet/CLAUDE.md`. |
 | `review/` | REVIEW, the belief database: claims about training and nutrition, the studies for and against each, every study's shortcomings, a PRESENT mode. Tom only, desktop; read-only on a phone. Brief: `review/CLAUDE.md`. |
 | `sheet/` | CHARACTER SHEET. Feats from TRAIN and STATUS as NOTICE windows, with a history; the pixel character is paused. Held out of the client build for now. Brief: `sheet/CLAUDE.md`. |
 | `kitchen/` | KITCHEN, the shelf, groceries and receipts, the week of meals and targets and gaps. Client build. Brief: `kitchen/CLAUDE.md`. |

@@ -917,11 +917,13 @@ partial class Board : Grid
     /* What does not fit is left off whole, last first, and a line says how
        many (index.html, cutInOrder). `heads` are the rows that are only
        headings, which never stand last. */
-    static StackPanel Fit(List<FrameworkElement> rows, HashSet<FrameworkElement> heads, double w, double h, string more)
+    static StackPanel Fit(List<FrameworkElement> rows, HashSet<FrameworkElement> heads, double w, double h, string more, double own = 0, bool grow = false)
     {
         var s = new StackPanel();
         double at = 0; int n = 0;
-        while (n < rows.Count && at + Paint.High(rows[n], w) <= h + .5) { at += rows[n].DesiredSize.Height; n++; }
+        /* `own` is the space under a row's words, which may stand in the card's
+           edge: counted twice, the third goal went with room for it (Tom, 2026-12-31) */
+        while (n < rows.Count && at + Paint.High(rows[n], w) <= h + own + .5) { at += rows[n].DesiredSize.Height; n++; }
         if (n < rows.Count)
         {
             if (more != null) while (n > 0 && at + 28 > h) { n--; at -= rows[n].DesiredSize.Height; }
@@ -930,7 +932,10 @@ partial class Board : Grid
         for (int i = 0; i < n; i++) s.Children.Add(rows[i]);
         int gone = 0;
         for (int i = n; i < rows.Count; i++) if (heads == null || !heads.Contains(rows[i])) gone++;
-        if (gone > 0 && more != null) { var t = Quiet(gone + more); t.Margin = new Thickness(0, 4, 0, 4); s.Children.Add(t); }
+        if (gone > 0 && more != null) { var t = Quiet(gone + more); t.Margin = new Thickness(0, 4, 0, 4); s.Children.Add(t); at += 28; }
+        /* a strip too low for another row goes to the rows, 24 each at most */
+        double each = grow && n > 0 ? Math.Min(24, (h - at) / n) : 0;
+        if (each >= 1) for (int i = 0; i < n; i++) rows[i].MinHeight = rows[i].DesiredSize.Height + each;
         return s;
     }
 
@@ -1089,7 +1094,7 @@ partial class Board : Grid
         {
             var rows = new List<FrameworkElement>(); double high = 0;
             foreach (Bag x in d.L("rows")) { var r = Ruled(NextRow(x, slim), rows.Count > 0); high += Paint.High(r, w); rows.Add(r); }
-            if (slim == 2 || high <= h) return Fit(rows, null, w, h, " more in QUESTS");
+            if (slim == 2 || high <= h) return Fit(rows, null, w, h, " more in QUESTS", 0, true);
         }
     }
     FrameworkElement NextRow(Bag x, int slim)
@@ -1148,7 +1153,7 @@ partial class Board : Grid
             var b = Press(p, x.S("text"), () => Go(to)); b.ToolTip = null; b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             rows.Add(Ruled(b, rows.Count > 0));
         }
-        return Fit(rows, null, w, h, " more");
+        return Fit(rows, null, w, h, " more", 8, true);
     }
 
     /* ══ EAT ══ */
