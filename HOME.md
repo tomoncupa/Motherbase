@@ -1042,7 +1042,12 @@ Tom: "what it's actually supposed to do is to show just literally the next 3 to 
 - **A press on a task on any card opens it whole in QUESTS** (`Cards.goOf`); the box still ticks it. A Claude-written task carries one line of what it is (`gistOn`).
 [TESTED] his real rows, web and Main Menu.exe in Wine at 1920 x 1080.
 
-## 1.0.188, 2026-12-31: LOG CALENDAR is CAL, and a right click picks what it shows
+## 1.0.188, 2026-12-31: the last two repeats
+
+- **NEXT TASK** is NEXT 3 TASKS with "How many, Only the next one" (`n: 1`). A board with both keeps the three.
+- **NEXT DRINKS** is ELEMENT DOSES, which lists every drink still to take with its grams. `Cards.drinks()` still feeds that card.
+
+## 1.0.189, 2026-12-31: LOG CALENDAR is CAL, and a right click picks what it shows
 
 Tom: "I want it to just be summaries and events and contexts", "I should be able to right click the calendar widget and pick what's shown on it currently". The card's key is still `logcal`.
 - Summaries, events and contexts to begin with. Everything `CalBook.LAYERS` has but Google Calendar is a tick at the top of the right-click menu (`lead` on a widget: rows put first), saved on that card (`cfg.show`). The menu comes back after each tick, and the press that closes it does nothing else (`picks` in `UI.menu`).
