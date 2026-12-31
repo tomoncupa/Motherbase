@@ -266,7 +266,7 @@ function parseQuest(raw, ignore) {
       spans.push({ start: start, end: end, kind: rule.kind, word: word });
       if (rule.kind === 'time' && typeof v === 'object') { out.at = v.at; out.dur = v.dur; }
       else if (rule.kind === 'date' || rule.kind === 'time') out[field] = v;
-      else if (rule.kind === 'proj') { out.proj = slug(v); out.projName = v; if (!out.proj) { taken.pop(); spans.pop(); continue; } }
+      else if (rule.kind === 'proj') { const pj = projBy(slug(v)); out.proj = pj ? pj.key : slug(v); out.projName = pj ? pj.name : v; if (!out.proj) { taken.pop(); spans.pop(); continue; } }
       /* Every one of them, in the order typed, and never the same twice. */
       else if (rule.kind === 'tag') {
         const t2 = slug(v);
@@ -340,6 +340,8 @@ const durTxt = m => (m >= 60 ? Math.floor(m / 60) + 'h' : '') + (m % 60 ? (m % 6
 
 const projects = () => Object.entries(g.Rec.map('project'))
   .map(e => Object.assign({ key: e[0] }, e[1])).sort((a, b) => (a.ord || 0) - (b.ord || 0));
+/* the project a typed #name means: its key, or the name it goes by since */
+const projBy = t => { const l = projects(); return l.find(p => p.key === t) || l.find(p => slug(p.name) === t) || null; };
 const projName = k => { const p = k && g.Rec.get('project', null, k); return p ? p.name : (k || ''); };
 function ensureProject(key, name) {
   if (!key || g.Rec.get('project', null, key)) return;
@@ -384,8 +386,36 @@ function addQuest(p) {
     due: p.due || '', pri: p.pri || 0, proj: p.proj || '', rep: p.rep || null };
   if (p.tags && p.tags.length) ex.tags = p.tags;
   if (p.aim) ex.aim = p.aim;
+  if (p.up) ex.up = p.up;
+  if (p.sec) ex.sec = p.sec;
   const key = Journal.add(d, 'todo', p.text, ex, 'quest');
   return key;
+}
+
+/* A subtask of the task `d`,`k`: read like any line, in its task's project and
+   section. No date unless one is typed. */
+function addSub(d, k, text) {
+  const x = g.Rec.get('note', d, k), o = compose(text, [], {}, { proj: x ? x.proj || '' : '' });
+  if (!x || !o.text) return '';
+  o.up = k;
+  const s = Tasks.section(x);
+  if (s && o.proj === (x.proj || '')) o.sec = { v: s, was: '', proj: o.proj };
+  return addQuest(o);
+}
+/* What changed, for the Undo line: [before, the task's words] */
+function did(x, patch) {
+  const n = Object.assign({}, x, patch), is = k => k in patch && JSON.stringify(patch[k] || 0) !== JSON.stringify(x[k] || 0);
+  const l = [];
+  if (is('text')) l.push('Renamed');
+  if (('due' in patch && (patch.due || '') !== (dueOf(x) || '')) || is('at')) l.push(n.due || n.at ? 'Moved to ' + whenLabel(n.due, n.at) : 'No date');
+  else if (is('rep')) l.push(n.rep ? 'Repeats' : 'Repeats no more');
+  if (is('pri')) l.push(n.pri ? 'Priority ' + n.pri : 'No priority');
+  if (is('proj')) l.push('Moved to ' + (n.proj ? '#' + (patch.projName || projName(n.proj)) : 'Inbox'));
+  else if (is('sec')) l.push('Moved to ' + (Tasks.section(n) || 'No section'));
+  if (is('tags')) l.push('Labels changed');
+  if (is('desc')) l.push('Notes changed');
+  if (is('aim')) l.push(n.aim ? 'Serves ' + aimName(n.aim) : 'Serves no main quest');
+  return [(l.length > 1 ? 'Changed' : l[0] || 'Changed') + ': ', sayOf(n)];
 }
 
 /* ══════════════ VIEWS ══════════════ */
@@ -407,7 +437,87 @@ function sortDay(a, b) {
   const ca = clockOf(a), cb = clockOf(b);
   if (ca !== cb) return ca - cb;
   if (a.blk || b.blk) return a.blk ? (b.blk ? 0 : 1) : -1;
-  return sortQ(a, b);
+  return Tasks.handDay(a, b) || sortQ(a, b);
+}
+/* ── put in order by hand ──
+   A drag numbers the list it lands in: `dpos` {d, n} on that day, `pos`
+   anywhere else. A time still beats the hand on a day, and a task that came
+   after stands below the numbered ones, as in Todoist. */
+const byHand = (a, b) => (!!a.movedAway !== !!b.movedAway ? 0 : Tasks.hand(a, b)) || sortQ(a, b);
+const sortOf = grp => grp.over || grp.found || /^(three|later|done)$/.test(grp.id) ? sortQ : grp.day ? sortDay : byHand;
+/* Where a dragged task may land, and what that writes. `v` is the view, `x`
+   {d, k}, `id` the group, `before` the key it goes above ('' the end).
+   Hands back {undo, say}, or null when nothing changes. */
+const HAND = /^(today|upcoming|inbox|p:.*)$/;
+const lands = grp => !(grp.over || grp.found || /^(three|later|done|blocks|earlier)$/.test(grp.id) || /^(f|sd):/.test(grp.id));
+function drop(v, at, id, before) {
+  const p = g.Rec.get('note', at.d, at.k), info = p && viewInfo(v, v === 'cal' ? id : ''), grp = info && info.groups.find(q => q.id === id);
+  if (!grp || !lands(grp)) return null;
+  const x = Object.assign({ key: at.k, date: at.d }, p), patch = {}, day = grp.day || '';
+  if (day && dueOf(x) !== day) patch.due = day;
+  else if (id === 'none' && dueOf(x)) { patch.due = ''; patch.at = null; patch.rep = null; }
+  else if (id.indexOf('s:') === 0) {
+    if (Tasks.section(x) !== id.slice(2)) Object.assign(patch, Tasks.toSection(x, id.slice(2)));
+  }
+  const was = [], keep = r => { if (!was.some(w => w[1] === r.key)) was.push([r.date, r.key, g.Rec.get('note', r.date, r.key)]); };
+  if (Object.keys(patch).length) { keep(x); saveRow(x, patch); }
+  if (HAND.test(v) && !(day && x.at)) {
+    /* the list as it stands, without this one and its own subtasks */
+    const L = grp.items.filter(q => !q.blk && !q.movedAway && !q.done && q.key !== x.key && !(day && q.at) && (day || !grp.items.some(o => o.key === Tasks.parent(q)))).sort(sortOf(grp));
+    const i = before ? L.findIndex(q => q.key === before) : -1;
+    L.splice(i < 0 ? L.length : i, 0, x);
+    L.forEach((q, n) => {
+      if (day ? q.dpos && q.dpos.d === day && q.dpos.n === n + 1 : q.pos === n + 1) return;
+      keep(q);
+      g.Rec.patch('note', q.date, q.key, day ? { dpos: { d: day, n: n + 1 } } : { pos: n + 1 });
+    });
+  }
+  return was.length ? { undo: putBack(was), say: Object.keys(patch).length ? did(x, patch) : ['Moved: ', sayOf(x)] } : null;
+}
+/* the same onto a list down the side: a project, a label, Inbox or Today */
+function dropOn(at, v) {
+  const p = g.Rec.get('note', at.d, at.k), x = p && Object.assign({ key: at.k, date: at.d }, p), t = v.slice(2);
+  if (!x) return null;
+  const patch = v === 'today' ? { due: T() } : v === 'inbox' ? { proj: '' } : v.indexOf('p:') === 0 ? { proj: t }
+    : v.indexOf('t:') === 0 ? { tags: (x.tags || []).filter(q => q !== t).concat(t) } : null;
+  if (!patch) return null;
+  const undo = putBack([[x.date, x.key, p]]), say = did(x, patch);
+  saveRow(x, patch);
+  return { undo: undo, say: say };
+}
+const putBack = was => () => was.forEach(w => { g.Rec.set('note', w[0], w[1], w[2]); Journal.publishNotes(w[0], 'quest'); });
+
+/* ══════════════ SEARCH ══════════════
+   Every task by any of its words, its notes, project, section and labels,
+   with the open ones first. #project, @label, p1, today, overdue, "no date"
+   and repeating narrow it, which is most of what Todoist's filters are for. */
+let LOOK = '';
+const look = q => { if (q != null) LOOK = String(q); return LOOK; };
+function found() {
+  const t = T(), low = s => String(s || '').toLowerCase(), tests = [];
+  let q = low(LOOK).replace(/\bno date\b/g, () => { tests.push(x => !dueOf(x)); return ' '; });
+  const words = q.split(/\s+/).filter(Boolean).filter(w => {
+    const m = /^p([1-4])$/.exec(w);
+    if (m) tests.push(x => (x.pri || 4) === +m[1]);
+    else if (w === 'overdue') tests.push(x => dueOf(x) && dueOf(x) < t);
+    else if (w === 'today') tests.push(x => dueOf(x) === t);
+    else if (w === 'repeating') tests.push(x => !!repOf(x));
+    else if (/^#./.test(w)) tests.push(x => (x.proj || '').indexOf(slug(w)) === 0 || slug(projName(x.proj)).indexOf(slug(w)) === 0);
+    else if (/^@./.test(w)) tests.push(x => (x.tags || []).some(k => k.indexOf(slug(w)) === 0));
+    else return true;
+    return false;
+  });
+  if (!words.length && !tests.length) return [];
+  const narrowed = !!tests.length;
+  const hits = quests().filter(x => tests.every(f => f(x))).map(x => {
+    const name = low(sayOf(x)), all = name + ' ' + low(descOf(x)) + ' ' + low(projName(x.proj)) + ' ' + low(Tasks.section(x)) + ' ' + (x.tags || []).join(' ');
+    if (!words.every(w => all.indexOf(w) > -1)) return null;
+    return { x: x, rank: words.every(w => name.indexOf(w) > -1) ? 0 : 1 };
+  }).filter(Boolean);
+  const open = hits.filter(h => !h.x.done).sort((a, b) => a.rank - b.rank || sortQ(a.x, b.x)).map(h => h.x);
+  const done = narrowed && /overdue|today/.test(q) ? [] : hits.filter(h => h.x.done).sort((a, b) => a.rank - b.rank || String(b.x.doneOn || '').localeCompare(String(a.x.doneOn || ''))).map(h => h.x);
+  const some = (l, n) => l.length > n ? 'first ' + n + ' of ' + l.length : '';
+  return [{ id: 'open', title: 'Tasks', items: open.slice(0, 60), found: true, hint: some(open, 60) }, { id: 'was', title: 'Completed', items: done.slice(0, 20), found: true, quiet: true, hint: some(done, 20) }].filter(q2 => q2.items.length);
 }
 const dayTitle = s => monDay(s) +
   ' · ' + dayWord(s) + (Math.abs(Day.diff(s, T())) <= 1 ? ' · ' + DAYNAME[Day.dow(s)] : '');
@@ -472,6 +582,7 @@ function viewInfo(v, calDay) {
     return { title: 'For SPEAK', due: '', proj: '', showProj: false, fed: true,
       groups: Object.keys(name).filter(k => by[k]).map(k => ({ id: 'f:' + k, title: name[k], items: by[k] })) };
   }
+  if (v === 'find') return { title: 'Search', groups: found(), due: '', proj: '', showProj: true, find: true, none: LOOK.trim() ? 'Nothing found' : 'Words, #project, @label, p1, today, overdue or no date' };
   if (v === 'cal') {
     const d = calDay || t;
     return { title: 'Calendar', sub: calDay ? dayTitle(d) : '', back: !!calDay,
@@ -606,13 +717,15 @@ function noteLines(desc) {
    does not say. Claude writes the notes, so cutting them at the sentence cuts
    nothing Tom wrote. */
 function gistOf(x) {
-  const l = noteLines(x.td && x.td.desc).find(l => !l.h);
+  const l = noteLines(descOf(x)).find(l => !l.h);
   if (!l) return '';
   const s = l.r.map(r => r.t).join('').replace(/^what it is:\s*/i, '');
   let m = /^(.+?[.!?])(?:\s|$)/.exec(s), out = m ? m[1] : s;
   if (out.length > 90) { const c = /^(.{24,90}?)(?:\s[—–-]\s|[;:]\s|\s\()/.exec(out); if (c) out = c[1]; }
   return cap(out).replace(/\.$/, '');
 }
+/* its notes: his own words here, or what Todoist holds */
+function descOf(x) { return x.desc != null ? String(x.desc) : (x.td || {}).desc || ''; }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const repOf = x => x.rep ? repLabel(x.rep) : x.td && x.td.rec ? cap(x.td.rec) : '';
 function rowOf(x, info, grp, isSub) {
@@ -642,8 +755,8 @@ function full(date, key) {
   const pj = x.proj ? g.Rec.get('project', null, x.proj) || {} : null, ak = aimOf(x), aim = ak && g.Rec.get('aim', null, ak);
   const w = x.t ? new Date(x.t) : null, said = d => d ? dayWord(d) : '';
   const one = q => ({ d: q.date, k: q.key, t: sayOf(q), done: !!q.done });
-  return { d: date, k: key, text: x.text || '', say: sayOf(x), web: webOf(x) || (/^https?:/.test(x.link || '') ? x.link : ''), done: !!x.done, pri: x.pri || 0,
-    up: up ? one(up) : null, notes: noteLines(x.td && x.td.desc),
+  return { d: date, k: key, desc: descOf(x), text: x.text || '', say: sayOf(x), web: webOf(x) || (/^https?:/.test(x.link || '') ? x.link : ''), done: !!x.done, pri: x.pri || 0,
+    up: up ? one(up) : null, notes: noteLines(descOf(x)),
     kids: all.filter(q => Tasks.parent(q) === key).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0) || sortQ(a, b)).map(one),
     due: dueOf(x) || '', at: x.at || null, rep: x.rep || null, when: dueOf(x) || x.at ? whenLabel(dueOf(x), x.at) : '', late: !x.done && !!dueOf(x) && dueOf(x) < T(), again: repOf(x),
     proj: x.proj || '', projName: pj ? pj.name || x.proj : '', slot: pj ? pj.slot || 1 : 0, section: Tasks.section(x) || '',
@@ -655,7 +768,7 @@ function full(date, key) {
 /* What it is set to, a line each, as `st` has it (what the screen has changed
    and not saved yet): `id` what a press changes, `web` an address it opens,
    `none` what stands where nothing is set. */
-const setOf = x => ({ due: dueOf(x) || '', at: x.at || null, rep: x.rep || null, pri: x.pri || 0, proj: x.proj || '', projName: '', aim: x.aim || '' });
+const setOf = x => ({ due: dueOf(x) || '', at: x.at || null, rep: x.rep || null, pri: x.pri || 0, proj: x.proj || '', projName: '', aim: x.aim || '', tags: (x.tags || []).slice(), desc: descOf(x) });
 function factsOf(F, st) {
   const out = [], put = (label, t, more) => { if (t || (more && more.none)) out.push(Object.assign({ label: label, t: t || '' }, more)); };
   const pj = st.proj && g.Rec.get('project', null, st.proj), am = st.aim && g.Rec.get('aim', null, st.aim);
@@ -665,7 +778,7 @@ function factsOf(F, st) {
   put('Project', st.proj ? st.projName || projName(st.proj) : '', { id: 'proj', none: 'Inbox', slot: st.proj ? (pj || {}).slot || 1 : 0 });
   if (st.proj === F.proj) put('Section', F.section);
   if (st.aim || openAims().length) put('Main quest', am ? am.text : !st.aim && F.aimText ? F.aimText + ' (from its project)' : '', { id: 'aim', none: 'None' });
-  put('Labels', F.tags.map(t => '@' + t).join(', '));
+  put('Labels', (st.tags || []).map(t => '@' + t).join(', '), { id: 'tags', none: 'None' });
   put('Ticks itself', cap(F.auto || ''));
   put('Done', F.doneOn);
   put('From', F.from);
@@ -713,11 +826,19 @@ function compose(text, ignore, picked, at) {
    touch are not read again, or changing the day of "Weekly: content audit"
    would take Weekly off its name and make it repeat. */
 function reworded(text, st, was) {
+  /* labels and notes go in only when they are not what the row already says */
+  const more = (patch, typed) => {
+    const now = (was && was.tags) || [], tags = (st.tags || now).slice();
+    (typed || []).forEach(t2 => { if (tags.indexOf(t2) < 0) tags.push(t2); });
+    if (tags.join() !== now.join()) patch.tags = tags;
+    if (st.desc != null && was && st.desc.trim() !== descOf(was).trim()) patch.desc = st.desc.trim();
+    return patch;
+  };
   if (was && text.trim() === sayOf(was).trim()) {
     const same = { due: st.due, at: st.at, rep: st.rep, pri: st.pri, proj: st.proj, aim: st.aim };
     if (st.projName) same.projName = st.projName;
     if (st.rep && !st.rep.from) same.rep = Object.assign({}, st.rep, { from: st.due });
-    return same;
+    return more(same);
   }
   const p = parseQuest(text);
   if (!p.text) return null;
@@ -729,11 +850,89 @@ function reworded(text, st, was) {
   if (p.proj) { patch.proj = p.proj; patch.projName = p.projName; }
   else if (st.projName) patch.projName = st.projName;
   if (patch.rep && !patch.rep.from) patch.rep = Object.assign({}, patch.rep, { from: patch.due });
-  return patch;
+  return more(patch, p.tags);
 }
+/* ── what to offer while a line is typed ──
+   The #project, @label or ^main quest the caret stands in, narrowed by what
+   is typed so far: {from, to, items: [{put, t, mark, note, slot}], none}. A
+   project of two words is picked, never spelt. Null when it stands in none. */
+function suggest(text, caret, ignore) {
+  const v = String(text || ''), at = caret == null ? v.length : caret, m = /(^|\s)([#@^])([^\s#@^]*)$/.exec(v.slice(0, at));
+  if (!m) return null;
+  const typed = slug(m[3]), starts = s => !typed || s.indexOf(typed) === 0, items = [];
+  let none = '';
+  if (m[2] === '#') {
+    projects().filter(p => starts(p.key) || starts(slug(p.name)) || (typed && slug(p.name).indexOf('-' + typed) > -1)).slice(0, 8)
+      .forEach(p => items.push({ put: p.key, t: p.name, mark: '#', slot: p.slot || 1 }));
+    if (!items.length && typed) none = 'New project';
+  } else if (m[2] === '@') {
+    /* the labels in use, never one the line has already */
+    const has = parseQuest(v, ignore).tags || [];
+    tagsInUse().filter(t => has.indexOf(t) < 0 && starts(t)).slice(0, 8).forEach(t => items.push({ put: t, t: t, mark: '@' }));
+    if (typed && tagsInUse().indexOf(typed) < 0) none = 'New label';
+  } else {
+    openAims().filter(a => starts(a.tag)).slice(0, 8).forEach(a => items.push({ put: a.tag, t: a.tag, mark: '^', note: hzOf(a.h).name }));
+    if (!items.length) none = openAims().length ? 'No main quest starts ^' + typed : 'No main quests yet';
+  }
+  return items.length || none ? { from: at - m[3].length, to: at, items: items, none: none } : null;
+}
+/* ── what can be done to one task ──
+   One list for QUESTS, the home screen and Main Menu: `menu` says what,
+   `act` does it. No drawing. A line is {id, label, icon, rt, bad, items}:
+   `items` are its choices, [{label, on, arg, slot}], and `arg` is what `act`
+   is given. `open`, `date` {due, at, rep}, `tags` (the whole list) and `kid`
+   (a subtask) need a picker or the task itself, which whoever draws opens. */
+function menu(d, k) {
+  const p = g.Rec.get('note', d, k); if (!p) return [];
+  const x = Object.assign({}, p, { key: k, date: d }), out = [], n = x.pri || 0, live = !x.done && !x.cancelled && !x.movedAway;
+  const put = (id, label, icon, o) => out.push(Object.assign({ id: id, label: label, icon: icon }, o));
+  put('open', 'Open', 'edit');
+  put('tick', x.done ? 'Mark not done' : 'Complete', 'done');
+  put('date', 'Due date', 'calendar', { rt: dueOf(x) || x.at ? whenLabel(dueOf(x), x.at) : '' });
+  put('pri', 'Priority', 'pin', { rt: n ? 'P' + n : '', items: [1, 2, 3, 0].map(v => ({ label: v ? 'Priority ' + v : 'No priority', on: v === n, arg: v })) });
+  put('proj', 'Move to a project', 'rows', { rt: x.proj ? projName(x.proj) : 'Inbox', items: [{ label: 'Inbox', on: !x.proj, arg: '' }].concat(projects().map(q => ({ label: q.name, on: q.key === x.proj, arg: q.key, slot: q.slot || 1 }))) });
+  const L = quests().filter(q => !q.done && (q.proj || '') === (x.proj || '')), at = Tasks.section(x) || '', secs = [...new Set(L.map(Tasks.section))].filter(Boolean).sort(Tasks.sectionRank(L));
+  if (secs.length) put('sec', 'Section', 'rows', { rt: at || 'None', items: [{ label: 'No section', on: !at, arg: '' }].concat(secs.map(s => ({ label: s, on: s === at, arg: s }))) });
+  put('tags', 'Labels', 'pin', { rt: (x.tags || []).map(t => '@' + t).join(' ') });
+  if (x.aim || openAims().length) put('aim', 'Main quest', 'goal', { rt: x.aim ? aimName(x.aim) : '', items: [{ label: 'No main quest', on: !x.aim, arg: '' }].concat(openAims().map(a => ({ label: a.text, on: a.key === x.aim, arg: a.key }))) });
+  if (!x.done) put('kid', 'Add a subtask', 'add');
+  if (live) put('tom', 'Move to tomorrow', 'next');
+  if (!x.done && !x.rep && !Journal.fed(x)) { const on = !!shelf()[k]; put('shelf', on ? 'Back on the list' : 'Put on the Someday shelf', 'shelf', { arg: on ? 0 : 1 }); }
+  put('cancel', x.cancelled ? 'Put it back' : 'Cancel it', x.cancelled ? 'undo' : 'cancel', { arg: x.cancelled ? 0 : 1 });
+  put('del', 'Delete', 'delete', { bad: true });
+  return out;
+}
+/* one of those, done: {undo, say: [before, its words, after]}, or null */
+function act(d, k, id, arg, src) {
+  const p = g.Rec.get('note', d, k); if (!p) return null;
+  const x = Object.assign({}, p, { key: k, date: d }), by = src || 'quest', back = putBack([[d, k, p]]), t = sayOf(x);
+  const set = patch => { const say = did(x, patch); saveRow(x, patch); return { undo: back, say: say.concat('') }; };
+  if (id === 'tick') {
+    const r = Journal.tick(d, k, { day: T(), stamp: nowHHMM(), row: x, src: by });
+    return r && { undo: r.undo, say: r.round ? ['Next: ', whenLabel(r.next, r.at), ''] : r.done ? ['Completed ', r.text, ''] : null };
+  }
+  if (id === 'date') return set(arg);
+  if (id === 'pri' || id === 'proj' || id === 'tags' || id === 'aim') return set({ [id]: arg });
+  if (id === 'sec') return set(Tasks.toSection(x, arg));
+  if (id === 'text') { const q = reworded(arg, setOf(x), x); return q ? set(q) : null; }
+  if (id === 'tom') return { undo: Journal.moveToTomorrow(d, k, by), say: ['Moved to tomorrow: ', t, ''] };
+  if (id === 'cancel') return { undo: Journal.cancel(d, k, !!arg, by), say: [arg ? 'Cancelled ' : 'Put back ', t, ''] };
+  if (id === 'shelf') {
+    g.Rec.patch('note', d, k, arg ? { some: 1, due: '', at: null } : { some: 0, seen: T() });
+    Journal.publishNotes(d, by);
+    return { undo: back, say: [arg ? 'On the Someday shelf: ' : 'Back on your list: ', t, ''] };
+  }
+  if (id === 'del') { g.Rec.del('note', d, k); Journal.publishNotes(d, by); return { undo: back, say: ['Deleted ', t, ''] }; }
+  return null;
+}
+/* the keys, the ones Todoist uses: what `?` shows, in QUESTS and in Main Menu */
+const KEYS = [['Q', 'Add a task'], ['/', 'Search'], ['J  K', 'Down, up the list'], ['Enter', 'Open the task'], ['E', 'Complete it'],
+  ['T', 'Its date'], ['1  2  3  4', 'Its priority, 4 for none'], ['V', 'Move to a project'], ['L', 'Its labels'], ['S', 'Add a subtask'],
+  ['Delete', 'Delete it'], ['Ctrl Z', 'Undo'], ['G then T  U  I', 'Today, Upcoming, Inbox'], ['?', 'These keys']];
 /* The list down the side: {id, ic or mark, name, n} and {head} between. */
 function side(at) {
   const c = counts(), out = [], nav = (id, ic, name, o) => out.push(Object.assign({ id, ic, name, n: c[id] || 0 }, o));
+  nav('find', 'search', 'Search');
   nav('inbox', 'rows', 'Inbox'); nav('today', 'today', 'Today'); nav('upcoming', 'schedule', 'Upcoming');
   nav('cal', 'calendar', 'Calendar'); nav('goals', 'goal', 'Main quests'); nav('board', 'board', 'Board');
   if (c.someday || at === 'someday') nav('someday', 'shelf', 'Someday');
@@ -754,9 +953,9 @@ function tree(items, open) {
   const put = (x, depth) => {
     const its = kids[x.key] || [];
     out.push({ x, depth, kids: its.length });
-    if (open[x.key]) its.sort(sortQ).forEach(k => put(k, depth + 1));
+    if (open[x.key]) its.sort(byHand).forEach(k => put(k, depth + 1));
   };
-  top.sort(sortQ).forEach(x => put(x, 0));
+  top.sort(byHand).forEach(x => put(x, 0));
   return out;
 }
 
@@ -845,6 +1044,7 @@ function briefTodos() {
 }
 
 g.Quests = {
+  menu, act, addSub, did, sortOf, lands, drop, dropOn, look, suggest, KEYS, descOf, projBy,
   rowOf, full, setOf, factsOf, noteLines, gistOf, sayOf, isOpen, flip, nextBlock, blockOf, compose, reworded, side, tree,
   parse: parseQuest, view: viewInfo, save: saveRow, add: addQuest, shelf,
   nowHHMM, pad, T, ymd, partsOf, lastDay, asDate, addMonths, nextDow, weekStart, DOWN, DAYNAME,

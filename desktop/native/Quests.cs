@@ -139,7 +139,7 @@ partial class Brain
 var _qo={},_sh={};
 function _x(d,k){var p=Rec.get('note',d,k);return p?Object.assign({},p,{key:k,date:d}):null}
 function _qrow(x,info,g,depth,kids){var tm=Journal.timeText(x),R=Quests.rowOf(x,info,g,depth>0);return {d:x.date,k:x.key,text:R.say,at:tm.s,link:Cards.linkIn(x)||'',done:!!x.done&&!x.movedAway,moved:!!x.movedAway,pri:x.pri||0,proj:x.proj||'',
-  due:Quests.dueOf(x)||'',time:x.at||null,rep:x.rep||null,depth:Math.min(depth||0,3),kids:kids||0,open:!!_qo[x.key],rev:!!x.aimrev,shelf:!!_sh[x.key],canShelf:!x.done&&!x.rep&&!Journal.fed(x),facts:R.facts,date:R.date,late:R.late,under:R.under}}
+  due:Quests.dueOf(x)||'',time:x.at||null,rep:x.rep||null,tags:x.tags||[],depth:Math.min(depth||0,3),kids:kids||0,open:!!_qo[x.key],rev:!!x.aimrev,shelf:!!_sh[x.key],canShelf:!x.done&&!x.rep&&!Journal.fed(x),facts:R.facts,date:R.date,late:R.late,under:R.under}}
 function _quest(v){
   _sh=Quests.shelf();
   if(!v){v=Rec.setting('quest','view')||'today';if(v=='cal'||v=='goals'||v=='board')v='today'}
@@ -151,17 +151,17 @@ function _quest(v){
     if(g.shut)rows=[];
     else if(g.mixed){var nx=Quests.nextBlock(it);rows=it.sort(Quests.sortDay).map(function(x){if(!x.blk)return _qrow(x,info,g);var b=x.blk;return {blk:b.actId||'',name:b.name,link:b.link||'',is:Quests.blockOf(b,g.day,nx)}})}
     else if(g.tree)rows=Quests.tree(it,_qo).map(function(o){return _qrow(o.x,info,g,o.depth,o.kids)});
-    else rows=it.sort(Quests.sortQ).map(function(x){return _qrow(x,info,g)});
-    return {title:g.title,over:!!g.over,id:g.id||'',fold:!!g.fold,shut:!!g.shut,hint:g.hint||'',lead:!!g.lead,none:g.items.length?'':info.hidden&&g.none?'Every task today is hidden by the filter.':g.none||'',n:g.items.filter(function(x){return !x.movedAway}).length,rows:rows}});
+    else rows=it.sort(Quests.sortOf(g)).map(function(x){return _qrow(x,info,g)});
+    return {title:g.title,over:!!g.over,id:g.id||'',fold:!!g.fold,shut:!!g.shut,hint:g.hint||'',found:!!g.found,lands:Quests.lands(g),lead:!!g.lead,none:g.items.length?'':info.hidden&&g.none?'Every task today is hidden by the filter.':g.none||'',n:g.items.filter(function(x){return !x.movedAway}).length,rows:rows}});
   if(v=='today'){var b=Rec.get('brief',t,'');if(b&&b.text)more.push({ic:'info',t:'Today\u2019s brief',to:'today'});
     if(Day.dow(t)<2){more.push({ic:'schedule',t:'Plan the week',to:'week'});if(Tasks.five(Quests.quests(),_sh).length)more.push({ic:'shelf',t:'From the Someday shelf',to:'someday'})}
     var am=Rec.setting('quest','showAim')===0?null:Quests.aimForToday();if(am){var hl=Goals.health(am,Quests.quests());more.push({ic:'goal',t:am.text,n:hl&&hl.v?Goals.NAME[hl.v]:Quests.hzOf(am.h).name,mk:hl&&hl.v?{on:'--success',adj:'--warn',off:'--danger'}[hl.v]:'',to:'goals'})}}
   if(v=='upcoming')more.push({ic:'schedule',t:'Plan the week',to:'week'})
-  return JSON.stringify({id:v,title:info.title,sub:info.sub||'',mark:info.hash?'#':info.at?'@':'',side:Quests.side(v),groups:groups,off:info.off||0,more:more,add:v!='speak'&&v!='someday',
+  return JSON.stringify({id:v,title:info.title,sub:info.sub||'',mark:info.hash?'#':info.at?'@':'',side:Quests.side(v),groups:groups,off:info.off||0,more:more,add:v!='speak'&&v!='someday'&&v!='find',find:v=='find',
     note:v=='speak'?'Claude writes these in Todoist and SPEAK asks them. They are not in your lists or counts.':v=='someday'?'Tasks with no date, untouched for 90 days.':'',
-    none:n||v=='today'?'':'No tasks',filter:v!='today'?'':Journal.filterOn(F)?(info.hidden?info.hidden+' hidden':'Filter on'):'Filter',filtered:v=='today'&&Journal.filterOn(F),at:{due:info.due||'',proj:info.proj||''}})}
+    none:n||v=='today'?'':v=='find'?info.none:'No tasks',filter:v!='today'?'':Journal.filterOn(F)?(info.hidden?info.hidden+' hidden':'Filter on'):'Filter',filtered:v=='today'&&Journal.filterOn(F),at:{due:info.due||'',proj:info.proj||''}})}
 /* the add line as it stands: what was read, and the chips under it */
-function _qline(text,ignore,set,at){
+function _qline(text,ignore,set,at,caret){
   var o=Quests.compose(text,JSON.parse(ignore),JSON.parse(set),JSON.parse(at)),p=o.p,S=JSON.parse(set),w=function(ks){return p.spans.filter(function(s){return ks.indexOf(s.kind)>-1}).map(function(s){return s.word})};
   var c=[],d=w(['date','time','rep']),pr=w(['pri']),pj=w(['proj']),am=w(['aim']);
   c.push({k:'date',ic:'calendar',t:(o.due||o.at?Quests.whenLabel(o.due,o.at):'Date')+(o.rep?' \u00b7 '+Quests.repLabel(o.rep):''),on:!!o.due,words:d,x:!!(d.length||S.date),due:o.due||'',time:o.at||null,rep:o.rep||null});
@@ -169,7 +169,12 @@ function _qline(text,ignore,set,at){
   c.push({k:'proj',mark:o.proj?'#':'',t:o.proj?o.projName||Quests.projName(o.proj):'Inbox',on:!!o.proj,proj:o.proj||'',words:pj,x:!!(pj.length||S.proj!==undefined)});
   (o.tags||[]).forEach(function(t){c.push({k:'tag',mark:'@',t:t,on:true,words:w(['tag']).filter(function(x){return Quests.slug(x.slice(1))==t}),x:true})});
   if(o.aim||Quests.openAims().length)c.push({k:'aim',ic:o.aim?'':'goal',mark:o.aim?'^':'',t:o.aim?Quests.aimName(o.aim):'Main quest',on:!!o.aim,aim:o.aim||'',words:am,x:!!(am.length||S.aim)});
-  return JSON.stringify({chips:c,spans:p.spans.map(function(s){return {a:s.start,b:s.end,kind:s.kind}})})}
+  return JSON.stringify({chips:c,spans:p.spans.map(function(s){return {a:s.start,b:s.end,kind:s.kind}}),sug:Quests.suggest(text,caret,JSON.parse(ignore))||0})}
+function _qlook(q){Quests.look(q);return ''}
+function _qtags(){return JSON.stringify({tags:Quests.tagsInUse()})}
+function _qkeys(){return JSON.stringify({keys:Quests.KEYS.map(function(k){return {k:k[0],t:k[1]}})})}
+/* the sections of its project, and the one it is in */
+function _qsecs(d,k){var x=_x(d,k);if(!x)return '{}';var L=Quests.quests().filter(function(q){return !q.done&&(q.proj||'')==(x.proj||'')}),n=L.map(Tasks.section).filter(Boolean);return JSON.stringify({on:Tasks.section(x)||'',all:n.filter(function(a,i){return n.indexOf(a)==i}).sort(Tasks.sectionRank(L))})}
 /* the line without the words of those kinds, once a menu has said it instead */
 function _qdrop(text,ignore,kinds){var ks=kinds.split(',');Quests.parse(text,JSON.parse(ignore)).spans.filter(function(s){return ks.indexOf(s.kind)>-1}).sort(function(a,b){return b.start-a.start}).forEach(function(s){text=text.slice(0,s.start)+text.slice(s.end)});return text.replace(/\s{2,}/g,' ')}
 function _qlists(){return JSON.stringify({proj:Quests.projects().map(function(p){return {k:p.key,t:p.name,slot:p.slot||1}}),aim:Quests.openAims().map(function(a){return {k:a.key,t:a.tag}})})}
@@ -202,13 +207,10 @@ function _qact(j){
   if(k=='each'){_undo=_qkeep(d);d.forEach(function(r){var y=_x(r[0],r[1]);if(y)Quests.save(y,{due:r[2]})});return JSON.stringify({say:['Set ',d.length+(d.length==1?' date':' dates'),'']})}
   if(k=='over'){_undo=_qkeep(id);id.forEach(function(r){var y=_x(r[0],r[1]);if(y)Quests.save(y,{due:d})});return JSON.stringify({say:['',id.length+(id.length==1?' task':' tasks'),d?' moved to '+Quests.dayWord(d):' moved to No date']})}
   x=_x(d,id);if(!x)return '';
-  if(k=='tick'){var r=Journal.tick(d,id,{day:T,stamp:Quests.nowHHMM(),row:x,src:'quest'});if(!r)return '';_undo=r.undo;say=r.round?['Next: ',Quests.whenLabel(r.next,r.at),'']:r.done?['Completed ',r.text,'']:null}
-  else if(k=='set'){_undo=_qkeep([[d,id]]);Quests.save(x,a[3])}
-  else if(k=='words'){var st=Object.assign(Quests.setOf(x),a[4]||{}),p=Quests.reworded(a[3],st,x);if(!p)return '';if(st.projName&&!p.projName)p.projName=st.projName;_undo=_qkeep([[d,id]]);Quests.save(x,p)}
-  else if(k=='del'){_undo=_qkeep([[d,id]]);Rec.del('note',d,id);Journal.publishNotes(d,'quest');say=['Deleted ',x.text,'']}
-  else if(k=='shelf'){_undo=_qkeep([[d,id]]);Rec.patch('note',d,id,a[3]?{some:1,due:'',at:null}:{some:0,seen:T});Journal.publishNotes(d,'quest');say=[a[3]?'On the Someday shelf: ':'Back on your list: ',x.text,'']}
-  else if(k=='tom'){_undo=Journal.moveToTomorrow(d,id,'quest');say=['Moved to tomorrow: ',x.text,'']}
-  else if(k=='cancel'){_undo=Journal.cancel(d,id,true,'quest');say=['Cancelled ',x.text,'']}
+  if(k=='set'){_undo=_qkeep([[d,id]]);say=Quests.did(x,a[3]);Quests.save(x,a[3])}
+  else if(k=='words'){var st=Object.assign(Quests.setOf(x),a[4]||{}),p=Quests.reworded(a[3],st,x);if(!p)return '';if(st.projName&&!p.projName)p.projName=st.projName;_undo=_qkeep([[d,id]]);say=Quests.did(x,p);Quests.save(x,p)}
+  else if(k=='sub'){Quests.addSub(d,id,a[3])}
+  else{var dr=k=='drop'?Quests.drop(a[3],{d:d,k:id},a[4],a[5]):k=='dropon'?Quests.dropOn({d:d,k:id},a[3]):Quests.act(d,id,k,k=='cancel'?1:a[3]);if(!dr)return '';_undo=dr.undo;say=dr.say}
   return say?JSON.stringify({say:say}):''}
 ";
     public string Quest(string v) { return rules.Call("_quest", v).ToString(); }
@@ -217,7 +219,7 @@ function _qact(j){
 
 partial class Board
 {
-    Grid quest; StackPanel qSide, qChips; ScrollViewer qScroll, qSideBox; Grid qTop; ContentControl qTitle; Grid qHost; TextBox qText; TextBlock qGhost, qMarks; FrameworkElement qAdd;
+    Grid quest; StackPanel qSide, qChips; TextBox qFind; Border qFindBox; string qFrom = "today", qShown = ""; ScrollViewer qScroll, qSideBox; Grid qTop; ContentControl qTitle; Grid qHost; TextBox qText; TextBlock qGhost, qMarks; FrameworkElement qAdd;
     string qView = "", qSaid = "", qIgnore = "[]", qAt = "{}"; bool qOn; int qAsk, qLine;
     readonly Dictionary<string, object> qSet = new Dictionary<string, object>();
     static readonly HashSet<string> PAGED = new HashSet<string> { "cal", "goals", "board", "week", "chapter" };
@@ -258,7 +260,7 @@ partial class Board
         QCardOff();
         /* one task, whole: a press on it in HOME (Tom, 2026-12-31) */
         string task = view.StartsWith("task:", StringComparison.Ordinal) ? view.Substring(5) : ""; if (task != "") view = "";
-        if (view != "" || qView == "") { if (view != qView) { qScroll.ScrollToTop(); qSaid = ""; } qView = view; }
+        if (view != "" || qView == "") { if (view != qView) { qScroll.ScrollToTop(); qSaid = ""; qCur = ""; if (view == "find" && qView != "") qFrom = qView; } qView = view; }
         QuestAgain();
         int cut = task.IndexOf('|'); if (cut > 0) QCard(task.Substring(0, cut), task.Substring(cut + 1));
     }
@@ -318,10 +320,12 @@ partial class Board
         var box = new Border { Height = 55, CornerRadius = new CornerRadius(6), Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), Child = line, Cursor = Cursors.IBeam };
         box.MouseLeftButtonDown += (o, e) => { qText.Focus(); };
         qText.IsKeyboardFocusedChanged += (o, e) => box.BorderBrush = Look.Brush(qText.IsKeyboardFocused ? "--focus" : "--border");
+        qText.LostKeyboardFocus += (o, e) => SugOff();
         qText.TextChanged += (o, e) => { qGhost.Visibility = qText.Text == "" ? Visibility.Visible : Visibility.Collapsed; if (qText.Text == "" && qSet.Count == 0) qIgnore = "[]"; QuestLine(); };
         qText.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((o, e) => qMarks.RenderTransform = new TranslateTransform(-qText.HorizontalOffset, 0)));
         qText.PreviewKeyDown += (o, e) =>
         {
+            if (SugKey(e)) return;
             if (e.Key == Key.Enter) { e.Handled = true; QuestAdd(); }
             if (e.Key == Key.Escape) { e.Handled = true; QuestClear(); Focus(); }
         };
@@ -331,16 +335,25 @@ partial class Board
         DockPanel.SetDock(go, Dock.Right); under.Children.Add(go);
         qChips = new StackPanel { Orientation = Orientation.Horizontal }; under.Children.Add(qChips);
         add.Children.Add(under); qTop.Children.Add(add); body.Children.Add(qTop);
+        /* Search stands where the add line does */
+        qFindBox = QField("Search", 18, 55, out qFind); SetColumn(qFindBox, 1); qFindBox.Visibility = Visibility.Collapsed; qFindBox.VerticalAlignment = VerticalAlignment.Top; qTop.Children.Add(qFindBox);
+        qFind.TextChanged += (o, e) => { string s = qFind.Text; brain.Do(() => brain.Call("_qlook", s)); QuestAgain(); };
+        qFind.PreviewKeyDown += (o, e) =>
+        {
+            if (e.Key == Key.Escape) { e.Handled = true; if (qFind.Text != "") qFind.Text = ""; else Quest(qFrom); }
+            if (e.Key == Key.Enter || e.Key == Key.Down) { e.Handled = true; Focus(); qCur = ""; QStep(1); }
+        };
         qHost = new Grid { HorizontalAlignment = HorizontalAlignment.Left }; body.Children.Add(qHost);
         SizeChanged += (o, e) => { if (qOn) QuestWide(); };
+        SetColumnSpan(qAir, 2); SetZIndex(qAir, 9); quest.Children.Add(qAir);
         SetRow(quest, 1); Children.Insert(Children.IndexOf(scroll), quest);
     }
 
     /* ── the add line ── */
     void QuestLine()
     {
-        string t = qText.Text, ig = qIgnore, st = Bag.Write(qSet), at = qAt; int n = ++qLine;
-        brain.Do(() => { if (n != qLine) return; string s = brain.Call("_qline", t, ig, st, at); Dispatcher.BeginInvoke(new Action(() => { if (n == qLine) QuestChips(Bag.Read(s), t); })); });
+        string t = qText.Text, ig = qIgnore, st = Bag.Write(qSet), at = qAt; int n = ++qLine, caret = qText.CaretIndex;
+        brain.Do(() => { if (n != qLine) return; string s = brain.Call("_qline", t, ig, st, at, caret); Dispatcher.BeginInvoke(new Action(() => { if (n == qLine) QuestChips(Bag.Read(s), t); })); });
     }
     void QuestChips(Bag b, string text)
     {
@@ -354,7 +367,7 @@ partial class Board
             to = z;
         }
         qMarks.Inlines.Add(new Run(text.Substring(Math.Min(to, text.Length))));
-        qChips.Children.Clear();
+        qChips.Children.Clear(); SugShow(b.O("sug"));
         foreach (Bag c in b.L("chips"))
         {
             Bag v = c; string k = v.S("k"); bool on = v.B("on");
@@ -417,12 +430,13 @@ partial class Board
         if (n.N("n") > 0) { var c = Paint.Say(n.S("n"), 12, Look.Brush("--text-muted"), Paint.Mono); DockPanel.SetDock(c, Dock.Right); p.Children.Add(c); }
         p.Children.Add(Paint.Trim(Paint.Say(n.S("name"), 14, Look.Brush(on ? "--text-1" : "--text-2"), null, FontWeights.Medium)));
         var r = Press(p, n.S("name"), () => { if (PAGED.Contains(id)) Go("[\"quest\",\"" + id + "\"]"); else Quest(id); });
-        r.ToolTip = null; r.Height = 44; r.Padding = new Thickness(12, 0, 12, 0); r.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        r.Tag = id; r.ToolTip = null; r.Height = 44; r.Padding = new Thickness(12, 0, 12, 0); r.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         if (on) r.Background = Paint.Solid("navon", Paint.Mix(Look.Colour("--surface-1"), Look.Colour("--accent"), .14));
         qSide.Children.Add(r);
     }
     void QuestShow(string s)
     {
+        if (dragEnds != null) { qHeld = true; return; }      /* never under a task he is holding */
         if (s == qSaid) return;
         qSaid = s;
         Bag b = Bag.Read(s);
@@ -438,11 +452,14 @@ partial class Board
         if (b.S("filter") != "") { var u = Boxed(b.S("filter"), "Filter today's tasks", null); if (b.B("filtered")) { u.BorderBrush = Look.Brush("--accent"); u.Foreground = Look.Brush("--accent"); } u.Click += (o, e) => FilterPop(u); u.Margin = new Thickness(16, -6, 0, -6); t.Children.Add(u); }
         qTitle.Content = t;
         qAdd.Visibility = b.B("add") ? Visibility.Visible : Visibility.Collapsed;
+        qFindBox.Visibility = b.B("find") ? Visibility.Visible : Visibility.Collapsed;
+        if (b.B("find") && qShown != "find") { qFind.Focus(); qFind.SelectAll(); }
+        qShown = qView;
         string where = b.Json("at"); if (where != qAt || qChips.Children.Count == 0) { qAt = where; QuestLine(); }
 
         /* the lists */
         double off = qScroll.VerticalOffset;
-        var was = qRows; qRows = new Dictionary<string, FrameworkElement>(); var l = new List<UIElement>(); int sections = 0;
+        var was = qRows; qRows = new Dictionary<string, FrameworkElement>(); var l = new List<UIElement>(); int sections = 0; var spots = new List<QSpot>();
         Action<FrameworkElement, bool, double> put = (e, held, under) => { e.SetValue(Columns.HeldProperty, held); e.SetValue(Columns.UnderProperty, under); l.Add(e); };
         int first = 0;
         if (b.S("note") != "") { put(Quiet(b.S("note")), first++ > 0, 16); }
@@ -457,16 +474,19 @@ partial class Board
         foreach (Bag g in b.L("groups"))
         {
             var rows = g.L("rows"); int from = l.Count;
+            Action<Bag> spot = x => spots.Add(new QSpot { E = (FrameworkElement)l[l.Count - 1], G = g.S("id"), X = x, Lands = g.B("lands") });
             put(QHead(g), false, rows.Count > 0 || g.B("shut") ? 0 : 24);
             if (g.B("shut")) l[l.Count - 1].SetValue(Columns.UnderProperty, 8.0);
-            for (int i = 0; i < rows.Count; i++) put(QKept(rows[i], was, rows[i].Has("is") ? 1 : 2), i == 0 || rows.Count <= 8, i == rows.Count - 1 ? 24 : 0);
-            if (g.S("none") != "") { var e = Quiet(g.S("none")); e.Margin = new Thickness(0, 12, 0, 12); put(e, true, 24); }
+            spot(null);
+            for (int i = 0; i < rows.Count; i++) { put(QKept(rows[i], was, rows[i].Has("is") ? 1 : 2), i == 0 || rows.Count <= 8, i == rows.Count - 1 ? 24 : 0); spot(rows[i]); }
+            if (g.S("none") != "") { var e = Quiet(g.S("none")); e.Margin = new Thickness(0, 12, 0, 12); put(e, true, 24); spot(null); }
             if (g.B("lead")) for (int i = from; i < l.Count; i++) l[i].SetValue(Columns.LeadProperty, true);
         }
         if (b.N("off") > 0) { put(Slip("shelf", "On the Someday shelf", b.S("off"), "", "[\"quest\",\"someday\"]"), false, 0); }
         if (b.S("none") != "") { var e = Quiet(b.S("none")); e.Margin = new Thickness(0, 32, 0, 0); put(e, false, 0); }
         if (qHost.Children.Count == 0) qHost.Children.Add(new Columns());
         var cols = (Columns)qHost.Children[0]; cols.Sections = qMany; cols.Hold(l); QuestWide();
+        qSpots = spots; QMark();
         qScroll.UpdateLayout(); qScroll.ScrollToVerticalOffset(off);
         var had = Keyboard.FocusedElement as Visual;
         if (mine && !IsKeyboardFocusWithin || had == null || PresentationSource.FromVisual(had) == null) Focus();      /* what was pressed is gone, and Ctrl+Z still has to land */
@@ -527,7 +547,7 @@ partial class Board
         }
         p.Children.Add(Paint.Trim(Paint.Say(g.S("title"), g.B("lead") ? 18 : 16, Look.Brush("--text-1"), Look.Display, FontWeights.Bold)));
         if (g.N("n") > 0) { var n = Paint.Say(g.S("n"), 12, Look.Brush("--text-muted"), Paint.Mono); n.Margin = new Thickness(12, 0, 0, 0); p.Children.Add(n); }
-        if (g.B("shut") && g.S("hint") != "") { var n = Paint.Say(g.S("hint"), 12, Look.Brush("--text-muted")); n.Margin = new Thickness(12, 0, 0, 0); p.Children.Add(n); }
+        if ((g.B("shut") || g.B("found")) && g.S("hint") != "") { var n = Paint.Say(g.S("hint"), 12, Look.Brush("--text-muted")); n.Margin = new Thickness(12, 0, 0, 0); p.Children.Add(n); }
         return new Border { Child = p, BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(0, 0, 0, 1) };
     }
     /* a block's small line: its time, and Now or Next */
@@ -563,7 +583,7 @@ partial class Board
         }
         return p;
     }
-    Border QLine(Grid g) { var b = new Border { Child = g, Background = Brushes.Transparent, BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(4, 12, 4, 12) }; b.MouseEnter += (o, e) => b.Background = Look.Brush("--surface-1"); b.MouseLeave += (o, e) => b.Background = Brushes.Transparent; return b; }
+    Border QLine(Grid g) { var b = new Border { Child = g, Background = Brushes.Transparent, BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(4, 12, 4, 12) }; b.MouseEnter += (o, e) => b.Background = Look.Brush("--surface-1"); b.MouseLeave += (o, e) => b.Background = b.Tag as Brush ?? Brushes.Transparent; return b; }
     /* tick box, words, what it belongs to, and the buttons */
     Grid QGrid()
     {
@@ -615,6 +635,7 @@ partial class Board
         SetColumn(acts, 3); g.Children.Add(acts);
         var r = QLine(g); r.Cursor = Cursors.Hand;
         if (x.N("depth") > 0) { r.Margin = new Thickness(24 * x.N("depth"), 0, 0, 0); r.BorderThickness = new Thickness(2, 0, 0, 1); r.Padding = new Thickness(12, 12, 4, 12); }
+        if (!done && !moved && !x.B("rev")) QLift(r, x);
         r.MouseLeftButtonUp += (o, e) => { if (e.Handled) return; e.Handled = true; if (x.B("rev")) Go("[\"quest\",\"goals\"]"); else QCard(d, id); };
         r.MouseRightButtonUp += (o, e) => { e.Handled = true; QMenu(x, null); };
         return r;
@@ -648,13 +669,13 @@ partial class Board
        Quests.factsOf). Nothing is written until SAVE, a tick or DELETE. */
     Grid qCard;
     void QCardOff() { if (qCard == null) return; quest.Children.Remove(qCard); qCard = null; Focus(); }
-    void QCard(string d, string id)
+    void QCard(string d, string id, bool adding = false)
     {
         QCardOff();
         var veil = qCard = new Grid { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), Focusable = true, FocusVisualStyle = null }; SetColumnSpan(veil, 2);
         quest.Children.Add(veil); veil.Focus();
         var st = new Dictionary<string, object>(); TextBox words = null; Bag F = null; ScrollViewer box = null;
-        Action again = null;
+        Action again = null; string part = ""; bool noting = false, toNote = false;
         Func<bool> changed = () => words != null && (words.Text.Trim() != F.S("say").Trim() || st.Count > 0);
         Action save = () => { if (words.Text.Trim() == "") { words.Focus(); return; } bool w = changed(); string s = words.Text; QCardOff(); if (w) QAct("words", d, id, s, st); };
         veil.PreviewKeyDown += (o, e) => { if (e.Key == Key.Escape) { e.Handled = true; QCardOff(); } };
@@ -683,9 +704,22 @@ partial class Board
                     left.Children.Add(new Border { Child = line(k.B("done"), k.S("t"), () => { QAct("tick", k.S("d"), k.S("k")); again(); }, nm), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(0, 0, 0, 1) });
                 }
             }
-            if (b.L("notes").Count > 0)
+            TextBox sub; var subBox = QField("Add a subtask", 14, 44, out sub); subBox.Margin = new Thickness(0, 12, 0, 0); left.Children.Add(subBox); if (part != "") { sub.Text = part; sub.CaretIndex = part.Length; }
+            sub.TextChanged += (o, e) => part = sub.Text;
+            sub.PreviewKeyDown += (o, e) => { if (e.Key != Key.Enter) return; e.Handled = true; if (part.Trim() == "") return; string s = part; part = ""; adding = true; QAct("sub", d, id, s); again(); };
+            TextBox note = null;
+            if (noting)
             {
                 head("Notes");
+                var nb = QField("Notes", 14, 0, out note); note.AcceptsReturn = true; note.TextWrapping = TextWrapping.Wrap; note.MinHeight = 120; note.VerticalContentAlignment = VerticalAlignment.Top; note.Padding = new Thickness(0, 10, 0, 10); left.Children.Add(nb);
+                note.Text = b.O("st").S("desc"); note.TextChanged += (o, e) => { string s = note.Text.Replace("\r\n", "\n"); if (s == b.S("desc")) st.Remove("desc"); else st["desc"] = s; };
+            }
+            else
+            {
+                var ed = Press(Paint.Say(b.L("notes").Count > 0 ? "Edit notes" : "Add notes", 14, Look.Brush("--accent"), null, FontWeights.Bold), "Notes", () => { noting = toNote = true; again(); }); ed.ToolTip = null; ed.Height = 44; ed.HorizontalAlignment = HorizontalAlignment.Left; left.Children.Add(ed);
+            }
+            if (b.L("notes").Count > 0 && !noting)
+            {
                 foreach (Bag l in b.L("notes"))
                 {
                     var t = Paint.Wrap(Paint.Say("", 14, Look.Brush("--text-1")), 22.4); t.Inlines.Clear(); if (l.B("h")) { t.FontWeight = FontWeights.Bold; t.FontSize = 16; }
@@ -717,6 +751,7 @@ partial class Board
                         else if (what == "date") DateMenu(k, now.S("due"), x => { foreach (var y in x) st[y.Key] = y.Value; again(); });
                         else if (what == "pri") PriMenu(k, x => set("pri", x));
                         else if (what == "proj") ProjMenu(k, (key, nm) => { st["projName"] = nm; set("proj", key); });
+                        else if (what == "tags") LabelMenu(k, now.W("tags"), l => set("tags", l));
                         else AimMenu(k, key => set("aim", key));
                     };
                 }
@@ -737,10 +772,230 @@ partial class Board
             var card = new StackPanel { Margin = new Thickness(16) }; card.Children.Add(top); card.Children.Add(box); card.Children.Add(foot);
             veil.Children.Clear();
             veil.Children.Add(new Border { Width = wide, Child = card, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-            veil.UpdateLayout(); box.ScrollToVerticalOffset(at); veil.Focus();
+            veil.UpdateLayout(); box.ScrollToVerticalOffset(at); if (toNote && note != null) { note.Focus(); note.CaretIndex = note.Text.Length; } else if (adding) sub.Focus(); else veil.Focus(); adding = toNote = false;
         };
         again = () => { string j = Bag.Write(st); brain.Do(() => { string s = brain.Call("_qfull", d, id, j); Dispatcher.BeginInvoke(new Action(() => { if (qCard == veil) draw(Bag.Read(s)); })); }); };
         again();
+    }
+
+    /* ── a box to type in ── it looks like one at rest */
+    Border QField(string says, double px, double high, out TextBox box)
+    {
+        var t = box = new TextBox { Style = (Style)Resources["bareText"], FontSize = px, VerticalContentAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, FontFamily = Look.Body };
+        AutomationProperties.SetName(t, says);
+        var ghost = Paint.Say(says, px, Look.Brush("--text-muted")); ghost.IsHitTestVisible = false; if (high == 0) { ghost.VerticalAlignment = VerticalAlignment.Top; ghost.Margin = new Thickness(0, 10, 0, 0); }
+        var g = new Grid { Margin = new Thickness(12, 0, 12, 0) }; g.Children.Add(ghost); g.Children.Add(t);
+        var b = new Border { CornerRadius = new CornerRadius(6), Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), Child = g, Cursor = Cursors.IBeam }; if (high > 0) b.Height = high;
+        b.MouseLeftButtonDown += (o, e) => t.Focus();
+        t.IsKeyboardFocusedChanged += (o, e) => b.BorderBrush = Look.Brush(t.IsKeyboardFocused ? "--focus" : "--border-strong");
+        t.TextChanged += (o, e) => ghost.Visibility = t.Text == "" ? Visibility.Visible : Visibility.Collapsed;
+        return b;
+    }
+
+    /* ── picking a task up ──
+       Quests.drop says where it may land and what that writes; a line shows
+       where it would go, and a list down the side lights up under it. */
+    class QSpot { public FrameworkElement E; public string G; public Bag X; public bool Lands; }
+    List<QSpot> qSpots = new List<QSpot>(); readonly Canvas qAir = new Canvas { IsHitTestVisible = false }; bool qHeld; Button qLit; Brush qLitWas;
+    readonly Border qGap = new Border { Height = 3, CornerRadius = new CornerRadius(1.5) };
+    void QLift(Border t, Bag x)
+    {
+        Point from = new Point(), in_ = new Point(), now = new Point(); bool down = false, going = false; Action drop = null; Border ghost = null; MouseEventHandler track = null;
+        var edge = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
+        edge.Tick += (o, e) =>
+        {
+            double y = now.Y, by = now.X < 256 ? 0 : y < 48 ? -16 : y > quest.ActualHeight - 48 ? 16 : 0; if (by == 0) return;
+            double was = qScroll.VerticalOffset; qScroll.ScrollToVerticalOffset(was + by); qScroll.UpdateLayout(); if (qScroll.VerticalOffset != was) drop = QOver(now, x);
+        };
+        Action<bool> end = keep =>
+        {
+            if (!down) return; quest.PreviewMouseMove -= track; bool moved = going; down = going = false; edge.Stop();
+            if (!moved) return;
+            qAir.Children.Clear(); QUnlit(); t.Opacity = 1; dragEnds = null; t.ReleaseMouseCapture(); var d = drop; drop = null;
+            bool held = qHeld; qHeld = false; if (keep && d != null) d(); else if (held) QuestAgain();
+        };
+        t.PreviewMouseLeftButtonDown += (o, e) => { from = e.GetPosition(quest); in_ = e.GetPosition(t); down = true; going = false; quest.PreviewMouseMove -= track; quest.PreviewMouseMove += track; };
+        track = (o, e) =>
+        {
+            if (!down) return; if (e.LeftButton != MouseButtonState.Pressed) { end(false); return; }
+            now = e.GetPosition(quest);
+            if (!going)
+            {
+                if (Math.Abs(now.X - from.X) + Math.Abs(now.Y - from.Y) < 6) return;
+                going = true; Focus();
+                ghost = new Border { Child = Picture(t), Opacity = .9, Background = Look.Brush("--surface-2"), CornerRadius = new CornerRadius(6) }; qAir.Children.Add(ghost); t.Opacity = .35; dragEnds = end; t.CaptureMouse(); if (!going) return; edge.Start();
+            }
+            e.Handled = true; Canvas.SetLeft(ghost, now.X - in_.X); Canvas.SetTop(ghost, now.Y - in_.Y); drop = QOver(now, x);
+        };
+        t.PreviewMouseLeftButtonUp += (o, e) => { bool mine = going; end(true); if (mine) e.Handled = true; };
+        t.LostMouseCapture += (o, e) => { if (going && e.OriginalSource == t) end(false); };
+    }
+    void QUnlit() { if (qGap.Parent != null) qAir.Children.Remove(qGap); if (qLit != null) { qLit.Background = qLitWas; qLit = null; } }
+    /* what letting go there would do; null where it cannot land */
+    Action QOver(Point p, Bag x)
+    {
+        QUnlit(); string d = x.S("d"), id = x.S("k"); double w = qSideBox.ActualWidth;
+        if (p.X < w)
+        {
+            foreach (object o in qSide.Children)
+            {
+                var n = o as Button; string to = n == null ? "" : n.Tag as string ?? ""; if (to != "today" && to != "inbox" && !to.StartsWith("p:", StringComparison.Ordinal) && !to.StartsWith("t:", StringComparison.Ordinal)) continue;
+                double y = quest.TranslatePoint(p, n).Y; if (y < 0 || y > n.ActualHeight) continue;
+                qLit = n; qLitWas = n.Background; n.Background = Paint.Tint("--accent", .3); return () => QAct("dropon", d, id, to);
+            }
+            return null;
+        }
+        for (int i = 0; i < qSpots.Count; i++)
+        {
+            QSpot s = qSpots[i]; if (!s.Lands || !s.E.IsVisible) continue;
+            Point q = quest.TranslatePoint(p, s.E); if (q.X < 0 || q.X > s.E.ActualWidth || q.Y < 0 || q.Y > s.E.ActualHeight) continue;
+            bool self = s.X != null && s.X.S("k") == id; if (self) return null;
+            bool low = s.X == null || q.Y > s.E.ActualHeight / 2; int at = low ? i + 1 : i;
+            while (at < qSpots.Count && qSpots[at].G == s.G && !Takes(qSpots[at].X, id)) at++;
+            string before = at < qSpots.Count && qSpots[at].G == s.G ? qSpots[at].X.S("k") : "", g = s.G;
+            Point c = s.E.TranslatePoint(new Point(0, low ? s.E.ActualHeight : 0), quest);
+            qGap.Background = Look.Brush("--accent"); qGap.Width = s.E.ActualWidth; Canvas.SetLeft(qGap, c.X); Canvas.SetTop(qGap, c.Y - 2); qAir.Children.Add(qGap);
+            return () => QAct("drop", d, id, qView, g, before);
+        }
+        return null;
+    }
+    static bool Takes(Bag x, string id) { return x != null && !x.Has("is") && x.S("k") != id && x.N("depth") == 0 && !x.B("done") && !x.B("moved"); }
+
+    /* ── the keys ── Todoist's (Quests.KEYS). They act on the row J and K have
+       picked, so with none picked 1 to 4 are still the dock's. */
+    string qCur = ""; DateTime qG;
+    static string KeyOf(Bag x) { return x == null || x.Has("is") ? "" : x.S("d") + "|" + x.S("k"); }
+    void QMark()
+    {
+        foreach (QSpot s in qSpots) { var b = s.E as Border; if (b == null || KeyOf(s.X) == "") continue; Brush on = KeyOf(s.X) == qCur ? Paint.Tint("--accent", .14) : null; if (b.Tag == null && on == null) continue; b.Tag = on; b.Background = on ?? Brushes.Transparent; }
+    }
+    void QStep(int by)
+    {
+        var l = qSpots.FindAll(s => KeyOf(s.X) != ""); if (l.Count == 0) return;
+        int i = l.FindIndex(s => KeyOf(s.X) == qCur); QSpot n = l[i < 0 ? 0 : Math.Max(0, Math.Min(l.Count - 1, i + by))];
+        qCur = KeyOf(n.X); QMark(); n.E.BringIntoView();
+    }
+    bool QuestKey(KeyEventArgs e)
+    {
+        Key k = e.Key;
+        if (k == Key.OemQuestion || k == Key.Divide) { if (Keyboard.Modifiers == ModifierKeys.Shift) QKeys(); else if (Keyboard.Modifiers == ModifierKeys.None) Quest("find"); else return false; return true; }
+        if (Keyboard.Modifiers != ModifierKeys.None) return false;
+        if ((DateTime.Now - qG).TotalSeconds < 1.5) { qG = DateTime.MinValue; string to = k == Key.T ? "today" : k == Key.U ? "upcoming" : k == Key.I ? "inbox" : ""; if (to != "") { Quest(to); return true; } }
+        if (k == Key.G) { qG = DateTime.Now; return true; }
+        if (k == Key.F) { Quest("find"); return true; }
+        if (k == Key.Q) { if (qAdd.Visibility != Visibility.Visible) Quest("today"); qAdd.Visibility = Visibility.Visible; qText.Focus(); return true; }
+        if (k == Key.J || k == Key.Down) { QStep(1); return true; } if (k == Key.K || k == Key.Up) { QStep(-1); return true; }
+        var row = qSpots.Find(s => qCur != "" && KeyOf(s.X) == qCur); if (row == null) return false;
+        if (k == Key.Escape) { qCur = ""; QMark(); return true; }
+        if (Keyboard.FocusedElement is Button && (k == Key.Enter || k == Key.Space)) return false;
+        Bag x = row.X; string d = x.S("d"), id = x.S("k");
+        Action next = () => { var l = qSpots.FindAll(s => KeyOf(s.X) != ""); int i = l.IndexOf(row); qCur = i + 1 < l.Count ? KeyOf(l[i + 1].X) : i > 0 ? KeyOf(l[i - 1].X) : ""; };
+        int n = k >= Key.D1 && k <= Key.D4 ? k - Key.D0 : k >= Key.NumPad1 && k <= Key.NumPad4 ? k - Key.NumPad0 : 0;
+        if (n > 0) QAct("set", d, id, new Dictionary<string, object> { { "pri", n % 4 } });
+        else if (k == Key.Enter) QCard(d, id);
+        else if (k == Key.E) { next(); QAct("tick", d, id); }
+        else if (k == Key.Delete) { next(); QAct("del", d, id); }
+        else if (k == Key.T) DateMenu(row.E, x.S("due"), v => QAct("set", d, id, v));
+        else if (k == Key.V) ProjMenu(row.E, (key, nm) => QAct("set", d, id, new Dictionary<string, object> { { "proj", key } }));
+        else if (k == Key.L) LabelMenu(row.E, x.W("tags"), v => QAct("set", d, id, new Dictionary<string, object> { { "tags", v } }));
+        else if (k == Key.S) QCard(d, id, true);
+        else return false;
+        return true;
+    }
+    void QKeys()
+    {
+        var card = new StackPanel { Width = 360, Margin = new Thickness(24) };
+        var veil = new Grid { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), Focusable = true, FocusVisualStyle = null }; SetColumnSpan(veil, 2);
+        Action end = () => { quest.Children.Remove(veil); Focus(); };
+        veil.PreviewKeyDown += (o, e) => { e.Handled = true; end(); }; veil.MouseLeftButtonDown += (o, e) => end();
+        veil.Children.Add(new Border { Child = card, Background = Look.Brush("--surface-2"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        quest.Children.Add(veil); veil.Focus();
+        brain.Do(() => { string s = brain.Call("_qkeys"); Dispatcher.BeginInvoke(new Action(() =>
+        {
+            foreach (Bag k in Bag.Read(s).L("keys")) { var p = new DockPanel { Margin = new Thickness(0, 5, 0, 5) }; var a = Paint.Say(k.S("k"), 14, Look.Brush("--accent"), Paint.Mono, FontWeights.Bold); a.Width = 168; DockPanel.SetDock(a, Dock.Left); p.Children.Add(a); p.Children.Add(Paint.Say(k.S("t"), 14, Look.Brush("--text-1"))); card.Children.Add(p); }
+        })); });
+    }
+
+    /* ── #, @ and ^ while a task is typed (Quests.suggest) ── */
+    Popup qSug; StackPanel qSugList; Bag qSugNow; int qSugAt;
+    void SugOff() { if (qSug != null) qSug.IsOpen = false; }
+    void SugShow(Bag b)
+    {
+        if (!qText.IsKeyboardFocused || !b.Has("from")) { SugOff(); return; }
+        if (qSug == null)
+        {
+            qSugList = new StackPanel { Width = 280, Margin = new Thickness(4) };
+            qSug = new Popup { PlacementTarget = qText, Placement = PlacementMode.Relative, StaysOpen = true, AllowsTransparency = true, Child = new Border { Background = Look.Brush("--surface-3"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Child = qSugList, Resources = Resources, UseLayoutRounding = true } };
+            TextElement.SetFontFamily(qSug.Child, Look.Body); TextOptions.SetTextFormattingMode(qSug.Child, TextFormattingMode.Display);
+        }
+        qSugNow = b; qSugAt = 0; SugDraw();
+        Rect r = qText.GetRectFromCharacterIndex(Math.Min(qText.Text.Length, Math.Max(0, (int)b.N("from") - 1)));
+        qSug.HorizontalOffset = r.IsEmpty ? 0 : Math.Max(0, r.X); qSug.VerticalOffset = qText.ActualHeight + 4; qSug.IsOpen = true;
+    }
+    void SugDraw()
+    {
+        qSugList.Children.Clear(); var l = qSugNow.L("items");
+        for (int i = 0; i < l.Count; i++)
+        {
+            Bag v = l[i]; int at = i; var p = new DockPanel();
+            var m = Mark(v.S("mark"), (int)v.N("slot")); m.Margin = new Thickness(0, 0, 8, 0); p.Children.Add(m);
+            if (v.S("note") != "") { var n = Paint.Say(v.S("note"), 12, Look.Brush("--text-muted")); DockPanel.SetDock(n, Dock.Right); p.Children.Add(n); }
+            p.Children.Add(Paint.Trim(Paint.Say(v.S("t"), 14, Look.Brush("--text-1"))));
+            var k = Press(p, v.S("t"), () => SugPick(at)); k.Focusable = false; k.ToolTip = null; k.Height = 44; k.Padding = new Thickness(12, 0, 12, 0); k.HorizontalContentAlignment = HorizontalAlignment.Stretch; if (i == qSugAt) k.Background = Paint.Tint("--accent", .14); qSugList.Children.Add(k);
+        }
+        if (qSugNow.S("none") != "") { var n = Paint.Say(qSugNow.S("none"), 12, Look.Brush("--text-muted")); n.Margin = new Thickness(12, 8, 12, 8); qSugList.Children.Add(n); }
+    }
+    void SugPick(int i)
+    {
+        Bag v = qSugNow.L("items")[i]; string t = qText.Text; int a = (int)qSugNow.N("from"), z = Math.Min(t.Length, (int)qSugNow.N("to")); SugOff(); if (a > t.Length) return;
+        string put = v.S("put") + " "; qText.Text = t.Substring(0, a) + put + t.Substring(z).TrimStart(); qText.Focus(); qText.CaretIndex = a + put.Length;
+    }
+    bool SugKey(KeyEventArgs e)
+    {
+        if (qSug == null || !qSug.IsOpen) return false; int n = qSugNow.L("items").Count;
+        if (e.Key == Key.Escape) { SugOff(); e.Handled = true; return true; }
+        if (n == 0) return false;
+        if (e.Key == Key.Down || e.Key == Key.Up) { qSugAt = (qSugAt + (e.Key == Key.Down ? 1 : n - 1)) % n; SugDraw(); e.Handled = true; return true; }
+        if (e.Key == Key.Enter || e.Key == Key.Tab) { SugPick(qSugAt); e.Handled = true; return true; }
+        return false;
+    }
+
+    /* its labels: the ones in use to press on and off, or a new one typed.
+       What was picked is written once, when it closes. */
+    void LabelMenu(UIElement at, List<string> cur, Action<List<string>> pick)
+    {
+        var have = new List<string>(cur); string was = string.Join(",", cur);
+        brain.Do(() => { string s = brain.Call("_qtags"); Dispatcher.BeginInvoke(new Action(() =>
+        {
+            var used = Bag.Read(s).W("tags"); var all = new StackPanel { Width = 280, Margin = new Thickness(8) }; TextBox t; var tb = QField("New label", 14, 44, out t); all.Children.Add(tb);
+            var list = new StackPanel { Margin = new Thickness(0, 8, 0, 0) }; all.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 440, Focusable = false, Content = list });
+            var pop = Pop(at, all); Action draw = null;
+            Func<string> typed = () => System.Text.RegularExpressions.Regex.Replace(t.Text.Trim().TrimStart('@').ToLowerInvariant(), @"\s+", "-");
+            draw = () =>
+            {
+                list.Children.Clear(); var l = new List<string>(have); foreach (string u in used) if (!l.Contains(u)) l.Add(u);
+                foreach (string u in l)
+                {
+                    string v = u; if (typed() != "" && v.IndexOf(typed(), StringComparison.Ordinal) < 0) continue;
+                    var p = new DockPanel(); var tick = new Grid { Width = 24 }; if (have.Contains(v)) tick.Children.Add(Look.Icon("done", 16, Look.Brush("--accent"))); p.Children.Add(tick); p.Children.Add(Paint.Trim(Paint.Say("@" + v, 14, Look.Brush("--text-1"))));
+                    var k = Press(p, v, () => { if (!have.Remove(v)) have.Add(v); draw(); t.Focus(); }); k.ToolTip = null; k.Height = 44; k.Padding = new Thickness(8, 0, 8, 0); k.HorizontalContentAlignment = HorizontalAlignment.Stretch; list.Children.Add(k);
+                }
+            };
+            t.TextChanged += (o, e) => draw();
+            t.PreviewKeyDown += (o, e) => { if (e.Key == Key.Escape) { e.Handled = true; pop.IsOpen = false; } if (e.Key != Key.Enter) return; e.Handled = true; string v = typed(); if (v == "") { pop.IsOpen = false; return; } if (!have.Contains(v)) have.Add(v); t.Text = ""; draw(); };
+            pop.Opened += (o, e) => t.Focus();
+            pop.Closed += (o, e) => { if (string.Join(",", have) != was) pick(have); };
+            draw(); pop.IsOpen = true;
+        })); });
+    }
+    void SecMenu(UIElement at, string d, string id)
+    {
+        brain.Do(() => { string s = brain.Call("_qsecs", d, id); Dispatcher.BeginInvoke(new Action(() =>
+        {
+            Bag b = Bag.Read(s); var l = new List<object>(); var names = new List<string> { "" }; names.AddRange(b.W("all"));
+            foreach (string n in names) { string v = n; l.Add(Faced(v == "" ? "No section" : v, v == b.S("on") ? (FrameworkElement)Look.Icon("done", 16, Look.Brush("--accent")) : new Grid { Width = 16 }, () => QAct("sec", d, id, v))); }
+            Drop(at, l.ToArray());
+        })); });
     }
 
     /* ── menus ── */
@@ -751,6 +1006,9 @@ partial class Board
         l.Add(Item("Due date", () => DateMenu(at, x.S("due"), v => QAct("set", d, id, v))));
         l.Add(Item("Priority", () => PriMenu(at, n => QAct("set", d, id, new Dictionary<string, object> { { "pri", n } }))));
         l.Add(Item("Move to a project", () => ProjMenu(at, (key, nm) => QAct("set", d, id, new Dictionary<string, object> { { "proj", key } }))));
+        l.Add(Item("Section", () => SecMenu(at, d, id)));
+        l.Add(Item("Labels", () => LabelMenu(at, x.W("tags"), v => QAct("set", d, id, new Dictionary<string, object> { { "tags", v } }))));
+        if (!done) l.Add(Item("Add a subtask", () => QCard(d, id, true)));
         if (!done && !x.B("moved")) l.Add(Item("Move to tomorrow", () => QAct("tom", d, id)));
         if (x.B("canShelf")) l.Add(x.B("shelf") ? Item("Back on the list", () => QAct("shelf", d, id, 0)) : Item("Put on the Someday shelf", () => QAct("shelf", d, id, 1)));
         l.Add(new Separator()); l.Add(Item("Cancel it", () => QAct("cancel", d, id)));

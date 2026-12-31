@@ -1507,6 +1507,7 @@ async function run() {
       map: ty => { const m = {}; (rows[ty] || []).forEach(r => { m[r.key] = r.payload; }); return m; },
       get: (ty, d, k) => { const r = find(ty, d, k); return r ? Object.assign({}, r.payload) : null; },
       set: (ty, d, k, p) => { const r = find(ty, d, k); if (r) r.payload = p; else (rows[ty] = rows[ty] || []).push({ type: ty, date: d, key: k, payload: p }); },
+      patch: (ty, d, k, ch) => { const r = (rows[ty] || []).find(q => q.date === d && q.key === k); if (r) r.payload = Object.assign({}, r.payload, ch); return r ? r.payload : null; },
       del: (ty, d, k) => { rows[ty] = (rows[ty] || []).filter(r => !(r.date === d && r.key === k)); if (ty === 'note') dead.push({ date: d, key: k }); },
       tombstones: () => dead };
     const todo = (k, ago, p) => rows.note.push({ type: 'note', key: k, date: Day.shift(t, -ago), payload: Object.assign({ kind: 'todo', text: k, done: 0 }, p) });
@@ -1542,6 +1543,27 @@ async function run() {
     const f = Quests.full(t, 'td-a'), m = Quests.factsOf(f, f.st = Quests.setOf(Object.assign({ date: t }, rows.note[0].payload))), at = l => (m.find(x => x.label === l) || {});
     return f.notes.length === 2 && f.notes[1].p && f.notes[1].r.some(x => x.l === 'https://x.com/1') && f.kids.length === 1 && f.kids[0].k === 'td-b' && Quests.gistOf(rows.note[0].payload) === 'A short guide' &&
       at('Project').t === 'Work' && at('Project').slot === 2 && at('Priority').t === 'Priority 1' && at('Date').t === 'Today' && /\/a$/.test(at('Todoist').web) && Quests.full(t, 'gone') === null;
+  }));
+  /* what he used Todoist for (2026-12-31) */
+  ok('quests: a dragged task lands where it was let go, on that day, and Undo puts every row back', taskRun((t, rows, todo) => {
+    ['a', 'b', 'c'].forEach(k => todo(k, 0, { due: t })); todo('old', 9, { due: Day.shift(t, -9) });
+    const was = JSON.stringify(rows.note.map(r => r.payload)), day = () => { const l = Quests.view('today').groups[0]; return l.items.sort(Quests.sortOf(l)).map(x => x.key).join(''); };
+    const first = day(), id = Quests.view('today').groups[0].id;
+    const r = Quests.drop('today', { d: Day.shift(t, -9), k: 'old' }, id, first[1]), got = day();
+    r.undo();
+    return got === first[0] + 'old' + first.slice(1) && JSON.stringify(rows.note.map(q => q.payload)) === was && Quests.drop('today', { d: t, k: 'a' }, 'over', '') === null;
+  }));
+  ok('quests: search finds words, notes, #project, @label and p1, open ones first', taskRun((t, rows, todo) => {
+    rows.project.push({ key: 'work', date: null, payload: { name: 'Work', slot: 2 } });
+    todo('one', 0, { text: 'Call the printer', due: t, proj: 'work', pri: 1 }); todo('two', 0, { text: 'Buy paper', due: '', desc: 'from the printer shop', tags: ['errand'] }); todo('three', 0, { text: 'Old printer', done: 1, doneOn: t });
+    const f = q => { Quests.look(q); const l = Quests.view('find').groups.map(g => g.items.map(x => x.key).join()).join('|'); Quests.look(''); return l; };
+    return f('printer') === 'one,two|three' && f('#work') === 'one' && f('@err') === 'two' && f('p1 printer') === 'one' && f('zebra') === '' && f('') === '';
+  }));
+  ok('quests: typing # @ offers what there is, and the menu says and does one thing to a task', taskRun((t, rows, todo) => {
+    rows.project.push({ key: 'tm-brand', date: null, payload: { name: 'TM Brand', slot: 2 } }); todo('a', 0, { due: t, tags: ['phone'] });
+    const p = Quests.suggest('Film it #bra'), l = Quests.suggest('Film it @ph'), n = Quests.suggest('Film it');
+    const ids = Quests.menu(t, 'a').map(x => x.id), r = Quests.act(t, 'a', 'proj', 'tm-brand'), at = rows.note[0].payload.proj; r.undo();
+    return p.items[0].put === 'tm-brand' && l.items[0].put === 'phone' && n === null && ['open', 'tick', 'date', 'pri', 'proj', 'tags', 'kid', 'tom', 'cancel', 'del'].every(i => ids.indexOf(i) > -1) && at === 'tm-brand' && !rows.note[0].payload.proj && Quests.act(t, 'gone', 'pri', 1) === null;
   }));
   ok('cards: NEXT 3 TASKS is the next three in his day: today by the clock, then late, newest first', taskRun((t, rows, todo) => {
     todo('late1', 9, { due: Day.shift(t, -9), pri: 1 }); todo('late2', 2, { due: Day.shift(t, -2) }); todo('soon', 0, { due: Day.shift(t, 1) }); todo('none', 0, { due: '' }); todo('five', 0, { due: t, at: '00:00' });
