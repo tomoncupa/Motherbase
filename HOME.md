@@ -1023,7 +1023,18 @@ Tom: "Top task appears twice" and "How can I configure if I want bullets to appe
 - **The task in the band (NOW, NEXT, STILL TO DO) is left out of the list** while the band is shown; with Now and next off it is in the list as before. It still counts in the ring and the header. The band carries its routine and length, which only the row said.
 - **Card menu, Bullets:** In time order (the default), Before tasks, After tasks (`cfg.notes`: none, `before`, `after`). After means after the open tasks; done ones stay last. Not offered on the short card or with entries, events and ideas switched off.
 
-## 1.0.186, 2026-12-31: ELEMENT DOSES' grams look like a box
+## 1.0.186, 2026-12-31: fewer widgets
+
+Tom: "What other widgets are dumb". He picked "Remove 7 and merge the repeats", then "Shift left": nothing a card showed may be lost.
+
+- **Off + WIDGET:** CALENDAR (its day list was cut off below the card, its dots were on every day), DAY PLAN, STREAKS, TICKED TODAY (DAY LOG), TASKS BY PROJECT, THE YEAR, APPS.
+- **Merged:** MONEY THIS MONTH (in, out, net), UPCOMING BILLS (with NEXT BILL's big first line and the bills too far off to have a todo), WEIGHT (AVG WEIGHT is "Averages, no chart" on its menu, `v: 'avg'`), IDEAS & EVENTS (`written`), ADD A BULLET (`add`, the kind picked over the box).
+- **What stands where an old card stood** is `Cards.RETIRED` (`shared/cards.js`), read in memory and saved on the next change, never on open. The native Main Menu and ROOM's `?widget=` address ask it too. A widget taken off goes there, never just deleted. THE YEAR and APPS leave their spot empty.
+- **Kept from the old ones:** STREAKS is TICK LIST's "Whatever is on a run" (`onrun`); each project's open count is on PROJECT TASKS' menu; the daily "Plan the day" switch is on TODAY'S SCHEDULE's menu.
+- **DAY PLAN is `hidden`, not gone:** one already on a board keeps working, since nothing else sets its times and the CLAUDE panel writes them.
+- **OPEN TASKS starts with what is due**, in QUESTS's Today order. By age alone, its 12 rows were his oldest of 649.
+
+## 1.0.187, 2026-12-31: ELEMENT DOSES' grams look like a box
 
 Tom: "This widget could be a lot better, the number inputs don't even look like they're editable". The short card and the native one drew the box's edge only on hover. Both now draw it always (`.mixq .mb-input`; the `grams` style in `Board.cs`). A closed drink is a small table (`lines` from `Cards.doses`), one powder a line, its grams under the boxes' own; when that would leave a drink off the card, every closed drink goes back to one line (`.mixq.tight`, `DoseRows(d, true)`). The drink's time sits beside its name open or closed. Rule: a box he can type in looks like one before the mouse is on it.
 [TESTED] Main Menu.exe under Wine with made-up rows: click, type, Enter, open another drink (the typed amount stays), tick (the `dose` row is written), at heights 13, 10, 8 and 7. Web in headless Chromium; `_review.html` 278/278 at 1280, 294/294 at 390. WebKit on the PC 294/294.

@@ -79,12 +79,12 @@ var _tr=null,_undo=null,_undos=[];
 /* which board: '' until the window has said, then std (1920) or uw (3440) */
 var _b='std',_px=[67,42],_charts={};
 function _on(b,u,r){var was=_b;_b=b;_px=[u,r];return was!=b?1:0}
-function _own(b){var s=Rec.setting('lifeos','board.'+b);return s&&typeof s=='object'&&Array.isArray(s.cards)?s.cards:null}
+function _own(b){var s=Rec.setting('lifeos','board.'+b);return s&&typeof s=='object'&&Array.isArray(s.cards)?Cards.retire(s.cards):null}
 function _cards(){var l=_own(_b);if(l||_b!='uw')return l;var s=_own('std');return s&&Cards.startUw(s,_own('wide'),function(){return true})}
 /* the cards that have no Keep it short, so are drawn at full size */
 var FULL={flow:1,lockedin:1,bodyheat:1,weight:1};
 function _why(){var l=_cards();if(!l)return 'no board of his own yet';if(!Day.line)return 'the day line is off';
-  var n=l.filter(function(c){return !(c&&CARD[c.t]&&(c.q||FULL[c.t])&&c.x&&!(c.t=='next'&&c.n===1))})[0];return n===undefined?'':'no native drawing of '+(n?n.t+(CARD[n.t]?' as it is set':''):'a card')}
+  var n=l.filter(function(c){return !(c&&CARD[c.t]&&(c.q||FULL[c.t])&&c.x&&!(c.t=='next'&&c.n===1)&&!(c.t=='weight'&&c.v=='avg'))})[0];return n===undefined?'':'no native drawing of '+(n?n.t+(CARD[n.t]?' as it is set':''):'a card')}
 function _from(){var t=Day.today(),f=Day.shift(t,-45);(_cards()||[]).forEach(function(c){var g=function(d){if(d<f)f=d};if(c&&c.t=='workdone')Cards.workCols(c).forEach(function(p){g(p.from)});
   /* the stretch before is what a change is against */
   if(c&&c.t=='lockedin')g(Day.shift(t,-2*(c.days||7)-1));if(c&&c.t=='bodyheat')g(Day.shift(t,-(c.days||7)))});return f}
