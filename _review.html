@@ -473,6 +473,49 @@ async function reviewBoard(w) {
   }
 }
 
+/* ── every home card, at the sizes people use ──
+   Tom, 2026-12-31: "the widgets are sloppy". He had been the one finding cut
+   words, a list saying "2 more" over an empty half, a card that jumped under
+   the mouse. tools/card-check.js asks all of it, of every widget, on the
+   demo's made-up person, so the answer does not hang on whose rows are here
+   and nothing of theirs is touched. */
+async function reviewCards() {
+  head('HOME CARDS');
+  let f = null, faults = [], n = 0;
+  if (sessionStorage.getItem('mb.demo')) { note('home cards', 'this tab is a demo, so not run'); return; }
+  try {
+    const src = await fetch('tools/card-check.js', { cache: 'no-store' }).then(r => r.ok ? r.text() : '');
+    if (!src) { note('home cards', 'tools/card-check.js is not in this copy, so not run'); return; }
+    f = document.createElement('iframe');
+    f.style.cssText = 'position:fixed;left:0;top:0;width:1701px;height:1000px;border:0;opacity:.01;pointer-events:none;z-index:9';
+    f.src = 'index.html?demo=1&nosw=1&boot=0&cb=' + Date.now(); document.body.appendChild(f);
+    /* the demo fills its store only when it is the whole tab, so here it is
+       told it is; it opens itself again once it is in */
+    const fill = await fetch('shared/demo.js', { cache: 'no-store' }).then(r => r.text());
+    let there = false, told = false;
+    for (let i = 0; i < 160 && !there; i++) {
+      await wait(250);
+      try { if (!told && f.contentWindow.eval('document.readyState === "complete" && !!window.MB_DEMO && !!window.Rec')) { told = true; f.contentWindow.eval(fill.replace('g.top !== g', 'false')); } } catch (e) {}
+      try { there = sessionStorage.getItem('mbdemo:mb.demo.seeded') && f.contentWindow.eval('typeof WIDGETS === "object" && document.readyState === "complete" && Rec.all("note").length > 20'); } catch (e) {}
+    }
+    if (!there) throw new Error('the demo never filled');
+    await wait(1200);
+    const w = f.contentWindow;
+    w.eval(src);
+    const ids = w.eval('Object.keys(WIDGETS).filter(k => !/^app-/.test(k) && !WIDGETS[k].hidden && widgetHere(WIDGETS[k]))');
+    n = ids.length;
+    for (const t of ids) faults = faults.concat([].slice.call(await w.CardCheck.sweep(t)));
+  } catch (e) { faults.push('could not run: ' + e.message); }
+  finally {
+    if (f) f.remove();
+    await wait(100);
+    /* leave the demo the way its own button does (shared/demo.js) */
+    Object.keys(sessionStorage).filter(k => k === 'mb.demo' || k.indexOf('mbdemo:') === 0).forEach(k => sessionStorage.removeItem(k));
+    localStorage.setItem('mb.demo.wipe', '1');
+  }
+  ok('home: every card keeps its words, its room and its place, at every size (' + n + ' widgets)', !faults.length, faults.length + ': ' + faults.slice(0, window.CARD_ALL || 6).join(' | '));
+}
+
 /* ── the foundation, folded in ──
    Rather than a second page to remember to open. */
 async function reviewFoundation() {
@@ -677,6 +720,7 @@ async function run() {
      own, and a review that counts its own working as your data is a review
      that complains about itself. */
   await reviewData();
+  await reviewCards();
   await reviewFoundation();
 
   btn.disabled = false; cp.disabled = false;
