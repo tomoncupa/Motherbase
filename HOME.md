@@ -1034,7 +1034,43 @@ Tom: "What other widgets are dumb". He picked "Remove 7 and merge the repeats", 
 - **DAY PLAN is `hidden`, not gone:** one already on a board keeps working, since nothing else sets its times and the CLAUDE panel writes them.
 - **OPEN TASKS starts with what is due**, in QUESTS's Today order. By age alone, its 12 rows were his oldest of 649.
 
-## 1.0.187, 2026-12-31: ELEMENT DOSES' grams look like a box
+## 1.0.187, 2026-12-31: NEXT 3 TASKS is the next three, and a task opens
+
+Tom: "what it's actually supposed to do is to show just literally the next 3 to do items". This replaces 1.0.156's picking.
+
+- `Cards.next`: the first three open tasks in QUESTS's order. His own picks for today lead, then today's by the clock and priority, then overdue, newest first, then what is coming. No PICK, no swap, no tomorrow's three at 6pm, no daily quests fold. Late ones red (1.0.183). `cfg.n` 1 shows one.
+- **A press on a task on any card opens it whole in QUESTS** (`Cards.goOf`); the box still ticks it. A Claude-written task carries one line of what it is (`gistOn`).
+[TESTED] his real rows, web and Main Menu.exe in Wine at 1920 x 1080.
+
+## 1.0.188, 2026-12-31: the last two repeats
+
+- **NEXT TASK** is NEXT 3 TASKS with "How many, Only the next one" (`n: 1`). A board with both keeps the three.
+- **NEXT DRINKS** is ELEMENT DOSES, which lists every drink still to take with its grams. `Cards.drinks()` still feeds that card.
+
+## 1.0.189, 2026-12-31: LOG CALENDAR is CAL, and a right click picks what it shows
+
+Tom: "I want it to just be summaries and events and contexts", "I should be able to right click the calendar widget and pick what's shown on it currently". The card's key is still `logcal`.
+- Summaries, events and contexts to begin with. Everything `CalBook.LAYERS` has but Google Calendar is a tick at the top of the right-click menu (`lead` on a widget: rows put first), saved on that card (`cfg.show`). The menu comes back after each tick, and the press that closes it does nothing else (`picks` in `UI.menu`).
+- **Off the card unless he picks it:** P1 todos and what he trained, both on before. LOG's own Show panel no longer reaches this card. A summary he had taken off (`cfg.off`) stays off.
+- His words are whole: a square shows a line in full or not at all, with "+N" for the rest. Bars wrap too.
+- BLOCK is a strip along the foot of each day, in his colours; a press opens BLOCK's Plan on that date. The title opens CAL.
+- Main Menu.exe draws all of it (`Month` in `Board.cs`).
+[TESTED] headless Chromium at 1920 and 390 wide and Main Menu under Wine at 3440, made-up rows. [UNTESTED] his board.
+
+## 1.0.190, 2026-12-31: ELEMENT DOSES' grams look like a box
 
 Tom: "This widget could be a lot better, the number inputs don't even look like they're editable". The short card and the native one drew the box's edge only on hover. Both now draw it always (`.mixq .mb-input`; the `grams` style in `Board.cs`). A closed drink is a small table (`lines` from `Cards.doses`), one powder a line, its grams under the boxes' own; when that would leave a drink off the card, every closed drink goes back to one line (`.mixq.tight`, `DoseRows(d, true)`). The drink's time sits beside its name open or closed. Rule: a box he can type in looks like one before the mouse is on it.
 [TESTED] Main Menu.exe under Wine with made-up rows: click, type, Enter, open another drink (the typed amount stays), tick (the `dose` row is written), at heights 13, 10, 8 and 7. Web in headless Chromium; `_review.html` 278/278 at 1280, 294/294 at 390. WebKit on the PC 294/294.
+
+## 1.0.191, 2026-12-31: PROJECT TASKS switches at its name
+
+Tom: "I like this widget, it could be improved. We should also make changing the relevant project easier".
+
+- **A press on the name opens his projects** with how many are open, the empty ones last (`W.pick`, `W.pickSay`: any card whose name is a choice can have them). The name used to open QUESTS; that is the menu's last line now, at this project, and so is "N more in QUESTS". A drag from the name still moves the card.
+- **As many tasks as the card has room for,** not four. On a phone, four.
+- **Late is red** (`taskLate`: its day has gone, or its time today) and the header counts it apart: "7 open, 1 late", where it said "1 due today" for a task two days late. A task due today says "today". The day on a late row is red on short cards too.
+[TESTED] demo board, made-up project of 11: 7x8, 7x17, 5x9 short, 390 wide; switched, dragged, opened in QUESTS at the project.
+
+## 1.0.191, 2026-12-31: one list of apps
+
+Tom: "Remove the division between Tom apps and universal apps for me". The dock had his own apps behind a line since 2026-09-14, and none could cross it. The line and the two groups are gone, here and in Main Menu.exe's dock: one list, any app dragged anywhere. `mine` stays on the roster, since the client build drops those apps by it, so a client's dock is as it was. LINKS keeps its two lists: they are two addresses.

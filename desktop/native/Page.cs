@@ -22,7 +22,7 @@ using System.Windows.Threading;
 partial class Board
 {
     /* the apps that are ready for it; the rest still open as web pages */
-    static readonly HashSet<string> PAPER = new HashSet<string> { "wealth", "forge", "kitchen", "style", "loadout", "sheet", "review", "checkin", "speak", "system", "mix", "portion", "receipts", "arc",
+    static readonly HashSet<string> PAPER = new HashSet<string> { "wealth", "forge", "kitchen", "style", "loadout", "sheet", "review", "checkin", "speak", "system", "mix", "portion", "receipts", "arc", "cal",
         /* drawn by hand, but for a few screens of theirs: settings, LOG's Calendar, QUESTS' Board (Go, in Quests.cs) */ "status", "block", "coach", "log", "quest", "train", "flow" };
     readonly Dictionary<string, PaperApp> papers = new Dictionary<string, PaperApp>(); PaperApp pOn; Grid paper;
     static bool Papered(string app) { return PAPER.Contains(app) && File.Exists(Path.Combine(Native.Shared, "..", app, "index.html")); }

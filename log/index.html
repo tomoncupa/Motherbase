@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.60, 2026-12-31">
+<meta name="mb-version" content="1.0.61, 2026-12-31">
 <title>LOG</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -1583,9 +1583,7 @@ function tlOpen(td) {
   if (d <= TODAY) { openBox(td); return; }
   touched = true;
   S.set('calMode', 'day');
-  calTop = null;
-  focus = d;
-  setLevel(LV('mc'));
+  openCal(d);
   Mobile.feedback('open');
 }
 function tlAdd(td) {
@@ -2069,9 +2067,15 @@ function placeFocus() {
   setTop(dayY(domIdx(focus)) - headH());
 }
 
+/* Calendar is an app of its own since 2026-12-31 (Tom: "In essence we're just
+   getting the calendar view from log and giving it its own tab"), opened on
+   the day in focus. The view's own code below is no longer reached. */
+function openCal(d) { UI.go('mb:cal/' + (d || focus)); }
+
 /* The bar and the label first: either can change the header's height, and
    the sizes are measured off what is left of the screen. */
 function setLevel(i) {
+  if (!PANE && LEVELS[i] && LEVELS[i].id === 'mc') { openCal(); return; }
   level = PANE ? LV('d1') : clamp(i, 0, LEVELS.length - 1);
   if (!LEVELS[level].apart) lastStrip = level;
   /* Timeline can be on a day to come. Calendar takes it from there; the rest
@@ -2276,7 +2280,7 @@ function drawLevels() {
   box.appendChild(levelSeg);
 }
 /* Calendar and Timeline: a press opens one, a press on the one that is open
-   goes back to the view before it. */
+   goes back to the view before it. Calendar opens CAL. */
 function drawApart() {
   if (PANE) return;
   $('apart').innerHTML = APART.map(l => '<button type="button" class="mb-btn mb-press mb-tap" data-v="' + l.id + '" aria-pressed="' + (l.id === LEVELS[level].id) + '">' + l.name.toUpperCase() + '</button>').join('');
@@ -3780,8 +3784,10 @@ indexJournal();
 indexGraph();
 FIRST = startDate(); LogBook.at({ first: FIRST });
 /* Main Menu opens the page on one view, and names it, so no other is drawn first */
-const named = /[?&]show=(mc|tl)\b/.exec(location.search);
+const named = /[?&]show=(tl)\b/.exec(location.search);
 level = PANE ? LV('d1') : named ? LV(named[1]) : openLevel();
+/* last left on Calendar, before it moved out */
+if (LEVELS[level].id === 'mc') level = nearestView(LV('m'), 1);
 if (!LEVELS[level].apart) lastStrip = level;
 placeSplit();
 setWindow(focus);
@@ -3805,7 +3811,8 @@ if (!PANE) addEventListener('message', e => {
   const d = e.source === parent && e.data && e.data.lifeos === 1 ? e.data.show : '';
   /* Main Menu's own LOG opens the page for these three */
   if (d === 'settings') { openSettings(); return; }
-  if (d === 'mc' || d === 'tl') { if (T && !isPhone() && level !== LV(d)) setLevel(LV(d)); return; }
+  if (d === 'mc') { openCal(); return; }
+  if (d === 'tl') { if (T && !isPhone() && level !== LV(d)) setLevel(LV(d)); return; }
   if (!/^\d{4}-\d\d-\d\d$/.test(d || '')) return;
   if (isPhone()) { phGo(d, 'day'); return; }
   if (!T) return;

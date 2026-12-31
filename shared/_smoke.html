@@ -29,6 +29,7 @@
 <script src="muscles.js"></script>
 <script src="muscle-key.js"></script>
 <script src="element.js"></script>
+<script src="cal.js"></script>
 <script src="cards.js"></script>
 <script src="body.js"></script>
 <script src="mobile.js"></script>
@@ -1521,6 +1522,34 @@ async function run() {
   ok('quests: every view answers with a title and its groups', ['today', 'inbox', 'upcoming', 'someday', 'speak', 'board', 'goals', 'cal'].every(v => {
     const i = Quests.view(v); return i.title && Array.isArray(i.groups);
   }) && Quests.side('today').some(n => n.id === 'today'));
+  /* Today leads with what is left, and a task opens whole (2026-12-31) */
+  ok('quests: Today leads with what is left, and overdue is one shut line that counts yesterday', taskRun((t, rows, todo) => {
+    todo('now', 0, { due: t }); todo('old', 9, { due: Day.shift(t, -9) }); todo('y', 1, { due: Day.shift(t, -1) });
+    const g = Quests.view('today').groups, o = g.find(x => x.id === 'over'), first = g[0];
+    return first.lead && first.items.map(x => x.key).join() === 'now' && g.indexOf(o) > 0 && o.fold && o.shut && o.items.length === 2 && o.hint === '1 from yesterday';
+  }));
+  ok('quests: a row says the words and not the address, and the address is kept when the words change', taskRun((t, rows, todo) => {
+    const x = { key: 'a', date: t, kind: 'todo', text: 'Read [the guide](https://www.example.com/a)', due: t }, st = Quests.setOf(x);
+    const r = Quests.rowOf(x, { showProj: true }, { day: t }), l = r.facts.find(f => f.k === 'link');
+    const same = Quests.reworded('Read the guide', st, x), next = Quests.reworded('Reread the guide', st, x);
+    const w = { key: 'b', date: t, kind: 'todo', text: 'Weekly: audit', due: t }, kept = Quests.reworded('Weekly: audit', Object.assign(Quests.setOf(w), { due: '' }), w);
+    return Quests.sayOf({ text: '**Big** one' }) === 'Big one' && r.say === 'Read the guide' && r.date === '' && l.t === 'example.com' && !('text' in same) && next.text === 'Reread [the guide](https://www.example.com/a)' && !('text' in kept) && !kept.rep && kept.due === '';
+  }));
+  ok('quests: a task whole has its notes, its parts and what it is set to', taskRun((t, rows, todo) => {
+    rows.project.push({ key: 'work', date: null, payload: { name: 'Work', slot: 2 } });
+    todo('td-a', 0, { due: t, proj: 'work', pri: 1, text: 'Gym page', td: { id: 'a', desc: 'What it is: a short guide. Drafted.\n- see [this](https://x.com/1)' } });
+    todo('td-b', 0, { due: '', td: { id: 'b', parent: 'a' } });
+    const f = Quests.full(t, 'td-a'), m = Quests.factsOf(f, f.st = Quests.setOf(Object.assign({ date: t }, rows.note[0].payload))), at = l => (m.find(x => x.label === l) || {});
+    return f.notes.length === 2 && f.notes[1].p && f.notes[1].r.some(x => x.l === 'https://x.com/1') && f.kids.length === 1 && f.kids[0].k === 'td-b' && Quests.gistOf(rows.note[0].payload) === 'A short guide' &&
+      at('Project').t === 'Work' && at('Project').slot === 2 && at('Priority').t === 'Priority 1' && at('Date').t === 'Today' && /\/a$/.test(at('Todoist').web) && Quests.full(t, 'gone') === null;
+  }));
+  ok('cards: NEXT 3 TASKS is the next three in his day: today by the clock, then late, newest first', taskRun((t, rows, todo) => {
+    todo('late1', 9, { due: Day.shift(t, -9), pri: 1 }); todo('late2', 2, { due: Day.shift(t, -2) }); todo('soon', 0, { due: Day.shift(t, 1) }); todo('none', 0, { due: '' }); todo('five', 0, { due: t, at: '00:00' });
+    const M = Cards.next({}), k = M.rows.map(x => x.act[2]).join(), one = Cards.next({ n: 1 }).rows.length;
+    todo('any', 0, { due: t });
+    const N = Cards.next({}).rows;
+    return k === 'five,late2,late1' && M.sub === '3 due' && M.rows.slice(1).every(x => x.late === 1) && one === 1 && N[1].act[2] === 'any' && N[1].late === 0 && N[0].go[1] === 'task:' + t + '|five';
+  }));
   /* LOG's rules out of its page (2026-12-30): the page and Main Menu.exe both
      draw from these, so a week, a name or a column is worked out once. */
   ok('log: a year cut into months, week groups and days, the odd days after the 28th a group of their own', (() => {
@@ -3326,7 +3355,7 @@ async function run() {
   ok('icons: buttons outnumber drawings, which is the point',
     Icons.reuse().perDrawing >= 2);
   ok('icons: every app in the dock has one',
-    ['home', 'block', 'status', 'log', 'quest', 'train', 'checkin', 'system', 'style',
+    ['home', 'block', 'status', 'log', 'cal', 'quest', 'train', 'checkin', 'system', 'style',
      'arc', 'wealth', 'form', 'portion', 'speak']
       .every(a => !!Icons.iconFor('app.' + a)));
   ok('icons: the minus, trophy and three lines TRAIN drew for itself are in the set',
@@ -5317,6 +5346,29 @@ async function run() {
     Rec.del('tick', d, 'smoke-gym'); Rec.del('plan', d, 'routine'); Rec.del('note', d, 'smoke-t1'); Rec.del('note', d, 'smoke-t2');
   }
 
+  /* ---- what stands on a calendar (shared/cal.js, 2026-12-31) ---- one list
+     asked by CAL, by HOME's CAL card and by the native Main Menu ---- */
+  {
+    const K = window.CalBook, ids = is => K.LAYERS.filter(l => is(l.id)).map(l => l.id).join();
+    ok('cal: loaded, summaries, events and contexts on to begin with', !!K && ids(id => K.on(null, id)) === 'sum,ev,spn');
+    ok('cal: a pick keeps only what was picked', JSON.stringify(K.flip(null, 'todo')) === '{"todo":1}' && JSON.stringify(K.flip({ todo: 1 }, 'todo')) === '{"todo":0}');
+    ok('cal: what an old card had switched off stays off, until picked', !K.on(null, 'spn', ['spn']) && !K.on(null, 'ev', ['cal']) && K.on({ spn: 1 }, 'spn', ['spn']));
+    const def = id => K.on(null, id), only = x => id => id === x;
+    ok('cal: an event and a line put on the calendar stand on it, a todo only when picked',
+      K.shows('event', {}, def) && K.shows('todo', { cal: 1 }, def) && !K.shows('todo', { pri: 1 }, def) && !K.shows('entry', {}, def) && K.shows('todo', {}, only('todo')) && K.shows('todo', { pri: 1 }, only('p1')) && !K.shows('event', {}, only('todo')));
+    const B = K.bars('2020-03-01', '2020-03-07', null, [{ from: '2020-02-20', to: '2020-03-03', name: 'a' }, { from: '2020-03-03', to: '2020-03-20', name: 'b' }, { from: '2020-03-04', to: '2020-03-04', name: 'c' }]);
+    ok('cal: bars that meet take rows of their own, and one that has ended gives its row back', B.bars.map(b => [b.p.name, b.i, b.n, b.l, b.cl, b.cr].join('.')).join() === 'a.0.3.0.true.false,b.2.5.1.false.true,c.3.1.0.false.false' && B.lanes[2] === 2 && B.lanes[0] === 1, JSON.stringify(B));
+    const R2 = K.ribbons(['x', 'y'], d => ({ pieces: d === 'x' ? [{ name: 'M', color: 'red', s: 360, e: 420 }, { name: 'W', color: 'blue', s: 600, e: 960 }] : [{ name: 'W', color: 'blue', s: 600, e: 700 }] }));
+    ok('cal: an hour is the same place in every day\'s strip, and the key names a routine once', R2.by.x[1].x === R2.by.y[0].x && R2.by.x[0].x === 0 && R2.key.length === 2);
+    const d = Day.shift(Day.today(), -731);
+    Rec.set('plan', d, 'routine', { name: 'S', blocks: [{ id: 'b1', lid: 'smL', lane: 'S', name: 'one', s: 480, dur: 30 }, { id: 'b2', lid: 'smL', lane: 'S', name: 'two', s: 510, dur: 30 }],
+      fit: { gap: 0, l: [{ id: 'smL', name: 'S', start: 480, items: [{ id: 'b1', dur: 30 }, { id: 'b2', dur: 30 }] }] } });
+    const at = () => Fit.plan(d).blocks.map(b => b.s).join(), was = at(), un = K.moveRoutine(d, 'smL', 600), moved = at();
+    un.undo();
+    ok('cal: a routine moved on a date moves in the plan every screen reads, and back', was === '480,510' && moved === '600,630' && at() === was, [was, moved, at()].join(' | '));
+    Rec.del('plan', d, 'routine');
+  }
+
   /* ---- what HOME's cards say (shared/cards.js, element.js, 2026-12-30) ---- on a day two years back ----
      One file asked by HOME and by the native Main Menu, so both say the same. */
   {
@@ -5331,10 +5383,10 @@ async function run() {
     if (Today.clock() > 0) ok('cards: a fold opens what it names', C.today({}, list).rows.map(r => r.name).join() === 'Smoke a');
     C.open.today = was;
     Rec.set('note', d, 'smoke-p1', { kind: 'todo', text: 'Smoke pick', due: d, t: 1 });
-    const res = C.act(['pick', d, 'smoke-p1', d, 'today']);
-    ok('cards: a pick is written, said, and taken back whole', Rec.get('note', d, 'smoke-p1') && !!res && res.say[1] === 'Smoke pick');
-    const picked = (Rec.get('note', d, 'smoke-p1') || {}).pick === d; res.undo();
-    ok('cards: undo puts the row back as it was', picked && !(Rec.get('note', d, 'smoke-p1') || {}).pick);
+    const res = C.act(['todo', d, 'smoke-p1']), ticked = !!(Rec.get('note', d, 'smoke-p1') || {}).done;
+    ok('cards: a tick is written, said, and taken back whole', ticked && !!res && res.say[1] === 'Smoke pick');
+    if (res) res.undo();
+    ok('cards: undo puts the row back as it was', ticked && !(Rec.get('note', d, 'smoke-p1') || {}).done);
     Rec.del('note', d, 'smoke-p1');
     Rec.set('day', d, '', { note: 'Smoke', rest: 1 }); C.saveNote('day', d, '');
     ok('cards: clearing a day\'s summary keeps the rest of the row', JSON.stringify(Rec.get('day', d, '')) === '{"rest":1}'); Rec.del('day', d, '');
@@ -5362,6 +5414,7 @@ async function run() {
     ok('cards: all three together hide nothing', r(['moneyin', 'moneyout', 'moneynet'])[0].off === undefined);
     ok('cards: a card already on the board is not doubled', r(['logcal', 'calendar']).length === 1);
     ok('cards: AVG WEIGHT stands beside a WEIGHT, still the average', r(['weight', 'avgweight']).map(c => c.t + (c.v || '')).join() === 'weight,weightavg');
+    ok('cards: NEXT TASK stays one task, and stands down beside NEXT 3 TASKS', Cards.nameOf(r(['next1'])[0]) === 'NEXT TASK' && r(['next1', 'next']).map(c => c.t + (c.n || '')).join() === 'next');
     ok('cards: a card this build does not know is left alone', r(['from-a-newer-build'])[0].t === 'from-a-newer-build');
     const src = [{ t: 'moneyin', off: ['last'] }]; Cards.retire(src);
     ok('cards: the saved board is not touched by reading it', JSON.stringify(src) === '[{"t":"moneyin","off":["last"]}]');
