@@ -1282,7 +1282,10 @@ function openAt(s) {
 window.addEventListener('message', e => { const m = e.data; if (m && m.lifeos === 1 && m.show) openAt(String(m.show)); });
 const PLACE = Mobile.keepPlace({ id: APP.id, off: !isPhone(), scroll: '#cal', get: () => ({ d: at }), put: (s, age) => { if (age > 1800000) return false; if (s.d) at = s.d; } });
 render();
-Rec.ready(() => { PLACE.settle(); soon(); setTimeout(() => { opened = true; if (on('trn') && !Rec.loaded('set')) trained(at); }, 200); });
+/* the redraw ready asks for has to be seen before the sets are read: reading
+   them holds everything else up, and Main Menu tidies its first picture then */
+const seen = fn => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(fn, 300)));
+Rec.ready(() => { PLACE.settle(); soon(); setTimeout(() => seen(() => { opened = true; if (on('trn') && !Rec.loaded('set')) trained(at); }), 80); });
 </script>
 </body>
 </html>
