@@ -1563,6 +1563,17 @@ async function run() {
     return LogBook.span('2026-12-28', '2027-01-02') === '28 Dec 2026 – 2 Jan 2027' && LogBook.span('2026-12-22', '2026-12-28') === '22–28 Dec 2026' &&
       LogBook.span('2026-12-30', '2026-12-30') === 'Wed 30 Dec 2026' && b[0].cs === 2 && b[1].co === 1 && b[2].cs === 1;
   })());
+  /* Which tasks LOG shows (2026-12-31). CAL asks with no pick and gets them all. */
+  ok('log: done, none or all of the tasks, the rest counted and no row changed', (() => {
+    const t = Day.today(), y = Day.shift(t, -1), k = ['todo'], put = (id, p, d) => Rec.set('note', d || t, 'smk-' + id, Object.assign({ kind: 'todo', text: id, t: 1 }, p));
+    put('open', { done: 0 }); put('did', { done: 1, doneOn: t, doneAt: '09:00' }); put('fwd', { done: 0, due: t, moved: [{ from: y, to: y }] }, y);
+    const was = JSON.stringify(Rec.get('note', t, 'smk-open'));
+    const see = m => { const r = LogBook.index(k, 'time', m), f = d => (r.byDay.get(d) || []).filter(x => /^smk-/.test(x.key)).map(x => x.key.slice(4)).sort().join();
+      return [f(t), f(y), (r.doneBy.get(t) || []).filter(x => x.key === 'smk-did').length, (r.hid.get(t) || 0) > 0].join('|'); };
+    const got = [see(), see('all'), see('done'), see('none')], kept = JSON.stringify(Rec.get('note', t, 'smk-open')) === was;
+    ['open', 'did'].forEach(i => Rec.del('note', t, 'smk-' + i)); Rec.del('note', y, 'smk-fwd');
+    return kept && got[0] === got[1] && got[1] === 'did,fwd,open|fwd|1|false' && got[2] === 'did||1|true' && got[3] === '||0|true';
+  })());
   ok('log: a priority is read out of the words, and a line past midnight keeps its length', (() => {
     const r = LogBook.readPri('call Ana p2 now'), t = LogBook.timesFor('event', null, 1200, 60);
     return r.pri === 2 && r.text === 'call Ana now' && t.at === '20:00' && t.dur === 300 && LogBook.timesFor('todo', null, 840, 930).by === '15:30';
