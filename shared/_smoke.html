@@ -608,6 +608,16 @@ async function run() {
   ok('rec: undated rows work', Rec.get(stamp, null, 'undated').v === 'x');
   Rec.setting('smoke', 'colour', 'blue');
   ok('rec: settings are namespaced', Rec.setting('smoke', 'colour') === 'blue');
+  ok('rec: a list stays in order as rows come, go and come back', (() => {
+    const t = stamp + 'o', ks = () => Rec.all(t).map(r => (r.date || '') + r.key).join();
+    Rec.set(t, '2020-01-02', 'b', { v: 1 }); Rec.set(t, '2020-01-01', 'z', { v: 1 }); const one = ks(), was = Rec.turn([t]);
+    Rec.set(t, null, 'n', { v: 1 }); Rec.set(t, '2020-01-02', 'a', { v: 1 }); const two = ks(), now = Rec.turn([t]);
+    Rec.del(t, '2020-01-01', 'z'); const three = ks(), part = Rec.all(t, { from: '2020-01-02' }).map(r => r.key).join();
+    Rec.set(t, '2020-01-01', 'z', { v: 2 }); const four = ks(), still = Rec.turn([t]) === Rec.turn([t]);
+    Rec.all(t).forEach(r => Rec.del(t, r.date, r.key));
+    return one === '2020-01-01z,2020-01-02b' && two === 'n,2020-01-01z,2020-01-02a,2020-01-02b' && three === 'n,2020-01-02a,2020-01-02b' &&
+      part === 'a,b' && four === two && was !== now && still;
+  })());
   ok('rec: window query narrows by date', Rec.all(stamp, { from: d, to: d }).length === Rec.all(stamp, { date: d }).length);
   ok('rec: export round-trips through merge', (() => {
     const rows = Rec.export([stamp]);

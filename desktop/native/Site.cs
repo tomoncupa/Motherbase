@@ -10,6 +10,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Jint;
 using Jint.Native;
 using Jint.Native.Object;
@@ -117,9 +118,9 @@ var merge=Rec.merge;Rec.merge=function(l){if(_feeding||_deep)return merge.apply(
 l.forEach(function(r,i){var now=Rec._rows[r.id];if(now&&now!==old[i]&&!(old[i]&&old[i].updated_at===now.updated_at))_ops.push(JSON.stringify({'do':'merge',type:r.type,date:r.date||null,key:String(r.key),row:now}))});return n};
 var on=Rec.on;Rec.on=function(f){return on.call(Rec,function(){if(_feeding!==1)return f.apply(null,arguments)})};
 ['get','has','row','tombstone','tombstones','all','map','keys','count'].forEach(function(w){var was=Rec[w];if(was)Rec[w]=function(t){_want(t);return was.apply(Rec,arguments)}});var st=Rec.setting;Rec.setting=function(){_want('setting');return st.apply(Rec,arguments)};
-['export','newerThan','types','stats','need','whole'].forEach(function(w){var was=Rec[w];if(was)Rec[w]=function(t){if(w!='need'&&w!='whole')(Array.isArray(t)&&t.length?t:_kinds()).forEach(_want);else if(w=='need'&&t)[].concat(t).forEach(_want);else _kinds().forEach(_want);return was.apply(Rec,arguments)}});
+['export','newerThan','types','stats','need','whole'].forEach(function(w){var was=Rec[w];if(was)Rec[w]=function(t){if(w!='need'&&w!='whole')(Array.isArray(t)&&t.length?t:_kinds()).forEach(_want);else if(w=='need'&&t)[].concat(t).forEach(_want);return was.apply(Rec,arguments)}});
 })();
-function _want(t){if(_had[t]||typeof t!='string')return;_had[t]=1;var s=_rowsOf(t);if(s&&s!='[]'){var was=_feeding;_feeding=1;try{Rec.merge(JSON.parse(s))}finally{_feeding=was}}}
+function _want(t){if(_had[t]||typeof t!='string')return;_had[t]=1;var s=_rowsOf(t);if(s&&s!='[]'){var was=_feeding;_feeding=1;try{var l=JSON.parse(s),t=s.slice(1,-1).split('\n,');if(t.length==l.length)Rec.take(l,t);else Rec.merge(l)}finally{_feeding=was}}}
 /* a row that says what is here already is its own write come back: it takes the time it was given, and nothing redraws */
 function _fed(s){var l=JSON.parse(s).filter(function(r){if(!_had[r.type])return false;var c=Rec._rows[r.id];if(c&&!c.deleted==!r.deleted&&JSON.stringify(c.payload)===JSON.stringify(r.payload)){if(r.updated_at>c.updated_at)Rec._rows[r.id]=r;return false}return true});if(!l.length)return;_feeding=2;try{Rec.merge(l)}finally{_feeding=0}}
 function _took(){if(!_ops.length)return '';var o=_ops;_ops=[];return '{""kind"":""motherbase-write"",""by"":'+JSON.stringify(_app)+',""t"":""'+new Date().toISOString()+'"",""ops"":['+o.join(',')+']}'}
@@ -140,6 +141,7 @@ function _took(){if(!_ops.length)return '';var o=_ops;_ops=[];return '{""kind"":
     public Func<string> Pasted = () => "";
     public void Start()
     {
+        string html = File.ReadAllText(Path.Combine(Folder, "index.html"), Encoding.UTF8); Ahead(html);
         if (KeepFile != null && File.Exists(KeepFile)) try { foreach (string l in File.ReadAllLines(KeepFile, Encoding.UTF8)) { int t = l.IndexOf('\t'); if (t > 0) keep[Uri.UnescapeDataString(l.Substring(0, t))] = Uri.UnescapeDataString(l.Substring(t + 1)); } } catch (IOException) { }
         Fn("_log", a => { Log(Dom.Str(a[0])); return null; }); Fn("_now", a => clock.Elapsed.TotalMilliseconds); Fn("_kget", a => { string v; return keep.TryGetValue(a[0].AsString(), out v) ? v : JsValue.Null; }); Fn("_kset", a => { string k = a[0].AsString(); if (!k.StartsWith("mb.r.")) { keep[k] = a[1].AsString(); kept = true; } return null; }); Fn("_kdel", a => { if (keep.Remove(a[0].AsString())) kept = true; return null; }); Fn("_keys", a => new JsArray(E, keep.Keys.Select(k => (JsValue)k).ToArray()));
         Fn("_wide", a => Css.Wide); Fn("_tall", a => Css.Tall); Fn("_media", a => Css.Media(Dom.Str(a[0]))); Fn("_copy", a => { Copy(a[0].AsString()); return null; }); Fn("_pasted", a => Pasted()); Fn("_go", a => { Go(Dom.Str(a[0])); return null; }); Fn("_look", a => Look(a[0] as Node, a[1].AsString())); Fn("_read", a => { string p = Where(Dom.Str(a[0])); return p != null && File.Exists(p) ? (JsValue)File.ReadAllText(p, Encoding.UTF8) : JsValue.Null; });
@@ -155,7 +157,7 @@ function _took(){if(!_ops.length)return '';var o=_ops;_ops=[];return '{""kind"":
         D.Fn(E.Global, "addEventListener", (t, a) => { D.Hear(D.WinEars, a); return Un; }); D.Fn(E.Global, "removeEventListener", (t, a) => { D.WinEars.RemoveAll(e => e.Name == Dom.Str(a[0]) && e.F == Dom.Arg(a, 1)); return Un; }); D.Fn(E.Global, "dispatchEvent", (t, a) => D.Fire(null, (ObjectInstance)a[0]));
         E.SetValue("_tone", new Action<string>(Tones.Play)); E.Execute(Tones.JS); E.Execute(BOOT); E.Advanced.PromiseRejectionTracker += (o, e) => { if (e.Operation == Jint.Native.Promise.PromiseRejectionOperation.Reject) Log("rejected: " + (e.Value is ObjectInstance ? Dom.Str(((ObjectInstance)e.Value).Get("message")) + " " + Dom.Str(((ObjectInstance)e.Value).Get("stack")) : Dom.Str(e.Value))); };
         Css.Add(Book, Css.BASE, null); Book.Own = Book.All.Count;
-        string html = File.ReadAllText(Path.Combine(Folder, "index.html"), Encoding.UTF8); var top = new Node(D, "#", D.Element); Html.Fill(D, top, html, false); D.Root = top.Kids.FirstOrDefault(n => n.Tag == "html"); D.Root.Up = null; D.Doc.Kids.Add(D.Root); D.Root.Up = D.Doc; Parts(D);
+        var top = new Node(D, "#", D.Element); Html.Fill(D, top, html, false); D.Root = top.Kids.FirstOrDefault(n => n.Tag == "html"); D.Root.Up = null; D.Doc.Kids.Add(D.Root); D.Root.Up = D.Doc; Parts(D);
         var scripts = D.Root.All().Where(n => n.Tag == "script").ToList(); D.Placed = n => { foreach (Node s in new[] { n }.Concat(n.Tag == null ? new Node[0] : n.All())) if (s.Tag == "script" && s.On) Late(s); };
         foreach (Node s in scripts) { D.Next = s.Up == null ? null : s.Up.Kids.SkipWhile(k => k != s).Skip(1).FirstOrDefault(); Script(s); } D.Next = null; state = "interactive"; D.Fire(D.Doc, D.Event("DOMContentLoaded")); Turn(null); state = "complete"; D.Fire(null, D.Event("load")); Turn(null);
     }
@@ -164,11 +166,29 @@ function _took(){if(!_ops.length)return '';var o=_ops;_ops=[];return '{""kind"":
     static void Parts(Dom D) { D.Head = D.Root.Kids.FirstOrDefault(n => n.Tag == "head"); D.Body = D.Root.Kids.FirstOrDefault(n => n.Tag == "body"); if (D.Body == null) { D.Body = D.Make("body"); foreach (Node n in D.Root.Kids.Where(k => k != D.Head).ToList()) D.Body.Give(n, D.Body.Kids.Count); D.Root.Give(D.Body, D.Root.Kids.Count); } }
     string Where(string u) { u = u.Split('?', '#')[0]; if (u.StartsWith("app://motherbase/")) return Path.GetFullPath(Path.Combine(Folder, App == "" ? "." : "..", u.Substring(17))); if (u.IndexOf(':') >= 0 || u.StartsWith("//")) return null; string p = Path.GetFullPath(Path.Combine(Folder, u)), root = Path.GetFullPath(Path.Combine(Folder, App == "" ? "." : "..")); return p.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? p : null; }
     static readonly HashSet<string> skip = new HashSet<string> { "cloud.js", "report.js", "phone.js", "sw.js", "demo.js", "boot.js", "claude.js" };
-    static readonly Dictionary<string, Prepared<Acornima.Ast.Script>> read = new Dictionary<string, Prepared<Acornima.Ast.Script>>();
+    /* Reading a page's scripts is a second or more of its first open, so every
+       one is read at once, off to the side, while the page itself is made. A
+       shared file is kept for the next app; a page's own go with its Site. */
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Prepared<Acornima.Ast.Script>>> read = new System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Prepared<Acornima.Ast.Script>>>();
+    readonly Dictionary<string, Lazy<Prepared<Acornima.Ast.Script>>> own = new Dictionary<string, Lazy<Prepared<Acornima.Ast.Script>>>();
+    static Lazy<Prepared<Acornima.Ast.Script>> Reading(Func<string> text, string name) { return new Lazy<Prepared<Acornima.Ast.Script>>(() => Engine.PrepareScript(text(), name)); }
+    static Lazy<Prepared<Acornima.Ast.Script>> Reading(string file, string name, string key) { return read.GetOrAdd(key, k => Reading(() => { string t = File.ReadAllText(file, Encoding.UTF8); return name == "records.js" ? t.Replace("g.indexedDB", "g._none") : t; }, name)); }      /* the rows live in the program */
+    static string Key(string file) { return file + File.GetLastWriteTimeUtc(file).Ticks; }
+    void Ahead(string html)
+    {
+        var l = new List<Lazy<Prepared<Acornima.Ast.Script>>>();
+        foreach (Match m in Regex.Matches(html, "<script([^>]*)>(.*?)</script>", RegexOptions.Singleline))
+        {
+            Match u = Regex.Match(m.Groups[1].Value, "src=\"([^\"]+)\""); string t = m.Groups[2].Value;
+            if (u.Success) { string p = Where(u.Groups[1].Value), n = Path.GetFileName(u.Groups[1].Value.Split('?')[0]); if (p != null && !skip.Contains(n) && File.Exists(p)) l.Add(Reading(p, n, Key(p))); }
+            else if (t.Length > 4000 && !own.ContainsKey(t)) l.Add(own[t] = Reading(() => t, App + "/index.html"));
+        }
+        foreach (var x in l.OrderByDescending(x => own.ContainsValue(x))) { var y = x; System.Threading.ThreadPool.QueueUserWorkItem(o => { try { var v = y.Value; } catch (Exception) { } }); }      /* a mistake in one is told when it runs */
+    }
     void Script(Node s)
     {
-        string type = s.Get("type") ?? ""; if (type != "" && type != "text/javascript") return; now = s; string src = s.Get("src"), text, name = App + "/index.html", key = null; if (src != null) { string p = Where(src) ?? (Fetch != null && src.StartsWith("https://cdn") ? Fetch(src) : null); name = Path.GetFileName(src.Split('?')[0]); if (p == null || skip.Contains(name) || !File.Exists(p)) { now = null; D.Fire(s, D.Event("error")); return; } key = p + File.GetLastWriteTimeUtc(p).Ticks; text = null; if (!read.ContainsKey(key)) text = File.ReadAllText(p, Encoding.UTF8); if (text != null && name == "records.js") text = text.Replace("g.indexedDB", "g._none");      /* the rows live in the program */ } else text = s.Words;
-        try { if (key != null) { Prepared<Acornima.Ast.Script> q; if (!read.TryGetValue(key, out q)) read[key] = q = Engine.PrepareScript(text, name); E.Execute(ref q); } else E.Execute(text, name); } catch (Exception x) { Log("script " + name + ": " + Say(x)); } now = null; if (name == "records.js") E.Execute(STORE); if (src != null) D.Fire(s, D.Event("load"));
+        string type = s.Get("type") ?? ""; if (type != "" && type != "text/javascript") return; now = s; string src = s.Get("src"), text, name = App + "/index.html", key = null; if (src != null) { string p = Where(src) ?? (Fetch != null && src.StartsWith("https://cdn") ? Fetch(src) : null); name = Path.GetFileName(src.Split('?')[0]); if (p == null || skip.Contains(name) || !File.Exists(p)) { now = null; D.Fire(s, D.Event("error")); return; } key = p; text = null; } else text = s.Words;
+        try { Lazy<Prepared<Acornima.Ast.Script>> w; if (key != null) { var q = Reading(key, name, Key(key)).Value; E.Execute(ref q); } else if (own.TryGetValue(text, out w)) { var q = w.Value; own.Remove(text); E.Execute(ref q); } else E.Execute(text, name); } catch (Exception x) { Log("script " + name + ": " + Say(x)); } now = null; if (name == "records.js") E.Execute(STORE); if (src != null) D.Fire(s, D.Event("load"));
     }
     readonly HashSet<Node> ran = new HashSet<Node>(); void Late(Node s) { if (!ran.Add(s)) return; due.Add(new Due { Id = ++ids, At = DateTime.UtcNow, F = null, A = new JsValue[] { s } }); }
     void Document()
@@ -215,10 +235,10 @@ function _took(){if(!_ops.length)return '';var o=_ops;_ops=[];return '{""kind"":
     public int Settled; public double DressMs, LayMs;
     public void Settle()
     {
-        if (D.Root == null || settling || !D.Dirty && !inners.Any(x => x.D.Dirty)) return; settling = true; try
+        if (D.Root == null || settling || !D.Dirty && !D.Lined && !inners.Any(x => x.D.Dirty)) return; settling = true; try
         {
             if (sheets == null || sheets == "") { sheets = "."; Book.All.RemoveRange(Book.Own, Book.All.Count - Book.Own); foreach (var l in Book.By.Values) l.RemoveAll(r => r.N >= Book.Own); foreach (Node n in D.Root.All()) if (n.Tag == "style") Css.Add(Book, n.Words, n.Get("media")); D.Top = null; }
-            D.Dirty = false; double a = clock.Elapsed.TotalMilliseconds; Css.Dress(D, Book); double b = clock.Elapsed.TotalMilliseconds; Paper.Lay.Page(D); double c = clock.Elapsed.TotalMilliseconds; DressMs = b - a; LayMs = c - b; Settled++; Within();
+            D.Dirty = D.Lined = false; double a = clock.Elapsed.TotalMilliseconds; Css.Dress(D, Book); double b = clock.Elapsed.TotalMilliseconds; Paper.Lay.Page(D); double c = clock.Elapsed.TotalMilliseconds; DressMs = b - a; LayMs = c - b; Settled++; Within();
         } finally { settling = false; }
     }
     bool settling; readonly List<Inner> inners = new List<Inner>();
@@ -258,7 +278,7 @@ function _took(){if(!_ops.length)return '';var o=_ops;_ops=[];return '{""kind"":
     static double Rank(Box k) { bool pos = k.S.Position != "static" || k.Up != null && (k.Up.Mode == 'f' || k.Up.Mode == 'g') && k.S.Z != null; if (pos && k.S.Z != null && k.S.Z != 0) return k.S.Z.Value > 0 ? k.S.Z.Value + .5 : k.S.Z.Value - .5; return k.S.Position != "static" || k.S.Opacity < 1 || k.S.MoveX != null ? .25 : 0; }
     string Look(Node n, string k)
     {
-        Settle(); if (n == null || n.S == null) return ""; Style s = n.S; Func<double, string> px = v => Math.Round(v, 3).ToString(CultureInfo.InvariantCulture) + "px"; Func<uint, string> ink = c => { uint a = c >> 24; return a == 255 ? "rgb(" + (c >> 16 & 255) + ", " + (c >> 8 & 255) + ", " + (c & 255) + ")" : "rgba(" + (c >> 16 & 255) + ", " + (c >> 8 & 255) + ", " + (c & 255) + ", " + Math.Round(a / 255.0, 3).ToString(CultureInfo.InvariantCulture) + ")"; }; string v0; if (k.StartsWith("--")) return s.Vars.TryGetValue(k, out v0) ? v0.Trim() : ""; Box b = n.B;
+        if (D.Dirty || n == null || n.Svg) Settle(); if (n == null || n.S == null) return ""; Style s = n.S; Func<double, string> px = v => Math.Round(v, 3).ToString(CultureInfo.InvariantCulture) + "px"; Func<uint, string> ink = c => { uint a = c >> 24; return a == 255 ? "rgb(" + (c >> 16 & 255) + ", " + (c >> 8 & 255) + ", " + (c & 255) + ")" : "rgba(" + (c >> 16 & 255) + ", " + (c >> 8 & 255) + ", " + (c & 255) + ", " + Math.Round(a / 255.0, 3).ToString(CultureInfo.InvariantCulture) + ")"; }; string v0; if (k.StartsWith("--")) return s.Vars.TryGetValue(k, out v0) ? v0.Trim() : ""; Box b = n.B;
         switch (k) { case "display": return s.Display; case "color": return ink(s.Color); case "background-color": return ink(s.Back); case "position": return s.Position; case "visibility": return s.Hidden ? "hidden" : "visible"; case "overflow-y": return s.OverY; case "overflow-x": return s.OverX; case "font-size": return px(s.Size); case "font-family": return s.Family; case "font-weight": return s.Weight.ToString(); case "line-height": return double.IsNaN(s.LineK) && double.IsNaN(s.LinePx) ? "normal" : px(s.LineH(0)); case "opacity": return s.Opacity.ToString(CultureInfo.InvariantCulture); case "padding-left": return px(b == null ? s.Pad[3].A : b.PL); case "padding-right": return px(b == null ? s.Pad[1].A : b.PR); case "padding-top": return px(b == null ? s.Pad[0].A : b.PT); case "padding-bottom": return px(b == null ? s.Pad[2].A : b.PB); case "row-gap": return px(s.RowGap.A); case "column-gap": return px(s.ColGap.A); case "cursor": return s.Cursor; case "border-radius": return px(s.Radius[0].A); case "z-index": return s.Z == null ? "auto" : s.Z.ToString(); case "letter-spacing": return px(s.Spacing); case "width": return px(b == null ? 0 : s.Sizing == "border-box" ? b.W : b.W - b.SideW); case "height": return px(b == null ? 0 : s.Sizing == "border-box" ? b.H : b.H - b.SideH); case "grid-template-columns": return s.Cols; case "margin-top": return px(b == null ? 0 : b.MT); case "margin-bottom": return px(b == null ? 0 : b.MB); case "border-top-color": return ink(s.Bc(0)); case "border-top-width": return px(s.Bw(0)); case "background-image": return s.BackImg; case "box-shadow": return s.Shades == null ? "none" : string.Join(",", s.Shades.Select(x => x.X + " " + x.Y + " " + x.Blur + " " + x.Spread + " " + ink(x.C) + x.In)); case "text-shadow": return s.TextShade == null ? "none" : string.Join(",", s.TextShade.Select(x => x.X + " " + x.Y + " " + x.Blur + " " + ink(x.C))); case "outline-color": return ink(s.OutC ?? s.Color); default: return ""; }
     }
 }

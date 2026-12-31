@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.122, 2026-12-30">
+<meta name="mb-version" content="1.0.123, 2026-12-31">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -50,7 +50,7 @@
   var MINE = { 'train.seen': 1, 'train.prRule': 1, 'train.rest': 1 };
   var DROP = { tick: 1, activity: 1 };
   var raw = {};
-  ['get', 'set', 'del', 'has', 'row', 'all', 'tombstone', 'tombstones', 'idOf', 'merge', 'export', 'on'].forEach(function (f) { raw[f] = Rec[f]; });
+  ['get', 'set', 'del', 'has', 'row', 'all', 'tombstone', 'tombstones', 'idOf', 'merge', 'export', 'on', 'turn'].forEach(function (f) { raw[f] = Rec[f]; });
   /* `read` is a lookup: a setting the client has no row for yet answers
      with Tom's. A write always lands on the client's. */
   function to(type, key, read) {
@@ -90,6 +90,7 @@
   Rec.tombstones = function (type, since) {
     return T[type] ? raw.tombstones(T[type], since).map(back).filter(Boolean) : raw.tombstones(type, since);
   };
+  Rec.turn = function (types) { return raw.turn(types.concat(types.map(function (t) { return T[t] || t; }))); };
   Rec.export = function (types) {
     return raw.export((types || Object.keys(T)).map(function (t) { return T[t] || t; })).map(back).filter(Boolean);
   };
@@ -1209,7 +1210,15 @@ TRAIN.newId = function () {
    reads these, never Rec.all. */
 TRAIN.idx = { byDate: {}, byEx: {}, built: 0 };
 
+/* Opening asked for this four times over the same rows, and it was most of the
+   wait. Nothing it reads has changed while the store's count holds. */
 TRAIN.reindex = function () {
+  var turn = Rec.turn(['set', 'exercise', 'setting']);
+  if (TRAIN.idx.turn === turn) {
+    /* the sets stand; what was worked out from them may also read bodyweight */
+    var was = TRAIN.idx;
+    return (TRAIN.idx = { byDate: was.byDate, byEx: was.byEx, neg: was.neg, all: was.all, viaOn: was.viaOn, cmp: {}, turn: turn, built: Date.now() });
+  }
   var byDate = {}, byEx = {}, neg = {}, via = {}, viaOn = {}, sw = TRAIN.splitWeights();
   var all = Rec.all('set');
   for (var i = 0; i < all.length; i++) {
@@ -1241,14 +1250,19 @@ TRAIN.reindex = function () {
     if ((+p.kg || 0) < 0) neg[p.ex] = 1;
   }
   var k;
-  for (k in byDate) byDate[k].sort(function (a, b) { return (a.ord || 0) - (b.ord || 0); });
+  /* the store hands sets back by date, so most lists are in order already */
+  var sorted = function (l, by) {
+    for (var i = 1; i < l.length; i++) if (by(l[i - 1], l[i]) > 0) return l.sort(by);
+    return l;
+  };
+  for (k in byDate) sorted(byDate[k], function (a, b) { return (a.ord || 0) - (b.ord || 0); });
   var inOrder = function (a, b) {
     return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.ord || 0) - (b.ord || 0);
   };
-  for (k in byEx) byEx[k].sort(inOrder);
+  for (k in byEx) sorted(byEx[k], inOrder);
   var all2 = {};
   for (k in via) all2[k] = (byEx[k] || []).concat(via[k]).sort(inOrder);
-  TRAIN.idx = { byDate: byDate, byEx: byEx, neg: neg, all: all2, viaOn: viaOn, cmp: {}, built: Date.now() };
+  TRAIN.idx = { byDate: byDate, byEx: byEx, neg: neg, all: all2, viaOn: viaOn, cmp: {}, turn: turn, built: Date.now() };
   return TRAIN.idx;
 };
 

@@ -249,14 +249,36 @@ const byType = Object.create(null);
 /* and type -> date -> {id: 1}, because "this type on this day" is the read
    the widgets make most: a week of sets, a day of spends, a day of ticks */
 const byDay = Object.create(null);
+/* type -> its rows' ids in the order `all` hands them back, by date and then
+   key. A row's place never moves while it lives, so the list is only sorted
+   again after an id comes or goes. Sorting twelve thousand sets on every read
+   was most of the time TRAIN took to open (2026-12-31). */
+const inOrder = Object.create(null);
+const byDate = (a, b) => a.date === b.date ? 0 : (a.date || '') < (b.date || '') ? -1 : 1;
+const placed = (a, b) => byDate(a, b) || a.key.localeCompare(b.key);
+function orderOf(type) {
+  return inOrder[type] || (inOrder[type] = idsOf(type).map(id => rows[id]).sort(placed).map(r => r.id));
+}
+/* the first of `ids` dated `from` or later */
+function firstFrom(ids, from) {
+  let lo = 0, hi = ids.length;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if ((rows[ids[mid]].date || '') < from) lo = mid + 1; else hi = mid; }
+  return lo;
+}
+/* type -> how many times a row of it was written, replaced or dropped here */
+const turns = Object.create(null);
 function unindex(r) {
+  turns[r.type] = (turns[r.type] || 0) + 1;
+  delete inOrder[r.type];
   if (byType[r.type]) delete byType[r.type][r.id];
   const d = byDay[r.type] && byDay[r.type][r.date || ''];
   if (d) delete d[r.id];
 }
 function keep(r) {
   const was = rows[r.id];
+  turns[r.type] = (turns[r.type] || 0) + 1;
   if (was && (was.type !== r.type || (was.date || '') !== (r.date || ''))) unindex(was);
+  if (!was || was.type !== r.type || was.key !== r.key) delete inOrder[r.type];
   rows[r.id] = r;
   (byType[r.type] || (byType[r.type] = Object.create(null)))[r.id] = 1;
   const days = byDay[r.type] || (byDay[r.type] = Object.create(null));
@@ -445,7 +467,7 @@ function wins(r, prev) {
      each half, at the same time with the same content. The snapshot says so
      in one stringify; the canonical form costs a key sort per object, and
      was 200ms of every open on a phone (2026-10-02). Equal never wins. */
-  if (serial[prev.id] !== undefined && serial[prev.id] === JSON.stringify(r.payload)) return false;
+  if (snap(prev.id) !== undefined && serial[prev.id] === JSON.stringify(r.payload)) return false;
   return canon(r.payload) > canon(prev.payload);
 }
 
@@ -467,6 +489,16 @@ function wins(r, prev) {
    Comparing against a snapshot taken at write time cannot be fooled that way,
    because the snapshot is a string and nothing can reach in and alter it. */
 const serial = {};
+/* In Main Menu.exe the rows are the program's (NATIVE.md) and come in through
+   Rec.take with their own text. The snapshot is made from it the first time a
+   row is about to change, since nearly none ever is. */
+const texts = {};
+function snap(id) {
+  if (serial[id] === undefined && texts[id] !== undefined) {
+    serial[id] = JSON.stringify(JSON.parse(texts[id]).payload); delete texts[id];
+  }
+  return serial[id];
+}
 
 /* Roughly the largest row worth putting in a 5MB drawer. Past this it lives in
    IndexedDB only and arrives on the second pass — which is invisible unless it
@@ -476,6 +508,7 @@ const LS_MAX = 64 * 1024;
 function write(r) {
   keep(r);
   serial[r.id] = JSON.stringify(r.payload);
+  if (g.mbNative) return;      /* nothing is stored here: the program keeps the row */
   idbPush(r, false);
   const j = JSON.stringify(r);
   /* A row too big for the fast half is not an error and must not look like
@@ -1369,10 +1402,10 @@ const Rec = {
     };
     /* an identical write is not a write — this is what keeps updated_at honest
        and stops a repaint loop from touching every row it renders */
-    if (prev && !prev.deleted && serial[id] === JSON.stringify(payload)) return prev;
+    if (prev && !prev.deleted && snap(id) === JSON.stringify(payload)) return prev;
     /* an edit remembers which fields it changed, and when */
     let was = null;
-    try { was = serial[id] != null ? JSON.parse(serial[id]) : null; } catch (e) {}
+    try { was = snap(id) != null ? JSON.parse(serial[id]) : null; } catch (e) {}
     const times = stampFields(prev, was, type, payload, r.updated_at);
     if (times) Object.assign(r, times);
     write(r); announce([r], true);
@@ -1450,16 +1483,16 @@ const Rec = {
   all(type, opt) {
     touch(type);
     opt = opt || {};
-    const out = [], ids = opt.date != null ? idsOn(type, opt.date) : idsOf(type);
-    for (let i = 0; i < ids.length; i++) {
+    const out = [], day = opt.date != null, ids = day ? idsOn(type, opt.date) : orderOf(type);
+    for (let i = !day && opt.from ? firstFrom(ids, opt.from) : 0; i < ids.length; i++) {
       const r = rows[ids[i]];
       if (!alive(r)) continue;
-      if (opt.date != null && r.date !== opt.date) continue;
+      if (day && r.date !== opt.date) continue;
       if (opt.from && (!r.date || r.date < opt.from)) continue;
-      if (opt.to && (!r.date || r.date > opt.to)) continue;
+      if (opt.to && (!r.date || r.date > opt.to)) { if (!day && r.date) break; continue; }
       out.push(r);
     }
-    return out.sort((a, b) => (a.date || '').localeCompare(b.date || '') || a.key.localeCompare(b.key));
+    return day ? out.sort(placed) : out;
   },
   /** key → payload, for definition-shaped types (settings, activities, habits) */
   map(type, date) {
@@ -1469,6 +1502,9 @@ const Rec = {
   },
   keys(type, date) { return Rec.all(type, { date: date }).map(r => r.key); },
   count(type, date) { return Rec.all(type, { date: date }).length; },
+  /** changes whenever a row of any of `types` does. An app that builds its own
+      index from the store keeps the number and skips the work while it holds. */
+  turn(types) { let s = ''; types.forEach(t => { touch(t); s += (turns[t] || 0) + '.'; }); return s; },
 
   /* ── settings: one type, namespaced per app, so nobody clobbers anybody ── */
   setting(app, key, val) {
@@ -1520,6 +1556,15 @@ const Rec = {
     });
     if (changed.length) announce(changed, false);
     return changed.length;
+  },
+  /** rows out of the program's own store, `json[i]` the text of `list[i]`:
+      nothing is compared, stored or announced. Only for a type not read yet. */
+  take(list, json) {
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      if (!r || !r.id || !fits(r) || rows[r.id]) { if (r && r.id && rows[r.id]) Rec.merge([r]); continue; }
+      keep(r); texts[r.id] = json[i];
+    }
   },
   /** rows for backup. `types` narrows it to one app's own data. */
   export(types) {

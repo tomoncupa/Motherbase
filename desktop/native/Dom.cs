@@ -33,38 +33,44 @@ class Node : ObjectInstance
     public string Val, Set0; public bool Checked, Dirty; public int SelA, SelB; public Sheet Canvas; public Inner In;
     internal ObjectInstance style, data, classes;
     public Node(Dom d, string tag, ObjectInstance proto) : base(d.E) { D = d; Tag = tag; Prototype = proto; }
+    /* a change off the page (a card still being built) moves nothing on it, so
+       the next question about a place needs no fresh layout */
+    void Stir() { Stir(Svg && Tag != "svg"); }
+    /* and a line drawn inside a picture moves nothing outside it: ARC asks where
+       a node is, draws its line, and asks about the next, hundreds of times */
+    public void Stir(bool line) { if (D.Dirty || line && D.Lined || !On) return; if (line) D.Lined = true; else D.Dirty = true; }
     public string Get(string k) { string v; return At != null && At.TryGetValue(k, out v) ? v : null; }
     public bool Has(string k) { return At != null && At.ContainsKey(k); }
     public void Put(string k, string v)
     {
         if (At == null) At = new Dictionary<string, string>(StringComparer.Ordinal);
         string was; if (At.TryGetValue(k, out was) && was == v) return;
-        At[k] = v; D.Dirty = true;
+        At[k] = v; Stir();
         if (k == "class") Classes = v.Split(new[] { ' ', '\n', '\t', '\r' }, StringSplitOptions.RemoveEmptyEntries); else if (k == "style") { Inline = Css.Decls(v); inlineOf = v; }
         else if (k == "value" && Tag == "input" && !Dirty) Val = v; else if (k == "checked") Checked = true; else if (k == "open") D.Toggled(this);
         if (k == "id") D.Ids.Clear();
         D.Changed(this, k);
     }
-    public void Drop(string k) { if (At == null || !At.Remove(k)) return; D.Dirty = true; if (k == "class") Classes = none; if (k == "style") { Inline = null; inlineOf = null; } if (k == "id") D.Ids.Clear(); D.Changed(this, k); }
+    public void Drop(string k) { if (At == null || !At.Remove(k)) return; Stir(); if (k == "class") Classes = none; if (k == "style") { Inline = null; inlineOf = null; } if (k == "id") D.Ids.Clear(); D.Changed(this, k); }
     /* the inline style, one property changed */
     public void Ink(string k, string v)
     {
         if (Inline == null) Inline = new List<KeyValuePair<string, string>>(); int i = Inline.FindIndex(x => x.Key == k);
         if (string.IsNullOrEmpty(v)) { if (i < 0) return; Inline.RemoveAt(i); } else { v = v.Trim(); if (i >= 0) { if (Inline[i].Value == v) return; Inline[i] = new KeyValuePair<string, string>(k, v); } else Inline.Add(new KeyValuePair<string, string>(k, v)); }
-        if (At == null) At = new Dictionary<string, string>(StringComparer.Ordinal); inlineOf = null; At["style"] = string.Join(";", Inline.Select(x => x.Key + ":" + x.Value)); D.Dirty = true;
+        if (At == null) At = new Dictionary<string, string>(StringComparer.Ordinal); inlineOf = null; At["style"] = string.Join(";", Inline.Select(x => x.Key + ":" + x.Value)); Stir();
     }
     public string Inked(string k) { if (Inline == null) return ""; for (int i = Inline.Count - 1; i >= 0; i--) if (Inline[i].Key == k) return Inline[i].Value; return ""; }
     public bool On { get { for (Node n = this; n != null; n = n.Up) if (n == D.Doc) return true; return false; } }
     public bool Holds(Node n) { for (; n != null; n = n.Up) if (n == this) return true; return false; }
-    public void Take() { if (Up == null) return; if (D.Focus != null && Holds(D.Focus)) D.Focus = null; Up.Kids.Remove(this); D.Dirty = true; D.Ids.Clear(); var p = Up; Up = null; D.Changed(p, null); }
+    public void Take() { if (Up == null) return; if (D.Focus != null && Holds(D.Focus)) D.Focus = null; Stir(Up.Svg); Up.Kids.Remove(this); D.Ids.Clear(); var p = Up; Up = null; D.Changed(p, null); }
     public void Give(Node n, int at)
     {
         if (n.Kind == 11) { foreach (Node k in n.Kids.ToArray()) { k.Up = null; Give(k, at++); } n.Kids.Clear(); return; }
         if (n.Up != null) { if (n.Up == this && Kids.IndexOf(n) < at) at--; n.Take(); }
-        if (n.Holds(this)) throw new InvalidOperationException("a parent inside its own child"); Kids.Insert(Math.Min(at, Kids.Count), n); n.Up = this; D.Dirty = true; D.Ids.Clear(); D.Changed(this, null);
+        if (n.Holds(this)) throw new InvalidOperationException("a parent inside its own child"); Kids.Insert(Math.Min(at, Kids.Count), n); n.Up = this; Stir(Svg); D.Ids.Clear(); D.Changed(this, null);
         if (D.Placed != null) D.Placed(n);
     }
-    public void Empty() { if (D.Focus != null && D.Focus != this && Holds(D.Focus)) D.Focus = null; foreach (Node k in Kids) k.Up = null; if (Kids.Count > 0) { D.Dirty = true; D.Ids.Clear(); } Kids.Clear(); D.Changed(this, null); }
+    public void Empty() { if (D.Focus != null && D.Focus != this && Holds(D.Focus)) D.Focus = null; foreach (Node k in Kids) k.Up = null; if (Kids.Count > 0) { Stir(Svg); D.Ids.Clear(); } Kids.Clear(); D.Changed(this, null); }
     public string Words { get { if (Tag == null) return Kind == 8 ? "" : Text; if (Kids.Count == 1) return Kids[0].Words; var b = new StringBuilder(); Say(b); return b.ToString(); } }
     void Say(StringBuilder b) { if (Tag == null) { if (Kind == 3) b.Append(Text); } else foreach (Node k in Kids) k.Say(b); }
     public IEnumerable<Node> All() { for (int i = 0; i < Kids.Count; i++) { Node k = Kids[i]; if (k.Tag == null) continue; yield return k; foreach (Node x in k.All()) yield return x; } }
@@ -92,7 +98,8 @@ class Inner { public Dom D; public Css.Book Book; public string Src; public doub
 
 class Dom
 {
-    public readonly Engine E; public readonly Node Doc; public Node Root, Head, Body, Focus, Hot, Down; public bool Dirty = true, Drawn = true, Keys; public Style Top; public Css.Book TopBook; public string TopSize;
+    public readonly Engine E; public readonly Node Doc; public Node Root, Head, Body, Focus, Hot, Down; public bool Lined, Dirty = true, Drawn = true, Keys; public Style Top; public Css.Book TopBook; public string TopSize;
+    void Still(Node n) { if (Dirty || n.Svg) Settle(); }
     public readonly Dictionary<string, Node> Ids = new Dictionary<string, Node>(StringComparer.Ordinal);
     public ObjectInstance Element, NodeProto, StyleProto, ListProto, EventProto; public ObjectInstance Window; public List<Ear> WinEars = new List<Ear>();
     public Action Settle = () => { }; public Action<Node> Placed, Moved; public Action<Node, string> Watch; public Func<Node, bool, bool> Look; public Action<string> Miss = s => { };
@@ -175,14 +182,14 @@ class Dom
         Get("selectionStart", n => n.SelA, (n, v) => { n.SelA = (int)Num(v); SelN++; }); Get("selectionEnd", n => n.SelB, (n, v) => { n.SelB = (int)Num(v); SelN++; }); Meth("setSelectionRange", (n, a) => { n.SelA = (int)Num(Arg(a, 0)); n.SelB = (int)Num(Arg(a, 1)); SelN++; return null; }); Meth("select", (n, a) => { n.SelA = 0; n.SelB = (Value(n) ?? "").Length; SelN++; if (Focus != n) SetFocus(n); return null; });
         Meth("focus", (n, a) => { SetFocus(n); return null; }); Meth("blur", (n, a) => { if (Focus == n) SetFocus(null); return null; }); Meth("click", (n, a) => { if (!n.Has("disabled")) Click(n, null); return null; }); Meth("showPicker", (n, a) => null);
         /* where it is */
-        Func<Func<Node, double>, Func<Node, JsValue>> at = f => n => { Settle(); return n.B == null && n != Root && n != Body ? 0 : f(n); };
+        Func<Func<Node, double>, Func<Node, JsValue>> at = f => n => { Still(n); return n.B == null && n != Root && n != Body ? 0 : f(n); };
         Get("offsetWidth", at(n => Math.Round(n.B.W))); Get("offsetHeight", at(n => Math.Round(n.B.H))); Get("clientWidth", at(n => n == Root ? Css.Wide : Math.Round(n.B.InnerW))); Get("clientHeight", at(n => n == Root ? Css.Tall : Math.Round(n.B.InnerH)));
         Get("scrollWidth", at(n => Math.Round(n == Root || n == Body ? Math.Max(Css.Wide, n.B.W) : n.B.InnerW + n.MaxX))); Get("scrollHeight", at(n => Math.Round(n == Root || n == Body ? Math.Max(Css.Tall, Root.MaxY + Css.Tall) : n.B.InnerH + n.MaxY)));
         Get("offsetTop", at(n => { var o = OffsetUp(n); return Math.Round(Spot(n, false)[1] - (o == null ? 0 : Spot(o, false)[1] + o.B.BT)); })); Get("offsetLeft", at(n => { var o = OffsetUp(n); return Math.Round(Spot(n, false)[0] - (o == null ? 0 : Spot(o, false)[0] + o.B.BL)); })); Get("offsetParent", n => { Settle(); return n.B == null || n.S != null && n.S.Position == "fixed" ? null : OffsetUp(n); }); Get("clientLeft", at(n => n.B.BL)); Get("clientTop", at(n => n.B.BT));
         Get("scrollTop", n => { if (n == Body) n = Root; return n.ScrollY; }, (n, v) => Scroll(n, n.ScrollX, Num(v))); Get("scrollLeft", n => n.ScrollX, (n, v) => Scroll(n, Num(v), n.ScrollY));
         Meth("scrollTo", (n, a) => { var o = Arg(a, 0) as ObjectInstance; if (o != null) Scroll(n, o.Get("left").IsUndefined() ? n.ScrollX : Num(o.Get("left")), o.Get("top").IsUndefined() ? n.ScrollY : Num(o.Get("top"))); else Scroll(n, Num(Arg(a, 0)), Num(Arg(a, 1))); return null; }); Meth("scrollBy", (n, a) => { var o = Arg(a, 0) as ObjectInstance; if (o != null) Scroll(n, n.ScrollX + Num(o.Get("left")), n.ScrollY + Num(o.Get("top"))); else Scroll(n, n.ScrollX + Num(Arg(a, 0)), n.ScrollY + Num(Arg(a, 1))); return null; });
         Meth("scrollIntoView", (n, a) => { var o = Arg(a, 0) as ObjectInstance; IntoView(n, o == null ? "start" : Str(o.Get("block")) == "" ? "start" : Str(o.Get("block"))); return null; });
-        Meth("getBoundingClientRect", (n, a) => { Settle(); if (n.B == null) return Rect(0, 0, 0, 0); var p = Spot(n, true); return Rect(p[0], p[1], n.B.W, n.B.H); }); Meth("getClientRects", (n, a) => { Settle(); if (n.B == null) return new JsArray(E, 0, 0); var p = Spot(n, true); return new JsArray(E, new JsValue[] { Rect(p[0], p[1], n.B.W, n.B.H) }); });
+        Meth("getBoundingClientRect", (n, a) => { Still(n); if (n.B == null) return Rect(0, 0, 0, 0); var p = Spot(n, true); return Rect(p[0], p[1], n.B.W, n.B.H); }); Meth("getClientRects", (n, a) => { Settle(); if (n.B == null) return new JsArray(E, 0, 0); var p = Spot(n, true); return new JsArray(E, new JsValue[] { Rect(p[0], p[1], n.B.W, n.B.H) }); });
         /* being told */
         Meth("addEventListener", (n, a) => { Hear(n.Ears ?? (n.Ears = new List<Ear>()), a); return null; }); Meth("removeEventListener", (n, a) => { if (n.Ears != null) n.Ears.RemoveAll(e => e.Name == Str(a[0]) && e.F == Arg(a, 1)); return null; }); Meth("dispatchEvent", (n, a) => Fire(n, (ObjectInstance)a[0]));
         foreach (string x in "setPointerCapture releasePointerCapture requestFullscreen getAnimations".Split(' ')) { string w = x; Meth(w, (n, a) => { if (w == "setPointerCapture") Held = n; if (w == "releasePointerCapture") Held = null; return w == "getAnimations" ? new JsArray(E, 0, 0) : null; }); } Meth("hasPointerCapture", (n, a) => Held == n);
