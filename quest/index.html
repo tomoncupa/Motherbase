@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.53, 2026-12-31">
+<meta name="mb-version" content="1.0.54, 2026-12-31">
 <title>QUESTS</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -112,6 +112,10 @@ h1 small{font-family:var(--font-body);font-size:var(--f-2);color:var(--text-mute
     column-gap:var(--s-6);align-items:start}
   #main.many > h1{padding-top:var(--s-3)}
   #main.many > #list{grid-column:1 / -1}
+  /* Today: what there is to do down the left, the rest beside it */
+  #main.today .wrap,#main.today.many{max-width:none}
+  #list > .two{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);grid-template-rows:auto 1fr;column-gap:var(--s-7);max-width:calc(var(--s-10) * 13)}
+  .two > .lead{grid-area:1 / 1 / 3 / 2} .two > .tops{grid-area:1 / 2 / 2 / 3} .two > .aside{grid-area:2 / 2 / 3 / 3}
   #list.cols{column-width:calc(var(--s-10) * 3.5);column-count:var(--cols, 1);column-gap:var(--s-6)}
   #list.cols > *{break-inside:avoid}
   #list.cols > .grp.long{break-inside:auto}
@@ -121,6 +125,13 @@ h1 small{font-family:var(--font-body);font-size:var(--f-2);color:var(--text-mute
   #list.cols .gh .lnk{margin-top:calc(var(--s-2) * -1);margin-bottom:calc(var(--s-2) * -1)}
 }
 
+/* and on a very wide one what is beside it reads across, in columns */
+@media (min-width:2400px){
+  #list > .two{max-width:none;grid-template-columns:calc(var(--s-10) * 7) minmax(0,1fr)}
+  .aside{column-width:calc(var(--s-10) * 4.5);column-gap:var(--s-6)}
+  .aside .grp{break-inside:avoid} .aside .grp.long{break-inside:auto} .aside .row,.aside .gh{break-inside:avoid}
+  .tops{max-width:calc(var(--s-10) * 7)}
+}
 /* ── adding: one line, with what it read highlighted underneath the words ── */
 .add{margin-bottom:var(--s-6)}
 .qin{position:relative;background:var(--surface-1);border-radius:var(--radius-md);
@@ -204,8 +215,34 @@ span.at{--mk:var(--data-3);font-family:var(--f1)}
 .row .acts button{width:var(--tap);height:var(--tap);border:0;background:none;cursor:pointer;
   color:var(--text-muted);border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center}
 .row .acts button:hover,.row .acts button:focus-visible{background:var(--surface-3);color:var(--text-1);outline:none}
-/* Quiet until set: the meta line already says the date and the project, so
-   only priority, which shows nowhere else, keeps its colour. */
+/* One line a task since 2026-12-31 (Tom: "a garbled overwhelming mess"): the
+   words, what they are under them, and at the right what it belongs to, its
+   priority if it has one, its day and More. Where a list is narrower than
+   600px the pieces go under the words. The rest is in the task itself. */
+.grp,.lead,.aside{min-width:0}
+.grp{container-type:inline-size}
+.row .meta:empty{display:none}
+.row .under{color:var(--text-muted);font-size:var(--f-2);line-height:var(--lh-body);overflow-wrap:anywhere}
+.row .meta .pd{display:none}
+.row .meta .lk{position:relative;display:inline-flex;align-items:center;gap:var(--s-1);color:var(--text-2);text-underline-offset:3px;overflow-wrap:anywhere}
+.row .acts button.dt{width:auto;min-width:var(--tap);padding:0 var(--s-2);font-size:var(--f-2);white-space:nowrap}
+.row .acts button.dt.late{color:var(--text-1)}
+.row .acts button.dt.late::before{content:'';flex:none;width:var(--s-2);height:var(--s-2);border-radius:var(--radius-full);background:var(--danger);margin-right:var(--s-2)}
+@container (min-width:600px){
+  .row .body{display:flex;align-items:flex-start;gap:var(--s-4)}
+  .row .said{flex:1;min-width:0}
+  .row .meta{flex:0 1 auto;max-width:40%;justify-content:flex-end;margin-top:0;min-height:calc(var(--f-3) * 1.5)}
+}
+.row.blk .tk{position:relative;width:var(--s-4);height:var(--row1);margin:0} .row.blk .tk i{width:var(--s-4);height:var(--s-4);flex:none}
+.row{--row1:calc(var(--f-3) * var(--lh-body))} .row.mb-bullet > .k{height:var(--row1)}
+.gh.fold{cursor:pointer}
+.gh .chev{margin-left:auto;display:flex;align-items:center;justify-content:center;border:0;background:none;color:var(--text-muted);cursor:pointer;position:relative}
+.gh .lnk ~ .chev{margin-left:0} .gh .lnk ~ .lnk{margin-left:0}
+.gh .when{font-size:var(--f-2);color:var(--text-muted)}
+.grp.first .gh b{font-size:var(--f-4)}
+.aimnm{min-width:0;overflow-wrap:anywhere}
+.two{display:flex;flex-direction:column}
+.tops .grp,.aside .grp.shut{margin-bottom:var(--s-2)} .tops{margin-bottom:var(--s-4)}
 
 .row .acts button.p1{color:var(--danger)} .row .acts button.p2{color:var(--warn)} .row .acts button.p3{color:var(--info)}
 @media (max-width:600px){.row .acts button.wide{display:none}}
@@ -234,8 +271,8 @@ span.at{--mk:var(--data-3);font-family:var(--f1)}
     border:0;border-radius:var(--radius-full);background:var(--accent);color:var(--accent-fg);box-shadow:var(--e-2);cursor:pointer}
   #fab svg{width:var(--f-5);height:var(--f-5)}
   #main.goalsv ~ #fab,body.goalsv #fab{display:none}
-  .row .meta .src,.row .acts{display:none}
-  .row .meta .pj{margin-left:0}
+  .row .acts{display:none}
+  .row .meta .pd{display:inline-flex}
   .row{padding:var(--s-2) 0;min-height:var(--tap)}
   h1{margin-bottom:var(--s-3)}
 }
@@ -265,9 +302,31 @@ span.at{--mk:var(--data-3);font-family:var(--f1)}
 .kidsb{position:relative;display:inline-flex;align-items:center;gap:var(--s-1);border:0;background:none;padding:0;cursor:pointer;
   font:inherit;color:var(--text-1);text-decoration:underline;text-decoration-color:var(--border-strong);text-underline-offset:3px}
 .row .meta .inp{white-space:normal;overflow-wrap:anywhere}
-.tdesc{margin-top:var(--s-4);white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--f-2);color:var(--text-2);
-  max-height:40vh;overflow-y:auto}
-.tdesc small{display:block;color:var(--text-muted);font-size:var(--f-1);margin-bottom:var(--s-1)}
+/* ── one task, whole ── the words, its parts and its notes; beside them, or
+   under them on a phone, everything it is set to */
+.fv{display:grid;gap:var(--s-4)}
+.fvtop{display:flex;align-items:flex-start;gap:var(--s-2)}
+.fvtop .k{flex:0 0 auto;width:var(--tap);height:var(--tap);margin-left:calc(var(--s-2) * -1)}
+.fvtop textarea{flex:1;min-width:0;resize:none;overflow:hidden;border:0;border-bottom:var(--border-width) solid transparent;background:none;color:var(--text-1);
+  font-family:var(--font-body);font-size:var(--f-5);font-weight:var(--w-bold);line-height:1.35;padding:var(--s-1) 0}
+.fvtop textarea:hover{border-color:var(--border)} .fvtop textarea:focus{outline:none;border-color:var(--focus)}
+.fvup{border:0;background:none;color:var(--text-2);cursor:pointer;min-height:var(--tap);padding:0;text-align:left;text-decoration:underline;text-decoration-color:var(--border-strong);text-underline-offset:3px;overflow-wrap:anywhere}
+.fvh{font-size:var(--f-2);font-weight:var(--w-bold);color:var(--text-muted);margin:var(--s-4) 0 var(--s-1)}
+.fvn{overflow-wrap:anywhere;line-height:var(--lh-body);max-width:75ch}
+.fvn p{margin:0 0 var(--s-2)} .fvn h5{font-size:var(--f-3);margin:var(--s-3) 0 var(--s-1)}
+.fvn p.pt{padding-left:var(--s-4);position:relative} .fvn p.pt::before{content:'·';position:absolute;left:var(--s-1);font-weight:var(--w-bold)}
+.fvn a{color:var(--text-1);text-underline-offset:3px}
+.fvk{display:flex;align-items:center;gap:var(--s-1);border-bottom:var(--border-width) solid var(--border)}
+.fvk .k{flex:0 0 auto;width:var(--tap);height:var(--tap);margin-left:calc(var(--s-2) * -1)}
+.fvk .nm{flex:1;min-width:0;min-height:var(--tap);border:0;background:none;color:var(--text-1);text-align:left;cursor:pointer;padding:var(--s-1) 0;overflow-wrap:anywhere}
+.fvk.done .nm{color:var(--text-muted);text-decoration:line-through}
+.fact{display:grid;grid-template-columns:calc(var(--s-10) * .9) minmax(0,1fr);align-items:center;gap:var(--s-2);width:100%;min-height:var(--tap);padding:var(--s-1) 0;
+  border:0;border-bottom:var(--border-width) solid var(--border);background:none;color:var(--text-1);font:inherit;text-align:left;text-decoration:none}
+.fact .lb{color:var(--text-muted);font-size:var(--f-2)} .fact .vl{overflow-wrap:anywhere}
+.fact .vl.no{color:var(--text-muted)}
+button.fact,a.fact{cursor:pointer}
+@media (hover:hover){button.fact:hover,a.fact:hover{background:var(--surface-2)}}
+@media (min-width:901px){.fv{grid-template-columns:minmax(0,1fr) calc(var(--s-10) * 2.5);gap:var(--s-6)}}
 .kidsb svg{width:1em;height:1em} h1 .fbtn{gap:var(--s-2)} .five .drow:not(.keep) .tt{color:var(--text-1)}
 .five .drow{flex-wrap:wrap} .five .drow .body{flex:1 1 calc(var(--s-10) * 1.6)} .five .chips{margin-top:0;flex-wrap:nowrap}
 /* the board: columns side by side, each scrolling on its own */
@@ -1300,8 +1359,17 @@ addEventListener('message', e => {
   if (m.show === 'week') { DRAFT_OPEN = true; go('upcoming'); }
   /* the home screen's NEW CHAPTER card */
   else if (m.show === 'chapter') { go('goals'); chapterSheet(); }
+  /* one task, whole: a press on it in HOME (Tom, 2026-12-31) */
+  else if (m.show.indexOf('task:') === 0) openTask(m.show.slice(5));
   else go(m.show);
 });
+/* `at` is <date>|<key>. A page just opened may not have read the row yet. */
+function openTask(at, again) {
+  const cut = at.indexOf('|'), x = { date: at.slice(0, cut), key: at.slice(cut + 1) };
+  if (Rec.get('note', x.date, x.key)) editSheet(x);
+  else if (!again) Rec.ready(() => openTask(at, 1));
+  else UI.toast('That task is gone', { bad: true });
+}
 function drawSide() {
   const side = $('#side');
   side.innerHTML = '';
@@ -1344,16 +1412,16 @@ function briefHTML(text) {
 function drawBrief(list) {
   const t = T(), b = Rec.get('brief', t, '');
   if (!b || !String(b.text || '').trim()) return;
-  /* Folded is remembered for the day only, so tomorrow's opens again. */
-  const shut = S.get('briefShut', '') === t;
+  /* One line until he opens it, and open is for that day (Quests.flip). */
+  const shut = !Quests.isOpen('brief');
   const box = el('section', 'grp brief');
   const when = b.t ? new Date(b.t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
   const head = el('div', 'gh', '<b>Daily brief</b>' + (when ? '<span class="when">' + esc(when) + '</span>' : '') +
-    '<span class="chev">' + ico(shut ? 'down' : 'up') + '</span>');
+    '<span class="chev">' + ico(shut ? 'expand' : 'collapse') + '</span>');
   head.setAttribute('role', 'button');
   head.tabIndex = 0;
   head.setAttribute('aria-expanded', shut ? 'false' : 'true');
-  const flip = () => { S.set('briefShut', shut ? '' : t); draw(); };
+  const flip = () => { Quests.flip('brief'); draw(); };
   head.onclick = flip;
   head.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } };
   box.appendChild(head);
@@ -1379,14 +1447,14 @@ function drawAimCard(list) {
     list.appendChild(ln);
     return;
   }
-  const t = T(), shut = S.get('aimShut', '') === t, w = aimWorkAll()[a.key];
+  const shut = !Quests.isOpen('aim'), w = aimWorkAll()[a.key];
   const box = el('section', 'grp brief aimcard');
-  const head = el('div', 'gh', '<span class="gi">' + ico('goal') + '</span><b>Main quest</b><span class="when">' + esc(hzOf(a.h).name) + '</span>' +
-    '<span class="chev">' + ico(shut ? 'down' : 'up') + '</span>');
+  const head = el('div', 'gh', '<span class="gi">' + ico('goal') + '</span>' + (shut ? '<span class="aimnm">' + esc(a.text) + '</span>' : '<b>Main quest</b>') + '<span class="when">' + esc(hzOf(a.h).name) + '</span>' +
+    '<span class="chev">' + ico(shut ? 'expand' : 'collapse') + '</span>');
   head.setAttribute('role', 'button');
   head.tabIndex = 0;
   head.setAttribute('aria-expanded', shut ? 'false' : 'true');
-  const flip = () => { S.set('aimShut', shut ? '' : t); draw(); };
+  const flip = () => { Quests.flip('aim'); draw(); };
   head.onclick = flip;
   head.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } };
   box.appendChild(head);
@@ -2508,7 +2576,7 @@ function quickSheet(x) {
       choose(mid, 'Move to', projItems(x.proj, pr => saveRow(x, pr ? { proj: pr.key, projName: pr.name } : { proj: '' }))));
     if (x.aim || openAims().length) act(ico('goal'), 'Serves a main quest', aimName(x.aim), () =>
       choose(mid, 'Serves a main quest', aimItems(x.aim, k => saveRow(x, { aim: k }))));
-    act(ico('edit'), 'Edit', '', () => editSheet(x));
+    act(ico('edit'), 'Open', '', () => editSheet(x));
     act(ico('done'), x.done ? 'Mark not done' : 'Complete', '', () => tick(x));
     act(ico('more'), 'More', '', () => rowMenu(x, mid));
     act(ico('delete'), 'Delete', '', () => removeQuest(x), 'bad');
@@ -2572,53 +2640,72 @@ function draw() {
     bk.onclick = () => { calDay = ''; draw(); };
     list.appendChild(bk);
   }
+  /* Today has two parts: `lead`, what there is to do, and `aside`, everything
+     else, beside it on a wide window and under it on a narrow one. `tops` is
+     the brief and the main quest, a line each. */
+  let lead = list, aside = list;
   if (VIEW === 'today') {
     drawFilter(list, info);
     quietOffer(list);
-    drawBrief(list);
+    const tops = el('div', 'tops');
+    drawBrief(tops);
+    if (S.get('showAim', 1) !== 0) drawAimCard(tops);
     /* the week draft comes to Today on Sunday and Monday, and lives on Upcoming */
-    if (Day.dow(T()) < 2) { drawDraft(list, false); drawFive(list); }
-    if (S.get('showAim', 1) !== 0) drawAimCard(list);
+    if (Day.dow(T()) < 2) { drawDraft(tops, false); drawFive(tops); }
+    lead = el('div', 'lead'); aside = el('div', 'aside');
+    const two = el('div', 'two');
+    two.append(tops, lead, aside);
+    list.appendChild(two);
   }
   if (VIEW === 'upcoming') drawDraft(list, DRAFT_OPEN);
   const any = info.groups.some(g => g.items.length);
   info.groups.forEach(g => {
     if (!g.items.length && g.id !== T() && !g.day) return;
-    const box = el('section', 'grp');
-    const head = el('div', 'gh' + (g.over ? ' over' : ''), '<b>' + esc(g.title) + '</b><span class="n">' + (g.items.filter(x => !x.movedAway).length || '') + '</span>');
-    if (g.over) {
+    const box = el('section', 'grp' + (g.shut ? ' shut' : '') + (g.lead ? ' first' : '') + (g.quiet ? ' quiet' : '')), n = g.items.filter(x => !x.movedAway).length;
+    const head = el('div', 'gh' + (g.over ? ' over' : ''), '<b>' + esc(g.title) + '</b><span class="n">' + (n || '') + '</span>' +
+      (g.hint && g.shut ? '<span class="when">' + esc(g.hint) + '</span>' : ''));
+    if (g.over && !g.shut) {
       const r = el('button', 'lnk', 'Reschedule');
-      r.onclick = e => dateMenu(r, { due: null, at: null, rep: null, bulk: true }, v => {
+      r.onclick = e => { e.stopPropagation(); dateMenu(r, { due: null, at: null, rep: null, bulk: true }, v => {
         g.items.forEach(x => saveRow(x, { due: v.due == null ? '' : v.due }));
-      });
+      }); };
       head.appendChild(r);
       const ob = el('button', 'lnk ob', 'One by one');
-      ob.onclick = () => oneByOne(g.items.filter(x => !x.movedAway));
+      ob.onclick = e => { e.stopPropagation(); oneByOne(g.items.filter(x => !x.movedAway)); };
       head.appendChild(ob);
     }
+    if (g.fold) {
+      const flip = () => { Quests.flip(g.id); draw(); };
+      const c = el('button', 'chev mb-tap', ico(g.shut ? 'expand' : 'collapse'));
+      c.type = 'button'; c.setAttribute('aria-label', (g.shut ? 'Show ' : 'Hide ') + g.title); c.setAttribute('aria-expanded', g.shut ? 'false' : 'true');
+      head.appendChild(c); head.classList.add('fold');
+      head.onclick = flip;
+    }
     box.appendChild(head);
-    if (g.mixed) {
+    if (g.shut) { /* its heading is the whole of it */ }
+    else if (g.mixed) {
       const next = Quests.nextBlock(g.items);
-      g.items.slice().sort(sortDay).forEach(x => box.appendChild(x.blk ? blockRow(x.blk, g.day, next) : rowEl(x, info)));
-    } else if (g.tree) treeRows(box, g.items, info);
-    else g.items.slice().sort(sortQ).forEach(x => box.appendChild(rowEl(x, info)));
-    list.appendChild(box);
+      g.items.slice().sort(sortDay).forEach(x => box.appendChild(x.blk ? blockRow(x.blk, g.day, next) : rowEl(x, info, false, g)));
+    } else if (g.tree) treeRows(box, g.items, info, g);
+    else g.items.slice().sort(sortQ).forEach(x => box.appendChild(rowEl(x, info, false, g)));
+    if (!g.items.length && g.none) box.appendChild(el('div', 'empty sm', info.hidden ? 'Every task today is hidden by the filter.' : g.none));
+    (g.lead ? lead : aside).appendChild(box);
   });
   if (info.off) {
     const s = el('button', 'pline', '<span class="gi">' + ico('shelf') + '</span><span class="nm">On the Someday shelf</span><span class="rt">' + info.off + '</span>' + ico('next'));
     s.type = 'button'; s.onclick = () => go('someday');
     list.appendChild(s);
   }
-  if (!any) list.appendChild(el('div', 'empty', VIEW === 'today' ? (info.hidden ? 'Every task today is hidden by the filter.' : 'Nothing due today') : 'No tasks'));
+  if (!any && VIEW !== 'today') list.appendChild(el('div', 'empty', 'No tasks'));
   fit(list);
 }
 /* ── subtasks under their task ──
    Todoist's parent, 188 of them on 2026-12-19, drawn flat until then. Folded,
    with how many are open; what is open stays open until the page goes. */
 const KIDS_OPEN = {};
-function treeRows(box, items, info) {
+function treeRows(box, items, info, grp) {
   Quests.tree(items, KIDS_OPEN).forEach(({ x, depth, kids }) => {
-    const r = rowEl(x, info, depth > 0);
+    const r = rowEl(x, info, depth > 0, grp);
     if (depth) { r.classList.add('sub'); r.style.setProperty('--in', Math.min(depth, 3)); }
     box.appendChild(r);
     if (!kids) return;
@@ -2870,10 +2957,11 @@ function fit(list) {
   const m = $('#main'), secs = list.querySelectorAll(':scope > section'), month = (VIEW === 'cal' && !calDay) || VIEW === 'board';
   m.classList.toggle('month', month);
   m.classList.toggle('boardv', VIEW === 'board');
-  m.classList.toggle('many', month || secs.length > 1);
-  list.classList.toggle('cols', !month);
+  m.classList.toggle('today', VIEW === 'today');
+  m.classList.toggle('many', month || VIEW === 'today' || secs.length > 1);
+  list.classList.toggle('cols', !month && VIEW !== 'today');
   m.style.setProperty('--cols', String(Math.max(1, secs.length)));
-  secs.forEach(s => s.classList.toggle('long', s.querySelectorAll('.row').length > 8));
+  list.querySelectorAll('section').forEach(s => s.classList.toggle('long', s.querySelectorAll('.row').length > 8));
 }
 const monthName = ym => asDate(ym + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 function drawMonth(list) {
@@ -2910,13 +2998,20 @@ function drawMonth(list) {
   }
   list.appendChild(g);
 }
-/* one piece of the small line (Quests.metaOf) */
+/* one piece of what a row says (Quests.rowOf). A repeat is its icon alone;
+   the words are in the task. */
 function piece(m) {
+  if (m.k === 'rep') { const s = el('span', 'rp', ico('repeat')); s.title = m.t; s.setAttribute('role', 'img'); s.setAttribute('aria-label', m.t); return s; }
+  if (m.k === 'link') {
+    const a = el('a', 'lk mb-tap', ico('link') + esc(m.t));
+    a.href = m.link; a.target = '_blank'; a.rel = 'noopener'; a.onclick = e => e.stopPropagation();
+    return a;
+  }
   return el('span', m.cls || null, (m.ic ? ico(m.ic) : '') + (m.mark === '#' ? '<span class="hash" style="--mk:var(--data-' + m.slot + ')">#</span> '
     : m.mark ? '<span class="' + (m.mark === '^' ? 'hat' : 'at') + '">' + m.mark + '</span> ' : '') + esc(m.t));
 }
-function rowEl(x, info, isSub) {
-  const due = dueOf(x);
+function rowEl(x, info, isSub, grp) {
+  const due = dueOf(x), R = Quests.rowOf(x, info, grp, isSub);
   /* The todo itself is shared/journal.js: STATUS's box, the words and the
      time after them, the same as STATUS and LOG (Tom, 2026-09-14). What is
      QUESTS's own sits around it: the due day, the repeat, where it came
@@ -2926,10 +3021,14 @@ function rowEl(x, info, isSub) {
   tk.type = 'button';
   tk.setAttribute('aria-label', x.done ? 'Mark not done' : 'Complete');
   tk.onclick = e => { e.stopPropagation(); tick(x); };
-  const body = el('div', 'body');
-  body.appendChild(el('div', 'tx', Journal.textHTML(x)));
+  const body = el('div', 'body'), said = el('div', 'said');
+  said.appendChild(el('div', 'tx', Journal.textHTML(R.say === x.text ? x : Object.assign({}, x, { text: R.say }))));
+  if (R.under) said.appendChild(el('div', 'under', esc(R.under)));
+  body.appendChild(said);
   const meta = el('div', 'meta');
-  Quests.metaOf(x, info, isSub).forEach(m => meta.appendChild(piece(m)));
+  /* the day is a button on a wide window and words on a phone */
+  if (R.date) meta.appendChild(el('span', 'pd' + (R.late ? ' late' : ''), esc(R.date)));
+  R.facts.forEach(m => meta.appendChild(piece(m)));
   body.appendChild(meta);
   const acts = el('div', 'acts');
   const act = (icon, label, cls, fn) => {
@@ -2938,12 +3037,10 @@ function rowEl(x, info, isSub) {
     b.onclick = e => { e.stopPropagation(); fn(b); };
     acts.appendChild(b);
   };
-  act(ico('calendar'), 'Due date', 'wide' + (due ? ' on' : ''), b =>
-    dateMenu(b, { due: due || '', at: x.at, rep: x.rep }, v => saveRow(x, { due: v.due || '', at: v.at || null, rep: v.rep || null })));
-  act(ico('pin'), x.pri ? 'Priority ' + x.pri : 'Priority', 'wide' + (x.pri ? ' p' + x.pri : ''), b =>
+  if (x.pri) act(ico('pin'), 'Priority ' + x.pri, 'wide p' + x.pri, b =>
     choose(b, 'Priority', priItems(x.pri, n => saveRow(x, { pri: n }))));
-  act('<span class="hash">#</span>', 'Move to', 'wide' + (x.proj ? ' on' : ''), b =>
-    choose(b, 'Move to', projItems(x.proj, pr => saveRow(x, pr ? { proj: pr.key, projName: pr.name } : { proj: '' }))));
+  act(R.date ? esc(R.date) : ico('calendar'), 'Due date' + (R.date ? ', ' + R.date : ''), 'wide' + (R.date ? ' dt' : '') + (R.late ? ' late' : ''), b =>
+    dateMenu(b, { due: due || '', at: x.at, rep: x.rep }, v => saveRow(x, { due: v.due || '', at: v.at || null, rep: v.rep || null })));
   act(ico('more'), 'More', '', b => rowMenu(x, b));
   r.appendChild(tk); r.appendChild(body); r.appendChild(acts);
   /* a review todo is about the goals, so it opens them */
@@ -2958,7 +3055,7 @@ function rowEl(x, info, isSub) {
 function blockRow(b, d, next) {
   const B = Quests.blockOf(b, d, next), on = B.on, now = B.now;
   const r = el('div', 'row blk' + (on ? ' done' : '') + (now ? ' now' : '') + (B.past ? ' past' : ''));
-  const tk = el('button', 'tk', '<i></i>');
+  const tk = el('button', 'tk mb-tap', '<i></i>');
   tk.setAttribute('aria-label', on ? 'Mark not done' : 'Complete');
   tk.disabled = !b.actId;
   tk.onclick = e => {
@@ -2966,9 +3063,10 @@ function blockRow(b, d, next) {
     if (on) { Rec.del('tick', d, b.actId); Mobile.feedback('untick'); }
     else { Rec.set('tick', d, b.actId, { src: APP.id }); Mobile.feedback('tick'); }
   };
-  const body = el('div', 'body');
+  const body = el('div', 'body'), said = el('div', 'said');
   /* a block linked in BLOCK opens its spot from its words (shared/ui.js, GO) */
-  body.appendChild(el('div', 'tt', b.link ? UI.linkHTML(b.link, esc(b.name)) : esc(b.name)));
+  said.appendChild(el('div', 'tt', b.link ? UI.linkHTML(b.link, esc(b.name)) : esc(b.name)));
+  body.appendChild(said);
   const meta = el('div', 'meta');
   B.meta.forEach(m => meta.appendChild(piece(m)));
   body.appendChild(meta);
@@ -3413,7 +3511,7 @@ function ensureAddBar() {
 /* ══════════════ MENUS ══════════════ */
 function rowMenu(x, anchor) {
   choose(anchor, x.text, [
-    { label: 'Edit', icon: ico('edit'), fn: () => editSheet(x) },
+    { label: 'Open', icon: ico('edit'), fn: () => editSheet(x) },
     { label: 'Due date', icon: ico('calendar'), rt: whenLabel(dueOf(x), x.at), fn: () =>
       dateMenu(anchor, { due: dueOf(x) || '', at: x.at, rep: x.rep }, v => saveRow(x, { due: v.due || '', at: v.at || null, rep: v.rep || null })) },
     { label: 'Priority', icon: ico('pin'), rt: x.pri ? 'P' + x.pri : '', fn: () =>
@@ -3492,59 +3590,86 @@ function projectMenu(p, anchor) {
   ]);
 }
 
-/* ══════════════ EDITING ONE TASK ══════════════
-   The words, then Date, Priority and Project as chips, like Todoist's task
-   view. Anything new typed into the words is read out of them on save. */
+/* ══════════════ ONE TASK, WHOLE ══════════════
+   Tom, 2026-12-31: "I should be able to open the task from the widget and get
+   a full context view of the quest", as Todoist does. Opened by pressing a
+   task here, its words on HOME, or a day on the Calendar. What it says is
+   Quests.full. Opened to read, so no keyboard comes up. Anything new typed into
+   the words is read out of them on SAVE; words left alone are not. */
 function editSheet(x, kept) {
   const cur = Rec.get('note', x.date, x.key);
   if (!cur) return;
   x = Object.assign({ key: x.key, date: x.date }, cur);
-  const st = kept || { due: dueOf(x) || '', at: x.at || null, rep: x.rep || null, pri: x.pri || 0, proj: x.proj || '', projName: '', aim: x.aim || '' };
+  const st = kept || Quests.setOf(x);
+  const F = Quests.full(x.date, x.key), first = JSON.stringify(st);
   let input = null;
   const save = () => {
-    const patch = Quests.reworded(input.value, st);
-    if (!patch) { UI.toast('Nothing to save', { bad: true }); return false; }
+    if (input.value.trim() === F.say.trim() && JSON.stringify(st) === first) return true;
+    const patch = Quests.reworded(input.value, st, x);
+    if (!patch) { UI.toast('A task needs a name', { bad: true }); return false; }
     saveRow(x, patch);
     return true;
   };
   UI.dialog({
-    title: 'TASK', width: 520,
+    title: 'TASK', width: 960,
     body: (b, h) => {
-      input = UI.field('text', { value: x.text });
-      input.setAttribute('autocapitalize', 'sentences');
+      const fv = el('div', 'fv'), left = el('div', 'fvl'), right = el('div', 'fvr');
+      const box = (done, name, fn) => { const k = el('button', 'k mb-tap', Journal.markHTML('todo', false)); k.type = 'button';
+        k.setAttribute('aria-label', (done ? 'Mark not done: ' : 'Complete: ') + name); k.onclick = fn; return k; };
+      const other = o => { h.close(); editSheet({ date: o.d, key: o.k }); };
+      if (F.up) { const u = el('button', 'fvup', 'In: ' + esc(F.up.t)); u.type = 'button'; u.onclick = () => other(F.up); left.appendChild(u); }
+      const top = el('div', 'fvtop mb-bullet' + (F.done ? ' done' : ''));
+      input = document.createElement('textarea');
+      input.rows = 1; input.value = F.say; input.setAttribute('aria-label', 'Task'); input.setAttribute('autocapitalize', 'sentences');
+      const tall = () => { input.style.height = 'auto'; input.style.height = input.scrollHeight + 'px'; };
+      input.oninput = tall;
       input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (save()) h.close(); } };
-      b.appendChild(input);
-      const chips = el('div', 'chips');
-      const inline = el('div');
-      b.appendChild(chips);
-      b.appendChild(inline);
+      top.append(box(F.done, F.say, () => { h.close(); tick(x); }), input);
+      left.appendChild(top);
+      setTimeout(tall, 0);
+      if (F.kids.length) {
+        const n = F.kids.filter(k => !k.done).length;
+        left.appendChild(el('div', 'fvh', (n ? n + ' of ' + F.kids.length : 'All ' + F.kids.length) + (n ? ' subtasks left' : ' subtasks done')));
+        F.kids.forEach(k => {
+          const l = el('div', 'fvk mb-bullet' + (k.done ? ' done' : '')), nm = el('button', 'nm', esc(k.t));
+          nm.type = 'button'; nm.onclick = () => other(k);
+          l.append(box(k.done, k.t, () => { const q = quests().find(q => q.key === k.k && q.date === k.d); if (!q) return; tick(q); h.close(); editSheet(x, st); }), nm);
+          left.appendChild(l);
+        });
+      }
+      if (F.notes.length) {
+        left.appendChild(el('div', 'fvh', 'Notes'));
+        const n = el('div', 'fvn');
+        F.notes.forEach(l => n.appendChild(el(l.h ? 'h5' : 'p', l.p ? 'pt' : null, l.r.map(t => t.l ? '<a href="' + esc(t.l) + '" target="_blank" rel="noopener">' + esc(t.t) + '</a>'
+          : t.b ? '<b>' + esc(t.t) + '</b>' : esc(t.t)).join(''))));
+        left.appendChild(n);
+      }
       const paint = () => {
         if (h && h.place) h.place.a = [{ key: x.key, date: x.date }, st];
-        chips.innerHTML = '';
-        const mk = (label, cls, fn) => { const c = el('button', 'chip' + (cls ? ' ' + cls : ''), label); c.type = 'button'; c.onclick = () => fn(c); chips.appendChild(c); };
-        mk(ico('calendar') + ' ' + esc(st.due || st.at ? whenLabel(st.due, st.at) : 'Date') + (st.rep ? ' · ' + esc(repLabel(st.rep)) : ''),
-          st.due ? 'set' : '', c => {
+        right.innerHTML = '';
+        const press = {
+          date: c => {
             const onPick = v => { st.due = v.due || ''; st.at = v.at || null; st.rep = v.rep || null; paint(); };
-            if (narrow()) {
-              if (inline.children.length) { inline.innerHTML = ''; return; }
-              dateMenu(c, { due: st.due, at: st.at, rep: st.rep }, onPick, { inline: inline });
-            } else dateMenu(c, { due: st.due, at: st.at, rep: st.rep }, onPick);
-          });
-        mk(st.pri ? 'P' + st.pri : 'Priority', st.pri ? 'set p' + st.pri : '', c => choose(c, 'Priority', priItems(st.pri, n => { st.pri = n; paint(); })));
-        mk(st.proj ? '<span class="hash">#</span> ' + esc(st.projName || projName(st.proj)) : 'Inbox', st.proj ? 'set' : '',
-          c => choose(c, 'Project', projItems(st.proj, pr => { st.proj = pr ? pr.key : ''; st.projName = pr ? pr.name : ''; paint(); })));
-        if (st.aim || openAims().length) mk(st.aim ? '<span class="hat">^</span> ' + esc(aimName(st.aim)) : ico('goal') + ' Main quest', st.aim ? 'set' : '',
-          c => choose(c, 'Serves a main quest', aimItems(st.aim, k => { st.aim = k; paint(); })));
+            const inline = c.nextSibling;
+            if (narrow() && inline.children.length) { inline.innerHTML = ''; return; }
+            dateMenu(c, { due: st.due, at: st.at, rep: st.rep }, onPick, narrow() ? { inline: inline } : undefined);
+          },
+          pri: c => choose(c, 'Priority', priItems(st.pri, n => { st.pri = n; paint(); })),
+          proj: c => choose(c, 'Project', projItems(st.proj, pr => { st.proj = pr ? pr.key : ''; st.projName = pr ? pr.name : ''; paint(); })),
+          aim: c => choose(c, 'Serves a main quest', aimItems(st.aim, k => { st.aim = k; paint(); })),
+        };
+        Quests.factsOf(F, st).forEach(m => {
+          const f = el(m.web ? 'a' : m.id ? 'button' : 'div', 'fact', '<span class="lb">' + esc(m.label) + '</span><span class="vl' + (m.t ? '' : ' no') + '">' +
+            (m.slot ? '<span class="hash" style="--mk:var(--data-' + m.slot + ')">#</span> ' : '') + esc(m.t || m.none) + '</span>');
+          if (m.web) { f.href = m.web; f.target = '_blank'; f.rel = 'noopener'; }
+          else if (m.id) { f.type = 'button'; f.onclick = () => press[m.id](f); }
+          right.appendChild(f);
+          if (m.id === 'date') right.appendChild(el('div'));
+        });
       };
       paint();
-      /* Todoist's description, read only: it changes in Todoist */
-      if (x.td && x.td.desc) b.appendChild(el('div', 'tdesc', '<small>Notes from Todoist</small>' + esc(x.td.desc)));
-      if (x.t) {
-        const w = new Date(x.t);
-        b.appendChild(el('div', 'empty', 'Written ' + w.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' ' +
-          clock12(pad(w.getHours()) + ':' + pad(w.getMinutes())) + (x.done && x.doneOn ? ' · Done ' + dayWord(x.doneOn) : '')));
-      }
-      setTimeout(() => { input.focus(); try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) {} }, 60);
+      fv.append(left, right);
+      b.appendChild(fv);
     },
     actions: [
       { label: 'DELETE', kind: 'bad', fn: () => { removeQuest(x); } },
