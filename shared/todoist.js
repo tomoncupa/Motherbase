@@ -166,11 +166,16 @@
     const live = {};
     (data.items || []).forEach(it => { if (!it.checked && !it.is_deleted) live[it.id] = it; });
     const ix = index(), cmds = [], after = {};
-    const add = (type, args, fn) => {
-      const u = 'mb' + Date.now().toString(36) + (uid++).toString(36) + Math.random().toString(36).slice(2, 6);
+    const add = (type, args, fn, id) => {
+      const u = id || 'mb' + Date.now().toString(36) + (uid++).toString(36) + Math.random().toString(36).slice(2, 6);
       cmds.push({ type: type, uuid: u, args: args });
       after[u] = fn;
     };
+    /* One name for one round, whoever sends it. Two devices hearing a tick at
+       once both still see the old date, and both closed it: on 2026-12-31 the
+       page and the strip did a second apart, and a monthly task skipped a
+       month. Todoist runs a command with a uuid it has had only once. */
+    const roundId = (id, td) => 'mbdone-' + id + '-' + td.raw + '-' + T();
     const setTd = (r, ch) => () => {
       const p = Rec.get('note', r.date, r.key);
       if (p) put(r, Object.assign({}, p, { td: Object.assign({}, p.td, ch) }));
@@ -278,7 +283,7 @@
         if (!it) return;
         if (td.rec) {
           if (String((it.due && it.due.date) || '') !== td.raw) { round(r); return; }
-          add('item_close', { id: id }, () => round(r));
+          add('item_close', { id: id }, () => round(r), roundId(id, td));
         } else add('item_close', { id: id }, setTd(r, { done: 1 }));
       } else if (!p.done && td.done) {
         add('item_uncomplete', { id: id }, setTd(r, { done: 0 }));
@@ -288,7 +293,7 @@
         if (String((it.due && it.due.date) || '') === td.raw) add('item_close', { id: id }, () => {
           const q = Rec.get('note', r.date, r.key);
           if (q) put(r, Object.assign({}, q, { repTd: Object.assign({}, q.repTd, { t: Date.now() }), td: Object.assign({}, q.td, { due: '?' }) }));
-        });
+        }, roundId(id, td));
       } else if (!p.done && it && !(p.repTd && !p.rep) && ((p.due || '') !== td.due || (p.at || null) !== (td.at || null))) {
         const due = p.due ? Object.assign({ date: p.due + (p.at ? 'T' + p.at + ':00' : '') },
           td.rec ? { string: td.rec, is_recurring: true, lang: 'en' } : {}) : null;
