@@ -1446,10 +1446,22 @@ partial class Board : Grid
             }
             sum += m.Need; made.Add(m);
         }
+        /* short of room, the weeks take turns, a line each, up to what each has to say (logcal.cut) */
+        if (sum > room && made.Count > 0)
+        {
+            var low = made.Select(m => 31 + (m.Lane.Count > 0 ? m.Lane.Sum(l => l + 2) : 0)).ToList(); var got = low.ToList(); double left = room - low.Sum();
+            while (left >= 15)
+            {
+                int k = -1; for (int i = 0; i < made.Count; i++) if (got[i] < made[i].Need && (k < 0 || got[i] - low[i] < got[k] - low[k])) k = i;
+                if (k < 0) break; got[k] += 15; left -= 15;
+            }
+            for (int i = 0; i < made.Count; i++) made[i].Need = got[i] + left / made.Count;
+            sum = room;
+        }
         double yw = y0 + 24;
         foreach (WeekOf m in made)
         {
-            double wh = sum <= room ? m.Need + (room - sum) / made.Count : room * m.Need / sum;
+            double wh = m.Need + (room - sum) / made.Count;
             at(new Rectangle { Fill = Look.Brush("--border") }, 0, yw, w, 1);
             for (int i = 0; i < m.Days.Count; i++) at(Day(m.Days[i], i > 0, cw, wh - 1, m.Deep[i], m.Held[i]), i * cw, yw + 1, cw, wh - 1);
             for (int k = 0; k < m.Bars.Count; k++)
@@ -1494,6 +1506,27 @@ partial class Board : Grid
         foreach (Bag v in x.L("extras")) said(v.S("icon"), v.S("text"), v.S("say"), v.B("done"));
         return things.Select(t => new KeyValuePair<FrameworkElement, double>(t, Paint.High(t, iw) + 2)).ToList();
     }
+    /* the words of one thing on a day: the last text in it */
+    static TextBlock Said(FrameworkElement e)
+    {
+        var b = e as Border; if (b != null) return Said(b.Child as FrameworkElement);
+        var p = e as Panel; if (p != null) return p.Children.OfType<TextBlock>().LastOrDefault();
+        return e as TextBlock;
+    }
+    /* as many of its words as stand in that height */
+    static void Short(FrameworkElement t, TextBlock say, double w, double high)
+    {
+        string all = say.Text; int lo = 0, hi = all.Length;
+        Func<int, double> put = k =>
+        {
+            say.Text = all.Substring(0, k).TrimEnd(' ', '.', ',') + "\u2026";
+            /* what holds it has to be asked again too, or it says its old height */
+            for (var e = (FrameworkElement)say; e != null; e = e.Parent as FrameworkElement) e.InvalidateMeasure();
+            return Paint.High(t, w - 2) + 2;
+        };
+        while (lo < hi) { int k = (lo + hi + 1) / 2; if (put(k) <= high + .5) lo = k; else hi = k - 1; }
+        put(lo);
+    }
     FrameworkElement Day(Bag x, bool line, double w, double h, double deep, List<KeyValuePair<FrameworkElement, double>> things)
     {
         string d = x.S("d");
@@ -1517,8 +1550,15 @@ partial class Board : Grid
         int gone = 0;
         foreach (var kv in things)
         {
+            var t = kv.Key;
+            /* the first with no room shows as many of its lines as fit, ending in "…"; the rest are counted */
+            if (gone == 0 && y + kv.Value > end + .5)
+            {
+                TextBlock say = Said(t); double all = say == null ? 0 : say.DesiredSize.Height - say.Margin.Top - say.Margin.Bottom; int n = (int)Math.Floor((all - (y + kv.Value - end - .5)) / 15 + .05);
+                if (n > 0) { Short(t, say, iw, kv.Value - all + n * 15); Thickness q = t.Margin; t.Margin = new Thickness(q.Left, 2, q.Right, 0); s.Children.Add(t); y = end; continue; }
+            }
             if (gone > 0 || y + kv.Value > end + .5) { gone++; continue; }
-            y += kv.Value; var t = kv.Key;
+            y += kv.Value;
             Thickness m = t.Margin; t.Margin = new Thickness(m.Left, 2, m.Right, 0); s.Children.Add(t);
         }
         if (gone > 0) { var m = Paint.Say("+" + gone, 12, Look.Brush("--text-2")); m.HorizontalAlignment = HorizontalAlignment.Right; m.ToolTip = gone + " more on this day"; top.Children.Add(m); }
