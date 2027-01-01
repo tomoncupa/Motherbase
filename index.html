@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.199, 2027-01-02">
+<meta name="mb-version" content="1.0.200, 2027-01-02">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -7094,13 +7094,22 @@ function resetBoard() {
 const HOST_SIZES = !!(window.chrome && chrome.webview && window.top === window);
 const APP_WINDOW = !HOST_SIZES && matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches;
 const WANT_W = { tab: 1280, std: 1920, uw: 3440, wide: 3840 }, WANT_H = { tab: 800, std: 1080, uw: 1440 };
-let sizedBy = '';
+/* A size made smaller to fit the screen never gets its board's width (3440
+   on a 3840 x 1080 screen is 2465), so its board stays picked until the
+   window is dragged to another width. */
+let sizedBy = '', sizedAt = 0, sizedT = 0;
+const sizedDone = () => { clearTimeout(sizedT); sizedAt = 0; sizedT = setTimeout(() => { sizedAt = innerWidth; }, 1000); };
+addEventListener('resize', () => {
+  if (!sizedBy || !sizedAt || innerWidth === sizedAt) return;
+  if (sizedBy === boardPick) { boardPick = ''; try { localStorage.removeItem(PICK_KEY); } catch (e) {} drawBoardBtn(); }
+  sizedBy = ''; sizedAt = 0;
+});
 function sizeWindow(b) {
   if (HOST_SIZES) {
-    sizedBy = b;
+    sizedBy = b; sizedDone();
     try { chrome.webview.postMessage('mbsize:' + b + ':' + innerWidth); } catch (e) { sizedBy = ''; }
   } else if (APP_WINDOW) {
-    sizedBy = b;
+    sizedBy = b; sizedDone();
     try {
       /* the screen that board is for, whole, on the side the window is nearest */
       const L = screen.availLeft || 0, T = screen.availTop || 0, sw = screen.availWidth, sh = screen.availHeight;

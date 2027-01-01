@@ -43,12 +43,14 @@ class Front
     void Again(Brain b)
     {
         Board old = board;
-        board = Make(b); host.Child = board; old.Gone();
+        board = Make(b); board.Hold(hold); host.Child = board; old.Gone();
         if (shown) board.Focus();
         if (Worn != null) Worn();
     }
     public bool Visible { get { return shown; } }
     public int Tall { get { return host.Height; } }          /* what a page here would call its height */
+    string hold = "";
+    public void Hold(string b) { hold = b; board.Hold(b); }
     public void Waiting(bool on) { board.Wait(on); }
     public void Say(string s) { board.Say(s); }
     public void Hide() { if (!shown) return; shown = false; board.Commit(); board.Wait(false); host.Visible = false; }
