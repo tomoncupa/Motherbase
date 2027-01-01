@@ -69,6 +69,39 @@ const Store = {
 
    Nothing is lost if IndexedDB is unavailable: writes fall back to
    localStorage alone, which is exactly the behaviour before this existed. */
+/* ── FILES BESIDE THE ROWS (2027-01-01) ──
+
+   A full-size photo is 5 to 10 MB. As a row it would be read into memory on
+   every open and written out as text in every backup. So the file itself sits
+   in a database of its own, as the bytes it came as, read one at a time by
+   name, and the row it belongs to says it exists. On this device only: never
+   synced, never in a backup, so a row that says there is a file must still
+   read well when `get` hands back null. Every call answers a promise. */
+const FILES = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    const q = g.indexedDB.open('motherbase-files', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('files');
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => { dbp = null; rej(q.error); };
+  }));
+  const run = (mode, fn) => open().then(d => new Promise((res, rej) => {
+    const t = d.transaction('files', mode), q = fn(t.objectStore('files'));
+    t.oncomplete = () => res(q.result);
+    t.onerror = t.onabort = () => rej(t.error || new Error('the file could not be kept'));
+  }));
+  return {
+    /* the bytes and the type, never the Blob itself: Safari refuses to store a
+       Blob in a private window (seen in WebKit 2027-01-02) */
+    put: (name, blob) => blob.arrayBuffer().then(b => run('readwrite', s => s.put({ b: b, type: blob.type }, name))).then(() => true),
+    get: name => run('readonly', s => s.get(name)).then(f => f ? new Blob([f.b], { type: f.type }) : null),
+    del: name => run('readwrite', s => s.delete(name)).then(() => true),
+    names: () => run('readonly', s => s.getAllKeys()),
+    /** every file whose name starts with `pre`, or all of them */
+    clear: pre => run('readwrite', s => pre ? s.delete(g.IDBKeyRange.bound(pre, pre + '\uffff')) : s.clear()).then(() => true),
+  };
+})();
+
 const IDBNAME = 'motherbase', IDBSTORE = 'rows';
 const IDB = (() => {
   let dbp = null, dead = false;
@@ -1771,6 +1804,7 @@ const Rec = {
     }
     /* Wiping everything is one transaction rather than a queue of thousands of
        individual deletes. */
+    (wipeAll ? [''] : types.map(t => t + '|')).forEach(p => { try { FILES.clear(p).catch(() => {}); } catch (e) {} });
     if (wipeAll && IDB.available) IDB.wipe().catch(e => console.warn('[records] indexeddb wipe failed', e));
     /* A kept-out type not read yet has rows in neither `rows` nor this loop:
        take its range out of both halves too, and drop any work held for it. */
@@ -1805,6 +1839,8 @@ const Rec = {
   /** normalise any row whose date is not YYYY-MM-DD. Runs at load; exposed so
       a restore or a sheet pull can run it again over what it just brought in. */
   repairDates() { const k = repairDates(); if (k) announce([], true); return k; },
+  /** files too big to be rows, by name: put, get, del, names, clear */
+  files: FILES,
   _rows: rows,
   /* for _smoke.html: measure the fast half again and trim it to `to` chars
      once past `max`. Resolves with how many rows left it. */
