@@ -122,3 +122,4 @@ days with BLOCK's own already pressed, so SAVE alone answers. It never holds
 SAVE back. Three buttons to a row.
 If the day's first check went by without it, the next check asks it, still once
 (`late` in `Check.morning`; `Check.isNew` says which check is the day's first).
+A check before his hours start (`desk.from`) asks it too, and only it.

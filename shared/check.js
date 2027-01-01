@@ -103,10 +103,12 @@ function dayType() {
     tracked. `was` is what a box starts with; a box left at it writes nothing */
 function morning(span) {
   const d = D().today();
-  if (smallHours(new Date())) return [];
-  /* the day's first went by without it (an older copy, a check closed): the next one asks */
-  if (said('desk.newday', '') === d) return dayType().map(f => Object.assign(f, { late: 1 }));
+  /* only the type, in a check that is not the morning's: the day's first went by
+     without it (an older copy, a check closed), or he is up before his hours start */
+  const late = () => dayType().map(f => Object.assign(f, { late: 1 }));
+  if (said('desk.newday', '') === d) return late();
   if (!back(span)) return [];
+  if (smallHours(new Date())) return late();
   const y = D().shift(d, -1), out = dayType().concat(['sleep', 'weight'].map(quick).filter(f => f && !G().logged(d, f.id)));
   const st = quick('steps');
   if (st) {
