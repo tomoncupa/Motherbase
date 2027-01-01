@@ -172,12 +172,7 @@ class Strip : Window
         UseLayoutRounding = true; SnapsToDevicePixels = true;
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
 
-        Look.Load("block", "play", "stop", "expand");
-        Background = Look.Brush("--surface-1");
-        Foreground = Look.Brush("--text-1");
-        FontFamily = Look.Body; FontSize = Look.Px("--f-3");
-        Resources.MergedDictionaries.Add(Styles());
-        Draw();
+        Wear();
 
         second.Interval = TimeSpan.FromSeconds(1);
         second.Tick += (o, e) => Tick();
@@ -193,6 +188,20 @@ class Strip : Window
         MouseLeftButtonDown += (o, e) => { if (e.ButtonState == MouseButtonState.Pressed) { DragMove(); Keep(); if (desk != null) desk.Lay(); } };
         Closed += (o, e) => { if (desk != null) desk.Stop(); Keep(); rows.Dispose(); if (prefs != null) prefs.Dispose(); };
         ContentRendered += Begin;
+    }
+
+    /* the theme picked in STYLE, for the whole suite. What is half typed stays. */
+    void Wear()
+    {
+        string was = typed; zero = 0;
+        Look.Load("play", "stop", "expand");
+        Background = Look.Brush("--surface-1");
+        Foreground = Look.Brush("--text-1");
+        FontFamily = Look.Body; FontSize = Look.Px("--f-3");
+        Resources.MergedDictionaries.Clear();
+        Resources.MergedDictionaries.Add(Styles());
+        Draw();
+        if (was != "") { box.Text = was; box.CaretIndex = was.Length; }
     }
 
     /* ── the start ── the box is on screen first; the rules load behind it */
@@ -249,6 +258,8 @@ class Strip : Window
     {
         if (rules == null) return;
         if (!open) { if (!rows.Open()) { Say(); return; } open = true; types = null; }
+        /* another theme: drawn again, unless he is typing, and then at the next change */
+        if ((types == null || types.Contains("setting") || types.Contains("skin")) && !box.IsKeyboardFocused && Look.Turned) { Wear(); Say(); if (desk != null) desk.Over(); }
         bool some = rules.Feed(rows, Questions(types));
         if (atDesk && rules.Feed(rows, Desk.Questions(types))) some = true;
         if (some || types == null) Say();

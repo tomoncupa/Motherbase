@@ -292,8 +292,12 @@ built by `desktop/build-native.ps1`.
   for Web Audio that writes the notes down, and they are worked out as samples
   and handed to Windows. `Tones.Cue('done')` from a window. Nothing is open
   between sounds. Checked against Chromium's own rendering of seven cues.
-- Which theme an app wears is still only in the browser's storage, so a native
-  window is in Block until that is a row.
+- The theme is a row since 2027-01-01 (`setting`, key `suite.skin`, and a
+  `skin` row when it is one he made). `Look` reads it from `rows.db`, hears a
+  change, and the window redraws: `Front.cs` makes a new board once it is on
+  home, `Widget.cs` re-dresses the strip, `SpeakMini.cs` when next shown. A
+  card takes its colour from `Paint.CardAt`, or `Paint.AppCard` inside an app;
+  corners are `Look.Edge`. Never a written-out colour or corner.
 
 ## An app's own page, with no browser: Paper
 

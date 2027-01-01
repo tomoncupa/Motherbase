@@ -252,7 +252,7 @@ partial class Board
     public void Home()
     {
         if (Here == "home") return;
-        Leave(); scroll.Visibility = Visibility.Visible; Docks(dockApps); Refresh(); Focus();
+        Leave(); scroll.Visibility = Visibility.Visible; Docks(dockApps); Restyle(); Refresh(); Focus();
     }
     void Quest(string view)
     {
@@ -319,7 +319,7 @@ partial class Board
         qGhost = Paint.Say("Task", 18, Look.Brush("--text-muted")); qGhost.IsHitTestVisible = false;
         qMarks = Paint.Say("", 18, Brushes.Transparent); qMarks.IsHitTestVisible = false;
         var line = new Grid { Margin = new Thickness(12, 0, 12, 0), ClipToBounds = true }; line.Children.Add(qMarks); line.Children.Add(qGhost); line.Children.Add(qText);
-        var box = new Border { Height = 55, CornerRadius = new CornerRadius(6), Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), Child = line, Cursor = Cursors.IBeam };
+        var box = new Border { Height = 55, CornerRadius = Look.Edge, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), Child = line, Cursor = Cursors.IBeam };
         box.MouseLeftButtonDown += (o, e) => { qText.Focus(); };
         qText.IsKeyboardFocusedChanged += (o, e) => box.BorderBrush = Look.Brush(qText.IsKeyboardFocused ? "--focus" : "--border");
         qText.LostKeyboardFocus += (o, e) => SugOff();
@@ -777,7 +777,7 @@ partial class Board
             var tt = Paint.Label("TASK", 12, .08, Look.Brush("--text-2"), true); tt.HorizontalAlignment = HorizontalAlignment.Left; tt.VerticalAlignment = VerticalAlignment.Center; top.Children.Add(tt);
             var card = new StackPanel { Margin = new Thickness(16) }; card.Children.Add(top); card.Children.Add(box); card.Children.Add(foot);
             veil.Children.Clear();
-            veil.Children.Add(new Border { Width = wide, Child = card, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            veil.Children.Add(new Border { Width = wide, Child = card, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = Look.Edge, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
             veil.UpdateLayout(); box.ScrollToVerticalOffset(at); if (toNote && note != null) { note.Focus(); note.CaretIndex = note.Text.Length; } else if (adding) sub.Focus(); else veil.Focus(); adding = toNote = false;
         };
         again = () => { string j = Bag.Write(st); brain.Do(() => { string s = brain.Call("_qfull", d, id, j); Dispatcher.BeginInvoke(new Action(() => { if (qCard == veil) draw(Bag.Read(s)); })); }); };
@@ -791,7 +791,7 @@ partial class Board
         AutomationProperties.SetName(t, says);
         var ghost = Paint.Say(says, px, Look.Brush("--text-muted")); ghost.IsHitTestVisible = false; if (high == 0) { ghost.VerticalAlignment = VerticalAlignment.Top; ghost.Margin = new Thickness(0, 10, 0, 0); }
         var g = new Grid { Margin = new Thickness(12, 0, 12, 0) }; g.Children.Add(ghost); g.Children.Add(t);
-        var b = new Border { CornerRadius = new CornerRadius(6), Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), Child = g, Cursor = Cursors.IBeam }; if (high > 0) b.Height = high;
+        var b = new Border { CornerRadius = Look.Edge, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), Child = g, Cursor = Cursors.IBeam }; if (high > 0) b.Height = high;
         b.MouseLeftButtonDown += (o, e) => t.Focus();
         t.IsKeyboardFocusedChanged += (o, e) => b.BorderBrush = Look.Brush(t.IsKeyboardFocused ? "--focus" : "--border-strong");
         t.TextChanged += (o, e) => ghost.Visibility = t.Text == "" ? Visibility.Visible : Visibility.Collapsed;
@@ -829,7 +829,7 @@ partial class Board
             {
                 if (Math.Abs(now.X - from.X) + Math.Abs(now.Y - from.Y) < 6) return;
                 going = true; Focus();
-                ghost = new Border { Child = Picture(t), Opacity = .9, Background = Look.Brush("--surface-2"), CornerRadius = new CornerRadius(6) }; qAir.Children.Add(ghost); t.Opacity = .35; dragEnds = end; t.CaptureMouse(); if (!going) return; edge.Start();
+                ghost = new Border { Child = Picture(t), Opacity = .9, Background = Look.Brush("--surface-2"), CornerRadius = Look.Edge }; qAir.Children.Add(ghost); t.Opacity = .35; dragEnds = end; t.CaptureMouse(); if (!going) return; edge.Start();
             }
             e.Handled = true; Canvas.SetLeft(ghost, now.X - in_.X); Canvas.SetTop(ghost, now.Y - in_.Y); drop = QOver(now, x);
         };
@@ -914,7 +914,7 @@ partial class Board
         var veil = new Grid { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), Focusable = true, FocusVisualStyle = null }; SetColumnSpan(veil, 2);
         Action end = () => { quest.Children.Remove(veil); Focus(); };
         veil.PreviewKeyDown += (o, e) => { e.Handled = true; end(); }; veil.MouseLeftButtonDown += (o, e) => end();
-        veil.Children.Add(new Border { Child = card, Background = Look.Brush("--surface-2"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        veil.Children.Add(new Border { Child = card, Background = Look.Brush("--surface-2"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = Look.Edge, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         quest.Children.Add(veil); veil.Focus();
         brain.Do(() => { string s = brain.Call("_qkeys"); Dispatcher.BeginInvoke(new Action(() =>
         {
@@ -931,7 +931,7 @@ partial class Board
         if (qSug == null)
         {
             qSugList = new StackPanel { Width = 280, Margin = new Thickness(4) };
-            qSug = new Popup { PlacementTarget = qText, Placement = PlacementMode.Relative, StaysOpen = true, AllowsTransparency = true, Child = new Border { Background = Look.Brush("--surface-3"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Child = qSugList, Resources = Resources, UseLayoutRounding = true } };
+            qSug = new Popup { PlacementTarget = qText, Placement = PlacementMode.Relative, StaysOpen = true, AllowsTransparency = true, Child = new Border { Background = Look.Brush("--surface-3"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = Look.Edge, Child = qSugList, Resources = Resources, UseLayoutRounding = true } };
             TextElement.SetFontFamily(qSug.Child, Look.Body); TextOptions.SetTextFormattingMode(qSug.Child, TextFormattingMode.Display);
         }
         qSugNow = b; qSugAt = 0; SugDraw();
@@ -1038,7 +1038,7 @@ partial class Board
     {
         /* placed by where the button is now: a redraw replaces the button and must not take this with it */
         Grid on = Host; Point p = at == null ? Mouse.GetPosition(on) : at.TranslatePoint(new Point(0, at.RenderSize.Height), on);
-        var pop = new Popup { PlacementTarget = on, Placement = PlacementMode.Relative, HorizontalOffset = p.X, VerticalOffset = p.Y, StaysOpen = false, AllowsTransparency = true, Child = new Border { Background = Look.Brush("--surface-3"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Child = what, Resources = Resources, UseLayoutRounding = true } };
+        var pop = new Popup { PlacementTarget = on, Placement = PlacementMode.Relative, HorizontalOffset = p.X, VerticalOffset = p.Y, StaysOpen = false, AllowsTransparency = true, Child = new Border { Background = Look.Brush("--surface-3"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = Look.Edge, Child = what, Resources = Resources, UseLayoutRounding = true } };
         TextElement.SetFontFamily(pop.Child, Look.Body); TextOptions.SetTextFormattingMode(pop.Child, TextFormattingMode.Display);
         var in_ = (Border)pop.Child; in_.Focusable = true; in_.FocusVisualStyle = null;
         in_.KeyDown += (o, e) => { if (e.Key == Key.Escape) { e.Handled = true; pop.IsOpen = false; } };
@@ -1082,7 +1082,7 @@ partial class Board
         Action end = () => { if (veil == null) return; quest.Children.Remove(veil); veil = null; Focus(); if (set.Count > 0) QAct("each", set); };
         var card = new StackPanel { Width = 472, Margin = new Thickness(24) };
         veil = new Grid { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), Focusable = true }; SetColumnSpan(veil, 2);
-        veil.Children.Add(new Border { Child = card, Background = Look.Brush("--surface-2"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        veil.Children.Add(new Border { Child = card, Background = Look.Brush("--surface-2"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = Look.Edge, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         veil.PreviewKeyDown += (o, e) => { if (e.Key == Key.Escape) { e.Handled = true; end(); } };
         veil.MouseLeftButtonDown += (o, e) => { if (e.OriginalSource == veil) end(); };
         quest.Children.Add(veil); veil.Focus();

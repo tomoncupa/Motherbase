@@ -27,19 +27,29 @@ class SpeakMini : Window
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int n);
 
     public const double WIDE = 300, HIGH = 282;      /* the page's own small size */
-    readonly TextBlock said;
+    TextBlock said;
     readonly Rows rows = new Rows();
     bool heard;
 
     /* `press` is given the button's place in the page, `full` opens the whole app */
     public SpeakMini(Action<string> press, Action full)
     {
-        Look.Load("block", "link", "settings");
         RenderOptions.SetClearTypeHint(this, ClearTypeHint.Enabled);
         Title = "SPEAK mini";
         ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        Background = Look.Brush("--bg"); UseLayoutRounding = true; SnapsToDevicePixels = true;
+        UseLayoutRounding = true; SnapsToDevicePixels = true;
+        Wear(press, full);
+
+        PreviewKeyDown += (o, e) => { if (e.Key == Key.Escape) Hide(); };
+        /* another theme picked since it was last up: drawn again in it */
+        IsVisibleChanged += (o, e) => { if (!IsVisible) return; if (Look.Turned) { Wear(press, full); Bar(); } Count(); };
+        SourceInitialized += (o, e) => Bar();
+    }
+    void Wear(Action<string> press, Action full)
+    {
+        Look.Load("link", "settings");
+        Background = Look.Brush("--bg");
         FontFamily = Look.Body; FontSize = Look.Px("--f-3"); FontWeight = FontWeights.Medium;
         Resources = Styles();
 
@@ -71,10 +81,6 @@ class SpeakMini : Window
             col.Children.Add(b);
         }
         Content = new Grid { Width = WIDE, Height = HIGH, Children = { col } };
-
-        PreviewKeyDown += (o, e) => { if (e.Key == Key.Escape) Hide(); };
-        IsVisibleChanged += (o, e) => { if (IsVisible) Count(); };
-        SourceInitialized += (o, e) => Bar();
     }
 
     Button Bare(string says, object what, Action go)
@@ -133,7 +139,7 @@ class SpeakMini : Window
     void Bar()
     {
         IntPtr h = new WindowInteropHelper(this).Handle;
-        int on = 1, bg = Ref("--bg"), ink = Ref("--text-muted");
+        int on = Look.Light ? 0 : 1, bg = Ref("--bg"), ink = Ref("--text-muted");
         try { DwmSetWindowAttribute(h, 20, ref on, 4); DwmSetWindowAttribute(h, 35, ref bg, 4); DwmSetWindowAttribute(h, 34, ref bg, 4); DwmSetWindowAttribute(h, 36, ref ink, 4); }
         catch (DllNotFoundException) { }
     }

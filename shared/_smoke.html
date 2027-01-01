@@ -1083,6 +1083,33 @@ async function run() {
       /background-clip:text/.test(css) && /\.ring \.num,\.stat b,\.num\{text-shadow/.test(css) &&
       Skins.sceneText({}).indexOf('body::before{content') < 0;
   })());
+  ok('scene: card colours reach the cards inside the apps only when the theme says every', (() => {
+    const one = Skins.sceneText({ cards: { kind: 'cycle' } }), all = Skins.sceneText({ cards: { kind: 'cycle', every: true } });
+    return one.indexOf('.tile:nth-child') < 0 && one.indexOf('.mb-card') < 0 && /\.tile:nth-child\(6n\+1\)/.test(all) && /\.mb-card:nth-child/.test(all);
+  })());
+  /* Measured on the darkest and lightest card a theme can hand out, because a
+     word that reads on the page can still be lost on a coloured card. */
+  ok('tokens: words read on every card colour of a theme that colours every card', (() => {
+    const lum = h => { const f = i => { const v = parseInt(h.substr(i, 2), 16) / 255; return v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(1) + .7152 * f(3) + .0722 * f(5); };
+    const con = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+    return Skins.list().filter(s => s.cards && s.cards.every && s.cards.colors).every(s => { const t = Skins.tokensFor(s);
+      return s.cards.colors.every(c => ['--text-1', '--text-2', '--text-muted'].every(k => !/^#[0-9a-f]{6}$/i.test(t[k]) || con(t[k], c) >= 4.5)); });
+  })());
+  ok('theme: one pick is the whole system\'s, kept in the store and heard by the page', (() => {
+    const was = Skins.current, real = Rec.setting, KEYS = Object.keys(localStorage).filter(k => k.indexOf('suite_skin') === 0).map(k => [k, localStorage.getItem(k)]);
+    let row = null, heard = 0; const on = () => heard++;
+    Rec.setting = (a, k, v) => a === 'suite' && k === 'skin' ? (v === undefined ? row : (row = v)) : v === undefined ? real.call(Rec, a, k) : real.call(Rec, a, k, v);
+    document.addEventListener('mb-theme', on);
+    try {
+      Skins.choose('pastel'); const saved = row === 'pastel' && heard === 1;
+      localStorage.setItem('suite_skin.smoke', 'ice'); Skins.restore('smoke'); const wins = Skins.current.id === 'pastel';
+      Skins.apply('ice'); return saved && wins && row === 'pastel';
+    } finally {
+      document.removeEventListener('mb-theme', on); Rec.setting = real;
+      Object.keys(localStorage).filter(k => k.indexOf('suite_skin') === 0).forEach(k => localStorage.removeItem(k)); KEYS.forEach(k => localStorage.setItem(k[0], k[1]));
+      Skins.apply(was);
+    }
+  })());
   ok('shadow: a hard shadow is an offset that never blurs, on cards and rows', (() => {
     const t = Skins.tokensFor(Object.assign({}, Skins.get('block'), { shadow: { kind: 'hard', x: 7, y: 7, color: '#111111' } }));
     return t['--card-shadow'] === '7px 7px 0 #111111' && t['--plate-shadow'] === '3px 3px 0 #111111' && t['--e-3'] === '7px 7px 0 #111111';

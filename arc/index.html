@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
-<meta name="mb-version" content="1.0.17, 2026-12-31">
+<meta name="mb-version" content="1.0.18, 2027-01-01">
 <title>ARC — Mind Canvas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&family=Caveat:wght@500;700&family=Patrick+Hand&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
@@ -5296,7 +5296,9 @@ function applyScheme(name,palIn){
   rs.setProperty('--line',pal.line);
   rs.setProperty('--ink',pal.ink);
   rs.setProperty('--mut',pal.mut);
-  rs.setProperty('--dim',mixHex(pal.mut,pal.bg,0.45));
+  /* on a light page the quiet words start dark enough to lose less */
+  const [br,bg,bb]=hexArr(pal.bg);
+  rs.setProperty('--dim',mixHex(pal.mut,pal.bg,(0.299*br+0.587*bg+0.114*bb)>140?0.15:0.45));
   SCHEME_CSS.forEach(x=>document.body.classList.toggle('theme-'+x,name===x));
   COLORS.length=0; pal.colors.forEach(c=>COLORS.push(c));
   buildSwatches();
@@ -5307,10 +5309,20 @@ function setScheme(name){
   THEME_NAME=name;
   applyScheme(name);
   localStorage.setItem('arc_theme',JSON.stringify({scheme:name}));
+  if(window.Skins&&Skins.choose)Skins.choose(name);      /* a theme is the whole system's (Tom, 2027-01-01) */
   syncThemeUI();
 }
+/* picked somewhere else: the paint is done, this carries it to the map */
+function wearChosen(name){
+  if(!name||name===THEME_NAME||!schemeExists(name))return;
+  THEME_NAME=name;applyScheme(name);syncThemeUI();
+}
+document.addEventListener('mb-theme',e=>wearChosen(e.detail.id));
 function loadTheme(){
+  const all=window.Skins&&Skins.chosen&&Skins.chosen();
+  if(all&&schemeExists(all)){if(Skins.follow)Skins.follow();THEME_NAME=all;applyScheme(all);return}
   let t=null; try{t=JSON.parse(localStorage.getItem('arc_theme'))}catch(_){}
+  if(window.Skins&&Skins.follow)Skins.follow();
   if(!t)return;
   if(!t.scheme&&t.preset){                       // migrate the old {preset:...} shape
     if(t.preset==='custom'&&t.acc&&Array.isArray(t.colors)){
@@ -6499,7 +6511,7 @@ function updateMini(){
     if(!show)return;
     const ctx=cv.getContext('2d');
     cv.width=MINI_W; cv.height=MINI_H;
-    ctx.fillStyle='rgba(14,20,32,.92)'; ctx.fillRect(0,0,MINI_W,MINI_H);
+    ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--panel')||'#0E1420'; ctx.fillRect(0,0,MINI_W,MINI_H);
     let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
     for(const n of ns){x1=Math.min(x1,n.x);y1=Math.min(y1,n.y);x2=Math.max(x2,n.x+180);y2=Math.max(y2,n.y+50)}
     const k=Math.min(MINI_W/(x2-x1+200),MINI_H/(y2-y1+200));

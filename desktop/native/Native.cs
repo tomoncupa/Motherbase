@@ -420,21 +420,60 @@ class Rules
 }
 
 /* ══ the look: shared/skins.js and shared/icons.js, asked once at the start ══
-   Block until a theme can be chosen: which theme an app wears is kept in the
-   browser's own storage, where no other program can read it. */
+   The theme is the one picked in STYLE for the whole suite: the setting row
+   `suite.skin`, which every device and every program reads (Tom, 2027-01-01:
+   "Themes will always be system wide"). Block until there is one. A window
+   asks `Turned` when a setting or a theme changes, and draws itself again. */
 static class Look
 {
     static readonly Dictionary<string, string> tokens = new Dictionary<string, string>();
     static readonly Dictionary<string, string> icons = new Dictionary<string, string>();
     static double stroke = 1.6;
     static FontFamily body, display;
+    static readonly Dictionary<string, string> facts = new Dictionary<string, string>();
+    static string now = "block\n";
+    /* whatever was worked out from the old theme's colours */
+    public static event Action Cleared;
+
+    /* the theme picked, and its own row when it is one he saved */
+    static string Chosen()
+    {
+        string id = "block", own = "";
+        try
+        {
+            using (var r = new Rows())
+            {
+                if (!r.Open()) return now;
+                r.Each("type = 'setting' and key = 'suite.skin' and deleted = 0", (i, row) =>
+                {
+                    var p = Payload(row); object v;
+                    if (p != null && p.TryGetValue("v", out v) && v is string && Regex.IsMatch((string)v, @"^[\w-]+$")) id = (string)v;
+                });
+                r.Each("type = 'skin' and key = ? and deleted = 0", (i, row) => { var p = Payload(row); if (p != null && p.ContainsKey("base")) own = Json.Serialize(p); }, id);
+            }
+        }
+        catch (Exception x) { Native.Log("the theme: " + x.Message); return now; }
+        return id + "\n" + own;
+    }
+    static readonly System.Web.Script.Serialization.JavaScriptSerializer Json = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+    static Dictionary<string, object> Payload(string row)
+    {
+        var d = Json.DeserializeObject(row) as Dictionary<string, object>; object p;
+        return d != null && d.TryGetValue("payload", out p) ? p as Dictionary<string, object> : null;
+    }
+    /* is another theme picked than the one drawn? */
+    public static bool Turned { get { return Chosen() != now; } }
 
     /* `roles` are the icons this window draws. Working them out loads two big
        files, so the answer is kept until either file changes. */
-    public static void Load(string skin, params string[] roles)
+    public static void Load(params string[] roles)
     {
+        now = Chosen();
+        string skin = now.Substring(0, now.IndexOf('\n')), own = now.Substring(skin.Length + 1);
+        tokens.Clear(); icons.Clear(); facts.Clear(); brushes.Clear();
+        if (Cleared != null) Cleared();
         string js = Path.Combine(Native.Shared, "skins.js"), ico = Path.Combine(Native.Shared, "icons.js");
-        string stamp = skin + " " + string.Join(",", roles) + " " + File.GetLastWriteTimeUtc(js).Ticks + " " + File.GetLastWriteTimeUtc(ico).Ticks
+        string stamp = skin + (own == "" ? "" : "-" + Sum(own)) + " " + string.Join(",", roles) + " " + File.GetLastWriteTimeUtc(js).Ticks + " " + File.GetLastWriteTimeUtc(ico).Ticks
             + (Array.IndexOf(roles, "svg:app.cal") < 0 ? "" : " " + DateTime.Now.ToString("yyyy-MM-dd"));     /* CAL's icon has the date on it */
         /* one file a window, or two windows would keep working out each other's */
         string kept = Path.Combine(Native.Dir, "look-" + skin + "-" + Path.GetFileNameWithoutExtension(Assembly.GetExecutingAssembly().Location) + ".txt");
@@ -442,7 +481,7 @@ static class Look
         try { if (File.Exists(kept)) { lines = File.ReadAllLines(kept, Encoding.UTF8); if (lines.Length < 20 || lines[0] != stamp) lines = null; } } catch (IOException) { }
         if (lines == null)
         {
-            lines = (stamp + "\n" + Work(js, ico, skin, roles)).Split('\n');
+            lines = (stamp + "\n" + Work(js, ico, skin, own, roles)).Split('\n');
             try { File.WriteAllLines(kept, lines, new UTF8Encoding(false)); } catch (IOException) { }
         }
         foreach (string l in lines)
@@ -450,23 +489,33 @@ static class Look
             int i = l.IndexOf('\t');
             if (i < 0) continue;
             string k = l.Substring(0, i), v = l.Substring(i + 1);
-            if (k == "stroke") stroke = double.Parse(v, CultureInfo.InvariantCulture);
+            if (k[0] == '@') facts[k] = v;
+            else if (k == "stroke") stroke = double.Parse(v, CultureInfo.InvariantCulture);
             else if (k.StartsWith("--", StringComparison.Ordinal)) tokens[k] = v;
             else icons[k] = v;
         }
         body = Font(tokens["--font-body"]); display = Font(tokens["--font-display"]);
     }
-    static string Work(string js, string ico, string skin, string[] roles)
+    static string Sum(string s) { uint h = 2166136261; foreach (char c in s) h = unchecked((h ^ c) * 16777619); return h.ToString("x8"); }
+    /* On a light page an app's picture is drawn darker, and a white one in the
+       reading colour, as skins.js does for the web (mb-art, mb-wht). */
+    static string Work(string js, string ico, string skin, string own, string[] roles)
     {
         Engine e = Rules.Fresh();
         e.Execute(File.ReadAllText(js, Encoding.UTF8));
         e.Execute(File.ReadAllText(ico, Encoding.UTF8));
         var want = new StringBuilder("[");
         foreach (string r in roles) want.Append(want.Length > 1 ? "," : "").Append(Rules.Quote(r));
-        return e.Evaluate("(function(){var s=Skins.get(" + Rules.Quote(skin) + "),t=Skins.tokensFor(s),o=[];" +
+        return e.Evaluate("(function(){var s=" + (own == "" ? "Skins.get(" + Rules.Quote(skin) + ")" : own) + "||Skins.get('block'),t=Skins.tokensFor(s),o=[];" +
+            "var day=s.mode==='light',dark=function(v){return !day?v:v.replace(/#[0-9a-f]{6}\\b/gi,function(h){if(/^#E8EDF3$/i.test(h))return t['--text-1'];" +
+            "return '#'+[1,3,5].map(function(i){return ('0'+Math.round(parseInt(h.substr(i,2),16)*.66).toString(16)).slice(-2)}).join('')})};" +
+            "o.push('@mode\\t'+(s.mode||'dark'));var hex=function(c){return /^#[0-9a-f]{6}$/i.test(String(c||''))},num=function(v,d){v=parseFloat(v);return isFinite(v)?v:d},p=s.page||{},c=s.cards||{};" +
+            "if(p.kind==='gradient'){var cs=(p.colors||[]).filter(hex);if(cs.length>1)o.push('@page\\tg '+num(p.angle,180)+' '+cs.map(function(x,i){return x+' '+num((p.stops||[])[i],Math.round(i*100/(cs.length-1)))}).join(' '))}" +
+            "if(p.kind==='mesh')o.push('@page\\tm '+(p.spots||[]).filter(function(x){return x&&hex(x.c)}).slice(0,5).map(function(x){return x.c+' '+num(x.x,50)+' '+num(x.y,50)+' '+num(x.r,44)}).join(' '));" +
+            "if(c.kind==='cycle')o.push('@cards\\t'+(c.every?1:0)+' '+num(c.mix,35)+' '+(c.colors||[]).filter(hex).join(' '));" +
             "Object.keys(t).forEach(function(k){o.push(k+'\\t'+String(t[k]).replace(/\\s+/g,' '))});" +
             "o.push('stroke\\t'+((s.icon&&s.icon.weight)||1.6));" +
-            want + "].forEach(function(r){if(r.indexOf('svg:')==0){o.push(r+'\t'+Icons.svg(r.slice(4),{size:24,weight:2.1,art:true}));return}var d=[],m,x=/ d=\"([^\"]+)\"/g,v=Icons.svg(r,{size:24});while(m=x.exec(v))d.push(m[1]);o.push(r+'\\t'+d.join(' '))});" +
+            want + "].forEach(function(r){if(r.indexOf('svg:')==0){o.push(r+'\t'+dark(Icons.svg(r.slice(4),{size:24,weight:2.1,art:true})));return}var d=[],m,x=/ d=\"([^\"]+)\"/g,v=Icons.svg(r,{size:24});while(m=x.exec(v))d.push(m[1]);o.push(r+'\\t'+d.join(' '))});" +
             "return o.join('\\n')})()").AsString();
     }
 
@@ -486,6 +535,12 @@ static class Look
     /* a role asked for as `svg:<role>` is the whole drawing, with its own colours */
     public static bool Has(string role) { string d; return icons.TryGetValue(role, out d) && d != ""; }
     public static string Svg(string role) { return icons[role]; }
+    /* something the theme says that is not a token: its mode, its page, its cards */
+    public static string Fact(string k) { string v; return facts.TryGetValue(k, out v) ? v : ""; }
+    public static bool Light { get { return Fact("@mode") == "light"; } }
+    /* a control's corner, and a card's */
+    public static CornerRadius Edge { get { return new CornerRadius(Math.Min(14, Px("--radius-md"))); } }
+    public static CornerRadius CardEdge { get { return new CornerRadius(Math.Min(24, Px("--radius-lg"))); } }
     public static bool HasToken(string k) { return tokens.ContainsKey(k); }
     public static string Token(string k)
     {

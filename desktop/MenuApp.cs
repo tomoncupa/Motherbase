@@ -168,6 +168,7 @@ class Menu : Form
         h.Page = js => { Ask("window.mbPage=1;" + js); };
         h.Size = b => { SizeFor(b, ClientSize.Width); if (!Fits()) Ask(""); };
         h.Near = () => { if (web == null) Browse(); };
+        h.Worn = () => { if (home != null && home.Visible) PaintBar(home.Bar); };
         h.Cannot = why => { Log("the board is the page: " + why); ShowPage(); };
         return h;
     }

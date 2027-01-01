@@ -59,8 +59,12 @@ Then, in the app's own script:
 Skins.load('../shared/skins.json?v=13').then(() => Skins.restore(APP.id));
 ```
 
-`restore(APP.id)` is what makes the theme **per app**: ARC can be Doodle while
-BLOCK is Block. Pass the app id or every app shares one setting.
+`restore(APP.id)` puts on the system's theme, the `suite.skin` setting row
+(Tom, 2027-01-01: "Themes will always be system wide and cover everything"),
+and follows it: picked anywhere, every open page repaints. A page that draws
+its own colours on a canvas redraws on the document's `mb-theme` event. Only
+`Skins.choose` saves a pick; `Skins.apply` just paints. The app id still
+matters for a device where nothing was ever picked: it keeps what it wore.
 
 **Bump the `?v=` when a shared file changes.** The browser caches these hard
 enough that a whole session was lost to it once: an app was rendering a theme
@@ -237,7 +241,10 @@ Theme FIELDS, not tokens, edited in STYLE and drawn by `skins.js` into
 - `glass` `{blur 0 to 30, tint, alpha}`: cards, sheets, menus and the dock.
 - `shadow` `{kind: 'hard', x, y, color}`: sets `--e-1` to `--e-5`,
   `--card-shadow` and `--plate-shadow` to offsets that never blur.
-- `cards` `{kind: 'cycle', colors?}`: each Main Menu card the next colour.
+- `cards` `{kind: 'cycle', colors?, mix?, every?}`: each Main Menu card the
+  next colour. `every: true` colours the cards and tiles inside the apps too,
+  web and native (Pastel). The engine lifts text until it reads on every one
+  of the colours, so keep them on the same side of the mode: light in light.
 - `titles` `{kind: 'gradient' | 'glow', colors, stops, numGlow}`.
 
 Only a hex colour from a field reaches the stylesheet. A theme's own CSS

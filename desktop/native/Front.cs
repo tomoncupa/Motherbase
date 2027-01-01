@@ -14,7 +14,7 @@ class Front
     public Action<string> Open, Page, Size, Cannot;
     public Action Near;
     readonly ElementHost host;
-    readonly Board board;
+    Board board;
     readonly Action<string> log;
     bool shown = true;
 
@@ -25,14 +25,27 @@ class Front
         RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         /* one card that fails is a line in the log, not a window that dies */
         System.Windows.Threading.Dispatcher.CurrentDispatcher.UnhandledException += (s, e) => { log("board: " + e.Exception); e.Handled = true; };
-        board = new Board
-        {
-            Open = s => Open(s), Page = s => Page(s), Size = s => Size(s), Near = () => Near(),
-            Cannot = s => { if (shown) Cannot(s); }
-        };
+        board = Make(null);
         host = new ElementHost { Dock = DockStyle.Fill, BackColor = form.BackColor, Child = board };
         form.Controls.Add(host);
         board.Focus();
+    }
+    Board Make(Brain b)
+    {
+        return new Board(b)
+        {
+            Open = s => Open(s), Page = s => Page(s), Size = s => Size(s), Near = () => Near(),
+            Cannot = s => { if (shown) Cannot(s); }, Worn = Again
+        };
+    }
+    /* another theme: a new board in the old one's place, its rules kept */
+    public Action Worn;
+    void Again(Brain b)
+    {
+        Board old = board;
+        board = Make(b); host.Child = board; old.Gone();
+        if (shown) board.Focus();
+        if (Worn != null) Worn();
     }
     public bool Visible { get { return shown; } }
     public int Tall { get { return host.Height; } }          /* what a page here would call its height */

@@ -121,7 +121,7 @@ partial class Board
     static FrameworkElement Letter(string k, string pct, string say)
     {
         var p = new StackPanel { Orientation = Orientation.Horizontal };
-        p.Children.Add(new Border { Width = 80, Height = 80, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(6), BorderBrush = k == "" ? Look.Brush("--text-muted") : Rank(k), Child = Centred(Paint.Say(k == "" ? "\u2013" : k, 38, Look.Brush("--text-1"), Look.Display, FontWeights.Bold)) });
+        p.Children.Add(new Border { Width = 80, Height = 80, BorderThickness = new Thickness(2), CornerRadius = Look.Edge, BorderBrush = k == "" ? Look.Brush("--text-muted") : Rank(k), Child = Centred(Paint.Say(k == "" ? "\u2013" : k, 38, Look.Brush("--text-1"), Look.Display, FontWeights.Bold)) });
         var s = new StackPanel { Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; s.Children.Add(Fig(pct == "" ? "\u2013" : pct, pct == "" ? "" : "%")); if (say != "") s.Children.Add(Paint.Say(say, 14, Look.Brush("--text-2"))); p.Children.Add(s); return p;
     }
     /* the page's SHARE PICTURE panel, over the page; closed, the window is back on `tab` (Site.cs, settings) */

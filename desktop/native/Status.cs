@@ -200,7 +200,7 @@ partial class Board
         sFore = put(Look.Icon("next", 16, Look.Brush("--text-1")), "Day after", () => StatStep(1), 52, Dock.Left);
         put(Paint.Label("TODAY", 12, .08, Look.Brush("--text-2"), true), "Today", () => StatTo(sToday), 0, Dock.Left);
         put(Look.Icon("settings", 16, Look.Brush("--text-2")), "Settings", () => Rest("status", "settings"), 44, Dock.Right);
-        var strip = new Border { Height = 44, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6) };
+        var strip = new Border { Height = 44, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), CornerRadius = Look.Edge };
         var st = new StackPanel { Orientation = Orientation.Horizontal }; strip.Child = st; DockPanel.SetDock(strip, Dock.Right); bar.Children.Add(strip);
         sTabs = st; StatTabs();
         stat.Children.Add(new Border { Child = bar, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(0, 0, 0, 1) });
@@ -271,7 +271,7 @@ partial class Board
         }
         a.VerticalAlignment = b.VerticalAlignment = VerticalAlignment.Top; sBody.Children.Add(notes); sBody.Children.Add(isle);
     }
-    static Border SCard(UIElement e) { return new Border { Child = e, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Padding = new Thickness(16) }; }
+    static Border SCard(UIElement e) { return new Border { Child = e, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), CornerRadius = Look.Edge, Padding = new Thickness(16) }; }
     static Brush Rank(string k) { return Look.HasToken("--rank-" + k) ? Look.Brush("--rank-" + k) : Look.Brush("--accent"); }
 
     /* the day's card: the big number, the letter, the tiles, and the + on its corner */
@@ -285,10 +285,10 @@ partial class Board
         t.Inlines.Add(new Run(" " + h.S("word")) { FontSize = 14, FontWeight = FontWeights.Normal, Foreground = Look.Brush("--text-muted") });
         string id = h.S("id"), go = h.S("go");
         var hb = Press(new Viewbox { Child = t, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left }, h.S("label") + ", log a reading", () => StatGo(go, id)); hb.ToolTip = null; hb.MinHeight = 46; hb.HorizontalContentAlignment = HorizontalAlignment.Left; hb.Margin = new Thickness(0, 0, 12, 0); top.Children.Add(hb);
-        string k = sNow.S("rank"); var rk = new Border { Width = 46, Height = 46, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(6), BorderBrush = k == "" ? Look.Brush("--text-muted") : Rank(k), Child = Centred(Paint.Say(k == "" ? "\u2013" : k, 24, Look.Brush("--text-1"), Look.Display, FontWeights.Bold)) };
+        string k = sNow.S("rank"); var rk = new Border { Width = 46, Height = 46, BorderThickness = new Thickness(2), CornerRadius = Look.Edge, BorderBrush = k == "" ? Look.Brush("--text-muted") : Rank(k), Child = Centred(Paint.Say(k == "" ? "\u2013" : k, 24, Look.Brush("--text-1"), Look.Display, FontWeights.Bold)) };
         var rb = Press(rk, k == "" ? "Nothing graded yet" : "Grade " + k, WorkBox); SetColumn(rb, 1); top.Children.Add(rb); all.Children.Add(top);
         var g = new UniformGrid { Columns = Math.Max(2, (int)((w - 34 + 8) / 108)), Margin = new Thickness(-4) }; var keys = new List<string>();
-        foreach (Bag x in sNow.L("tiles")) { keys.Add(x.S("key")); g.Children.Add(TileOf(x)); }
+        foreach (Bag x in sNow.L("tiles")) { keys.Add(x.S("key")); g.Children.Add(TileOf(x, keys.Count - 1)); }
         for (int i = 0; i < g.Children.Count; i++) Carry((FrameworkElement)g.Children[i], g, keys, i);
         all.Children.Add(g);
         if (sNow.S("part") != "") { var p = Paint.Wrap(Paint.Say("", 14, Look.Brush("--text-2")), 20); p.Inlines.Add(new Run(sNow.S("part")) { FontWeight = FontWeights.SemiBold }); p.Inlines.Add(new Run(". The weigh-in still counts; what you ate is left out of TDEE.")); p.Margin = new Thickness(0, 16, 0, 0); all.Children.Add(p); }
@@ -306,7 +306,7 @@ partial class Board
         return box;
     }
     void StatGo(string go, string id) { if (go == "" || go == "food" || go == "money" || go == "trends") { Status(go); return; } if (go != "field") { Rest("status", go); return; } FieldBox(id); }
-    FrameworkElement TileOf(Bag x)
+    FrameworkElement TileOf(Bag x, int i)
     {
         bool main = x.B("pillar"), todo = x.B("todo"); string val = x.S("val"), unit = x.S("unit"); int n = val.Length + unit.Length;
         var g = new Grid { MinHeight = 80 }; g.RowDefinitions.Add(new RowDefinition()); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -321,7 +321,7 @@ partial class Board
             b.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(p, GridUnitType.Star) }); b.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - p, GridUnitType.Star) }); b.Children.Add(new Rectangle { Fill = Look.Brush(x.B("over") ? "--warn" : "--accent") }); SetRow(b, 2); g.Children.Add(b);
         }
         var f = Press(g, x.S("label") + ", " + (todo ? "not logged" : val + " " + unit), null); f.ToolTip = null; f.Margin = new Thickness(4); f.Padding = new Thickness(12, 12, 12, 8); f.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        f.Background = main ? Look.Brush("--surface-2") : Paint.Tint("--surface-2", .62);
+        f.Background = Paint.AppCard(i, main ? Look.Brush("--surface-2") : Paint.Tint("--surface-2", .62));
         string go = x.S("go"), id = x.S("key"); f.Click += (o, e) => { e.Handled = true; StatGo(go, id); };
         return f;
     }
@@ -405,7 +405,7 @@ partial class Board
     }
     Border SRow(Grid g, string says, Action open, Action menu)
     {
-        var b = new Border { Child = g, MinHeight = 44, Padding = new Thickness(8, 10, 8, 10), Margin = new Thickness(0, 0, 0, 4), CornerRadius = new CornerRadius(6), Background = Look.Brush("--surface-2"), Cursor = Cursors.Hand }; AutomationProperties.SetName(b, says);
+        var b = new Border { Child = g, MinHeight = 44, Padding = new Thickness(8, 10, 8, 10), Margin = new Thickness(0, 0, 0, 4), CornerRadius = Look.Edge, Background = Look.Brush("--surface-2"), Cursor = Cursors.Hand }; AutomationProperties.SetName(b, says);
         b.MouseEnter += (o, e) => b.Background = Look.Brush("--surface-3"); b.MouseLeave += (o, e) => b.Background = Look.Brush("--surface-2");
         b.MouseLeftButtonUp += (o, e) => { if (e.Handled) return; e.Handled = true; open(); };
         if (menu != null) b.MouseRightButtonUp += (o, e) => { e.Handled = true; menu(); };
@@ -489,7 +489,7 @@ partial class Board
         {
             if (!sOn || d != sDay) return;
             Action close; var card = Sheet("LOG", out close, null);
-            if (q.S("warn") != "") { var w = Paint.Wrap(Paint.Say(q.S("warn"), 14, Look.Brush("--text-1")), 20); card.Children.Add(new Border { Child = w, Padding = new Thickness(12), Margin = new Thickness(0, 0, 0, 12), BorderBrush = Look.Brush("--warn"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6) }); }
+            if (q.S("warn") != "") { var w = Paint.Wrap(Paint.Say(q.S("warn"), 14, Look.Brush("--text-1")), 20); card.Children.Add(new Border { Child = w, Padding = new Thickness(12), Margin = new Thickness(0, 0, 0, 12), BorderBrush = Look.Brush("--warn"), BorderThickness = new Thickness(1), CornerRadius = Look.Edge }); }
             foreach (Bag f in q.L("due"))
             {
                 string id = f.S("id"); var p = new DockPanel { LastChildFill = false }; var n = Paint.Say(f.S("label"), 16, Look.Brush("--text-1")); var a = Paint.Say(f.S("aim"), 12, Look.Brush("--text-muted"), Paint.Mono); DockPanel.SetDock(n, Dock.Left); DockPanel.SetDock(a, Dock.Right); p.Children.Add(n); p.Children.Add(a);
@@ -510,7 +510,7 @@ partial class Board
             if (!sOn || was != sDay) return;
             Action close; var card = Sheet(name.ToUpperInvariant(), out close, null); string k = q.S("k");
             var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 16) };
-            head.Children.Add(new Border { Width = 64, Height = 64, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(6), BorderBrush = k == "" ? Look.Brush("--text-muted") : Rank(k), Child = Centred(Paint.Say(k == "" ? "\u2013" : k, 32, Look.Brush("--text-1"), Look.Display, FontWeights.Bold)) });
+            head.Children.Add(new Border { Width = 64, Height = 64, BorderThickness = new Thickness(2), CornerRadius = Look.Edge, BorderBrush = k == "" ? Look.Brush("--text-muted") : Rank(k), Child = Centred(Paint.Say(k == "" ? "\u2013" : k, 32, Look.Brush("--text-1"), Look.Display, FontWeights.Bold)) });
             var side = new StackPanel { Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }; side.Children.Add(Paint.Say(q.Has("pct") ? q.S("pct") + "%" : "nothing graded", 18, Look.Brush("--text-1"), Paint.Mono, FontWeights.SemiBold)); side.Children.Add(Paint.Say(q.S("say"), 14, Look.Brush("--text-2"))); head.Children.Add(side); card.Children.Add(head);
             foreach (Bag p in q.L("rows"))
             {
