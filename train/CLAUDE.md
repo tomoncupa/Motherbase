@@ -374,9 +374,20 @@ straps go on after a couple of working sets. (HISTORY.md: Setup on one line, and
   From TRACK it is exactly what SAVE or UPDATE records; from a comment box it
   is that set, written as he taps. Do not put it back on TRACK.
 - **The next set takes the last set DONE today, with or without setup**: a
-  set with everything off says off. The first set of a session takes the
-  first set done last session. A planned set not yet done says nothing
-  (`TRAIN.lastSetup`).
+  set with everything off says off. **A session starts on the LAST set's
+  setup, not the first's** (1.0.130, Tom 2027-01-01: "Only my last set was
+  seated but unless I update set up then treat all sets after as the same").
+  A planned set not yet done says nothing (`TRAIN.lastSetup`). Sets filled
+  from last time come in that one version (`TRAIN.fillSetsOf`), and a version
+  changed on the last set he did, in its box or by UPDATE, turns the waiting
+  ones over too; sets he did are never touched.
+- **A comment that names a setup is the setup** (`TRAIN.noteSu`, 1.0.130, Tom
+  2027-01-01: "A manual comment must change the setup"). "Seated" typed on a
+  set makes it seated, and what comes after follows (`TRAIN.setupFollows`).
+  A word counts when the lift keeps that kind of setup, or when the whole
+  comment is setup words; "10 2", "not seated", "close to failure" and two of
+  a kind change nothing. Read on DONE only, never on old or imported
+  comments. The row says a word once (`TRAIN.sayOnce`).
 - **Tapping a set he did loads its exact setup, none included**
   (`loadDraft`), so UPDATE can never stamp the line onto it; once nothing is
   selected the carried setup comes back (`TRAIN.suFromSel`). A past set's
