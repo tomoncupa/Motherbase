@@ -204,7 +204,7 @@ sign-in, so a program that needs a tray in the database asks it with a file,
 
 These load and answer with no page, no document and no storage, unedited:
 `day records e1rm muscles muscle-key chapter measure nutrients dose grade
-journal tasks goals flow strip today element cards`. `journal.js` and `flow.js` also hold drawing code;
+journal tasks goals flow strip today element cards train`. `journal.js` and `flow.js` also hold drawing code;
 only their rules are usable.
 
 **[TESTED]** in a C# program with Jint, a JavaScript interpreter that is one

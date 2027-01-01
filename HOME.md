@@ -1125,3 +1125,7 @@ Tom picked the same size on two monitors: "the ratios were different". A size th
 
 - **Small, 1920 and 3440 are 16:10, 16:9 and 43:18 on any screen.** Too big for the room beside the taskbar means smaller in that shape, with space left over: 1920 on a 1920 x 1080 screen is 1835 x 1032, 3440 on a 3440 x 1440 screen is 3325 x 1392. Only Wide fills. Same sums in `SizeFor` (`MenuApp.cs`) and `sizeWindow` here; change both.
 - Our reading, and our choice over filling the screen; which size and monitors he used is not known.
+
+## 1.0.200, 2027-01-02: a shrunk size keeps its board
+
+Tom's home screen is 3840 x 1080, so the 3440 size there is 2465 x 1032, and by its width that is the 1920 board. The board he pressed now stays, drawn to fit, until the window is another width, and Main Menu keeps it over a restart (`Held` in `MenuApp.cs`, `held=` in `menu-app.txt`; `sizedAt` here). His press of 1920 there had given 1920 x 1032; it is 1835 x 1032 now, so no longer exactly half that screen.

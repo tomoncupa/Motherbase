@@ -5700,6 +5700,39 @@ async function run() {
     KEYS.forEach((q, i) => { if (was[i] == null) Rec.del('setting', null, 'status.' + q); else set(q, was[i]); });
   }
 
+  /* ── TRAIN's rules with no page (train.js, 2027-01-02) ──
+     An iPhone app will run this file as it is, so it is run here with no
+     document and no screen to lean on. */
+  {
+    const src = await fetch('train.js', { cache: 'no-store' }).then(r => r.ok ? r.text() : '', () => '');
+    const bare = src.replace(/\/\*[\s\S]*?\*\//g, '');
+    ok('train: the rules touch no page', src.length > 1000 && !/\bdocument\b|\bMobile\.|\bSfx\.|\bChart\.|\binnerHTML\b|\bcreateElement\b/.test(bare));
+    const R = {}, copy = x => JSON.parse(JSON.stringify(x)), id = (t, d, k) => t + '|' + (d || '') + '|' + k;
+    let n = 0;
+    const F = { client: null, on: () => {}, turn: () => n, has: (t, d, k) => !!R[id(t, d, k)],
+      get: (t, d, k) => R[id(t, d, k)] ? copy(R[id(t, d, k)].payload) : null,
+      set: (t, d, k, p) => { n++; R[id(t, d, k)] = { type: t, date: d || null, key: k, payload: copy(p), updated_at: new Date().toISOString() }; },
+      del: (t, d, k) => { n++; delete R[id(t, d, k)]; },
+      patch: (t, d, k, c) => F.set(t, d, k, Object.assign({}, F.get(t, d, k), c)),
+      setting: (a, k, v) => { if (v === undefined) return (F.get('setting', null, a + '.' + k) || {}).v; F.set('setting', null, a + '.' + k, { v: v }); },
+      all: (t, o) => Object.values(R).filter(r => r.type === t && (!o || !o.date || r.date === o.date)).map(copy),
+      map: t => { const m = {}; F.all(t).forEach(r => { m[r.key] = r.payload; }); return m; }, windowOf: () => '', tombstones: () => [], row: (t, d, k) => R[id(t, d, k)] || null, count: t => F.all(t).length };
+    try {
+      const g = { Rec: F, Day: Day, E1RM: E1RM, Muscles: Muscles };
+      const T = new Function('window', 'Rec', 'document', 'UI', src + '\nreturn TRAIN;')(g, F, undefined, undefined);
+      T.logIn = true;
+      F.set('excat', null, 'chest', { name: 'Chest', slot: 0, ord: 0 });
+      F.set('exercise', null, 'b', { name: 'Bench Press', cat: 'chest', kind: 'wr' });
+      F.set('set', '2026-03-02', 'a1', { ex: 'b', kg: 100, r: 5, u: 'kg', done: 1, ord: 0 });
+      F.set('set', '2026-03-09', 'a2', { ex: 'b', kg: 60, r: 5, u: 'kg', done: 1, ord: 0, note: 'warmup' });
+      F.set('set', '2026-03-09', 'a3', { ex: 'b', kg: 102.5, r: 15, u: 'kg', done: 1, ord: 1, note: '10+5' });
+      T.reindex(); T.recomputePRs();
+      const s = T.setsOn('2026-03-09');
+      ok('train: with no page it reads a warmup, a split set and a record', s.length === 2 && !!s[0].warm && !s[0].pr && T.sr(s[1]) < 15 && s[1].pr === 1 && /counts as/.test(T.repsText(s[1])),
+        ' — ' + JSON.stringify(s.map(x => [x.kg, x.warm, x.pr, T.sr(x), T.repsText(x)])));
+    } catch (e) { ok('train: the rules run with no page', false, ' — ' + e.message); }
+  }
+
   /* ── what COACH says and does (coach.js, 2026-12-31) ──
      Run on a store of its own, made here: a client's rows are the ones that
      must never be lost, so no check goes near the real ones. */

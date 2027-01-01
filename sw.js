@@ -83,6 +83,7 @@ const PRECACHE = [
   'shared/log.js',
   'shared/block.js',
   'shared/coach.js',
+  'shared/train.js',
   'shared/status.js',
   'shared/chapter.js',
   'shared/flow.js',
