@@ -179,6 +179,11 @@ Settings. Both sides changed one field: Todoist wins.
 - A task sent takes the key `td-<id>`, dated the day it was sent, so every
   device files it under one row. An answer that was lost is found again by its
   words and project (`twin`).
+- **A task serving a main quest gets that quest's project** when none is typed
+  or picked (`projOf`): joined to it, named in its words, or the one its other
+  open tasks are all in. Picking Inbox keeps it in the Inbox. Without this
+  eight dailies landed in Todoist's Inbox (Tom, 2027-01-01: "These should be in
+  their own projects"). `#skool` in a todo typed in STATUS or LOG files it too.
 - A project or section Todoist lacks is made there in the same send.
 - A repeat set here keeps `rep`, or it would stop ticking by itself
   (`Tasks.run`); `repTd` {s, got, t} is what was sent, what Todoist calls it
