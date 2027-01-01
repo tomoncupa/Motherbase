@@ -232,8 +232,10 @@ Tom's own.
 **Know before a slide:** 20+ sets shows nothing against because the six
 trials, three of them null, are counted inside Baz-Valle 2022 (mixed).
 Most `inc` lists for the newer meta-analyses could not be read, so some
-trials count twice. Steele 2026 is a preprint. Of the 312 studies, 155 are
-graded from the abstract, 56 of them with a free copy linked.
+trials count twice. Steele 2026 is a preprint. Of the 320 studies, 157 are
+graded from the abstract, 57 of them with a free copy linked.
+Corrective exercise (2027-01-01) is Mixed by a hair: its lean sits just under
+the 20 that reads Supported, on six trials of 10 to 15 people a group but one.
 
 `plain()` strips real tags only, never from a bare `<` ("P < 0.05").
 
