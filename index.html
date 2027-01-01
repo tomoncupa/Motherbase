@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.198, 2027-01-01">
+<meta name="mb-version" content="1.0.199, 2027-01-02">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -7104,7 +7104,9 @@ function sizeWindow(b) {
     try {
       /* the screen that board is for, whole, on the side the window is nearest */
       const L = screen.availLeft || 0, T = screen.availTop || 0, sw = screen.availWidth, sh = screen.availHeight;
-      const w = Math.min(WANT_W[b], sw), h = w === sw ? sh : Math.min(WANT_H[b] || sh, sh);
+      /* too big for this screen: smaller, in the same shape; Wide has none and fills */
+      const f = WANT_H[b] ? Math.min(1, sw / WANT_W[b], sh / WANT_H[b]) : 0;
+      const w = f ? Math.round(WANT_W[b] * f) : sw, h = f ? Math.round(WANT_H[b] * f) : sh;
       const right = L + sw - screenX - outerWidth < screenX - L;
       moveTo(Math.max(L, Math.min(right ? screenX + outerWidth - w : screenX, L + sw - w)), Math.max(T, Math.min(screenY, T + sh - h)));
       resizeTo(w, h);
