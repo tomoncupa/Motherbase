@@ -503,6 +503,25 @@ async function run() {
       'loaded ' + R.loaded('set') + ', ' + R.all('set', { date: lzD }).length + ' rows, at ' + R.timing().lazy.set);
     fr.remove();
 
+    /* 2027-01-02: a set deleted while the log is still coming in. The copy read
+       as the load began is in both halves; the one there now is the delete, and
+       it must still be there when that load clears out the fast half. */
+    {
+      const mk = 'smoke-mid-' + Date.now(), mid = 'mb.r.' + Rec.idOf('set', lzD, mk);
+      Rec.set('set', lzD, mk, { ex: 'smoke', kg: 90, r: 1, u: 'kg', done: 1 });
+      await Rec.saved();
+      fr = await lazyFrame(); R = fr.contentWindow.Rec;
+      const W = fr.contentWindow.Storage.prototype, del0 = W.removeItem, lost = [];
+      W.removeItem = function (k) { if (k === mid && /"deleted":true/.test(this.getItem(k) || '')) lost.push(k); return del0.call(this, k); };
+      const coming = R.need('set');
+      R.del('set', lzD, mk);
+      await coming;
+      await new Promise(r => setTimeout(r, 30));
+      ok('rec: a set deleted while the log is still loading stays deleted in the fast half', !lost.length && R.get('set', lzD, mk) === null);
+      fr.remove();
+      Rec.del('set', lzD, mk);
+    }
+
     /* 2027-01-02: a neighbour tells of its write a moment after it made it. By
        then the stored copy can be newer, and the old news must not go over it. */
     {

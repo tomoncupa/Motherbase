@@ -735,6 +735,18 @@ before (it writes on every redraw), 1.3 s after.
   `Intl.Collator` sorts no faster than `localeCompare` in `Rec.all`.
 - Three smoke checks. The poke one was watched failing on the old file.
 
+## The fast half lets go of the copy there now (2027-01-02, `records.js`)
+
+A deleted set came back in Safari's engine in some runs of the review. Recorded
+on the PC: a page began loading the sets, read one from the fast half, and the set was
+deleted while IndexedDB was still answering. `moveOut` then threw out the fast
+half's copy because IndexedDB held the one it had READ; the copy there by then
+was the delete. For 125 ms the delete was in neither half, and a page opened
+then, or an app closed then, had the old set. An edit could go the same way.
+`moveOut` now reads the copy again before it goes, as `trimFast` and `spare`
+always have. **Anything that clears a fast-half row checks the stamp of what is
+there at that moment.** Smoke: "rec: a set deleted while the log is still loading".
+
 ## News from another page is already old (2027-01-02, `records.js`)
 
 A page writes a row to the fast half itself, then tells the others, who hear it

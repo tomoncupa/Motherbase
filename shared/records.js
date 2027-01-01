@@ -1382,21 +1382,25 @@ function lazyRead(type, z, keys) {
 }
 /* The fast half's copies of a kept-out type go once IndexedDB holds them at
    the same time or newer. One IndexedDB lacks, or holds older, is put there
-   first, and its fast-half copy goes only once that put has completed. */
+   first, and its fast-half copy goes only once that put has completed.
+   What goes is the copy there NOW, never the one read when the load began: a
+   set deleted or changed while it ran had its new copy thrown out, and until
+   IndexedDB caught up a page opening then found the old set alive (caught in
+   Safari's engine, 2027-01-02). */
 function moveOut(inLs, held) {
-  const put = [];
+  const put = [], letGo = (id, at) => {
+    if (inWindow(id)) return;
+    try {
+      const j = Store.get(PREFIX + id);
+      if (j && (JSON.parse(j).updated_at || '') <= at) Store.del(PREFIX + id);
+    } catch (e) {}
+  };
   Object.keys(inLs).forEach(id => {
-    if (held[id] != null && held[id] >= inLs[id]) { if (!inWindow(id)) try { Store.del(PREFIX + id); } catch (e) {} }
+    if (held[id] != null && held[id] >= inLs[id]) letGo(id, held[id]);
     else if (rows[id]) put.push(rows[id]);
   });
   if (!put.length) return;
-  IDB.put(put).then(() => put.forEach(r => {
-    if (inWindow(r.id)) return;
-    try {
-      const j = Store.get(PREFIX + r.id);
-      if (j && (JSON.parse(j).updated_at || '') <= r.updated_at) Store.del(PREFIX + r.id);
-    } catch (e) {}
-  })).catch(e => console.warn('[records] could not move rows into indexeddb; they stay in localStorage', e));
+  IDB.put(put).then(() => put.forEach(r => letGo(r.id, r.updated_at))).catch(e => console.warn('[records] could not move rows into indexeddb; they stay in localStorage', e));
 }
 
 let readyQ = [];
