@@ -90,6 +90,22 @@ not build FitNotes' Body Tracker.
 
 ---
 
+## The rules are `shared/train.js` (1.0.131, 2027-01-02)
+
+Moved out so an iPhone app can run them as they are (Tom: "Can we start
+preparing for that now"). **Change what TRAIN knows or decides there, and how
+it looks here.** A `TRAIN.` function named in this brief is in one of the two:
+grep both. The page loads it last of the shared files and adds its screens to
+the same `TRAIN`.
+
+- No document, no `UI`, `Mobile`, `Sfx` or `Chart` in it; `_smoke.html` fails on
+  one. A rule that needs the screen redrawn calls `TRAIN.changed()`.
+- `TRAIN.holdBig` still wraps the ones in `TRAIN.BIG`, from the page.
+- Still mixed with drawing, so still in the page: pressing SAVE (`commitSet`),
+  starting a routine day, adding warmups, copying the last sets, ending a
+  session, the FitNotes file, sending to the coach. Split each when an iPhone
+  screen needs it.
+
 ## The log behind the screen (1.0.128)
 
 Tom, 2026-12-31: "Train just took 10 seconds to open on my phone". An open
