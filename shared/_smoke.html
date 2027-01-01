@@ -1604,6 +1604,14 @@ async function run() {
       at('Project').t === 'Work' && at('Project').slot === 2 && at('Priority').t === 'Priority 1' && at('Date').t === 'Today' && /\/a$/.test(at('Todoist').web) && Quests.full(t, 'gone') === null;
   }));
   /* what he used Todoist for (2026-12-31) */
+  ok('quests: a task for a main quest goes in its project, unless he picks the Inbox', taskRun((t, rows, todo) => {
+    rows.aim.push({ key: 'pa', date: null, payload: { text: 'Club at 100' } }, { key: 'pb', date: null, payload: { text: 'Lean' } });
+    rows.project.push({ key: 'club', date: null, payload: { name: 'Club' } }, { key: 'me', date: null, payload: { name: 'Me' } });
+    todo('s1', 0, { aim: 'pb', proj: 'me' });
+    const to = (aim, x) => Quests.compose('Write it', [], Object.assign({ aim: aim }, x), { proj: '' }).proj, one = [to('pa'), to('pb'), to('pa', { proj: null }), to('')].join();
+    todo('s2', 0, { aim: 'pb', proj: 'club' });
+    return one === 'club,me,,' && to('pb') === '';
+  }));
   ok('quests: a dragged task lands where it was let go, on that day, and Undo puts every row back', taskRun((t, rows, todo) => {
     ['a', 'b', 'c'].forEach(k => todo(k, 0, { due: t })); todo('old', 9, { due: Day.shift(t, -9) });
     const was = JSON.stringify(rows.note.map(r => r.payload)), day = () => { const l = Quests.view('today').groups[0]; return l.items.sort(Quests.sortOf(l)).map(x => x.key).join(''); };

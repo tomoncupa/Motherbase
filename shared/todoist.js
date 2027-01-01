@@ -244,9 +244,13 @@
       return !!p.toTd || /^(quest|status|log|)$/.test(p.src || '') && !p.of && (p.t || 0) >= (+Rec.setting('todoist', 'backAt') || Infinity);
     }
     function made(r) {
-      const p = r.payload, up = KEY_RE.exec(p.up || ''), proj = up ? live[up[1]].project_id : projId(p.proj || '');
+      const p = r.payload, up = KEY_RE.exec(p.up || '');
+      /* a line typed in STATUS or LOG says its project in its words, `#skool` */
+      const tag = !up && !p.proj && (p.text.match(/(^|\s)#[^\s#]+/g) || []).find(w => pid[slug(w)]);
+      const proj = up ? live[up[1]].project_id : tag ? pid[slug(tag)] : projId(p.proj || '');
+      const text = tag && p.text.replace(tag, '').trim() || p.text;
       if (!proj) return;
-      const args = { content: p.text, project_id: proj, priority: pri(p), labels: labels(p) }, day = p.due === undefined ? r.date : p.due;
+      const args = { content: text, project_id: proj, priority: pri(p), labels: labels(p) }, day = p.due === undefined ? r.date : p.due;
       if (descOf(p)) args.description = descOf(p);
       if (up) args.parent_id = up[1];
       else { const s = g.Tasks ? secId(proj, g.Tasks.section(p)) : ''; if (s) args.section_id = s; }
@@ -265,7 +269,7 @@
         Rec.del('note', r.date, r.key); days.add(r.date);
       };
       /* sent before and the answer lost: it is there with no row of its own */
-      const twin = Object.keys(live).map(k => live[k]).find(q => !ix.rows[q.id] && !ix.tombs[q.id] && q.content === p.text && q.project_id === proj && (q.parent_id || '') === (args.parent_id || ''));
+      const twin = Object.keys(live).map(k => live[k]).find(q => !ix.rows[q.id] && !ix.tombs[q.id] && q.content === text && q.project_id === proj && (q.parent_id || '') === (args.parent_id || ''));
       if (twin) { took(twin.id, localYmd(new Date(Date.parse(twin.added_at) || Date.now()))); return; }
       cmds.push({ type: 'item_add', uuid: u, temp_id: u, args: args });
       after[u] = map => took(map[u], T());
@@ -294,7 +298,9 @@
           const q = Rec.get('note', r.date, r.key);
           if (q) put(r, Object.assign({}, q, { repTd: Object.assign({}, q.repTd, { t: Date.now() }), td: Object.assign({}, q.td, { due: '?' }) }));
         }, roundId(id, td));
-      } else if (!p.done && it && !(p.repTd && !p.rep) && ((p.due || '') !== td.due || (p.at || null) !== (td.at || null))) {
+      /* `td.due` unset: just made there and not read back yet, so there is no
+         date to compare, and sending one would take its repeat off */
+      } else if (!p.done && it && td.due !== undefined && !(p.repTd && !p.rep) && ((p.due || '') !== td.due || (p.at || null) !== (td.at || null))) {
         const due = p.due ? Object.assign({ date: p.due + (p.at ? 'T' + p.at + ':00' : '') },
           td.rec ? { string: td.rec, is_recurring: true, lang: 'en' } : {}) : null;
         add('item_update', { id: id, due: due }, setTd(r, { due: p.due || '', at: p.at || null }));
