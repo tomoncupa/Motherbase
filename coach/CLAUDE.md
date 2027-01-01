@@ -498,7 +498,7 @@ client, and Tom's own `set`, `exercise` and `tick` counts did not move.
 
 ## Deleting a set (1.0.41, TRAIN 1.0.111, 2026-12-28)
 
-- Tom: *"Im still having a hard time deleting sets."* The set's swipe slid shut as DELETE was pressed (`shared/CLAUDE.md`, A swiped row's button is a press), a mouse had only a hidden hold or right click, and a past session had no visible way in. Now **a lift in RECENT SESSIONS opens its own sets on that day** (`openTrain(pid, {date, ex, sn})`), and a tapped set shows DELETE.
+- Tom: *"Im still having a hard time deleting sets."* The set's swipe slid shut as DELETE was pressed (`shared/CLAUDE.md`, A swiped row's button is a press), a mouse had only a hidden hold or right click, and a past session had no visible way in. Now **a lift in RECENT SESSIONS opens its own sets on that day** (`openTrain(pid, {date, ex, sn})`). (A tapped set also showed DELETE until TRAIN 1.0.129: Tom, 2027-01-01, "Remove this delete button". Swipe, hold or right click.)
 - Deleted sets do not come back: 12 nightly backups (18 to 29 Dec) compared, none of the deleted `set` or `cset` rows live again.
 - The rows are 44px on a finger (`pointer:coarse`) and stay short on a mouse, so the wide layout did not grow.
 
