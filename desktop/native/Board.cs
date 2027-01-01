@@ -581,12 +581,16 @@ partial class Board : Grid
     void Sized()
     {
         string was = worn;
-        Wears(ActualWidth >= 2880 ? "uw" : "std");
+        Wears(hold != "" ? hold : ActualWidth >= 2880 ? "uw" : "std");
         string last;
         if (ready && was != worn && lastOf.TryGetValue(worn, out last)) Show(last, false);      /* as it was, until the rules answer */
         if (ready && was == worn) Lay();
         if (ready && (was != worn || Math.Abs(unit - toldUnit) > .01)) Tell();
     }
+    /* a board size pressed on a screen too small for it: that board, drawn to
+       fit, until the window is another width (MenuApp.cs, Held) */
+    string hold = "";
+    public void Hold(string b) { if (b == hold) return; hold = b; Sized(); }
     void Wears(string b)
     {
         if (b == worn) return;

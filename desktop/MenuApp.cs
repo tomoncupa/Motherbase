@@ -166,10 +166,11 @@ class Menu : Form
         var h = new Front(this, Log);
         h.Open = to => { Ask("goTo(" + to + ")"); };
         h.Page = js => { Ask("window.mbPage=1;" + js); };
-        h.Size = b => { SizeFor(b, ClientSize.Width); if (!Fits()) Ask(""); };
+        h.Size = b => { SizeFor(b, ClientSize.Width); if (!Fits()) Ask("if(boardPick){boardPick='';localStorage.removeItem(PICK_KEY);drawHome();drawBoardBtn()}"); };
         h.Near = () => { if (web == null) Browse(); };
         h.Worn = () => { if (home != null && home.Visible) PaintBar(home.Bar); };
         h.Cannot = why => { Log("the board is the page: " + why); ShowPage(); };
+        h.Hold(held);
         return h;
     }
     /* the native boards are the 1920 one and the 3440 one (index.html,
@@ -178,10 +179,16 @@ class Menu : Form
     {
         if (home == null || WindowState == FormWindowState.Minimized) return true;
         int w = ClientSize.Width;
-        bool ok = w >= 1440 && w < 2880 || w >= 2880 && w < 3640 && home.Tall >= 1150;
+        if (!sizing && held != "" && w != heldW) Held("");
+        bool ok = held != "" && w >= 1440 || w >= 1440 && w < 2880 || w >= 2880 && w < 3640 && home.Tall >= 1150;
         if (!ok && home.Visible) ShowPage();
         return ok;
     }
+    /* the board he pressed, 1920 or 3440, where the window for it came out too
+       small to ask for it by width: 3440 on a 3840 x 1080 screen is 2465 wide.
+       Kept over a restart, let go when the window is another width. */
+    string held = ""; int heldW; bool sizing;
+    void Held(string b) { held = b; heldW = ClientSize.Width; if (home != null) home.Hold(b); }
     /* the page does this now, or as soon as it is up */
     void Ask(string js)
     {
@@ -380,11 +387,10 @@ class Menu : Form
        resize the actual window". The page posts `mbsize:<board>:<css width>`
        when he picks Small, 1920, 3440 or Wide.
        Tom, 2026-12-31: "when I click a board size I want the window to occupy
-       that much size if it was full screen". So the window he sees is exactly
-       the screen that board is for, 1920 x 1080 or 3440 x 1440, taskbar and
-       all, and 1920 is one half of a 3840 screen to the pixel. It keeps the
-       side of the screen it is nearest and never hangs off it. A board as
-       wide as the screen or wider fills the screen. CSS pixels are turned
+       that much size if it was full screen". So the window he sees is the
+       screen that board is for, 1920 x 1080 or 3440 x 1440, and smaller in
+       the same shape where that does not fit. It keeps the side of the screen
+       it is nearest and never hangs off it. Only Wide fills the screen. CSS pixels are turned
        into window pixels by the ratio the page and the web view measure right
        now, so any display scale comes out right. */
     void Sizer(CoreWebView2 c)
@@ -401,6 +407,15 @@ class Menu : Form
     }
 
     void SizeFor(string board, int css)
+    {
+        string b = board == "uw" || board == "std" ? board : "";
+        sizing = true;
+        if (home != null) home.Hold(b);
+        try { Sizes(board, css); } finally { sizing = false; }
+        Held(b);
+        Fits();
+    }
+    void Sizes(string board, int css)
     {
         int wide = home != null && home.Visible ? ClientSize.Width : web == null ? 0 : web.Width;
         if (css <= 0 || wide <= 0) return;
@@ -484,6 +499,11 @@ class Menu : Form
                     if (eq < 1) continue;
                     string k = line.Substring(0, eq).Trim(), v = line.Substring(eq + 1).Trim();
                     if (k == "max") max = (v == "1");
+                    else if (k == "held")
+                    {
+                        string[] q = v.Split(',');
+                        if (q.Length == 2 && (q[0] == "uw" || q[0] == "std") && int.TryParse(q[1], out heldW)) held = q[0];
+                    }
                     else if (k == "rect")
                     {
                         string[] p = v.Split(',');
@@ -518,7 +538,8 @@ class Menu : Form
             File.WriteAllText(cfgPath,
                 "# Motherbase. Delete this file to go back to the defaults.\r\n" +
                 "rect=" + r.X + "," + r.Y + "," + r.Width + "," + r.Height + "\r\n" +
-                "max=" + (WindowState == FormWindowState.Maximized ? "1" : "0") + "\r\n");
+                "max=" + (WindowState == FormWindowState.Maximized ? "1" : "0") + "\r\n" +
+                (held == "" ? "" : "held=" + held + "," + heldW + "\r\n"));
         }
         catch { }
     }
