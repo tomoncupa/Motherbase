@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.19, 2027-01-02">
+<meta name="mb-version" content="1.0.20, 2027-01-02">
 <title>CHECK IN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -497,12 +497,31 @@ function shrinkSource(src, w, h) {
    with none: another device, or a restored backup, has only the row. */
 const natural = new WeakMap();
 const fileId = (d, key) => 'cphoto|' + d + '|' + key;
-async function keepFull(d, key, ph, blob, w, h) {
+/* The full-size files on this device, by name: a restored backup has rows that
+   say `full` and no files. And `out` on `full` is when that photo was last
+   handed over, to Photos or anywhere else. Until then the phone has the only
+   copy, so the check-in keeps its Save to Photos button. */
+const here = new Set();
+if (Rec.files) Rec.files.names().then(l => { l.forEach(n => here.add(n)); if (l.length) soon(); }, () => {});
+const unsaved = () => Rec.all('cphoto').filter(r => r.payload.full && !r.payload.full.out && r.key.indexOf('|') < 0 && here.has(fileId(r.date, r.key)))
+  .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+let justSaved = false;
+function markOut(list) {
+  list.forEach(f => {
+    const p = f.at && peek('cphoto', f.at[0], f.at[1]);
+    if (!p || !p.full || p.t !== f.at[2] || p.full.out) return;
+    justSaved = true;
+    patch('cphoto', f.at[0], f.at[1], { full: Object.assign({}, p.full, { out: Date.now() }) });
+  });
+}
+async function keepFull(d, key, ph, blob, w, h, out) {
   if (!Rec.files || !blob || Math.max(w, h) <= MAXPX) return;
   try {
     await Rec.files.put(fileId(d, key), blob);
+    here.add(fileId(d, key));
     const now = peek('cphoto', d, key);
-    if (now && now.t === ph.t) patch('cphoto', d, key, { full: { w: w, h: h, kb: Math.round(blob.size / 1024) } });
+    if (now && now.t === ph.t) patch('cphoto', d, key, { full: Object.assign({ w: w, h: h, kb: Math.round(blob.size / 1024) }, out ? { out: out } : {}) });
+    if (!out) { justSaved = false; soon(); }
   } catch (e) {
     console.warn('[checkin] full photo', e);
     UI.toast('There was no room for the full-size photo. A smaller copy is saved.', { bad: true });
@@ -512,16 +531,17 @@ async function fullOf(d, key, ph) {
   if (!Rec.files || !ph || !ph.full) return null;
   try { return await Rec.files.get(fileId(d, key)); } catch (e) { return null; }
 }
-/* a picked file: the working copy as the row, and the file itself beside it */
-function savePicked(d, key, ph, file) {
+/* a picked file: the working copy as the row, and the file itself beside it.
+   One chosen from Photos is in Photos already; `fresh` was just taken. */
+function savePicked(d, key, ph, file, fresh) {
   Rec.set('cphoto', d, key, ph);
   queueMeasure('cphoto', d, key);
   const n = natural.get(ph);
-  return n ? keepFull(d, key, ph, file, n.w, n.h) : Promise.resolve();
+  return n ? keepFull(d, key, ph, file, n.w, n.h, fresh ? 0 : Date.now()) : Promise.resolve();
 }
 /* after UNDO has had its time */
 function dropFull(d, key) {
-  setTimeout(() => { if (Rec.files && !Rec.has('cphoto', d, key)) Rec.files.del(fileId(d, key)).catch(() => {}); }, 20000);
+  setTimeout(() => { if (Rec.files && !Rec.has('cphoto', d, key)) { here.delete(fileId(d, key)); Rec.files.del(fileId(d, key)).catch(() => {}); } }, 20000);
 }
 function shrink(file) {
   return new Promise((res, rej) => {
@@ -989,6 +1009,8 @@ function drawForm() {
     shots.appendChild(add);
   }
   c.appendChild(shots);
+  const keep = mineView && saveRow();
+  if (keep) c.appendChild(keep);
   return c;
 }
 
@@ -1168,7 +1190,7 @@ function pickPhoto(pose, how) {
     const f = i.files && i.files[0];
     if (!f) return;
     shrink(f).then(ph => {
-      savePicked(d, pose, ph, f);
+      savePicked(d, pose, ph, f, how === 'camera');
       Mobile.feedback('success');
     }, err => UI.toast(esc(err.message), { bad: true }));
   };
@@ -2910,7 +2932,7 @@ const TL = (() => {
 function handOver(list, zipName) {
   const files = list.map(f => { try { return new File([f.blob || f.bytes], f.name, { type: f.type || (f.blob && f.blob.type) || 'image/jpeg' }); } catch (e) { return null; } }).filter(Boolean);
   if (files.length && navigator.canShare && navigator.canShare({ files: files }) && Mobile.touch) {
-    return navigator.share({ files: files }).then(() => true, err => {
+    return navigator.share({ files: files }).then(() => { markOut(list); return true; }, err => {
       if (err && (err.name === 'AbortError' || /abort|cancel/i.test(err.message || ''))) return false;
       return download(list, zipName);
     });
@@ -2927,6 +2949,7 @@ async function download(list, zipName) {
   a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 8000);
+  markOut(list);
   UI.toast('Saved as <b>' + esc(name) + '</b>.');
   return true;
 }
@@ -2970,7 +2993,7 @@ const photoName = (d, pid, label, type) => d + ' ' + nameOf(pid).replace(/[\\/:*
 /* the full-size file where this device has it, the working copy where not */
 async function photoFile(d, pid, label, key, ph) {
   const b = await fullOf(d, key, ph);
-  return b ? { name: photoName(d, pid, label, b.type), blob: b, type: b.type || 'image/jpeg' }
+  return b ? { at: [d, key, ph.t], name: photoName(d, pid, label, b.type), blob: b, type: b.type || 'image/jpeg' }
     : { name: photoName(d, pid, label), bytes: dataUrlBytes(ph.img), type: 'image/jpeg' };
 }
 async function savePhotos(pid, dates) {
@@ -2981,6 +3004,25 @@ async function savePhotos(pid, dates) {
   }
   if (!list.length) return UI.toast('There are no photos to save there.');
   return handOver(list, nameOf(pid) + ' check-in photos');
+}
+/* under the photos while any of his have no copy off this phone */
+function saveRow() {
+  if (!Mobile.touch || !navigator.canShare) return null;
+  const list = unsaved();
+  if (!list.length && !justSaved) return null;
+  const acts = el('div', 'acts'), b = el('button', 'mb-btn mb-press mb-tap grow',
+    ICN('photo') + '<span>' + (!list.length ? 'Saved' : list.length === 1 ? 'Save to Photos' : 'Save ' + list.length + ' to Photos') + '</span>');
+  /* stays in its place once used, so nothing under it moves */
+  b.disabled = !list.length;
+  b.onclick = async () => {
+    const label = {}, out = [];
+    photoFields().forEach(f => { label[f.id] = f.label; });
+    /* a share menu takes only so much: the oldest first, the rest next press */
+    for (const r of list.slice(0, 20)) out.push(await photoFile(r.date, '', label[r.key] || 'Photo', r.key, r.payload));
+    handOver(out, 'check-in photos');
+  };
+  acts.appendChild(b);
+  return acts;
 }
 function saveMenu(pid) {
   const dates = checkinDates(pid);
