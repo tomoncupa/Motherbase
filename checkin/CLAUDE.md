@@ -158,6 +158,31 @@ keep easy. Drawn on: `juxtapose` and `img-comparison-slider` (the slider),
   put a stored photo straight into a list row.
 - Three columns from 1400px, two from 900px.
 
+## The photo as the phone made it (1.0.19, 2027-01-02)
+
+Tom: "I would like no distinction between check-in photos and just normal
+photos taken with the phone camera."
+
+- **Two copies.** `cphoto.img` stays the 1920px working copy every screen,
+  measurement, timelapse and send uses. The file as the phone made it is kept
+  untouched beside the rows by `keepFull` (`Rec.files`, name
+  `cphoto|<date>|<key>`), and `full` `{w, h, kb}` on the row says so.
+- **The file lives on this device only.** Never synced, never in a backup, so
+  `fullOf` may answer null and every reader falls back to `img`.
+- **See it bigger** opens `Look`: full size, pinch, double tap or wheel, and
+  Save. Save photos hands over full-size files too. After a check-in on a
+  phone the toast offers SAVE TO PHOTOS: a page cannot write to Photos without
+  the share menu.
+- **Ask for 4 by 3, never a square.** On iOS a page's photo is the size of the
+  stream, and a square ask gets a cropped one, so `SIZE` is 4032 x 3024 there.
+  1.0.18 asked for 1920 x 1920 and most likely saved a cropped video frame.
+- The body finder reads a 1280px copy (`look`), so the big stream costs it
+  nothing.
+- Limits: 12 megapixels at most from a web page, where the Camera app on an
+  iPhone 15 or later makes 24. "Use the phone's own camera" and "Choose a
+  photo" keep exactly the file the phone hands over. Not tried on an iPhone.
+- More camera work waits for the native app (Tom, 2027-01-02).
+
 ## The camera since 1.0.18 (2026-12-31)
 
 Tom: "Check in won't really be useful as an IOS app until we get full camera

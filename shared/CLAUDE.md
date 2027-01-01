@@ -19,6 +19,13 @@ everywhere.** Everything else in the suite is a desktop app, and `arc/`,
 `block/` and `style/` are desktop only. Set by Tom on 2026-08-22 and
 2026-09-14; the top of `STANDARDS.md` says so.
 
+## Files beside the rows (`Rec.files`, 2027-01-01)
+
+A file too big to be a row (a full-size check-in photo, 5 to 10 MB) goes in
+`Rec.files` by name, `<type>|...`: `put`, `get`, `del`, `names`, `clear`. Its
+own database, read one at a time, on this device only, never synced and never
+in a backup. The row it belongs to must read well when `get` answers null.
+
 ## The one-session rule
 
 Only one conversation touches this folder at a time, and it does not touch
