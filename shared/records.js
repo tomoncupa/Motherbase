@@ -566,6 +566,33 @@ function write(r) {
   }
 }
 
+/* ── news from another page is already old (2027-01-02) ──
+
+   A page that writes a row puts it in the fast half itself and then tells the
+   others, who hear it a moment later. In that moment the row can be written
+   again: one page edits a set, a second deletes it, and a third, hearing the
+   edit last, wrote the edit back over the delete. It put that right when the
+   news of the delete came, but a page opened in between read the set as alive.
+   So a row heard from a neighbour is checked against the stored copy first,
+   and where that is newer it is the one taken. An edit that joins a field at a
+   time still counts, so both are merged, oldest first. Only heard rows pay for
+   the look; a save never does. */
+function caughtUp(list) {
+  const out = [];
+  (list || []).forEach(r => {
+    let s = null;
+    try {
+      const j = r && r.id && r.type ? Store.get(PREFIX + r.id) : null;
+      /* nearly always the very write being told of */
+      if (j && (j.indexOf('"updated_at":"' + r.updated_at + '"') < 0 || (!r.deleted && j.indexOf('"deleted":true') > 0))) s = JSON.parse(j);
+    } catch (e) {}
+    if (!s || s.id !== r.id || !wins(s, r)) { out.push(r); return; }
+    if (combine(s, r)) out.push(r);
+    out.push(s);
+  });
+  return out;
+}
+
 /* Callers get their own copy. A store that hands out live internal references
    is one aliasing bug away from losing data, and the payloads here are small
    enough that the clone costs nothing worth measuring. */
@@ -1297,15 +1324,16 @@ function lazyRead(type, z, keys) {
      only the changed field over the stored one (2026-12-31). */
   const drain = () => {
     const q = z.q; z.q = [];
-    const merging = [];
+    const merging = [], near = [];
     q.forEach(w => {
       try {
-        if (w[0] === 'merge') merging.push(w[1]);
+        if (w[0] === 'merge') (w[2] ? near : merging).push(w[1]);
         else if (w[0] === 'del') Rec.del(w[1], w[2], w[3]);
         else if (w[0] === 'patch') Rec.patch(w[1], w[2], w[3], w[4]);
       } catch (e) { console.warn('[records] held work', e); }
     });
     if (merging.length) Rec.merge(merging);
+    if (near.length) Rec.merge(near, 'bc');
   };
   if (!IDB.available) { z.big = 1; done(); checkWhole(); return; }
   let settled = false, slow = null;
@@ -1635,7 +1663,7 @@ const Rec = {
       time, because the comparison is on the times, not on arrival */
   merge(incoming, via) {
     const changed = [];
-    (incoming || []).forEach(r => {
+    (via === 'bc' || via === 'storage' ? caughtUp(incoming) : incoming || []).forEach(r => {
       if (!r || !r.id || !r.type) return;
       /* An id that names another type is a copy dressed as something it is
          not (repairTypes, above). Filed under its `type` it would be read as
@@ -1647,7 +1675,7 @@ const Rec = {
       if (!loaded(r.type)) {
         if ((via === 'bc' || via === 'storage') && !LZ[r.type]) return;
         if (!LZ[r.type]) lazyLoad(r.type);
-        LZ[r.type].asked = true; LZ[r.type].q.push(['merge', r]);
+        LZ[r.type].asked = true; LZ[r.type].q.push(['merge', r, via === 'bc' || via === 'storage']);
         return;
       }
       const prev = rows[r.id];
