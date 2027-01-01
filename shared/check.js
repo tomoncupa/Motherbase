@@ -103,7 +103,10 @@ function dayType() {
     tracked. `was` is what a box starts with; a box left at it writes nothing */
 function morning(span) {
   const d = D().today();
-  if (said('desk.newday', '') === d || smallHours(new Date()) || !back(span)) return [];
+  if (smallHours(new Date())) return [];
+  /* the day's first went by without it (an older copy, a check closed): the next one asks */
+  if (said('desk.newday', '') === d) return dayType().map(f => Object.assign(f, { late: 1 }));
+  if (!back(span)) return [];
   const y = D().shift(d, -1), out = dayType().concat(['sleep', 'weight'].map(quick).filter(f => f && !G().logged(d, f.id)));
   const st = quick('steps');
   if (st) {
@@ -114,6 +117,8 @@ function morning(span) {
   if (G().countCal()) out.push({ id: 'trk@y', yday: 'pct', date: y, measure: 'number', unit: '%', label: "Yesterday's food tracked, %", was: tracked(y) });
   return out;
 }
+/** is this the day's first check, and not only the day type asked late? */
+const isNew = morn => (morn || []).some(f => !f.late);
 /** what the boxes of a morning start with: {id: value} */
 function start(morn) {
   const v = {};
@@ -544,7 +549,7 @@ function over(held) {
 g.Check = {
   OVER: OVER, SIZES: SIZES, over: over,
   DEF: DEF, cfg: cfg, how: how, style: style, awake: awake, nightKey: nightKey, smallHours: smallHours,
-  quick: quick, pickable: pickable, chosen: chosen, back: back, dayType: dayType, morning: morning, start: start, asks: asks,
+  quick: quick, pickable: pickable, chosen: chosen, back: back, dayType: dayType, morning: morning, isNew: isNew, start: start, asks: asks,
   typed: typed, options: options, read: read, missing: missing, brief: brief, save: save, answered: answered, desk: desk,
   look: { week: lookWeek, due: lookDue, read: lookRead, grid: lookGrid, press: lookPress, hint: lookHint, wrote: lookWrote,
           ask: lookAsk, span: lookSpan, need: lookNeed, save: lookSave, skip: lookSkip },
