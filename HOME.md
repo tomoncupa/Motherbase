@@ -1129,3 +1129,5 @@ Tom picked the same size on two monitors: "the ratios were different". A size th
 ## 1.0.200, 2027-01-02: a shrunk size keeps its board
 
 Tom's home screen is 3840 x 1080, so the 3440 size there is 2465 x 1032, and by its width that is the 1920 board. The board he pressed now stays, drawn to fit, until the window is another width, and Main Menu keeps it over a restart (`Held` in `MenuApp.cs`, `held=` in `menu-app.txt`; `sizedAt` here). His press of 1920 there had given 1920 x 1032; it is 1835 x 1032 now, so no longer exactly half that screen.
+
+1.0.201: the page remembers over a restart that the pick came from a size press, and at what width (`SIZED_KEY`), so dragging the window afterwards lets it go there too. Main Menu no longer opens 7px shorter than it closed.

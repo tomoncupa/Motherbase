@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.200, 2027-01-02">
+<meta name="mb-version" content="1.0.201, 2027-01-02">
 <script>
 /* An app's home button, pressed in one of this page's own frames, opens
    this page inside the frame: a second home screen in a box, loading app
@@ -7098,12 +7098,27 @@ const WANT_W = { tab: 1280, std: 1920, uw: 3440, wide: 3840 }, WANT_H = { tab: 8
    on a 3840 x 1080 screen is 2465), so its board stays picked until the
    window is dragged to another width. */
 let sizedBy = '', sizedAt = 0, sizedT = 0;
-const sizedDone = () => { clearTimeout(sizedT); sizedAt = 0; sizedT = setTimeout(() => { sizedAt = innerWidth; }, 1000); };
-addEventListener('resize', () => {
+const SIZED_KEY = 'lifeos_board_sized';     /* `uw,2465`: kept over a restart, like the pick */
+const sizedKeep = s => { try { if (s) localStorage.setItem(SIZED_KEY, s); else localStorage.removeItem(SIZED_KEY); } catch (e) {} };
+const sizedDone = () => { clearTimeout(sizedT); sizedAt = 0; sizedKeep(''); sizedT = setTimeout(() => { if (!sizedBy) return; sizedAt = innerWidth; sizedKeep(sizedBy + ',' + sizedAt); }, 1000); };
+const sizedCheck = () => {
   if (!sizedBy || !sizedAt || innerWidth === sizedAt) return;
-  if (sizedBy === boardPick) { boardPick = ''; try { localStorage.removeItem(PICK_KEY); } catch (e) {} drawBoardBtn(); }
-  sizedBy = ''; sizedAt = 0;
-});
+  const mine = sizedBy === boardPick;
+  sizedBy = ''; sizedAt = 0; sizedKeep('');
+  if (!mine) return;
+  boardPick = ''; try { localStorage.removeItem(PICK_KEY); } catch (e) {}
+  drawBoardBtn();
+  return true;
+};
+addEventListener('resize', sizedCheck);
+/* opened again: the window takes its old width a moment after the page starts */
+sizedT = setTimeout(() => {
+  let s = []; try { s = (localStorage.getItem(SIZED_KEY) || '').split(','); } catch (e) {}
+  if (sizedBy || !s[0]) return;
+  if (s[0] !== boardPick || !(+s[1] > 0)) { sizedKeep(''); return; }
+  sizedBy = s[0]; sizedAt = +s[1];
+  if (sizedCheck() && view === 'home') redrawHome();
+}, 1500);
 function sizeWindow(b) {
   if (HOST_SIZES) {
     sizedBy = b; sizedDone();
@@ -7125,7 +7140,7 @@ function sizeWindow(b) {
 /* the window now has the board he asked it for: follow the window again */
 function letPickGo() {
   if (!sizedBy || sizedBy !== boardPick || autoBoard() !== boardPick) return;
-  sizedBy = ''; boardPick = '';
+  sizedBy = ''; sizedAt = 0; clearTimeout(sizedT); sizedKeep(''); boardPick = '';
   try { localStorage.removeItem(PICK_KEY); } catch (e) {}
   drawBoardBtn();
 }
