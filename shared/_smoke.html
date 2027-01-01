@@ -503,6 +503,49 @@ async function run() {
       'loaded ' + R.loaded('set') + ', ' + R.all('set', { date: lzD }).length + ' rows, at ' + R.timing().lazy.set);
     fr.remove();
 
+    /* 2027-01-02: a set deleted while the log is still coming in. The copy read
+       as the load began is in both halves; the one there now is the delete, and
+       it must still be there when that load clears out the fast half. */
+    {
+      const mk = 'smoke-mid-' + Date.now(), mid = 'mb.r.' + Rec.idOf('set', lzD, mk);
+      Rec.set('set', lzD, mk, { ex: 'smoke', kg: 90, r: 1, u: 'kg', done: 1 });
+      await Rec.saved();
+      fr = await lazyFrame(); R = fr.contentWindow.Rec;
+      const W = fr.contentWindow.Storage.prototype, del0 = W.removeItem, lost = [];
+      W.removeItem = function (k) { if (k === mid && /"deleted":true/.test(this.getItem(k) || '')) lost.push(k); return del0.call(this, k); };
+      const coming = R.need('set');
+      R.del('set', lzD, mk);
+      await coming;
+      await new Promise(r => setTimeout(r, 30));
+      ok('rec: a set deleted while the log is still loading stays deleted in the fast half', !lost.length && R.get('set', lzD, mk) === null);
+      fr.remove();
+      Rec.del('set', lzD, mk);
+    }
+
+    /* 2027-01-02: a neighbour tells of its write a moment after it made it. By
+       then the stored copy can be newer, and the old news must not go over it. */
+    {
+      const cp = x => JSON.parse(JSON.stringify(x));
+      const nk = 'smoke-near-' + Date.now(), nid = Rec.idOf('set', lzD, nk), nls = () => JSON.parse(localStorage.getItem('mb.r.' + nid) || 'null') || {};
+      Rec.set('set', lzD, nk, { ex: 'smoke', kg: 80, r: 2, u: 'kg', done: 1 });
+      const was = cp(Rec.row('set', lzD, nk)), edit = Object.assign(cp(was), { payload: Object.assign({}, was.payload, { note: 'edit' }), updated_at: new Date(Date.parse(was.updated_at) + 1).toISOString() });
+      const gone = Object.assign(cp(edit), { deleted: true, updated_at: new Date(Date.parse(was.updated_at) + 2).toISOString() });
+      localStorage.setItem('mb.r.' + nid, JSON.stringify(gone));   /* as the page that deleted it leaves it */
+      const wrote = [], set0 = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) { if (k === 'mb.r.' + nid) wrote.push(!!JSON.parse(v).deleted); return set0.call(this, k, v); };
+      try { Rec.merge([edit], 'bc'); } finally { Storage.prototype.setItem = set0; }
+      ok('rec: an edit heard after the set was deleted never goes over the delete', !!nls().deleted && wrote.every(x => x) && Rec.get('set', lzD, nk) === null, JSON.stringify(wrote));
+      const ek = 'smoke-near-' + Date.now(), eid = Rec.idOf('smoke-near', null, ek);
+      Rec.set('smoke-near', null, ek, { a: 1, b: 1 });
+      const base = cp(Rec.row('smoke-near', null, ek)), t0 = Date.parse(base.updated_at);
+      const side = (f, ms) => Object.assign(cp(base), { payload: Object.assign({}, base.payload, { [f]: 2 }), ft: { [f]: t0 + ms }, fb: t0, updated_at: new Date(t0 + ms).toISOString() });
+      localStorage.setItem('mb.r.' + eid, JSON.stringify(side('b', 2)));
+      Rec.merge([side('a', 1)], 'bc');
+      const both = Rec.get('smoke-near', null, ek) || {}, kept = (JSON.parse(localStorage.getItem('mb.r.' + eid) || '{}').payload) || {};
+      ok('rec: two pages\' edits of two fields both stand, whichever is heard last', both.a === 2 && both.b === 2 && kept.a === 2 && kept.b === 2, JSON.stringify([both, kept]));
+      Rec.del('set', lzD, nk); Rec.del('smoke-near', null, ek);
+    }
+
     /* Rec.whole, 2026-11-16: a store whose IndexedDB answers after Rec.ready
        has given up waiting must not call itself whole until it does. The
        backup saved 4,700 rows of 26,000 for want of this. A frame whose

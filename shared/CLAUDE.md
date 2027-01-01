@@ -735,6 +735,29 @@ before (it writes on every redraw), 1.3 s after.
   `Intl.Collator` sorts no faster than `localeCompare` in `Rec.all`.
 - Three smoke checks. The poke one was watched failing on the old file.
 
+## The fast half lets go of the copy there now (2027-01-02, `records.js`)
+
+A deleted set came back in Safari's engine in some runs of the review. Recorded
+on the PC: a page began loading the sets, read one from the fast half, and the set was
+deleted while IndexedDB was still answering. `moveOut` then threw out the fast
+half's copy because IndexedDB held the one it had READ; the copy there by then
+was the delete. For 125 ms the delete was in neither half, and a page opened
+then, or an app closed then, had the old set. An edit could go the same way.
+`moveOut` now reads the copy again before it goes, as `trimFast` and `spare`
+always have. **Anything that clears a fast-half row checks the stamp of what is
+there at that moment.** Smoke: "rec: a set deleted while the log is still loading".
+
+## News from another page is already old (2027-01-02, `records.js`)
+
+A page writes a row to the fast half itself, then tells the others, who hear it
+a moment later. One page edited a set, a second deleted it, and a third, hearing
+the edit last, wrote it back over the delete until the next message came; a page
+opened in between read the deleted set as alive. `caughtUp` checks a row heard
+from a neighbour (`bc` or `storage`) against the stored copy and takes the newer,
+or both where they join a field at a time. Only heard rows pay for the look.
+**Never write a heard row to the fast half without that check.** Two smoke checks,
+"rec: an edit heard after the set was deleted" and "rec: two pages' edits".
+
 ## Pictures: frames, word colours and fonts (2026-10-02, `io.js`)
 
 From a TRAIN session, Tom's "beautiful export option for train", a frame for
