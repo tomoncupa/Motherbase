@@ -5481,6 +5481,16 @@ async function run() {
     ok('day type: what runs is the pick', Fit.runs(d) === 'smB' && Fit.days(d).filter(x => /^sm[AB]$/.test(x.id)).length === 2);
     back();
     ok('day type: undone, the day is as it was', Fit.plan(d).vid === 'smA' && !Rec.get('shift', d, 'day') && !Rec.get('shift', d, 'b|b2') && !!Rec.get('shift', d, 'b|a1'));
+    /* a day whose first check went by without the question still gets it, once (Tom, 2027-01-01) */
+    {
+      const t = Day.today(), had = ['desk.newday', 'check.day'].map(k => [k, Rec.setting('status', k)]);
+      Rec.setting('status', 'desk.newday', t); Rec.setting('status', 'check.day', '');
+      const due = Check.dayType().length, m = Check.morning(null);
+      ok('day type: the next check asks when the first did not, and is no new day', m.length === due && !Check.isNew(m) && (!due || m[0].id === 'type@d'), due + ' ' + m.map(f => f.id));
+      Check.save(Check.asks(m, m), {}, '');
+      ok('day type: and only once', !due || Check.morning(null).length === 0);
+      had.forEach(h => Rec.setting('status', h[0], h[1] == null ? '' : h[1]));
+    }
     Rec.del('shift', d, 'b|a1'); Rec.del('tick', d, 'smoke-gym'); Rec.del('plan', d, 'routine');
     ['smA', 'smB'].forEach(k => { Rec.del('plan', null, 'day|' + k); Rec.del('routine', null, k); });
   }
