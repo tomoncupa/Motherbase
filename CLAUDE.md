@@ -1240,6 +1240,7 @@ own brief since 2026-09-22.
 | `calcount/` | CALCOUNT, a Filipino calorie tracker sold to strangers. A guest here, not a Motherbase app: loads nothing from `shared/`, shares no data. Brief: `calcount/CLAUDE.md`. |
 | `codex/` | CODEX, Tom's Skool bracket database as a game. Belongs to his SKOOL project, not Main Menu. Tom only, a guest like CALCOUNT. Brief: `codex/CLAUDE.md`. |
 | `mathgames/` | MATH GAMES (RECKON until 2026-12-30), mental arithmetic up a ladder. Tom only, a guest like CALCOUNT. Brief: `mathgames/CLAUDE.md`. |
+| `tickle/` | TICKLE TIMER, a joke timer that shows 2:00 and takes 5:00. Tom only, a guest like CALCOUNT. Brief: `tickle/CLAUDE.md`. |
 | `library/` | Not an app: Tom's exercise library as data, built by a script and never edited by hand. Brief: `library/CLAUDE.md`. |
 | `_template/` | The starter app, and the reference for how a phone-native app in this suite is built. |
 | `shared/` | The foundation. `_smoke.html` must pass at desktop and phone width. Every app loads it. |
