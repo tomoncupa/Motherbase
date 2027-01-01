@@ -379,8 +379,22 @@ function saveRow(x, patch) {
 
 /* The suite's one creator in shared/journal.js (2026-09-18), with the words
    already read by QUESTS's own reader, plus the fields QUESTS adds. */
+/* Where a task serving a main quest belongs when nothing says: the project
+   joined to that quest, else the one named in the quest's words ("Skool at
+   100"), else the one all its other open tasks are in. '' when they disagree
+   or there is none, which is the Inbox. Tom, 2027-01-01, of eight dailies the
+   Todoist sync had left in its Inbox: "These should be in their own projects". */
+function projOf(aim) {
+  if (!aim) return '';
+  const P = g.Rec.map('project') || {}, ks = Object.keys(P), words = '-' + slug((g.Rec.get('aim', null, aim) || {}).text || '') + '-';
+  const own = ks.find(k => P[k].aim === aim) || ks.find(k => { const n = slug(P[k].name || k); return n.length > 3 && words.indexOf('-' + n + '-') > -1; });
+  if (own) return own;
+  const in_ = new Set(quests().filter(x => x.aim === aim && !x.done && !x.cancelled && !x.up && x.proj).map(x => x.proj));
+  return in_.size === 1 ? Array.from(in_)[0] : '';
+}
 function addQuest(p) {
   const d = T();
+  if (p.proj == null && p.aim && !p.up) p = Object.assign({}, p, { proj: projOf(p.aim) });
   if (p.proj) ensureProject(p.proj, p.projName);
   const ex = { parsed: true, src: 'quest', at: p.at || null, dur: p.dur || null,
     due: p.due || '', pri: p.pri || 0, proj: p.proj || '', rep: p.rep || null };
@@ -395,7 +409,7 @@ function addQuest(p) {
 /* A subtask of the task `d`,`k`: read like any line, in its task's project and
    section. No date unless one is typed. */
 function addSub(d, k, text) {
-  const x = g.Rec.get('note', d, k), o = compose(text, [], {}, { proj: x ? x.proj || '' : '' });
+  const x = g.Rec.get('note', d, k), o = compose(text, [], {}, { proj: x ? x.proj || '' : '', up: 1 });
   if (!x || !o.text) return '';
   o.up = k;
   const s = Tasks.section(x);
@@ -819,7 +833,7 @@ function compose(text, ignore, picked, at) {
   o.aim = p.aim || (set.aim !== undefined ? set.aim : '');
   if (!o.proj) {
     if (set.proj !== undefined) { o.proj = set.proj ? set.proj.key : ''; o.projName = set.proj ? set.proj.name : ''; }
-    else o.proj = view.proj || '';
+    else o.proj = view.proj || (view.up ? '' : projOf(o.aim));
   }
   return o;
 }
