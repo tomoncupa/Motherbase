@@ -5730,6 +5730,20 @@ async function run() {
       const s = T.setsOn('2026-03-09');
       ok('train: with no page it reads a warmup, a split set and a record', s.length === 2 && !!s[0].warm && !s[0].pr && T.sr(s[1]) < 15 && s[1].pr === 1 && /counts as/.test(T.repsText(s[1])),
         ' — ' + JSON.stringify(s.map(x => [x.kg, x.warm, x.pr, T.sr(x), T.repsText(x)])));
+      /* the writing half: every press one row or none, and an undo is exact */
+      const D = '2026-03-16', E = '2026-03-18', sets = () => JSON.stringify(Object.keys(R).filter(k => R[k].type === 'set').sort().map(k => [k, R[k].payload]));
+      const f0 = T.readSet('b', { w: '105', r: '5' }), sv = T.saveSet('b', D, f0), cp = T.copySet(sv.key, D);
+      ok('train: with no page a save is one row with its record, and a copy waits unticked', T.setsOn(D).length === 2 && sv.fresh && sv.did && !!sv.hit && !!R[id('set', D, cp)] && R[id('set', D, cp)].payload.done === 0);
+      T.tickSet(T.setsOn(D).find(x => x.key === cp), D);
+      const was = sets(), d1 = T.dropSet(sv.key, D), d2 = T.dropFromDay(D, 'b'), none = T.setsOn(D).length;
+      d2.undo(); d1.undo();
+      ok('train: sets taken off come back exactly as they were', none === 0 && T.setsOn(D).length === 2 && sets() === was);
+      F.set('program', null, 'p', { name: 'P', ord: 0 }); F.set('progday', null, 'pd', { program: 'p', name: 'Push', ord: 0 });
+      F.set('progex', null, 'px', { day: 'pd', ex: 'b', ord: 0, fill: 0, sets: [{ kg: 60, r: 8 }, { kg: 60, r: 8 }] });
+      T.putProgramDay('pd', E); const once = sets(), put = T.setsOn(E).length; T.putProgramDay('pd', E); T.putProgramLift('px', E);
+      ok('train: a routine started twice puts its sets in once', put === 2 && sets() === once, ' — ' + put + ', then ' + T.setsOn(E).length);
+      T.closeSession(D); const ses = JSON.stringify(R[id('session', D, '')]);
+      ok('train: a session ended twice keeps its first end', T.closeSession(D) === null && JSON.stringify(R[id('session', D, '')]) === ses);
     } catch (e) { ok('train: the rules run with no page', false, ' — ' + e.message); }
   }
 
