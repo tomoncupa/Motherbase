@@ -91,8 +91,10 @@ const FILES = (() => {
     t.onerror = t.onabort = () => rej(t.error || new Error('the file could not be kept'));
   }));
   return {
-    put: (name, blob) => run('readwrite', s => s.put(blob, name)).then(() => true),
-    get: name => run('readonly', s => s.get(name)).then(b => b || null),
+    /* the bytes and the type, never the Blob itself: Safari refuses to store a
+       Blob in a private window (seen in WebKit 2027-01-02) */
+    put: (name, blob) => blob.arrayBuffer().then(b => run('readwrite', s => s.put({ b: b, type: blob.type }, name))).then(() => true),
+    get: name => run('readonly', s => s.get(name)).then(f => f ? new Blob([f.b], { type: f.type }) : null),
     del: name => run('readwrite', s => s.delete(name)).then(() => true),
     names: () => run('readonly', s => s.getAllKeys()),
     /** every file whose name starts with `pre`, or all of them */

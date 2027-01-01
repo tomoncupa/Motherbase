@@ -453,11 +453,11 @@ async function run() {
   if (Rec.stats().idb) {
     /* 2027-01-01: a full-size photo is a file beside the rows, byte for byte, and never in an export */
     const fn = 'smoke|' + Date.now(), fb = new Blob([new Uint8Array([1, 2, 3, 250])], { type: 'image/jpeg' });
-    await Rec.files.put(fn, fb);
-    const fg = await Rec.files.get(fn), fu = fg && new Uint8Array(await fg.arrayBuffer());
-    await Rec.files.clear('smoke|');
+    await Rec.files.put(fn, fb).catch(() => 0);
+    const fg = await Rec.files.get(fn).catch(() => null), fu = fg && new Uint8Array(await fg.arrayBuffer());
+    await Rec.files.clear('smoke|').catch(() => 0);
     ok('rec: a file beside the rows comes back byte for byte, and goes when cleared',
-      !!fu && fu.join() === '1,2,3,250' && fg.type === 'image/jpeg' && (await Rec.files.get(fn)) === null);
+      !!fu && fu.join() === '1,2,3,250' && fg.type === 'image/jpeg' && (await Rec.files.get(fn).catch(() => 0)) === null);
     const lzA = 'smoke-lazyA-' + Date.now(), lzB = 'smoke-lazyB-' + Date.now(), lzD = '1900-01-02';
     Rec.set('set', lzD, lzA, { ex: 'smoke', kg: 60, r: 5, u: 'kg', done: 1 });
     Rec.set('set', lzD, lzB, { ex: 'smoke', kg: 70, r: 3, u: 'kg', done: 1 });
