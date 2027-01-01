@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.131, 2027-01-02">
+<meta name="mb-version" content="1.0.132, 2027-01-02">
 <title>TRAIN</title>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#0B0E14">
@@ -1176,50 +1176,17 @@ TRAIN.alsoMark = function (s) {
 /* ═══════════════════ TWO SESSIONS IN ONE DAY ═══════════════════
    Its rules are in shared/train.js. */
 TRAIN.addSecondSession = function (date) {
-  date = date || TRAIN.date;
-  if (!Rec.has('session', date, '2')) Rec.set('session', date, '2', { made: Date.now() });
-  TRAIN.pickSn(date, 2);
+  TRAIN.openSecond(date || TRAIN.date);
   Mobile.feedback('success');
   draw();
 };
-/* Taking the second session away moves its lifts into session 1 and keeps
-   its words in session 1's comment, so nothing he wrote is lost. */
 TRAIN.removeSecondSession = function (date) {
-  var two = Rec.get('session', date, '2'), moved = [];
-  TRAIN.setsOn(date).forEach(function (s) {
-    if (TRAIN.snOf(s) !== 2) return;
-    moved.push(s.key);
-    TRAIN.patchRow('set', date, s.key, { sn: undefined });
-  });
-  var one = copyObj(Rec.get('session', date, '') || null);
-  if (two && (two.name || two.note)) {
-    var add = [two.name, two.note].filter(Boolean).join(': ');
-    var was = String((one || {}).note || '').trim();
-    TRAIN.patchSession(date, { note: was ? was + '\n' + add : add });
-  }
-  Rec.del('session', date, '2');
-  TRAIN.pickSn(date, 1);
-  TRAIN.reindex();
+  var r = TRAIN.joinSessions(date);
   draw();
-  UI.undo('Second session joined into the first', function () {
-    if (two) Rec.set('session', date, '2', two);
-    if (one) Rec.set('session', date, '', one); else Rec.del('session', date, '');
-    moved.forEach(function (k) { TRAIN.patchRow('set', date, k, { sn: 2 }); });
-    TRAIN.pickSn(date, 2);
-    TRAIN.reindex();
-    draw();
-  });
+  UI.undo('Second session joined into the first', function () { r.undo(); draw(); });
 };
-/* Move one lift's sets in one session to the other session. */
 TRAIN.moveToSession = function (date, exId, from) {
-  var to = from === 2 ? 1 : 2, keys = [];
-  TRAIN.setsOn(date).forEach(function (s) {
-    if (s.ex !== exId || TRAIN.snOf(s) !== from) return;
-    keys.push(s.key);
-    TRAIN.patchRow('set', date, s.key, { sn: to === 2 ? 2 : undefined });
-  });
-  if (to === 2 && !Rec.has('session', date, '2')) Rec.set('session', date, '2', { made: Date.now() });
-  TRAIN.reindex();
+  var to = TRAIN.switchSession(date, exId, from);
   draw();
   UI.toast('Moved to session ' + to);
 };
@@ -2626,17 +2593,9 @@ function drawEmptyDay(m) {
    Its rules are in shared/train.js. */
 
 TRAIN.removeSet = function (key, date) {
-  var was = Rec.get('set', date, key);
-  Rec.del('set', date, key);
-  TRAIN.reindex();
-  TRAIN.assertTick(date);
+  var r = TRAIN.dropSet(key, date);
   Mobile.haptic('warn');
-  UI.undo('set deleted', function () {
-    Rec.set('set', date, key, was);
-    TRAIN.reindex();
-    TRAIN.assertTick(date);
-    draw();
-  });
+  UI.undo('set deleted', function () { r.undo(); draw(); });
 };
 
 /* ═════════════════ THE EXERCISE PICKER ═════════════════ */
@@ -2833,22 +2792,13 @@ function pickExercise(id, e) {
   var into = TRAIN.pickInto;
   if (into && into.slot) {
     TRAIN.pickInto = null;
-    /* one pick fills the slot in every week of the program: FORGE gives a
-       slot the same id in each week, and the client chose it once */
-    var me = Rec.get('progex', null, into.slot) || {}, fk = me.slot && me.slot.fk, src = String(into.slot).replace(/-\d+-\d+$/, '-');
-    Rec.patch('progex', null, into.slot, { ex: id });
-    if (fk) Rec.all('progex').forEach(function (r) {
-      var v = r.payload || {};
-      if (r.key !== into.slot && r.key.indexOf(src) === 0 && v.slot && v.slot.fk === fk && !v.ex) Rec.patch('progex', null, r.key, { ex: id });
-    });
+    TRAIN.fillSlot(into.slot, id);
     TRAIN.show('routines');
     UI.toast(UI.esc(e.name) + ' is your ' + UI.esc(into.label || 'pick'));
     return;
   }
   if (into && into.day) {
-    Rec.set('progex', null, TRAIN.newId(), {
-      day: into.day, ex: id, ord: TRAIN.exercisesOf(into.day).length, fill: 1, sets: [],
-    });
+    TRAIN.addToProgDay(into.day, id);
     TRAIN.pickInto = null;
     TRAIN.show('routines');
     UI.toast(UI.esc(e.name) + ' added');
@@ -3442,7 +3392,6 @@ function stepper(kind, value, step, onChange, ghost) {
    stays the same weight: 20 kg reads 44.1 lb, and `exactW` remembers the
    kilograms behind it, so SAVE on a number he did not touch stores 20 kg and
    not 20.003, which would have beaten his own record by a rounding. */
-TRAIN.exactW = null;
 TRAIN.flipUnit = function (exId) {
   var ex = TRAIN.exercises()[exId];
   if (!ex) return;
@@ -3477,58 +3426,20 @@ function commitSet(inputs) {
     if (!el) return '';
     return String(el.value).trim() !== '' ? String(el.value).trim() : String(TRAIN[GHOSTS[k]] == null ? '' : TRAIN[GHOSTS[k]]);
   };
-  var val = function (k) {
-    var v = shown(k);
-    if (v === '') return null;
-    var n = k === 't' ? TRAIN.parseTime(v) : k === 'r' ? TRAIN.readReps(v) : parseFloat(v);
-    return isNaN(n) ? null : n;
-  };
-  if (f.every(function (k) { return !val(k); })) {
+  var txt = {};
+  ['w', 'r', 'd', 't'].forEach(function (k) { if (inputs[k]) txt[k] = shown(k); });
+  var fields = TRAIN.readSet(exId, txt);
+  if (!fields) {
     UI.toast('Please enter values for this set', { bad: true });
     if (inputs[f[0]]) UI.focusSoon(inputs[f[0]]);
     return;
   }
-  var w = val('w'), fields = {
-    kg: w ? (TRAIN.exactW && TRAIN.exactW.ex === exId && TRAIN.exactW.u === TRAIN.unit(exId) && TRAIN.exactW.shown === shown('w')
-      ? TRAIN.exactW.kg : TRAIN.toKg(w, TRAIN.unit(exId))) : 0, r: val('r') || 0,
-    dist: val('d') ? TRAIN.toKm(val('d')) : 0, dur: val('t') || 0,
-    su: cleanSetup(exId),
-  };
-  /* The numbers stay in the steppers after SAVE, as in FitNotes, so the same
-     set again is one more tap. They stay as ghosts (2026-10-23), so a
-     different number is typed straight over them. */
-  ['w', 'r', 'd', 't'].forEach(function (k) {
-    TRAIN[GHOSTS[k]] = inputs[k] ? shown(k) : null;
-    TRAIN[DRAFTS[k]] = inputs[k] ? '' : null;
-  });
-
-  /* a placeholder waiting is what this SAVE fills, picked or not */
-  if (!TRAIN.sel) {
-    var hole = TRAIN.mineOn(date, exId).filter(TRAIN.blankSet)[0];
-    if (hole) TRAIN.sel = hole.key;
-  }
-  if (TRAIN.sel) {
-    var selKey = TRAIN.sel, was = Rec.get('set', date, selKey);
-    /* Pressing UPDATE on a planned set is doing it, so the plan comes off.
-       The tick box is not touched: it is his mark. */
-    var upd = { kg: fields.kg, r: fields.r, dist: fields.dist, dur: fields.dur, u: TRAIN.unit(exId), plan: 0 };
-    if (((TRAIN.exercises()[exId] || {}).setup || []).length) upd.su = fields.su || undefined;
-    TRAIN.patchSet(TRAIN.sel, date, upd);
-    TRAIN.sel = null;
-    /* the last set he did, changed: what waits follows */
-    if (was && !TRAIN.pending(was)) TRAIN.setupFollows(exId, date, selKey, fields.su || {}, TRAIN.verKey(exId, was.su) !== TRAIN.verKey(exId, fields.su));
-    TRAIN.recomputePRs([exId]);
-    if (!recordCheer(exId, date, selKey, fields.kg) && !(was && TRAIN.blankSet(was))) UI.toast('Training updated');
-    /* Updating a planned set that was not done yet is doing it. */
-    if (was && was.plan && !was.done) afterSave(exId, date);
-  } else {
-    var key = TRAIN.addSet(exId, date, fields);
-    if (Rec.setting(APP.id, 'trackPRs') !== 0 && (fields.kg !== 0 || TRAIN.goesBelow(exId)) && fields.r > 0) TRAIN.recomputePRs([exId]);
-    /* A record at the moment it was lifted: all-time, or only in this
-       training block, which starts its records again. */
-    recordCheer(exId, date, key, fields.kg);
-    afterSave(exId, date);
-  }
+  TRAIN.keepTyped(txt);
+  var r = TRAIN.saveSet(exId, date, fields);
+  /* A record at the moment it was lifted: all-time, or only in this
+     training block, which starts its records again. */
+  if (!recordCheer(exId, r.hit, fields.kg) && !r.fresh && !r.filled) UI.toast('Training updated');
+  if (r.did) afterSave(exId, date);
   /* A buzz where there is a motor, and no sound: the sound is kept for a
      record. Tom, 2026-09-25. */
   Mobile.haptic('success');
@@ -3547,9 +3458,7 @@ function commitSet(inputs) {
 /* A new record, all-time or in this training block, makes one short sound
    and says what it was. Every other save is silent (Tom, 2026-09-25: "a short
    sound when you save a set that's a new record, and silence otherwise"). */
-function recordCheer(exId, date, key, kg) {
-  if (Rec.setting(APP.id, 'trackPRs') === 0) return false;
-  var hit = TRAIN.recordHits(exId, date).filter(function (h) { return h.s.key === key; })[0];
+function recordCheer(exId, hit, kg) {
   if (!hit) return false;
   Mobile.haptic('complete');
   if (window.Sfx && Sfx.play) Sfx.play('complete', { level: 2 });
@@ -3559,28 +3468,12 @@ function recordCheer(exId, date, key, kg) {
 }
 
 /* After a set is done: the rest timer, the workout timer's end, and the
-   superset's next exercise. A superset set to hold the rest timer starts it
-   only after its last exercise, which is FitNotes' "until a full round".
-   The rest timer starts from the tick box only (`byTick`), never from SAVE
-   or UPDATE. Tom, 2026-09-25: "saving a set should NOT start the timer,
-   only marking it as done". */
+   superset's next exercise (`TRAIN.afterSet` decides all three). */
 function afterSave(exId, date, byTick) {
-  var grp = TRAIN.groupOf(date, exId);
-  var members = grp ? grp.live : [];
-  var lastOfRound = !grp || members[members.length - 1] === exId;
-  if (byTick && Rec.setting(APP.id, 'restAuto') !== 0 && (!grp || !grp.g.resthold || lastOfRound)) {
-    var ex = TRAIN.exercises()[exId] || {};
-    TRAIN.restStart(ex.rest || 0);
-  }
-  TRAIN.sessionGoing(date);
-  if (Rec.setting(APP.id, 'workoutTimerStop') === 1 && TRAIN.liveDay(date) &&
-      !TRAIN.setsOn(date).some(TRAIN.pending)) {
-    TRAIN.endSession(date, TRAIN.activeSn(date));
-  }
-  if (grp && grp.g.jump && members.length > 1) {
-    var next = members[(members.indexOf(exId) + 1) % members.length];
-    if (next && next !== exId) TRAIN.pendingJump = next;
-  }
+  var a = TRAIN.afterSet(exId, date, byTick);
+  if (a.rest != null) TRAIN.restStart(a.rest);
+  if (a.end) TRAIN.endSession(date, TRAIN.activeSn(date));
+  if (a.next) TRAIN.pendingJump = a.next;
 }
 
 /* A row's comment is never cut off (Tom, 2026-10-18: "I don't want any
@@ -3710,12 +3603,7 @@ function trainingSetRow(s, n, date, showChk, delta, suSaid, ghost, phan) {
     chk.setAttribute('aria-label', s.done ? 'Mark not done' : 'Mark done');
     chk.onclick = function (e) {
       e.stopPropagation();
-      var tick = { done: s.done ? 0 : 1 };
-      if (tick.done && TRAIN.pending(s) && ((TRAIN.exercises()[s.ex] || {}).setup || []).length) {
-        var csu = TRAIN.overlaySu(s.ex, TRAIN.carriedSetup(s.ex, date), s.su);
-        if (Object.keys(csu).length) tick.su = csu;
-      }
-      TRAIN.patchSet(s.key, date, tick);
+      TRAIN.tickSet(s, date);
       Mobile.feedback(s.done ? 'untick' : 'tick');
       if (!s.done) afterSave(s.ex, date, true);
       if (TRAIN.pendingJump) {
@@ -3767,14 +3655,7 @@ function setMenu(s, date, e) {
       } },
     { label: s.note ? 'Edit Comment' : 'Add Comment', fn: function () { commentDialog(s, date); } },
     { label: 'Copy Set', fn: function () {
-      var p = Rec.get('set', date, s.key);
-      if (!p) return;
-      /* the comment comes too (Tom, 2026-12-05: "copy set ... with that
-         sets comment as well") */
-      p.done = 0; p.plan = 1; p.pr = 0; p.prf = 0; p.ord = (p.ord || 0) + 0.5;
-      delete p.at; delete p['in'];
-      Rec.set('set', date, TRAIN.newId(), p);
-      TRAIN.reindex();
+      if (!TRAIN.copySet(s.key, date)) return;
       draw();
       UI.toast('Set copied');
     } },
@@ -3982,25 +3863,8 @@ function drawHistory(m) {
     m.appendChild(more);
   }
 }
-/* Past sets onto a day as suggestions: numbers, comment, warmup mark and
-   setup, after that lift's sets in the session on screen. */
 TRAIN.copySetsTo = function (list, date) {
-  if (!list || !list.length) return 0;
-  var ord = TRAIN.nextOrd(list[0].ex, date);
-  list.forEach(function (s, i) {
-    var p = {
-      ex: s.ex, kg: s.kg || 0, r: s.r || 0, u: s.u, done: 0, plan: 1, pr: 0, prf: 0,
-      dist: s.dist || 0, dur: s.dur || 0, note: String(s.note || ''), ord: ord + i,
-    };
-    /* the warmup mark as stored; a comment that says "wu" still says it */
-    var raw = Rec.get('set', s.date, s.key) || {};
-    if (raw.warm != null) p.warm = raw.warm ? 1 : 0;
-    if (raw.also === 0) p.also = 0;
-    if (raw.su || s.su) p.su = copyObj(raw.su || s.su);
-    Rec.set('set', date, TRAIN.newId(), TRAIN.stampSn(p, date));
-  });
-  TRAIN.reindex();
-  TRAIN.assertTick(date);
+  if (!TRAIN.putSets(list, date)) return 0;
   Mobile.feedback('success');
   draw();
   UI.toast((list.length === 1 ? 'Set copied to ' : list.length + ' sets copied to ') + copyDayWord().replace('Today', 'today'));
@@ -5162,18 +5026,13 @@ function drawRestBar() {
 /* ═══════════════════ THE WORKOUT TIMER ═══════════════════
    Its rules are in shared/train.js. */
 TRAIN.endSession = function (date, sn) {
-  sn = +sn || TRAIN.activeSn(date);
-  var s = Rec.get('session', date, TRAIN.snKey(sn)) || {}, last = TRAIN.lastTime(date, sn), now = Date.now();
-  if (s.end) return;
-  var end = last && now - last > TRAIN.FORGOT ? last : now, ch = { end: new Date(end).toISOString() };
-  if (!s.start) { var f = TRAIN.firstTime(date, sn); if (f) ch.start = new Date(f).toISOString(); }
-  TRAIN.patchSession(date, ch, sn);
+  var s = TRAIN.closeSession(date, sn);
+  if (!s) return;
   TRAIN.restStop();
   Mobile.feedback('success');
   draw();
-  var from = ch.start || s.start;
   /* the question rises where the message sits, so it speaks alone */
-  if (!TRAIN.hasCoach() || Rec.setting(APP.id, 'autoSend') != null) UI.toast('Session ended' + (from ? ' · ' + fmtLen(from, ch.end) : ''));
+  if (!TRAIN.hasCoach() || Rec.setting(APP.id, 'autoSend') != null) UI.toast('Session ended' + (s.start ? ' · ' + fmtLen(s.start, s.end) : ''));
   TRAIN.afterSession(true);
 };
 TRAIN.timeWorkoutPanel = function (date, sn) {
@@ -5377,9 +5236,7 @@ function drawRoutines(m) {
   add.textContent = 'CREATE NEW ROUTINE';
   add.onclick = function () {
     askName('Routine Name', '', function (name) {
-      var id = TRAIN.newId();
-      Rec.set('program', null, id, { name: name, ord: keys.length });
-      TRAIN.progOpen = id;
+      TRAIN.progOpen = TRAIN.newProgram(name);
       draw();
     });
   };
@@ -5550,7 +5407,7 @@ function drawOneProgram(m, progId) {
   addDay.textContent = 'ADD DAY';
   addDay.onclick = function () {
     askName('Day name', '', function (name) {
-      Rec.set('progday', null, TRAIN.newId(), { program: progId, name: name, ord: days.length });
+      TRAIN.newProgDay(progId, name);
       draw();
     });
   };
@@ -5574,32 +5431,10 @@ TRAIN.pickForSlot = function (dayKey, key) {
   TRAIN.show('picker', { cat: cat });
 };
 TRAIN.startProgramDay = function (dayKey, o) {
-  o = o || {};
-  /* an open slot with nothing picked is left out: there is no exercise to
-     fill in yet, and it stays on the routine to be picked */
-  var items = TRAIN.exercisesOf(dayKey).filter(function (it) { return !!it.x.ex; }), date = TRAIN.date, order = [], made = 0;
-  TRAIN.rememberPlan(date, items.map(function (it) { return it.x; }));
-  var have = {};
-  TRAIN.setsOn(date).forEach(function (s) { have[s.ex] = 1; });
-  items.forEach(function (it) {
-    if (order.indexOf(it.x.ex) < 0) order.push(it.x.ex);
-    if (have[it.x.ex]) return;
-    made += writeFilled(it.x.ex, date, o.suggest ? TRAIN.suggestFill(it.x, date) : TRAIN.fillFor(it.x, date, true));
-    have[it.x.ex] = 1;
-  });
-  var prior = TRAIN.dayGroups(date).map(function (g) { return g.ex; })
-    .filter(function (x) { return order.indexOf(x) < 0; });
-  /* A routine day is a named session: it is compared with the last time that
-     day was done. A name already on the day stays. */
-  var day = Rec.get('progday', null, dayKey) || {}, ch = { order: prior.concat(order), pday: dayKey };
-  if (day.name && !(Rec.get('session', date, '') || {}).name) ch.name = day.name;
-  TRAIN.patchSession(date, ch);
-  TRAIN.planSupersets(date, dayKey);
-  TRAIN.reindex();
-  TRAIN.assertTick(date);
+  var n = TRAIN.putProgramDay(dayKey, TRAIN.date, o);
   Mobile.feedback('success');
   TRAIN.show('workout');
-  UI.toast(items.length + ' exercises added');
+  UI.toast(n + ' exercises added');
 };
 
 /* ═══════════════════ SUPERSETS ═══════════════════
@@ -5698,17 +5533,7 @@ TRAIN.supersetPanel = function (prefill) {
         make.onclick = function () {
           var ids = free.map(function (g) { return g.ex; }).filter(function (id) { return chosen[id]; });
           if (ids.length < 2) return UI.toast('Pick at least two exercises', { bad: true });
-          /* a leftover whose lifts have gone lets go of these, so none is in two */
-          TRAIN.groupsOn(date).forEach(function (x) {
-            var had = x.g.ex || [], left = had.filter(function (id) { return ids.indexOf(id) < 0; });
-            if (left.length === had.length) return;
-            if (left.length > 1) TRAIN.patchRow('sgroup', date, x.key, { ex: left });
-            else Rec.del('sgroup', date, x.key);
-          });
-          Rec.set('sgroup', date, TRAIN.newId(), {
-            name: 'Superset ' + (groups.length + 1), slot: groups.length % TRAIN.SLOTS,
-            ex: ids, jump: 1, resthold: 0,
-          });
+          TRAIN.makeSuperset(date, ids);
           chosen = {};
           Mobile.feedback('success');
           paint(); draw();
@@ -5978,19 +5803,11 @@ TRAIN.deleteExercise = function (id) {
   if (!ex) { console.warn('[train] no exercise', id); return; }
   var hist = TRAIN.historyOf(id).slice();
   var go = function () {
-    var gone = hist.map(function (s) { return { date: s.date, key: s.key, p: Rec.get('set', s.date, s.key) }; });
-    var days = {};
-    gone.forEach(function (g) { Rec.del('set', g.date, g.key); days[g.date] = 1; });
-    Rec.del('exercise', null, id);
-    TRAIN.reindex();
-    Object.keys(days).forEach(TRAIN.assertTick);
+    var r = TRAIN.dropLift(id);
     if (TRAIN.exId === id && TRAIN.screen === 'training') TRAIN.show('workout'); else draw();
     Mobile.haptic('warn');
     UI.undo('<b>' + UI.esc(ex.name) + '</b> deleted', function () {
-      Rec.set('exercise', null, id, ex);
-      gone.forEach(function (g) { if (g.p) Rec.set('set', g.date, g.key, g.p); });
-      TRAIN.reindex();
-      Object.keys(days).forEach(TRAIN.assertTick);
+      r.undo();
       draw();
     });
   };
@@ -6428,32 +6245,11 @@ TRAIN.tidyNotMove = function (id) {
   hist.forEach(function (s) { (byDay[s.date] || (byDay[s.date] = [])).push(s); });
   var days = Object.keys(byDay).sort();
   var go = function () {
-    var lines = {}, sess = {}, sets = [];
-    days.forEach(function (d) { lines[d] = TRAIN.tidyNoteLine(id, ex, byDay[d]); });
-    days.forEach(function (d) {
-      var cur = Rec.get('session', d, '');
-      sess[d] = cur ? copyObj(cur) : null;
-      var note = cur && cur.note ? String(cur.note) : '';
-      TRAIN.patchSession(d, { note: note ? note + '\n' + lines[d] : lines[d] });
-    });
-    hist.forEach(function (s) {
-      sets.push({ date: s.date, key: s.key, p: copyObj(Rec.get('set', s.date, s.key)) });
-      Rec.del('set', s.date, s.key);
-    });
-    var gone = copyObj(Rec.get('exercise', null, id));
-    Rec.del('exercise', null, id);
-    TRAIN._exC = null;
-    TRAIN.reindex();
-    days.forEach(TRAIN.assertTick);
+    var r = TRAIN.liftToComments(id);
     draw();
     Mobile.haptic('warn');
     UI.undo('<b>' + UI.esc(ex.name) + '</b> moved to session comments', function () {
-      Rec.set('exercise', null, id, gone);
-      sets.forEach(function (g) { if (g.p) Rec.set('set', g.date, g.key, g.p); });
-      days.forEach(function (d) { if (sess[d]) Rec.set('session', d, '', sess[d]); else Rec.del('session', d, ''); });
-      TRAIN._exC = null;
-      TRAIN.reindex();
-      days.forEach(TRAIN.assertTick);
+      r.undo();
       if (TRAIN.td) { TRAIN.td.id = id; TRAIN.td.pick = null; }
       draw();
     });
@@ -6830,20 +6626,11 @@ TRAIN.startReplace = function (exId) {
 
 TRAIN.removeFromDay = function (date, exId, sn) {
   if (sn) TRAIN.pickSn(date, sn);
-  var gone = TRAIN.mineOn(date, exId)
-    .map(function (s) { return { key: s.key, p: Rec.get('set', date, s.key) }; });
-  if (!gone.length) return;
-  gone.forEach(function (g) { Rec.del('set', date, g.key); });
-  TRAIN.reindex();
-  TRAIN.assertTick(date);
+  var r = TRAIN.dropFromDay(date, exId);
+  if (!r) return;
   if (TRAIN.screen === 'training' && TRAIN.exId === exId) TRAIN.show('workout'); else draw();
   Mobile.haptic('warn');
-  UI.undo(gone.length + (gone.length === 1 ? ' set' : ' sets') + ' removed', function () {
-    gone.forEach(function (g) { if (g.p) Rec.set('set', date, g.key, g.p); });
-    TRAIN.reindex();
-    TRAIN.assertTick(date);
-    draw();
-  });
+  UI.undo(r.n + (r.n === 1 ? ' set' : ' sets') + ' removed', function () { r.undo(); draw(); });
 };
 
 /* ═══════════════════ RECORDS FOR ONE EXERCISE ═══════════════════
@@ -7299,11 +7086,7 @@ TRAIN.deleteHistoryDialog = function () {
       { label: 'DELETE', kind: 'bad', fn: function () {
         var f = from.value, t = to.value, only = sel.value;
         if (!f || !t || f > t) { UI.toast('Please select a start and end date', { bad: true }); return false; }
-        var victims = [];
-        Object.keys(TRAIN.idx.byDate).forEach(function (d) {
-          if (d < f || d > t) return;
-          TRAIN.idx.byDate[d].forEach(function (s) { if (!only || s.ex === only) victims.push({ date: d, key: s.key }); });
-        });
+        var victims = TRAIN.setsBetween(f, t, only);
         if (!victims.length) { UI.toast('There are no sessions to delete', { bad: true }); return false; }
         var days = {};
         victims.forEach(function (v) { days[v.date] = 1; });
@@ -7312,24 +7095,11 @@ TRAIN.deleteHistoryDialog = function () {
             Object.keys(days).length + ' sessions between ' + Day.label(f) + ' and ' + Day.label(t) + '.',
             { yes: 'DELETE', danger: true }).then(function (yes) {
             if (!yes) return;
-            var held = victims.map(function (v) { return { date: v.date, key: v.key, p: Rec.get('set', v.date, v.key) }; });
-            var sessions = [];
-            held.forEach(function (h) { Rec.del('set', h.date, h.key); });
-            if (!only) Object.keys(days).forEach(function (d) {
-              ['', '2'].forEach(function (k) {
-                var s = Rec.get('session', d, k);
-                if (s) { sessions.push({ date: d, key: k, p: s }); Rec.del('session', d, k); }
-              });
-            });
-            TRAIN.reindex();
-            Object.keys(days).forEach(TRAIN.assertTick);
+            var r = TRAIN.dropHistory(victims, !only);
             draw();
             Mobile.haptic('warn');
             UI.undo('Sessions deleted successfully', function () {
-              held.forEach(function (h) { if (h.p) Rec.set('set', h.date, h.key, h.p); });
-              sessions.forEach(function (s) { Rec.set('session', s.date, s.key || '', s.p); });
-              TRAIN.reindex();
-              Object.keys(days).forEach(TRAIN.assertTick);
+              r.undo();
               draw();
             });
           });
@@ -7444,18 +7214,10 @@ TRAIN.gymDialog = function () {
 /* Tapping an exercise in a routine goes to its training screen, with its
    sets already filled in if the routine says so. */
 TRAIN.logFromRoutine = function (key) {
-  var px = Rec.get('progex', null, key);
-  if (!px) return;
-  var date = TRAIN.date;
-  TRAIN.rememberPlan(date, [px]);
-  var have = TRAIN.mineOn(date, px.ex).length > 0;
-  var made = have ? 0 : writeFilled(px.ex, date, TRAIN.fillFor(px, date, false));
-  if (made) { TRAIN.reindex(); TRAIN.assertTick(date); }
-  TRAIN.planSupersets(date, px.day);
-  var day = Rec.get('progday', null, px.day) || {};
-  if (day.name && !(Rec.get('session', date, '') || {}).name) TRAIN.patchSession(date, { name: day.name });
-  TRAIN.openExercise(px.ex);
-  if (made && Rec.setting(APP.id, 'autoNext') !== 0) TRAIN.selectNextOpen();
+  var r = TRAIN.putProgramLift(key, TRAIN.date);
+  if (!r) return;
+  TRAIN.openExercise(r.ex);
+  if (r.made && Rec.setting(APP.id, 'autoNext') !== 0) TRAIN.selectNextOpen();
 };
 
 /* ═══════════════════ COACH ═══════════════════
@@ -7768,19 +7530,7 @@ TRAIN.programMenu = function (progId, e) {
 };
 
 TRAIN.copyProgram = function (progId) {
-  var prog = TRAIN.programs()[progId];
-  if (!prog) return;
-  var newId = TRAIN.newId();
-  Rec.set('program', null, newId, { name: prog.name + ' (copy)', ord: Object.keys(TRAIN.programs()).length });
-  TRAIN.daysOf(progId).forEach(function (d) {
-    var dayId = TRAIN.newId();
-    Rec.set('progday', null, dayId, { program: newId, name: d.d.name, ord: d.d.ord || 0 });
-    TRAIN.exercisesOf(d.key).forEach(function (it) {
-      var x = copyObj(it.x);
-      x.day = dayId;
-      Rec.set('progex', null, TRAIN.newId(), x);
-    });
-  });
+  if (!TRAIN.twinProgram(progId)) return;
   draw();
   UI.toast('Routine copied successfully');
 };
@@ -7791,11 +7541,7 @@ TRAIN.deleteProgram = function (progId) {
   UI.confirm('Delete ' + UI.esc(prog.name) + '?', 'Its days and exercises are deleted too. Logged sessions are not.',
     { yes: 'DELETE', danger: true }).then(function (yes) {
     if (!yes) return;
-    TRAIN.daysOf(progId).forEach(function (d) {
-      TRAIN.exercisesOf(d.key).forEach(function (it) { Rec.del('progex', null, it.key); });
-      Rec.del('progday', null, d.key);
-    });
-    Rec.del('program', null, progId);
+    TRAIN.dropProgram(progId);
     if (TRAIN.progOpen === progId) TRAIN.progOpen = null;
     draw();
     UI.toast('Routine deleted');
@@ -7817,15 +7563,9 @@ TRAIN.progdayMenu = function (progId, dayKey, e) {
     { label: 'Move Up', fn: function () { TRAIN.moveOrd('progday', null, keys, dayKey, -1); draw(); } },
     { label: 'Move Down', fn: function () { TRAIN.moveOrd('progday', null, keys, dayKey, 1); draw(); } },
     { label: 'Delete Day', kind: 'bad', fn: function () {
-      var items = TRAIN.exercisesOf(dayKey);
-      items.forEach(function (it) { Rec.del('progex', null, it.key); });
-      Rec.del('progday', null, dayKey);
+      var r = TRAIN.dropProgDay(dayKey);
       draw();
-      UI.undo('Day deleted', function () {
-        Rec.set('progday', null, dayKey, d);
-        items.forEach(function (it) { Rec.set('progex', null, it.key, it.x); });
-        draw();
-      });
+      UI.undo('Day deleted', function () { r.undo(); draw(); });
     } },
   ], d.name.toUpperCase());
 };
@@ -7842,9 +7582,9 @@ TRAIN.progexMenu = function (dayKey, key, e) {
     { label: 'Move Up', fn: function () { TRAIN.moveOrd('progex', null, keys, key, -1); draw(); } },
     { label: 'Move Down', fn: function () { TRAIN.moveOrd('progex', null, keys, key, 1); draw(); } },
     { label: 'Remove Exercise', kind: 'bad', fn: function () {
-      Rec.del('progex', null, key);
+      var r = TRAIN.dropProgLift(key);
       draw();
-      UI.undo('<b>' + UI.esc(ex.name) + '</b> removed', function () { Rec.set('progex', null, key, px); draw(); });
+      UI.undo('<b>' + UI.esc(ex.name) + '</b> removed', function () { r.undo(); draw(); });
     } },
   ], ex.name.toUpperCase());
 };
@@ -9253,49 +8993,17 @@ document.getElementById('when').onclick = function () {
    bar: it is a once-ever action and it lives in Settings, plus on the empty
    screen of a store with nothing in it, which is the only moment it matters. */
 TRAIN.copyPreviousSets = function (exId) {
-  var prev = TRAIN.fillSetsOf(exId, TRAIN.date);
-  if (!prev.length) return UI.toast('No sets recorded', { bad: true });
-  var n = writeFilled(exId, TRAIN.date, prev.map(function (x) { return { kg: x.kg, r: x.r, dist: x.dist, dur: x.dur, su: TRAIN.verSu(x) }; }));
-  TRAIN.reindex();
-  TRAIN.assertTick(TRAIN.date);
+  var n = TRAIN.putPrevious(exId, TRAIN.date);
+  if (!n) return UI.toast('No sets recorded', { bad: true });
   draw();
   if (Rec.setting(APP.id, 'autoNext') !== 0) TRAIN.selectNextOpen();
   UI.toast(n + ' sets copied');
 };
 TRAIN.addWarmups = function (exId, date) {
-  var ex = TRAIN.exercises()[exId] || {};
-  var mine = TRAIN.mineOn(date, exId);
-  if (mine.some(function (s) { return s.warm && s.plan; })) return UI.toast('Warmups are already in');
-  var heaviest = function (list) {
-    return list.reduce(function (m, s) { return !s.warm && s.kg > m ? s.kg : m; }, 0);
-  };
-  var typed = parseFloat(TRAIN.shownW());
-  var work = typed > 0 ? TRAIN.toKg(typed, TRAIN.unit(exId)) : heaviest(mine) || heaviest(TRAIN.lastSetsOf(exId, date));
-  if (!(work > 0)) return UI.toast('Type the working weight first', { bad: true });
-  var unit = TRAIN.unit(exId), inc = TRAIN.increment(ex), workU = TRAIN.toUnit(work, unit);
-  var bar = TRAIN.isBarbell(ex) ? TRAIN.toUnit(TRAIN.barKg(unit).kg, unit) : 0;
-  var list = [], last = -1;
-  TRAIN.WARMUPS.forEach(function (w) {
-    var v = Math.floor(workU * w[0] / inc + 1e-6) * inc;
-    if (v < bar) v = bar;
-    v = Math.round(v * 100) / 100;
-    if (!(v > 0) || v >= workU || v === last) return;
-    last = v;
-    list.push({ v: v, r: w[1] });
-  });
-  if (!list.length) return UI.toast('Too light for warmups', { bad: true });
-  var first = mine.length ? Math.min.apply(null, mine.map(function (s) { return s.ord || 0; }))
-    : TRAIN.setsOn(date).length + 1;
-  list.forEach(function (w, i) {
-    Rec.set('set', date, TRAIN.newId(), TRAIN.stampSn({
-      ex: exId, kg: TRAIN.toKg(w.v, unit), r: w.r, u: unit, done: 0, plan: 1, warm: 1, pr: 0, prf: 0,
-      dist: 0, dur: 0, note: '', ord: mine.length ? first - (list.length - i) / (list.length + 1) : first + i,
-    }, date));
-  });
-  TRAIN.reindex();
-  TRAIN.assertTick(date);
+  var r = TRAIN.putWarmups(exId, date, parseFloat(TRAIN.shownW()));
+  if (r.no) return UI.toast(r.no, r.bad ? { bad: true } : undefined);
   draw();
-  UI.toast(list.length + (list.length === 1 ? ' warmup added' : ' warmups added'));
+  UI.toast(r.n + (r.n === 1 ? ' warmup added' : ' warmups added'));
 };
 
 document.getElementById('moreBtn').onclick = function (e) {

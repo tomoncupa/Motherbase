@@ -101,10 +101,14 @@ the same `TRAIN`.
 - No document, no `UI`, `Mobile`, `Sfx` or `Chart` in it; `_smoke.html` fails on
   one. A rule that needs the screen redrawn calls `TRAIN.changed()`.
 - `TRAIN.holdBig` still wraps the ones in `TRAIN.BIG`, from the page.
-- Still mixed with drawing, so still in the page: pressing SAVE (`commitSet`),
-  starting a routine day, adding warmups, copying the last sets, ending a
-  session, the FitNotes file, sending to the coach. Split each when an iPhone
-  screen needs it.
+- **Writing the log is there too** (1.0.132, the file's last section): SAVE, the
+  tick, routines, warmups, copying, deleting, END SESSION. Each call writes the
+  rows and says what happened (`saveSet` hands back its key and record, a delete
+  its `undo`); the page draws, buzzes and words it. Never write a `set` row from
+  the page again.
+- Still mixed with drawing, so still in the page: the FitNotes file, sending to
+  the coach, and the goal, exercise, block and session time dialogs. Split each
+  when an iPhone screen needs it.
 
 ## The log behind the screen (1.0.128)
 
