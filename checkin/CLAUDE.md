@@ -173,6 +173,12 @@ photos taken with the phone camera."
   Save. Save photos hands over full-size files too. After a check-in on a
   phone the toast offers SAVE TO PHOTOS: a page cannot write to Photos without
   the share menu.
+- **Save to Photos stays until it is used** (1.0.20). The toast goes in 10
+  seconds and the phone holds the only copy, so a button sits under the photos
+  on the check-in while any full-size file here has never been handed over
+  (`unsaved`; `full.out` is when it was). Every unsaved one goes in one press,
+  older days too. Chosen and imported photos count as saved already. It turns
+  to Saved in place, and is gone at the next open.
 - **Ask for 4 by 3, never a square.** On iOS a page's photo is the size of the
   stream, and a square ask gets a cropped one, so `SIZE` is 4032 x 3024 there.
   1.0.18 asked for 1920 x 1920 and most likely saved a cropped video frame.
