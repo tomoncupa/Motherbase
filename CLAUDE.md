@@ -505,8 +505,11 @@ prove an app obeyed — the first of which is STYLE's own measured highlight,
 which cannot flatter you. Read it before touching any app's CSS.
 
 **Theme:** structure, fonts, corner shape, texture, and the colours it ships with.
-Chosen **per app**, so ARC can be Doodle while BLOCK is Ice. **Block is the
-default** (Tom, 2026-09-14): an app with no theme chosen opens in Block, with a
+**One choice for the whole system** (Tom, 2027-01-01: "Themes will always be
+system wide and cover everything"): one row, `setting` `suite.skin`, written by
+`Skins.choose` and followed live by every open app, device and native window.
+Never build a per-app theme again, and never ask which apps a theme covers.
+**Block is the default** (Tom, 2026-09-14): with no theme chosen it opens in Block, with a
 gold accent, `#F0B323`. It sits first in `skins.json` because first is what
 `Skins.restore` falls back to, so keep it first. They live in
 `skins.json`, and every one differs by more than its colours. Ember, Violet,
@@ -516,8 +519,7 @@ whole theme. `_smoke.html` now fails if two themes share a shape.
 
 **Colours:** six named fields (`bg`, `panel`, `line`, `ink`, `mut`, `acc`) plus six
 node and chart colours, sitting on top of one theme. Saved per theme in
-`suite_palettes`, never written back to `skins.json`. Edit Ice's colours and every
-app set to Ice gets them.
+`suite_palettes`, never written back to `skins.json`.
 
 `Skins.apply(skin, palette)` paints without saving, which is what makes live
 preview work. `isCustomised` and `clearPalette` give the reset.
@@ -575,7 +577,7 @@ the backup.
 ## Sound
 
 Synthesised, no files, works offline. Sound themes and instruments are chosen per
-app, exactly like themes.
+app; themes are not, they are system wide.
 
 - **Small actions stay small.** A tick is a short dry click. If everything
   celebrates, nothing does.

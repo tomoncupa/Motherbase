@@ -230,13 +230,13 @@ partial class Board
         lFore = put(Look.Icon("next", 16, Look.Brush("--text-1")), "After", () => LogStep(1), 52);
         put(cap("TODAY"), "Today", () => LogTo(lView, lToday), 0);
         lStrip = new StackPanel { Orientation = Orientation.Horizontal, Height = 44 };
-        var strip = new Border { Child = lStrip, Height = 50, Background = Look.Brush("--surface-2"), CornerRadius = new CornerRadius(6), Padding = new Thickness(2, 3, 2, 3), Margin = new Thickness(0, 0, 8, 0) };
+        var strip = new Border { Child = lStrip, Height = 50, Background = Look.Brush("--surface-2"), CornerRadius = Look.Edge, Padding = new Thickness(2, 3, 2, 3), Margin = new Thickness(0, 0, 8, 0) };
         DockPanel.SetDock(strip, Dock.Left); bar.Children.Add(strip);
         put(cap("CALENDAR"), "Calendar", () => Go("[\"cal\",\"" + lDay + "\"]"), 0);
         put(cap("TIMELINE"), "Timeline", () => Rest("log", "tl"), 0);
         /* which tasks show, one press, in every view: LogBook.tasks (Tom, 2026-12-31) */
         lTasks = new StackPanel { Orientation = Orientation.Horizontal, Height = 44 };
-        var tasks = new Border { Child = lTasks, Height = 50, Background = Look.Brush("--surface-2"), CornerRadius = new CornerRadius(6), Padding = new Thickness(2, 3, 2, 3), Margin = new Thickness(0, 0, 8, 0) };
+        var tasks = new Border { Child = lTasks, Height = 50, Background = Look.Brush("--surface-2"), CornerRadius = Look.Edge, Padding = new Thickness(2, 3, 2, 3), Margin = new Thickness(0, 0, 8, 0) };
         DockPanel.SetDock(tasks, Dock.Left); bar.Children.Add(tasks);
         lFilter = put(Look.Icon("filter", 16, Look.Brush("--text-1")), "Filters", null, 52); lFilter.Click += (o, e) => LogFilter(lFilter);
         var add = put(Paint.Label("ADD", 12, .08, Look.Brush("--accent"), true), "Add a line", () => LineBox(null, lView == "d1" ? lDay : lToday), 0); add.BorderBrush = Look.Brush("--accent"); add.Background = Look.Brush("--surface-2");
@@ -812,7 +812,7 @@ partial class Board
     {
         Grid host = Host; var card = new StackPanel { Width = 472, Margin = new Thickness(24) }; Grid veil = new Grid { Background = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)), Focusable = true }; SetRowSpan(veil, 2); bool shut = false;
         Action end = () => { if (shut) return; shut = true; host.Children.Remove(veil); Focus(); if (then != null) then(); }; close = end;
-        veil.Children.Add(new Border { Child = card, Background = Look.Brush("--surface-2"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+        veil.Children.Add(new Border { Child = card, Background = Look.Brush("--surface-2"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = Look.Edge, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
         veil.PreviewKeyDown += (o, e) => { if (e.Key == Key.Escape) { e.Handled = true; end(); } }; veil.MouseLeftButtonDown += (o, e) => { if (e.OriginalSource == veil) end(); };
         var h = Paint.Label(title, 14, .08, Look.Brush("--text-1"), true); h.HorizontalAlignment = HorizontalAlignment.Left; h.Margin = new Thickness(0, 0, 0, 16); card.Children.Add(h);
         host.Children.Add(veil); veil.Focus(); return card;
@@ -821,7 +821,7 @@ partial class Board
     {
         var t = new TextBox { Style = (Style)Resources["bareText"], Text = text, FontSize = 16, FontFamily = Look.Body, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, MinHeight = 24 * rows, MaxHeight = 400, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; AutomationProperties.SetName(t, says); return t;
     }
-    static Border Framed(TextBox t) { var b = new Border { Child = t, Padding = new Thickness(12, 10, 12, 10), Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--focus"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6) }; b.MouseLeftButtonDown += (o, e) => t.Focus(); return b; }
+    static Border Framed(TextBox t) { var b = new Border { Child = t, Padding = new Thickness(12, 10, 12, 10), Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--focus"), BorderThickness = new Thickness(1), CornerRadius = Look.Edge }; b.MouseLeftButtonDown += (o, e) => t.Focus(); return b; }
     DockPanel Presses(params Button[] l) { var p = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 16, 0, 0) }; for (int i = l.Length - 1; i >= 0; i--) if (l[i] != null) { l[i].ToolTip = null; bool bad = i == 0 && l.Length > 2; DockPanel.SetDock(l[i], bad ? Dock.Left : Dock.Right); l[i].Margin = new Thickness(bad ? 0 : 8, 0, 0, 0); p.Children.Add(l[i]); } return p; }
     Button Goes(string s, Action go) { var b = Press(Paint.Label(s, 12, .08, Look.Brush("--accent"), true), s, go); b.Height = 44; b.Padding = new Thickness(16, 0, 16, 0); b.Background = Look.Brush("--surface-2"); b.BorderBrush = Look.Brush("--accent"); b.BorderThickness = new Thickness(1); return b; }
     void SumBox(string kind, string from, string to, string p0, string name)

@@ -266,7 +266,7 @@ partial class Board
             foreach (Bag x in s.L("foods")) { string id = x.S("id"), nm = x.S("name"); put(nm, x.S("brand"), x.S("say"), () => { Hush(); Clear(r); AmountBox(id); }, () => FoodMenu(id, nm, null)); }
             foreach (Bag x in s.L("past")) { Bag o = x; put(o.S("name"), o.S("n") + "× before", o.S("say"), () => { r.box[0].Text = o.S("name"); Hush(); Fill(r, o.W("v")); r.box[1].Focus(); }, null); }
             if (all.Children.Count == 0) return;
-            fPop = new Popup { PlacementTarget = r.at, Placement = PlacementMode.Bottom, StaysOpen = true, AllowsTransparency = true, Focusable = false, Child = new Border { Background = Look.Brush("--surface-3"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Child = all, Resources = Resources, UseLayoutRounding = true } };
+            fPop = new Popup { PlacementTarget = r.at, Placement = PlacementMode.Bottom, StaysOpen = true, AllowsTransparency = true, Focusable = false, Child = new Border { Background = Look.Brush("--surface-3"), BorderBrush = Look.Brush("--border-strong"), BorderThickness = new Thickness(1), CornerRadius = Look.Edge, Child = all, Resources = Resources, UseLayoutRounding = true } };
             TextElement.SetFontFamily(fPop.Child, Look.Body); fPop.IsOpen = true;
         }, "_ffind", r.box[0].Text, 5, 3);
     }

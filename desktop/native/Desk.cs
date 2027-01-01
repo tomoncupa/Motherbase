@@ -287,7 +287,7 @@ function nOver(){var c=Check.over();return{show:!!c.show,pos:c.pos,top:c.top,tex
 
     /* ── the overlay ── */
     ObjectInstance cfg;
-    void Over()
+    public void Over()
     {
         cfg = mine && !Native.Trial ? Ask("nOver()") : null;
         if (cfg == null || !Yes(cfg, "show") || cfg.Get("rows").AsArray().Length == 0) { if (over != null) { over.Close(); over = null; } return; }
@@ -385,7 +385,7 @@ class Overlay : Window
         /* with little behind them, a soft shadow keeps the words readable */
         if (back < 60) g.Effect = new DropShadowEffect { Color = Colors.Black, Opacity = .85, ShadowDepth = 0, BlurRadius = 4 };
         var all = new Grid();
-        if (back > 0) all.Children.Add(new Border { Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Opacity = back / 100 });
+        if (back > 0) all.Children.Add(new Border { Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), CornerRadius = Look.Edge, Opacity = back / 100 });
         all.Children.Add(g);
         Content = all;
     }

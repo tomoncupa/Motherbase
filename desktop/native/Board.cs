@@ -292,6 +292,7 @@ static class Paint
 {
     public static readonly FontFamily Mono = new FontFamily("Consolas");
     static readonly Dictionary<string, Brush> made = new Dictionary<string, Brush>();
+    static Paint() { Look.Cleared += made.Clear; }
     static Brush Keep(string k, Func<Brush> make) { Brush b; if (!made.TryGetValue(k, out b)) { b = make(); if (b.CanFreeze) b.Freeze(); made[k] = b; } return b; }
     public static Color Mix(Color a, Color b, double t) { return Color.FromRgb((byte)Math.Round(a.R + (b.R - a.R) * t), (byte)Math.Round(a.G + (b.G - a.G) * t), (byte)Math.Round(a.B + (b.B - a.B) * t)); }
     public static Brush Solid(string k, Color c) { return Keep(k, () => new SolidColorBrush(c)); }
@@ -312,6 +313,45 @@ static class Paint
     }
     public static Brush Tint(string token, double a) { return Keep("tint" + token + a, () => { Color c = Look.Colour(token); return new SolidColorBrush(Color.FromArgb((byte)(a * 255), c.R, c.G, c.B)); }); }
     public static Brush Card { get { return Keep("card", () => { Color c = Look.Colour("--surface-2"); return new LinearGradientBrush(Color.FromArgb(191, c.R, c.G, c.B), Color.FromArgb(140, c.R, c.G, c.B), 90); }); } }
+
+    /* Main Menu's card number i, in the theme's own run of card colours when it
+       has one (shared/skins.js, sceneText), or the plain card */
+    public static Brush CardAt(int i)
+    {
+        string[] c = Look.Fact("@cards").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        if (c.Length == 0) return Card;
+        int n = c.Length - 2; double mix = double.Parse(c[1], CultureInfo.InvariantCulture) / 100;
+        int at = i % (n > 0 ? n : 6);
+        Color k = n > 0 ? (Color)ColorConverter.ConvertFromString(c[at + 2]) : Mix(Look.Colour("--surface-1"), Look.Colour("--data-" + (at + 1)), mix);
+        return Keep("card" + at, () => c[0] == "1" ? (Brush)new LinearGradientBrush(Mix(Colors.White, k, .62), k, 80) : new SolidColorBrush(k));
+    }
+    /* a card inside an app, when the theme colours those too (cards.every) */
+    public static bool Every { get { return Look.Fact("@cards").StartsWith("1"); } }
+    public static Brush AppCard(int i, Brush plain) { return Every ? CardAt(i) : plain; }
+    /* what the theme draws behind everything: soft spots of colour or a run of
+       it. Nothing when it has neither. */
+    public static List<Brush> Page()
+    {
+        var o = new List<Brush>();
+        string[] p = Look.Fact("@page").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        Func<int, double> n = i => double.Parse(p[i], CultureInfo.InvariantCulture) / 100;
+        if (p.Length > 3 && p[0] == "g")
+        {
+            double z = n(1) * 100 * Math.PI / 180, dx = Math.Sin(z), dy = -Math.Cos(z), k = (Math.Abs(dx) + Math.Abs(dy)) / 2;
+            var b = new LinearGradientBrush { StartPoint = new Point(.5 - dx * k, .5 - dy * k), EndPoint = new Point(.5 + dx * k, .5 + dy * k) };
+            for (int i = 2; i + 1 < p.Length; i += 2) b.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(p[i]), n(i + 1)));
+            o.Add(b);
+        }
+        if (p.Length > 4 && p[0] == "m") for (int i = p.Length - 4; i > 0; i -= 4)
+        {
+            Color c = (Color)ColorConverter.ConvertFromString(p[i]); var at = new Point(n(i + 1), n(i + 2));
+            var b = new RadialGradientBrush { Center = at, GradientOrigin = at, RadiusX = n(i + 3), RadiusY = n(i + 3) + .04 };
+            b.GradientStops.Add(new GradientStop(c, 0)); b.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1));
+            o.Add(b);
+        }
+        foreach (Brush b in o) b.Freeze();
+        return o;
+    }
 
     public static TextBlock Say(string s, double px, Brush b, FontFamily f = null, FontWeight? w = null)
     {
@@ -384,7 +424,7 @@ partial class Board : Grid
     public Action<string> Size;
     public Action Near;          /* the pointer rests on the dock: an app is likely next */
 
-    readonly Brain brain = new Brain();
+    readonly Brain brain;
     readonly Canvas grid = new Canvas { Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
     readonly ScrollViewer scroll;
     readonly StackPanel dock = new StackPanel { Orientation = Orientation.Horizontal };
@@ -415,12 +455,13 @@ partial class Board : Grid
     static ScrollViewer Cornered(ScrollViewer v) { v.Loaded += (o, e) => { v.ApplyTemplate(); var c = v.Template == null ? null : v.Template.FindName("Corner", v) as Shape; if (c != null) c.Fill = Brushes.Transparent; }; return v; }
 
     readonly string[] wears;          /* the icons it draws */
-    public Board()
+    public Board(Brain b = null)
     {
+        brain = b ?? new Brain();
         string[] apps = Apps();
         var roles = new List<string> { "info", "done", "more", "close", "refresh", "back", "next", "train", "expand", "collapse", "open", "calendar", "pin", "rows", "today", "schedule", "goal", "board", "shelf", "speak", "forward", "star", "timer", "repeat", "link", "filter", "settings", "rest", "energy", "add", "minus", "edit", "photo", "delete", "drag", "log", "chart", "eat", "water", "map", "body", "weight", "search" };
         foreach (string a in apps) roles.Add("svg:app." + a);
-        wears = roles.ToArray(); Look.Load("block", wears);
+        wears = roles.ToArray(); Look.Load(wears);
         Resources = Styles();
         UseLayoutRounding = true; SnapsToDevicePixels = true;
         TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
@@ -489,7 +530,7 @@ partial class Board : Grid
                 if (IsVisible && !IsKeyboardFocusWithin && w != null && w.IsActive && (f == null || f == w)) Focus();
             }));
         };
-        brain.Changed = () => Dispatcher.BeginInvoke(new Action(Refresh));
+        brain.Changed = () => Dispatcher.BeginInvoke(new Action(() => { Restyle(); Refresh(); }));
         Clock();
         /* what it said last is on screen while the rules load */
         Last();
@@ -528,6 +569,9 @@ partial class Board : Grid
             return r;
         };
         Background = Look.Brush("--bg");
+        List<Brush> page = Paint.Page();
+        foreach (Brush b in page) { var r = new Rectangle { Fill = b, IsHitTestVisible = false }; SetRowSpan(r, 2); Children.Add(r); }
+        if (page.Count > 0) return;
         Children.Add(glow(0, 1, 900, 500, .55, .09));
         Children.Add(glow(.8, -.1, 1200, 600, .6, .12));
     }
@@ -573,7 +617,7 @@ partial class Board : Grid
         if (!ready || !IsVisible) return;
         /* midnight turns every card, and CAL's icon, which has the date on it (Look.Load keeps one answer a day) */
         string d = n.ToString("yyyyMMdd");
-        if (dayWas != "" && d != dayWas) { Look.Load("block", wears); if (dockApps.Count > 0) Docks(dockApps); }
+        if (dayWas != "" && d != dayWas) { Look.Load(wears); if (dockApps.Count > 0) Docks(dockApps); }
         if (d != dayWas) { dayWas = d; Refresh(); }
         else for (int i = 0; i < spots.Count; i++) if (spots[i].S("t") == "today" || spots[i].S("t") == "next" || spots[i].S("t") == "bodyheat" && n.Minute % 10 == 0) One(i);    /* how long is left */
     }
@@ -596,6 +640,13 @@ partial class Board : Grid
             Dispatcher.BeginInvoke(new Action(() => { if (o == off) Show(s, true); }));
         });
     }
+    /* Another theme was picked. Every colour here was put on as it was drawn,
+       so the window gets a new board with the same rules behind it (Front.cs),
+       once he is on the home board: never under an app he is using. */
+    public Action<Brain> Worn;
+    void Restyle() { if (ready && IsVisible && Here == "home" && dragEnds == null && Worn != null && !(Keyboard.FocusedElement is TextBox) && Look.Turned) Worn(brain); }
+    /* its pages and timers go with it */
+    public void Gone() { minute.Stop(); foreach (PaperApp p in papers.Values) p.Close(); papers.Clear(); }
     void One(int i)
     {
         int o = off;
@@ -674,7 +725,7 @@ partial class Board : Grid
     {
         if (dragEnds != null) { stale = true; return; }
         Card c;
-        if (!cards.TryGetValue(i, out c)) { cards[i] = c = new Card { Box = new Border { Background = Paint.Card, BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6) } }; grid.Children.Add(c.Box); }
+        if (!cards.TryGetValue(i, out c)) { cards[i] = c = new Card { Box = new Border { Background = Paint.CardAt(i), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(Look.Fact("@cards") != "" ? 0 : 1), CornerRadius = Look.CardEdge } }; grid.Children.Add(c.Box); }
         Rect r = Spot(i);
         Canvas.SetLeft(c.Box, r.X); Canvas.SetTop(c.Box, r.Y); c.Box.Width = r.Width; c.Box.Height = r.Height;
         string size = r.Width.ToString("F1") + "x" + r.Height.ToString("F1");
@@ -1661,7 +1712,7 @@ partial class Board : Grid
         if (v.Has("act"))
         {
             string a = v.Json("act");
-            var k = Press(new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(2), BorderBrush = mark, Background = done ? mark : null }, done ? "Untick" : "Tick", () => Act(a));
+            var k = Press(new Border { Width = 12, Height = 12, CornerRadius = Look.Edge, BorderThickness = new Thickness(2), BorderBrush = mark, Background = done ? mark : null }, done ? "Untick" : "Tick", () => Act(a));
             k.Width = 20; k.Height = 18; k.Margin = new Thickness(-4, 0, 0, 0); k.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(k, Dock.Left); p.Children.Add(k);
         }
         else if (v.S("at") != "") { var k = new Ellipse { Width = 8, Height = 8, Fill = mark, Margin = new Thickness(0, 5, 4, 0), VerticalAlignment = VerticalAlignment.Top }; DockPanel.SetDock(k, Dock.Left); p.Children.Add(k); }
@@ -1778,12 +1829,12 @@ partial class Board : Grid
     static ResourceDictionary Styles()
     {
         string x = @"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
-  <Style x:Key='ring'><Setter Property='Control.Template'><Setter.Value><ControlTemplate><Rectangle Stroke='ACCENT' StrokeThickness='1' RadiusX='6' RadiusY='6'/></ControlTemplate></Setter.Value></Setter></Style>
+  <Style x:Key='ring'><Setter Property='Control.Template'><Setter.Value><ControlTemplate><Rectangle Stroke='ACCENT' StrokeThickness='1' RadiusX='RAD' RadiusY='RAD'/></ControlTemplate></Setter.Value></Setter></Style>
   <Style x:Key='bare' TargetType='Button'>
     <Setter Property='Background' Value='Transparent'/><Setter Property='BorderThickness' Value='0'/><Setter Property='Padding' Value='0'/>
     <Setter Property='Cursor' Value='Hand'/><Setter Property='FocusVisualStyle' Value='{StaticResource ring}'/>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>
-      <Grid Background='Transparent'><Border Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='6'/><Border x:Name='b' CornerRadius='6' Background='SURF3' Opacity='0'/>
+      <Grid Background='Transparent'><Border Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='RAD'/><Border x:Name='b' CornerRadius='RAD' Background='SURF3' Opacity='0'/>
         <ContentPresenter Margin='{TemplateBinding Padding}' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}' VerticalAlignment='Center'/></Grid>
       <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='.45'/></Trigger><Trigger Property='IsPressed' Value='True'><Setter TargetName='b' Property='Opacity' Value='.8'/></Trigger></ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
@@ -1817,17 +1868,17 @@ partial class Board : Grid
   <Style x:Key='grams' TargetType='TextBox'>
     <Setter Property='Foreground' Value='TEXT1'/><Setter Property='CaretBrush' Value='TEXT1'/><Setter Property='SelectionBrush' Value='ACCENT'/><Setter Property='FocusVisualStyle' Value='{x:Null}'/>
     <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='TextBox'>
-      <Border x:Name='b' Background='SURF3' BorderBrush='STRONG' BorderThickness='1' CornerRadius='6' Padding='4,0'><ScrollViewer x:Name='PART_ContentHost' VerticalAlignment='Center' Focusable='False'/></Border>
+      <Border x:Name='b' Background='SURF3' BorderBrush='STRONG' BorderThickness='1' CornerRadius='RAD' Padding='4,0'><ScrollViewer x:Name='PART_ContentHost' VerticalAlignment='Center' Focusable='False'/></Border>
       <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='MUTED'/></Trigger><Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='ACCENT'/></Trigger></ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType='ToolTip'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ToolTip'>
-    <Border Background='SURF3' BorderBrush='STRONG' BorderThickness='1' CornerRadius='6' Padding='8,4'><TextBlock Text='{TemplateBinding Content}' Foreground='TEXT1' FontSize='12' MaxWidth='360' TextWrapping='Wrap'/></Border></ControlTemplate></Setter.Value></Setter></Style>
+    <Border Background='SURF3' BorderBrush='STRONG' BorderThickness='1' CornerRadius='RAD' Padding='8,4'><TextBlock Text='{TemplateBinding Content}' Foreground='TEXT1' FontSize='12' MaxWidth='360' TextWrapping='Wrap'/></Border></ControlTemplate></Setter.Value></Setter></Style>
   <Style TargetType='ContextMenu'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ContextMenu'>
-    <Border Background='SURF3' BorderBrush='STRONG' BorderThickness='1' CornerRadius='6' Padding='4'><StackPanel IsItemsHost='True'/></Border></ControlTemplate></Setter.Value></Setter></Style>
+    <Border Background='SURF3' BorderBrush='STRONG' BorderThickness='1' CornerRadius='RAD' Padding='4'><StackPanel IsItemsHost='True'/></Border></ControlTemplate></Setter.Value></Setter></Style>
   <Style TargetType='MenuItem'><Setter Property='Foreground' Value='TEXT1'/><Setter Property='Height' Value='44'/><Setter Property='FontSize' Value='14'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='MenuItem'>
     <Grid><Border x:Name='b' Background='Transparent' CornerRadius='4' Padding='12,0' MinWidth='180'><ContentPresenter ContentSource='Header' VerticalAlignment='Center'/></Border>
-    <Popup x:Name='PART_Popup' Placement='Right' HorizontalOffset='2' VerticalOffset='-5' AllowsTransparency='True' Focusable='False' IsOpen='{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}'><Border Background='SURF3' BorderBrush='STRONG' BorderThickness='1' CornerRadius='6' Padding='4'><StackPanel IsItemsHost='True'/></Border></Popup></Grid>
+    <Popup x:Name='PART_Popup' Placement='Right' HorizontalOffset='2' VerticalOffset='-5' AllowsTransparency='True' Focusable='False' IsOpen='{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}'><Border Background='SURF3' BorderBrush='STRONG' BorderThickness='1' CornerRadius='RAD' Padding='4'><StackPanel IsItemsHost='True'/></Border></Popup></Grid>
     <ControlTemplate.Triggers><Trigger Property='IsHighlighted' Value='True'><Setter TargetName='b' Property='Background' Value='SURF2'/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
   <Style x:Key='{x:Static MenuItem.SeparatorStyleKey}' TargetType='Separator'><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Separator'><Rectangle Height='1' Fill='STRONG' Margin='8,4'/></ControlTemplate></Setter.Value></Setter></Style>
   <Style TargetType='ScrollBar'><Setter Property='Width' Value='10'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'>
@@ -1835,6 +1886,7 @@ partial class Board : Grid
     <Style.Triggers><Trigger Property='Orientation' Value='Horizontal'><Setter Property='Width' Value='Auto'/><Setter Property='Height' Value='10'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'>
     <Track x:Name='PART_Track'><Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType='Thumb'><Border Background='STRONG' CornerRadius='3' Margin='2'/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb></Track></ControlTemplate></Setter.Value></Setter></Trigger></Style.Triggers></Style>
 </ResourceDictionary>";
+        x = x.Replace("'RAD'", "'" + Look.Edge.TopLeft.ToString(CultureInfo.InvariantCulture) + "'");
         foreach (string[] k in new[] { new[] { "SURF2", "--surface-2" }, new[] { "SURF3", "--surface-3" }, new[] { "ACCENT", "--accent" }, new[] { "STRONG", "--border-strong" }, new[] { "LINE", "--border" }, new[] { "MUTED", "--text-muted" }, new[] { "TEXT1", "--text-1" } }) x = x.Replace("'" + k[0] + "'", "'" + Look.Token(k[1]) + "'");
         return (ResourceDictionary)XamlReader.Parse(x);
     }

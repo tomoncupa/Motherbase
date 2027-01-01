@@ -438,7 +438,7 @@ partial class Board
             var b = Press(says, v[0], () => { if (on) return; bView = to; BlockAgain(); });
             b.ToolTip = null; b.Height = 42; b.Padding = new Thickness(14, 0, 14, 0); if (on) b.Background = Look.Brush("--surface-3"); strip.Children.Add(b);
         }
-        put(new Border { Height = 44, Child = strip, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6) }, Dock.Left, 16); put(BBox(Look.Icon("settings", 16, ink), "Settings, rules, compare, import, export and print", () => Go("[\"block\",\"settings\"]"), 44), Dock.Right, 8); if (bNow.S("v") == "flow") FlowBar(put); if (bNow.S("v") != "day") { bar.LastChildFill = false; return bar; }
+        put(new Border { Height = 44, Child = strip, Background = Look.Brush("--surface-1"), BorderBrush = Look.Brush("--border"), BorderThickness = new Thickness(1), CornerRadius = Look.Edge }, Dock.Left, 16); put(BBox(Look.Icon("settings", 16, ink), "Settings, rules, compare, import, export and print", () => Go("[\"block\",\"settings\"]"), 44), Dock.Right, 8); if (bNow.S("v") == "flow") FlowBar(put); if (bNow.S("v") != "day") { bar.LastChildFill = false; return bar; }
         string day = bNow.S("day"); bool today = day == bNow.S("today");
         put(BBox(Look.Icon("back", 16, ink), "Day before", () => BAct("step", -1), 44), Dock.Left, 0);
         var nm = new StackPanel { Orientation = Orientation.Horizontal }; nm.Children.Add(Paint.Say(bNow.S("label"), 16, ink, Look.Display, FontWeights.SemiBold)); if (today) { var t = BSay("TODAY", 12, "--accent"); t.Margin = new Thickness(8, 0, 0, 0); nm.Children.Add(t); }
@@ -622,7 +622,7 @@ partial class Board
     /* ── a block: its time and length, then its box and name ── */
     FrameworkElement OneBlock(Bag l, Bag b, double w, double per)
     {
-        string id = b.S("id"), lane = l.S("id"); Color c = Hue(b.S("color")), s1 = Look.Colour("--surface-1"), ink = Paint.Mix(c, Look.Colour("--text-1"), .35); bool done = b.B("done"), skip = b.B("skip"), mini = b.B("mini");
+        string id = b.S("id"), lane = l.S("id"); Color c = Hue(b.S("color")), s1 = Look.Colour("--surface-1"), ink = Paint.Mix(c, Look.Colour("--text-1"), Look.Light ? .75 : .35); bool done = b.B("done"), skip = b.B("skip"), mini = b.B("mini");
         double dur = b.N("mins"), high = per > 0 ? Math.Max(34, dur * per) : mini ? 34 : Math.Max(64, Math.Max(b.N("min"), 22 + dur * .75)); if (per > 0 && high < 60) mini = true; var br = new SolidColorBrush(ink);
         var chk = Press(BCheck(done, c, skip), b.S("checkTip"), () => BAct("check", lane, id)); chk.Width = 32; chk.Height = 28; chk.Margin = new Thickness(-6, 0, 2, 0); AutomationProperties.SetName(chk, (done ? "Untick " : "Tick ") + b.S("name"));
         var nt = Paint.Say(b.S("name"), 14, Look.Brush(done || skip ? "--text-2" : "--text-1"), null, FontWeights.Medium); if (done) nt.TextDecorations = TextDecorations.Strikethrough; if (mini) Paint.Trim(nt); else Paint.Wrap(nt, 18);
@@ -655,7 +655,7 @@ partial class Board
             body.Children.Add(new Border());
         }
         var a = Paint.Mix(s1, c, .34); var z = Paint.Mix(s1, c, .18); bool sel = b.B("sel"), broke = b.B("broke");
-        var card = new Border { Child = body, MinHeight = high, Background = new LinearGradientBrush(a, z, 90), BorderBrush = sel ? Look.Brush("--text-1") : broke ? Look.Brush("--danger") : (Brush)new SolidColorBrush(Paint.Mix(Look.Colour("--border"), c, .55)), BorderThickness = new Thickness(sel ? 2 : 1), CornerRadius = new CornerRadius(6), Opacity = done || skip || b.B("hid") ? .5 : 1, VerticalAlignment = VerticalAlignment.Top };
+        var card = new Border { Child = body, MinHeight = high, Background = new LinearGradientBrush(a, z, 90), BorderBrush = sel ? Look.Brush("--text-1") : broke ? Look.Brush("--danger") : (Brush)new SolidColorBrush(Paint.Mix(Look.Colour("--border"), c, .55)), BorderThickness = new Thickness(sel ? 2 : 1), CornerRadius = Look.Edge, Opacity = done || skip || b.B("hid") ? .5 : 1, VerticalAlignment = VerticalAlignment.Top };
         var all = new Grid { Margin = new Thickness(0, 0, 0, 6), Background = Brushes.Transparent }; all.Children.Add(card);
         all.MouseRightButtonUp += (o, e) => { e.Handled = true; BMenu(null, "block", lane, id); };
         Lift(all, p => Land(p, id, (to, before) => BAct("move", id, to, before)), () => { if (Keyboard.Modifiers == ModifierKeys.Control) BAct("sel", id, false); else if (Keyboard.Modifiers == ModifierKeys.Shift) BAct("sel", id, true); });

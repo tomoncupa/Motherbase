@@ -2,7 +2,8 @@
    The shared furniture: toasts, dialogs, confirms, menus, and the standard
    Settings panel every app opens.
 
-   Apps may look different — themes are chosen per app on purpose — but a
+   Apps may look different, since one theme covers all of them and a theme may
+   draw each part its own way (one choice for the suite, 2027-01-01), but a
    dialog should be a dialog everywhere. This is what makes the suite read as
    one product wearing different jackets instead of four unrelated apps.
 
@@ -1208,8 +1209,8 @@ function legacyDialog(o) {
 }
 
 /* ── the APP tab ──
-   Theme, colours, sound, buzz. Every app keeps its own; the colours belong to
-   the theme and follow it into any app wearing it. That last sentence used to
+   Theme, colours, sound, buzz. The theme is the whole system's, one choice for
+   every app and device (Skins.choose); sound and buzz are each app's own. That last sentence used to
    be printed on the screen. It is written here instead, where it belongs. */
 function drawApp(appId, pane) {
   const S = g.Skins, X = g.Sfx, M = g.Mobile;
@@ -1277,18 +1278,6 @@ function drawApp(appId, pane) {
           (warn.accentOnBg < 3 ? 'accent too close to the background. ' : '') +
           (warn.textOnPanel < 4.5 ? 'text too close to the cards.' : '') + '</span>'));
       }
-
-      const all = el('button', 'mb-btn mb-press mb-tap', 'USE THIS THEME EVERYWHERE');
-      all.style.cssText = 'width:100%;margin-top:var(--s-4,16px)';
-      all.onclick = () => {
-        try {
-          Object.keys(localStorage).filter(k => k.indexOf('suite_skin.') === 0)
-            .forEach(k => localStorage.setItem(k, id));
-          localStorage.setItem('suite_skin', id);
-          UI.toast('every app is <b>' + esc(skin.name) + '</b>');
-        } catch (e) { UI.toast('could not save that', { bad: true }); }
-      };
-      colours.appendChild(all);
     }
   }
 

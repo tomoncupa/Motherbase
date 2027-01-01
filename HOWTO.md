@@ -71,10 +71,11 @@ work inside your new folder and nothing else moves.
 Two layers, and they are separate on purpose — the same split you built in ARC.
 
 **The theme** is the structure: fonts, corner shape, texture, and the colours it
-ships with. Picked **per app**, so ARC can be Doodle while BLOCK is Ice.
+ships with. Picked **once for everything**, since 2027-01-01: press USE on a
+theme in STYLE and every app, on every device and on the PC, wears it.
 
-**The colours** belong to the theme. Edit Ice's colours and every app set to Ice
-gets them. Edit them again and nothing else in the suite moves.
+**The colours** belong to the theme. Edit Ice's colours and everything follows
+while Ice is on.
 
 ### Editing colours — in the app
 

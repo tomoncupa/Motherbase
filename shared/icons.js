@@ -650,7 +650,11 @@ const Icons = {
      `art: true` draws it in its own colour, which is what the dock does.
      Thin on purpose: a theme's stroke and a caller's weight are ignored,
      1.1 at 32px and up, 1.5 below, the weights Tom picked at each size.
-     BLOCK's bricks and STYLE's paints keep their colours either way. */
+     BLOCK's bricks and STYLE's paints keep their colours either way. The
+     white ones carry `mb-wht`, which skins.js draws in the reading colour on
+     a light theme, where white on white was nothing at all (2027-01-01); the
+     coloured ones carry `mb-art` and come out darker there. A tile is a dark
+     plate in every theme, so `plate: true` leaves both alone. */
   APP_ART: APP_ART,
   appColor(id) { return (APP_ART[id] || {}).c || null; },
   appSvg(id, opts) {
@@ -659,7 +663,7 @@ const Icons = {
     if (!a) return '';
     const size = opts.size || 20;
     const c = opts.art ? a.c : 'currentColor';
-    return '<svg class="mb-ico mb-app-ico' + (opts.cls ? ' ' + opts.cls : '') + '"'
+    return '<svg class="mb-ico mb-app-ico' + (opts.art && !opts.plate ? a.c === WHT ? ' mb-wht' : ' mb-art' : '') + (opts.cls ? ' ' + opts.cls : '') + '"'
       + ' width="' + size + '" height="' + size + '" viewBox="0 0 24 24"'
       + ' fill="none" stroke="' + c + '" stroke-width="' + (size >= 32 ? 1.1 : 1.5) + '"'
       + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
@@ -680,7 +684,7 @@ const Icons = {
     return '<span class="mb-app-tile" style="display:inline-block;position:relative;flex:0 0 auto;width:' + s + 'px;height:' + s + 'px;background:' + edge
       + ';clip-path:' + poly(cut) + '"><span style="position:absolute;inset:' + e + 'px;display:grid;place-items:center;clip-path:' + poly(ci)
       + ';background:radial-gradient(circle at 50% 30%,color-mix(in srgb,' + a.c + ' 16%,' + PLATE + '),' + PLATE + ' 70%)">'
-      + this.appSvg(id, { size: g, art: true }) + '</span></span>';
+      + this.appSvg(id, { size: g, art: true, plate: true }) + '</span></span>';
   },
 
   el(role, opts) {
