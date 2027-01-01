@@ -520,8 +520,9 @@ class Menu : Form
         var wa = Screen.PrimaryScreen.WorkingArea;
         if (w < 720) w = 1180;
         if (h < 480) h = 860;
-        if (w > wa.Width) w = wa.Width;
-        if (h > wa.Height) h = wa.Height;
+        /* Windows' see-through border is part of these: a window exactly as tall as the screen is 7 more */
+        if (w > wa.Width + 16) w = wa.Width;
+        if (h > wa.Height + 16) h = wa.Height;
         if (x == int.MinValue || x < wa.Left - 50 || x > wa.Right - 100) x = wa.Left + (wa.Width - w) / 2;
         if (y == int.MinValue || y < wa.Top - 10 || y > wa.Bottom - 80) y = wa.Top + (wa.Height - h) / 2;
         Bounds = new Rectangle(x, y, w, h);
