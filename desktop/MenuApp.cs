@@ -409,9 +409,11 @@ class Menu : Form
         if (want == 0) return;
         double k = wide / (double)css;
         var wa = Screen.FromControl(this).WorkingArea;
-        int w = (int)Math.Round(want * k), h = Math.Min(wa.Height, (int)Math.Round(high * k));
+        /* too big for this screen: smaller, in the same shape, never the screen's */
+        double f = Math.Min(1, Math.Min(wa.Width / (want * k), wa.Height / (high * k)));
+        int w = (int)Math.Round(want * k * f), h = (int)Math.Round(high * k * f);
         Log("board " + board + ": " + w + " x " + h + " on a screen of " + wa.Width + " x " + wa.Height);
-        if (board == "wide" || w >= wa.Width) { WindowState = FormWindowState.Maximized; return; }
+        if (board == "wide" || (w >= wa.Width && h >= wa.Height)) { WindowState = FormWindowState.Maximized; return; }
         bool full = WindowState != FormWindowState.Normal;
         if (full) WindowState = FormWindowState.Normal;
         /* Windows keeps a see-through border outside the frame he sees */

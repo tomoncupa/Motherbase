@@ -1109,8 +1109,8 @@ Rules it holds every card to:
 
 Tom: "when I click a board size I want the window to occupy that much size if it was full screen". A press gave the width and kept the height of his screen, so 1920 on his 3440 x 1440 was 1920 x 1392, and pressing it again changed nothing.
 
-- **The window he sees is that screen:** Small 1280 x 800, 1920 x 1080, 3440 x 1440 (`SizeFor` in `MenuApp.cs`, `WANT_W` and `WANT_H` here). Never taller than the screen he is on.
-- **Wide, or a board as wide as the screen or wider, fills the screen.** It used to leave the window alone when the screen was far too small.
+- **The window he sees is that screen:** Small 1280 x 800, 1920 x 1080, 3440 x 1440 (`SizeFor` in `MenuApp.cs`, `WANT_W` and `WANT_H` here). One that does not fit is made smaller in the same shape (1.0.199).
+- **Wide fills the screen.**
 - **It keeps the side of the screen it is nearest** and sits flush there: Windows' see-through border is not counted (7px of gap before).
 - A window dragged by hand still picks its board, and a browser tab still cannot be resized.
 [TESTED] hidden Main Menu on Windows, 3440 x 1440: all sizes from a window, maximised, near the right edge and from his own 7px off; a second press moves nothing. Safari check 306 of 306.
@@ -1118,3 +1118,10 @@ Tom: "when I click a board size I want the window to occupy that much size if it
 ## 1.0.198, 2027-01-01: GOALS THIS WEEK leads with today's main quest
 
 Tom asked for only one main quest a day. The card's first row is that step (`Cards.step`, from `Tasks.step`): a tick, the name, Swap. A press opens it in QUESTS. Kept short, each goal no longer says its own "Next:", so there is one thing to do on the card, not four; with no step to give, the lines come back. All three goals still fit his 9 x 8 card. NEXT 3 TASKS is untouched.
+
+## 1.0.199, 2027-01-02: a board size keeps its shape on every monitor
+
+Tom picked the same size on two monitors: "the ratios were different". A size that did not fit took the screen's shape, so 1920 beside a taskbar was 1920 x 1032 on one screen and 1920 x 1080 on another.
+
+- **Small, 1920 and 3440 are 16:10, 16:9 and 43:18 on any screen.** Too big for the room beside the taskbar means smaller in that shape, with space left over: 1920 on a 1920 x 1080 screen is 1835 x 1032, 3440 on a 3440 x 1440 screen is 3325 x 1392. Only Wide fills. Same sums in `SizeFor` (`MenuApp.cs`) and `sizeWindow` here; change both.
+- Our reading, and our choice over filling the screen; which size and monitors he used is not known.
