@@ -46,7 +46,7 @@
       var gone = [];
       for (var i = 0; i < real.length; i++) { var k0 = real.key(i); if (k0 && k0.indexOf(P) === 0) gone.push(k0); }
       gone.forEach(function (k) { real.removeItem(k); });
-      var names = ['motherbase', 'lifeos', 'arc', 'motherbase-form', 'mb.receipts.dir', 'motherbase-outbox'];
+      var names = ['motherbase', 'lifeos', 'arc', 'motherbase-form', 'mb.receipts.dir', 'motherbase-outbox', 'motherbase-files'];
       var drop = function (n) { try { idb.deleteDatabase(n); } catch (e) {} };
       if (idb && idb.databases) idb.databases().then(function (l) { (l || []).forEach(function (d) { if (d && d.name && d.name.indexOf(P) === 0) drop(d.name); }); }, function () {});
       if (idb) names.forEach(function (n) { drop(P + n); });
