@@ -488,6 +488,7 @@ function rowSnap(now) {
   return snap;
 }
 function writeRows() {
+  if (showingDemo) return;                 /* looked at is not made: whatever asks, the starter board is not written */
   const now = blockRows(), was = lastRows || {}, snap = rowSnap(now);
   ['lane', 'routine', 'item', 'rhythm'].forEach(type => {
     const pre = type + '::';
@@ -1606,6 +1607,27 @@ function newRoutine() {
   });
 }
 
+/* ── a routine brings its blocks ──
+   Blocks are kept per day, so a routine put on a second day used to land there
+   with nothing in it while the bin said it held 13 (Tom, 2027-01-02: "its
+   showing up unpopulated so whats the damn point"). A day with none of its own
+   gets a copy from the day that holds the most; a day that has some keeps them.
+   The copies keep their srcId, so nothing joins the bin twice. */
+const shown = (v, id) => ((v && v.items[id]) || []).filter(x => !x.hidden).length;
+/** the day a routine's blocks would come from, or null when it is empty everywhere else */
+function laneFrom(id, v) {
+  return S.variants.reduce((best, x) => x !== v && shown(x, id) > (best ? shown(best, id) : 0) ? x : best, null);
+}
+function fillLane(v, id) {
+  if ((v.items[id] || []).length) return null;
+  const from = laneFrom(id, v); if (!from) return null;
+  v.items[id] = from.items[id].map(it => { const c = Object.assign({}, it, { id: uid(), days: it.days.slice(), done: false }); delete c.skipped; return c; });
+  return from;
+}
+const filledSay = (v, id, from) => toast('<b>' + esc(lane(id).name) + '</b> is on ' + esc(v.name) + ' with its ' + tally(shown(v, id), 'block') + ' from ' + esc(from.name) + ' · Ctrl+Z to undo');
+/** the press on a routine standing empty on this day */
+function bringBlocks(id) { snap(); const from = fillLane(M(), id); render(); if (from) filledSay(M(), id, from); }
+
 function addLaneToDay(id) {
   const v = M();
   if (!v.routines) v.routines = S.lanes.map(l => l.id);
@@ -1622,8 +1644,10 @@ function addLaneToDay(id) {
     if (k > want) { at = i; break; }
   }
   v.routines.splice(at, 0, id);
+  const from = fillLane(v, id);
   save();
   render();
+  if (from) filledSay(v, id, from);
 }
 /** order is a per-day thing, so reordering here never disturbs your other days */
 function moveLane(id, dir) {
@@ -1755,7 +1779,7 @@ function dayMenu(v) {
               if (!v.routines) v.routines = S.lanes.map(x => x.id);
               if (v.routines.includes(L.id)) {
                 v.routines = v.routines.filter(x => x !== L.id);
-              } else v.routines.push(L.id);
+              } else { v.routines.push(L.id); fillLane(v, L.id); }
               render();
             } })),
         ];
@@ -1991,7 +2015,7 @@ function rhMenu(r) {
   ]);
 }
 function whatFits(laneId, idx, mins) {
-  const fits = S.lib.filter(b => b.dur <= mins).sort((a, b) => b.dur - a.dur).slice(0, 12);
+  const fits = binOnce().filter(b => b.dur <= mins).sort((a, b) => b.dur - a.dur).slice(0, 12);
   return ([
     { head: dur2s(mins) + ' free — what fits' },
     ...(fits.length ? fits.map(b => ({ label: b.name, k: dur2s(b.dur) + ' ' + EGLYPH[b.energy || 2], fn: () => addItem(laneId, b, idx) }))
@@ -2386,10 +2410,15 @@ function emptySay() {
 }
 /** the routines this day does not run yet, and a way to make one */
 function addLaneMenu() {
-  const off = S.lanes.filter(L => !dayHas(M(), L.id));
+  const off = offLanes();
   return [{ head: 'Add a routine to ' + M().name }, { label: '+ Build a new routine', fn: newRoutine },
-    ...(off.length ? [{ sep: 1 }, { head: 'Or reuse one from another day' },
-      ...off.map(L => ({ label: L.name, k: (items(L.id) || []).length ? '' : 'empty', fn: () => addLaneToDay(L.id) }))] : [])];
+    ...(off.length ? [{ sep: 1 }, { head: 'Or reuse one from another day' }, ...off] : [])];
+}
+/** the routines not on this day, as menu lines: each with how many blocks it brings, the empty ones together at the end */
+function offLanes() {
+  const off = S.lanes.filter(L => !dayHas(M(), L.id)), row = L => ({ label: L.name, k: laneCount(L) ? String(laneCount(L)) : 'empty', fn: () => addLaneToDay(L.id) });
+  const bare = off.filter(L => !laneCount(L));
+  return [...off.filter(laneCount).map(row), ...(bare.length ? [{ label: tally(bare.length, 'empty routine'), sub: () => bare.map(row) }] : [])];
 }
 
 /** a routine's head: its time, its count, its warnings, how far along it is */
@@ -2438,6 +2467,8 @@ function laneSay(L) {
     items(L.id).forEach(it => { run = energyOf(it) === 3 ? run + 1 : 0; worst = Math.max(worst, run); });
     if (worst > 1) o.heavy = { text: '⚡ ' + worst + ' heavy in a row', tone: 'warn', tip: 'Back-to-back heavy blocks — consider putting something light between them' };
   }
+  const from = items(L.id).length ? null : laneFrom(L.id, M());
+  if (from) o.fill = 'Bring in its ' + tally(shown(from, L.id), 'block') + ' from ' + from.name;
   o.total = dur2s(laneMins(L.id)); o.sizes = sc.some(r => !r.hidden && !r.timeless && !r.ongoing) ? 1 : 0;
   return o;
 }
@@ -2475,7 +2506,7 @@ function blockSay(laneId, it, r) {
   if (it.ongoing) o.flags.push({ text: '⟲ ongoing', tip: 'Runs <b>alongside</b> the blocks below — they don’t wait for it' });
   /* days follow the routine, so they are only said when this block breaks step */
   if (it.daysEx) o.days = { text: daysShort(effDays(L, it)), tip: '<b>Day exception</b> — runs ' + esc(daysLabel(effDays(L, it))) + ' instead of following <b>' + esc(L ? L.name : '') + '</b>.<br>Click to change or clear.' };
-  if (mini) o.short = daysShort(it.days) + ' · ' + dur2s(it.dur);
+  if (mini) o.short = daysShort(effDays(L, it)) + ' · ' + dur2s(it.dur);
   return o;
 }
 const TDD = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -2564,25 +2595,39 @@ function footSay() {
 }
 
 /** the bin: templates, then the loose blocks by kind, then the starters he deleted */
+/* One line for each block, however many copies are saved. Two devices once saved
+   the ten starters under ids of their own, so each sat in Basics twice (Tom,
+   2027-01-02: "why is fix bed showing up twice"). Same group, name and length is
+   the same block: one is shown, the one his routines came from if any, and an
+   edit or a delete on it reaches the rest, or a hidden copy would step forward. */
+const binKey = b => (b.cat || 'Custom') + '|' + String(b.name).trim().toLowerCase() + '|' + b.dur;
+const binTwins = b => S.lib.filter(x => x === b || binKey(x) === binKey(b));
+function binOnce() {
+  const used = new Set(), at = new Map();
+  S.variants.forEach(v => Object.keys(v.items).forEach(l => v.items[l].forEach(it => used.add(it.srcId))));
+  S.lib.forEach(b => { const k = binKey(b), was = at.get(k); if (!was || (!used.has(was.id) && used.has(b.id))) at.set(k, b); });
+  return [...at.values()];
+}
 function binSay(q) {
   q = String(q || '').toLowerCase().trim();
   const hit = x => !q || String(x.name).toLowerCase().includes(q), cats = [...new Set(S.lib.map(b => b.cat || 'Custom'))];
-  const have = new Set(S.lib.map(b => b.id)), names = new Set(S.lib.map(b => String(b.name).trim().toLowerCase()));
+  const once = binOnce(), have = new Set(S.lib.map(b => b.id)), names = new Set(S.lib.map(b => String(b.name).trim().toLowerCase()));
   return { bare: !S.lib.length && !q, tpls: S.templates.filter(hit),
-    cats: cats.map(c => ({ name: c, blocks: S.lib.filter(b => (b.cat || 'Custom') === c && hit(b)) })).filter(c => c.blocks.length),
+    cats: cats.map(c => ({ name: c, blocks: once.filter(b => (b.cat || 'Custom') === c && hit(b)) })).filter(c => c.blocks.length),
     gone: q ? [] : seedLib().filter(b => !have.has(b.id) && !names.has(b.name.toLowerCase())) };
 }
 function binMenu(b) {
+  const edit = fn => { const all = binTwins(b); snap(); all.forEach(fn); render(); };
   return [{ head: b.name },
     { label: 'Add to routine', sub: LANES().map(L => ({ label: L.name, fn: () => { addItem(L.id, b); toast('added to <b>' + esc(L.name) + '</b>'); } })) },
     { sep: 1 },
-    { label: 'Rename…', fn: () => ask('Name', b.name, v => { snap(); b.name = v.trim(); render(); }) },
-    { label: 'Set duration…', fn: () => ask('Minutes', b.dur, v => { snap(); b.dur = clamp(parseInt(v) || b.dur, 1, 1440); render(); }) },
-    { label: 'Effort', sub: [1, 2, 3].map(k => ({ label: EGLYPH[k] + ' ' + ENAME[k], check: (b.energy || 2) === k, fn: () => { snap(); b.energy = k; render(); } })) },
+    { label: 'Rename…', fn: () => ask('Name', b.name, v => edit(x => x.name = v.trim())) },
+    { label: 'Set duration…', fn: () => ask('Minutes', b.dur, v => { const n = clamp(parseInt(v) || b.dur, 1, 1440); edit(x => x.dur = n); }) },
+    { label: 'Effort', sub: [1, 2, 3].map(k => ({ label: EGLYPH[k] + ' ' + ENAME[k], check: (b.energy || 2) === k, fn: () => edit(x => x.energy = k) })) },
     { sep: 1 },
     { label: 'Delete from bin', danger: 1, fn: () => dropLib(b) }];
 }
-function dropLib(b) { snap(); S.lib = S.lib.filter(x => x.id !== b.id); render(); }
+function dropLib(b) { const all = binTwins(b); snap(); S.lib = S.lib.filter(x => !all.includes(x)); render(); }
 function dropTemplate(t) { snap(); S.templates = S.templates.filter(x => x.id !== t.id); render(); }
 /** a bin block pressed: onto the end of the routine clicks go to */
 function useLib(b) { const l = focusLaneObj(); if (l) { addItem(l.id, b); toast('<b>' + esc(b.name) + '</b> → ' + esc(l.name) + ' · Ctrl+Z to undo'); } }
@@ -2592,8 +2637,14 @@ function makeLib(name, mins, color, energy) {
   snap(); S.lib.push({ id: uid(), name: name.trim(), dur: Math.max(5, parseInt(mins) || 30), color: color || PAL[0], cat: 'Custom', energy: parseInt(energy) || 2 }); render();
 }
 const targetMenu = () => [{ head: 'Send clicked blocks to' }, ...LANES().map(L => ({ label: L.name, check: L.id === focusId, fn: () => { focusId = L.id; render(); } }))];
-/** how much is in a routine, across every day, so an empty one shows before it is put on something */
-const laneCount = L => S.variants.reduce((n, x) => n + (x.items[L.id] || []).filter(z => !z.hidden).length, 0);
+/** how many blocks a routine holds: what stands on the day being looked at when it runs it, else what it would bring */
+const laneCount = L => { const v = M(); return v && dayHas(v, L.id) ? shown(v, L.id) : Math.max(0, ...S.variants.map(x => shown(x, L.id))); };
+/** the routine bin: the ones to use, and apart from them the ones with nothing in them on any day */
+function shelfSay() {
+  const on = new Set(LANES().map(L => L.id)), bare = L => !on.has(L.id) && !S.variants.some(v => (v.items[L.id] || []).length);
+  const row = L => ({ id: L.id, name: L.name, on: on.has(L.id), n: laneCount(L) });
+  return { rows: S.lanes.filter(L => !bare(L)).map(row), empty: S.lanes.filter(bare).map(row) };
+}
 const shelfMenu = L => [{ head: L.name }, { label: 'Rename…', fn: () => ask('Routine name', L.name, v => { snap(); L.name = v.trim(); render(); }) }, { sep: 1 },
   { label: 'Delete everywhere', danger: 1, fn: () => dropLane(L) }];
 
@@ -3521,7 +3572,7 @@ g.BlockBook = {
   FLOOR_MAX, HIST, KEY, LANES, M, NOT_A_ROW, ORD, PAL, PALNAME,
   PRI, PUBLISH_AHEAD, RH_MON, RH_PER, RH_UNIT, RULEKINDS, SCALE, SEED_LANE, SEED_ROUTINE,
   SYNCED, TDD, actIdOf, addItem, addLaneMenu, addLaneToDay, adoptRows, anytimeState, applyTemplate,
-  atDate, atOf, bShift, binMenu, binSay, blankBlock, blockMenu, blockMin, blockRows,
+  atDate, atOf, bShift, binMenu, binOnce, binSay, bringBlocks, blankBlock, blockMenu, blockMin, blockRows,
   blockSay, blockState, blockStats, boardShape, boardSig, boot, bringBack, chFrom, checkRules,
   clamp, clearDone, clearForNextPass, clearSel, cycleEffort, dateLabel, dayForDate, pickFor, runDay, showDay, dayHas, dayItems,
   dayLanes, dayMenu, daysLabel, daysShort, dkey, dropDay, dropLane, dropLib, dropTemplate,
@@ -3530,7 +3581,7 @@ g.BlockBook = {
   fitMoved, fitOf, fitRow, fitSay, fitWhy, floorDays, flush, fmt, focusLaneObj,
   footSay, fresh, goDate, googleBusy, hhmm, hm2min, holdItems, idFromKey, isDoneLogged,
   isDoneOn, isMini, isOneOff, isSkipped, isSkippedOn, items, keyName, kinOf, lane,
-  laneCount, laneEnd, laneLoad, laneMenu, laneMins, laneOf, laneRuns, laneSay, laneSkipped,
+  laneCount, laneEnd, offLanes, shelfSay, laneLoad, laneMenu, laneMins, laneOf, laneRuns, laneSay, laneSkipped,
   loadOf, locked, logDay, logToday, makeLib, mkItem, moveBlock, moveLane, newDay,
   newRoutine, normalise, nowMin, oneOffFor, pad, pairsFor, parseTime, parseTrailingDur, placeOrds,
   plain, pressCheck, priMenu, publishDay, publishFor, publishToday, pullDone, publishTypes, pushLib, putLane,
