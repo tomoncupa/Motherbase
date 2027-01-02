@@ -354,7 +354,19 @@ const now = () => new Date().toISOString();
    come, and a delete followed by a re-create inside a millisecond keeps the
    re-create too. The clock only moves ahead for that one row, and only by the
    milliseconds that were actually crowded. */
+/* STARTERS. What an app puts in an empty store (STATUS's measures, TRAIN's
+   lifts) is nobody's choice yet, so it must lose to anything a person set on
+   another device. Written inside Rec.seed, a new row is dated SEED_AT and a
+   filled-in one a millisecond past what it was. Found 2027-01-02: a second
+   device opened before signing in wrote its starters with today's time, and
+   they put kg back to lb, renamed lifts back and brought deleted ones back. */
+const SEED_AT = '2000-01-01T00:00:00.000Z';
+let seeding = 0;
 function later(prev) {
+  if (seeding) {
+    const was = prev ? Date.parse(prev.updated_at) : NaN;
+    return isFinite(was) ? new Date(was + 1).toISOString() : SEED_AT;
+  }
   const t = now();
   const p = prev ? Date.parse(prev.updated_at) : NaN;
   return isFinite(p) && p >= Date.parse(t) ? new Date(p + 1).toISOString() : t;
@@ -1533,6 +1545,13 @@ const Rec = {
   settle() { gateRun(); return Rec; },
   on(f) { subs.push(f); return () => { const i = subs.indexOf(f); if (i > -1) subs.splice(i, 1); }; },
 
+  /** Write starter rows: whatever `fn` writes loses to anything a person set,
+      here or on another device. STARTERS, above, says why. */
+  seed(fn) {
+    seeding++;
+    try { return fn(); } finally { seeding--; }
+  },
+
   /* ── writing ── */
   set(type, date, key, payload) {
     if (owners[type] && owners[type] !== me && !Rec.shared[type])
@@ -1542,6 +1561,8 @@ const Rec = {
        arrives. Start the load all the same. */
     if (isOut(type) && !LZ[type]) lazyLoad(type);
     const id = rowId(type, date, key), prev = rows[id];
+    /* a starter never brings back something deleted */
+    if (seeding && prev && prev.deleted) return null;
     const r = {
       id: id, user_id: USER, type: type, date: date || null, key: String(key),
       payload: payload, updated_at: later(prev), deleted: false,

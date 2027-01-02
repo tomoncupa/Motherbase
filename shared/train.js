@@ -499,6 +499,11 @@ TRAIN.seedCats = function () {
   }
   return r;
 };
+/* The same at open, when nobody asked for them: dated so they lose to what the
+   person set on another device (Rec.seed). EXERCISE's own call is a press. */
+TRAIN.seedStart = function () {
+  return Rec.seed ? Rec.seed(TRAIN.seedCats) : TRAIN.seedCats();
+};
 TRAIN.seedCatsOld = function () {
   if (Object.keys(TRAIN.cats()).length) return 0;
   var made = 0, named = {};
