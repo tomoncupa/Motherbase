@@ -88,7 +88,7 @@ From the build stories 1.0.66 to 1.0.136, moved to `HISTORY.md` on 2026-12-29. T
 
 **Journal**
 - LOG's day summary is always the first row (the day row's `note`, 1.0.79), hidden by mistake from 2026-12-29 to 2026-12-30 (`Day.line`, `shared/day.js`); Why is the row under it. The week look-back asks Why, then Plan, since 1.0.142, and since 2026-12-30 keeps its answers in `recap.look` only, never in the week's `text`.
-- An emptied Start saves `notime: 1` and shows no time (1.0.77). "Tasks in the journal" off hides todos and leaves the rows alone (1.0.121). A todo made in STATUS, its strip or its check carries `here: 'status'` and always shows, switch or fresh start (`Journal.madeInStatus`, 1.0.160; Tom, 2027-01-02).
+- An emptied Start saves `notime: 1` and shows no time (1.0.77). "Tasks in the journal" off hides todos and leaves the rows alone (1.0.121). A todo made in STATUS, its strip or its check carries `here: 'status'` and always shows, switch or fresh start (`Journal.madeInStatus`, 1.0.160; Tom, 2027-01-02), and the button that makes one stays (1.0.161): the switch only hides todos made elsewhere.
 - No "no backup in a while" toast (1.0.91).
 
 **Widget**

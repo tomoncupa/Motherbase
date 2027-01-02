@@ -1809,7 +1809,9 @@ function journal(d) {
      not folded away by a fresh start (Tom, 2027-01-02) */
   const old = x => x.here !== 'status' && !!from && d >= from && x.kind === 'todo' && !x.done && !x.cancelled && !!x.carried && (x.due || x.date) < from;
   const all = notes(d).filter(x => x.kind !== 'para' && (tasks || x.kind !== 'todo' || Journal.madeInStatus(x))), n = all.filter(old).length;
-  return { tasks: tasks, all: all, old: old, fold: n,
+  /* `tasks`: whether the add-a-todo button shows, which the Windows STATUS asks.
+     Always, since one made here always shows (Tom, 2027-01-02) */
+  return { tasks: true, all: all, old: old, fold: n,
     foldSaid: n ? n + ' to-do' + (n === 1 ? '' : 's') + ' from before ' + ((countWhy() || {}).kind === 'chapter' ? 'this chapter' : 'your fresh start') : '',
     summary: (Rec.get('day', d, '') || {}).note || '' };
 }
