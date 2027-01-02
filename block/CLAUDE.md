@@ -267,3 +267,13 @@ Which day a date runs, in order: one picked for it (`shift` row `day`), a
 one-off, the weekday's, `block.usual`, the open day. `Fit.runs` (shared/fit.js)
 is the same rule for apps without BLOCK; change both together. A pick never
 touches ticks or moves, and never changes what other dates run.
+
+## A routine brings its blocks (1.0.58, 2027-01-02)
+
+Tom, on an empty Morning Routine put on A Jay Day: "its showing up unpopulated so whats the damn point". Rules that stand:
+
+- **Blocks are kept per day.** A routine put on a day with none of its own gets a copy from the day that holds the most (`fillLane`), from every way of adding one. A day that has its own keeps them. One left empty offers them by a press (`laneSay().fill`). Never filled by itself on open: two devices would each write it.
+- **The routine bin's number is what you get** (`laneCount`): the blocks on this day when it runs it, else what it would bring. Routines empty on every day fold under one line at the end (`shelfSay`).
+- **The block bin shows one line per block** (`binOnce`: same group, name and length). The copies stay saved; an edit or a delete reaches all of them.
+- **The untouched starter board is never written.** `beforeunload` wrote it on everyone's first close until 1.0.58, newer than their real board. `writeRows` refuses while `showingDemo`; leaving the page goes through `flushRows`.
+- Not in Main Menu.exe's own BLOCK yet: the fold and the Bring in button (`desktop/native/Block.cs` reads `S.lanes` itself; ask `shelfSay`). Filling and the single bin lines work there, being in `shared/block.js`.

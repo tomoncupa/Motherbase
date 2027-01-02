@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
-<meta name="mb-version" content="1.0.57, 2027-01-01">
+<meta name="mb-version" content="1.0.58, 2027-01-02">
 <title>BLOCK — routine scheduler</title>
 <link rel="icon" href="icon-192.png">
 <!-- No font link. skins.js fetches the face the chosen theme asks for and
@@ -264,6 +264,7 @@ main{display:flex;flex:1;min-height:0}
 .lane:hover .lane-tools .hov{opacity:1}
 .lane-body{flex:1;overflow-y:auto;padding:9px;display:flex;flex-direction:column;gap:8px;min-height:74px}
 .lane-empty{border:1px dashed var(--line2);border-radius:8px;padding:14px 8px;text-align:center;color:var(--dim2);font-size:11.5px;line-height:1.5}
+.lane-fill{display:block;width:100%;white-space:normal;margin-top:8px}
 .lane-add{margin:0 9px 9px;padding:5px;border:1px dashed var(--line);border-radius:7px;color:var(--dim2);font-family:var(--f1);font-size:11px;letter-spacing:.06em}
 .lane-add:hover{border-color:var(--acc-d);color:var(--acc)}
 #addlane{flex:0 0 44px;align-self:stretch;border:1px dashed var(--line);border-radius:11px;color:var(--dim2);font-family:var(--f1);font-size:16px}
@@ -2576,34 +2577,44 @@ function renderTabs() {
 
    Every routine you own, in one list, with whether it is on the day you are
    looking at. Click to put it on or take it off. That is the whole thing.   */
+let bareOpen = false;
 function renderRoutines() {
   const list = $('#routinelist'); list.innerHTML = '';
   const v = M();
-  const on = LANES().map(L => L.id);
 
   if (!S.lanes.length) {
     list.appendChild(el('div', 'cat', 'Nothing yet'));
   }
 
-  S.lanes.forEach(L => {
-    const has = on.indexOf(L.id) > -1;
-    const b = el('button', 'rchip' + (has ? ' on' : ''));
-    /* how much is actually in it, across every day, so an empty routine is
-       obvious before you put it on something */
-    const blocks = BlockBook.laneCount(L);
+  const m = BlockBook.shelfSay();
+  const row = x => {
+    const has = x.on, b = el('button', 'rchip' + (has ? ' on' : ''));
     b.innerHTML = '<span class="tick">' + (has ? '\u2713' : '') + '</span>' +
-      '<span class="nm">' + esc(L.name) + '</span>' +
-      '<span class="wh">' + (blocks || 'empty') + '</span>';
+      '<span class="nm">' + esc(x.name) + '</span>' +
+      '<span class="wh">' + (x.n || 'empty') + '</span>';
     b.dataset.tip = has
       ? 'On <b>' + esc(v.name) + '</b>. Click to take it off — its blocks are kept, and it stays on your other days.'
-      : 'Put <b>' + esc(L.name) + '</b> on <b>' + esc(v.name) + '</b>';
-    b.onclick = () => { has ? removeLaneFromDay(L.id) : addLaneToDay(L.id); };
+      : 'Put <b>' + esc(x.name) + '</b> on <b>' + esc(v.name) + '</b>' + (x.n ? ', with its ' + BlockBook.tally(x.n, 'block') : '. It has no blocks yet');
+    b.onclick = () => { has ? removeLaneFromDay(x.id) : addLaneToDay(x.id); };
     b.oncontextmenu = ev => {
       ev.preventDefault();
-      openMenu(ev.clientX, ev.clientY, BlockBook.shelfMenu(L));
+      openMenu(ev.clientX, ev.clientY, BlockBook.shelfMenu(lane(x.id)));
     };
     list.appendChild(b);
-  });
+  };
+  m.rows.forEach(row);
+  /* nothing in them on any day: one line, opened by a press, so they are never
+     mistaken for the one he means (Tom's board had two Morning Routines) */
+  if (m.empty.length) {
+    const f = el('button', 'rchip');
+    f.setAttribute('aria-expanded', String(bareOpen));
+    f.innerHTML = '<span class="tick" data-icon="' + (bareOpen ? 'open' : 'next') + '" data-icon-size="12"></span><span class="nm">' + BlockBook.tally(m.empty.length, 'empty routine') + '</span>';
+    f.dataset.tip = 'Nothing in ' + (m.empty.length === 1 ? 'it' : 'them') + ' on any day: ' + m.empty.map(x => esc(x.name)).join(', ') + '.<br>Right-click one to delete it.';
+    f.onclick = () => { bareOpen = !bareOpen; renderRoutines(); };
+    list.appendChild(f);
+    if (window.Icons && Icons.paint) Icons.paint(list);
+    if (bareOpen) m.empty.forEach(row);
+  }
 
   const mk = el('button', 'btn');
   mk.style.marginTop = '10px';
@@ -2794,13 +2805,13 @@ function renderBoard() {
     const add = el('button', 'btn acc', m.add);
     add.onclick = ev => {
       if (none) return void newRoutine();
-      const off = S.lanes.filter(L => !dayHas(M(), L.id));
+      const off = BlockBook.offLanes();
       if (!off.length) {
         return openMenu(ev.clientX, ev.clientY, [{ head: 'Every routine you own is already here' },
           { label: '+ Build another routine', fn: newRoutine }]);
       }
       openMenu(ev.clientX, ev.clientY, [{ head: 'Put a routine on ' + M().name },
-        ...off.map(L => ({ label: L.name, k: (items(L.id) || []).length ? '' : 'empty', fn: () => addLaneToDay(L.id) })),
+        ...off,
         { sep: 1 }, { label: '+ Build a new routine', fn: newRoutine }]);
     };
     em.appendChild(add);
@@ -2936,6 +2947,11 @@ function renderBoard() {
     const body = el('div', 'lane-body'); body.dataset.lane = L.id;
     body.onclick = () => { if (focusId !== L.id) { focusId = L.id; renderBoard(); renderBin(); } };
     if (!sc.length) body.appendChild(el('div', 'lane-empty', 'Drag a block here<br><span style="opacity:.6">or click one in the bin</span>'));
+    if (say.fill) {
+      const fb = el('button', 'btn acc lane-fill', esc(say.fill));
+      fb.onclick = () => BlockBook.bringBlocks(L.id);
+      body.appendChild(fb);
+    }
     const nowM = nowMin();
     /* only where the clock actually is: the routine has to cover this minute */
     const covers = L.start != null && sc.length && nowM >= startMin(L) && nowM <= laneEnd(L.id);
@@ -5656,7 +5672,9 @@ window.addEventListener('keydown', e => {
     SEL.clear(); render();
   }
 });
-window.addEventListener('beforeunload', () => { clearTimeout(saveT); try { writeRows(); } catch (e) {} });
+/* through flushRows: writing outright here saved the untouched starter board on
+   the first close, for everyone, and its rows then beat the person's real board */
+window.addEventListener('beforeunload', () => { try { flushRows(); } catch (e) {} });
 
 /* BLOCK owns these three, so it says so once and gets backup, the readable
    spreadsheet and the sheet mirror for free, the same as every other app. */
