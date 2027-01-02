@@ -315,6 +315,20 @@
     return true;
   }
 
+  /* Whether this device has heard what the others did. A task another device
+     already filed is a row here only once live sync has brought it, and until
+     then it looks new: an iPhone woken after hours made every such row again,
+     from Todoist's words alone, stamped newer, and the row it replaced lost
+     everything Todoist does not hold (2027-01-02: that it was made in STATUS).
+     So no new row is made until live sync is in. Not signed in, there is
+     nothing to wait for; the Windows strip has no Cloud and hears all day. */
+  let woke = 0, held = 0, startAt = 0;
+  function caughtUp() {
+    const C = g.Cloud, s = C && C.state ? C.state() : null;
+    if (!s) return !startAt || Date.now() - startAt > 60000;
+    return !s.on || !!(s.conn && s.loaded && Date.now() - woke > 8000);
+  }
+
   /* What changed in Todoist comes here. A task that has left Todoist's open
      list was finished or deleted there; Todoist is asked which.
      Until 2026-11-16 the cap of 20 was taken before rows already settled
@@ -323,6 +337,7 @@
      about. Settled rows are left out first now. */
   async function apply(data) {
     const P = {}, SEC = {}, seen = {}, ix = index();
+    let wait = false;
     (data.projects || []).forEach(p => { P[p.id] = p; });
     (data.sections || []).forEach(s => { SEC[s.id] = s; });
     /* the sections' order, for QUESTS's project lists: one setting, not a
@@ -337,6 +352,7 @@
       if (f.row.proj) ensureProject(f.row.proj, f.projName);
       if (!r) {
         if (ix.tombs[it.id]) return;
+        if (!caughtUp()) { wait = true; return; }
         const t = Date.parse(it.added_at) || Date.now(), d = localYmd(new Date(t));
         put({ date: d, key: 'td-' + it.id }, Object.assign({
           kind: 'todo', t: t, made: d, at: null, dur: null, ord: it.child_order || 0,
@@ -359,6 +375,9 @@
       next.td = Object.assign({}, f.td, { done: 0 });
       if (!same(next, p)) put(r, next);
     });
+    /* asked again soon, three times at most; then the next ordinary run does */
+    if (!wait) held = 0;
+    else if (held++ < 3) { clearTimeout(soonT); soonT = setTimeout(() => run(true), 10000); }
     const gone = Object.keys(ix.rows).filter(id => !seen[id] && ix.rows[id].payload.td && !ix.rows[id].payload.td.done);
     let asked = 0;
     for (const id of gone) {
@@ -422,10 +441,10 @@
   function start(o) {
     Object.assign(opt, o || {});
     if (started || g.mbNative) return;   /* on the PC the STATUS strip does this, all day (NATIVE.md) */
-    started = true;
+    started = true; startAt = woke = Date.now();
     Rec.on(soon);
     Rec.ready(() => run(true));
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { woke = Date.now(); held = 0; run(); } });
     setInterval(() => run(), 300000);
   }
   g.TodoistSync = { back: back, setBack: setBack, _push: push, run: run, soon: soon, line: line, key: key, st: st, start: start, _said: said, _dueParts: dueParts, _apply: apply, _same: same };

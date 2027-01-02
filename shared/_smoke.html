@@ -723,6 +723,13 @@ async function run() {
     const theirs = await twice({ kind: 'todo', text: 'Smoke', done: 1, due: '2026-12-01', td: tdx });
     const ours = await twice({ kind: 'todo', text: 'Smoke', done: 0, due: '2027-01-01', rep: { txt: 'every 1st' }, repTd: { s: 'every 1st', t: 1 }, td: tdx },
       [{ date: '2026-12-31', key: 'c', payload: { of: 'td-x', done: 1, t: 2 } }]);
+    /* a task another device filed looks new until live sync is in (2027-01-02) */
+    const made = [], one = { projects: [], sections: [], items: [{ id: 'y', content: 'Smoke', priority: 1, added_at: '2026-12-01T00:00:00Z' }] };
+    TW.Rec = { setting: () => '', set: (t, d, k) => made.push(k), get: () => null, tombstones: () => [], all: () => [] };
+    const cloud = async s => { made.length = 0; TW.Cloud = { state: () => s }; await TS._apply(one); return made.join(); };
+    const hears = [await cloud({ on: true, conn: false, loaded: false }), await cloud({ on: true, conn: true, loaded: true }), await cloud({ on: false })];
+    delete TW.Cloud;
+    ok('todoist: no row is made from Todoist until live sync is in', hears.join('|') === '|td-y|td-y', hears);
     TW.Rec = own[0]; TW.fetch = own[1];
     ok('todoist: two devices closing one round of a repeat send it under one name', theirs && ours);
     }
