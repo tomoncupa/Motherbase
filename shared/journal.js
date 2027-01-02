@@ -326,11 +326,24 @@ function add(date, kind, text, extra, src) {
     row.by = minsHM(+hm[0] * 60 + (+hm[1] || 0) + row.dur);
     row.dur = null;
   }
+  if (src === 'status' && row.kind === 'todo') row.here = 'status';
   R.set('note', d, key, row);
   spentFrom(d, key, row);
   publishNotes(d, src);
   return key;
 }
+
+/* ── a todo made in STATUS ──
+   Tom, 2027-01-02: "Tasks I make in status should definitely show up in status
+   regardless of setting". `here: 'status'` says it was written there (the app,
+   its desktop strip, the status check). Not `src`: the Todoist sync on another
+   device can file the same task first and write its own.
+   Before then nothing was written, and STATUS, LOG and the home screen's plain
+   lines all look alike, so those of the two weeks before count as STATUS's (any
+   older would bring back a wall of them). The end leaves a week for copies of
+   this file that are still the old one. */
+const ALIKE = [new Date(2026, 11, 19).getTime(), new Date(2027, 0, 9).getTime()];
+const madeInStatus = p => !!p && p.kind === 'todo' && (p.here === 'status' || (!p.src && !p.here && p.t >= ALIKE[0] && p.t < ALIKE[1]));
 
 /* ── "Paid 250 - lunch" is money out ──
    Tom, 2026-09-18: "if I put 'just Paid XXX - XXX' can we auto track that as
@@ -575,6 +588,7 @@ function nextRound(cur, own, day) {
 const FED_RE = /^(Topic|Shoot|Other|Ask|Speaker):/i;
 let speaks = false, speaksAt = 0;
 function fed(p) {
+  if (p && p.here === 'status') return false;   /* typed in STATUS, so it is his */
   if (!p || !(p.td || p.src === 'todoist') || !FED_RE.test(p.text || '')) return false;
   if (!speaks && Date.now() - speaksAt > 1000) { try { speaks = Rec().all('take').length > 0; if (!Rec().loaded || Rec().loaded('take')) speaksAt = Date.now(); } catch (e) {} }
   return speaks;
@@ -1062,7 +1076,7 @@ g.Journal = {
   topFeels: topFeels, moodToDay: moodToDay, moodMemo: memo,
   hhmm: hhmm, clockLabel: clockLabel, durLabel: durLabel,
   publishTimed: publishTimed, publishNotes: publishNotes, add: add, paidOf: paidOf,
-  occursAfter: occursAfter, nextRound: nextRound, dueNow: dueNow, isDaily: isDaily, fed: fed, tick: tick,
+  occursAfter: occursAfter, nextRound: nextRound, dueNow: dueNow, isDaily: isDaily, fed: fed, madeInStatus: madeInStatus, tick: tick,
   css: css, markHTML: markHTML, timeText: timeText, wroteAt: wroteAt, lineTimes: lineTimes, wholeSwitch: wholeSwitch, sortClock: sortClock, textHTML: textHTML,
   moveTo: moveTo, moveToTomorrow: moveToTomorrow, movedAfter: movedAfter,
   cancel: cancel, menuItems: menuItems, askDay: askDay, dedupe: dedupe,
