@@ -1805,8 +1805,10 @@ function sortNext() {
     which fold into one line so coming back does not open on a wall of them */
 function journal(d) {
   const tasks = S.get('bulletTasks', 1) !== 0, from = countFrom();
-  const old = x => !!from && d >= from && x.kind === 'todo' && !x.done && !x.cancelled && !!x.carried && (x.due || x.date) < from;
-  const all = notes(d).filter(x => x.kind !== 'para' && (tasks || x.kind !== 'todo')), n = all.filter(old).length;
+  /* a todo made in STATUS shows whatever is set: not hidden with the tasks, and
+     not folded away by a fresh start (Tom, 2027-01-02) */
+  const old = x => x.here !== 'status' && !!from && d >= from && x.kind === 'todo' && !x.done && !x.cancelled && !!x.carried && (x.due || x.date) < from;
+  const all = notes(d).filter(x => x.kind !== 'para' && (tasks || x.kind !== 'todo' || Journal.madeInStatus(x))), n = all.filter(old).length;
   return { tasks: tasks, all: all, old: old, fold: n,
     foldSaid: n ? n + ' to-do' + (n === 1 ? '' : 's') + ' from before ' + ((countWhy() || {}).kind === 'chapter' ? 'this chapter' : 'your fresh start') : '',
     summary: (Rec.get('day', d, '') || {}).note || '' };
@@ -1895,6 +1897,8 @@ function saveLine(x, d, a) {
     if (timeless) { at = null; dur = null; }
     Rec.set('note', own, x.key, Object.assign(bare(x), {
       kind: kind, text: pz.text,
+      /* made a todo here, so it is one of STATUS's */
+      here: kind === 'todo' && x.kind !== 'todo' ? 'status' : x.here,
       /* A time typed into the line still wins: it is the more recent thing
          the person did. */
       at: pz.at || at,

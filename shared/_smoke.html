@@ -5470,6 +5470,26 @@ async function run() {
     ok('rules: an account id cannot break out of its quotes', JSON.stringify(r).indexOf("'mex'") > 0);
   }
 
+  /* ---- a todo made in STATUS always shows there (2027-01-02) ----
+     Whatever hides tasks: the switch, a fresh start, or Claude's words for
+     SPEAK. One made anywhere else follows the switch. */
+  {
+    const d = Day.today(), S = StatusBook.S, was = S.get('bulletTasks', null), made = [];
+    const add = (text, src) => { const k = Journal.add(d, 'todo', text, src === 'status' ? {} : { src: src }, src); made.push(k); return k; };
+    const mine = add('Smoke made here', 'status'), other = add('Smoke made in QUESTS', 'quest');
+    const turned = Journal.add(d, 'entry', 'Smoke line', { src: 'log' }, 'log'); made.push(turned);
+    StatusBook.saveLine(Object.assign({ key: turned, date: d }, Rec.get('note', d, turned)), d, { kind: 'todo', text: 'Smoke line' });
+    S.set('bulletTasks', 0);
+    const off = StatusBook.journal(d).all.map(x => x.key);
+    ok('made in STATUS: a todo shows with tasks switched off, one from QUESTS does not', off.includes(mine) && off.includes(turned) && !off.includes(other));
+    S.set('bulletTasks', 1);
+    ok('made in STATUS: with tasks on, both show', [mine, other].every(k => StatusBook.journal(d).all.some(x => x.key === k)));
+    ok('made in STATUS: a fresh start never folds one', !StatusBook.journal(d).old(Object.assign({ carried: 900, date: '2000-01-01' }, Rec.get('note', d, mine))));
+    ok('made in STATUS: its words never send it to SPEAK', !Journal.fed({ here: 'status', td: { id: 1 }, text: 'Ask: what now' }));
+    S.set('bulletTasks', was == null ? 1 : was);
+    made.forEach(k => Rec.del('note', d, k)); Journal.publishNotes(d, 'status');
+  }
+
   /* ---- phone: what the iPhone's Shortcut sends (2026-11-16) ----
      Parcels go straight into Phone._take, no database. Every row is dated
      1999 and deleted after, so a run on a real device leaves nothing but
