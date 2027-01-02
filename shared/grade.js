@@ -122,6 +122,19 @@
   }
   const dueOn = (f, date) => !f.days || !f.days.length || f.days.indexOf(g.Day.dow(date)) > -1;
 
+  /* Has anything ever been logged before this day? Kept until an `ev` or
+     `meal` row moves. 2027-01-02: someone opening STATUS for the first time
+     was shown a red F, Failing, before logging anything. */
+  let first = null, firstAt = null;
+  function begun(date) {
+    const t = g.Rec.turn ? g.Rec.turn(['ev', 'meal']) : null;
+    if (t == null || t !== firstAt) {
+      first = null; firstAt = t;
+      ['ev', 'meal'].forEach(k => g.Rec.all(k).forEach(r => { if (r.date && (!first || r.date < first)) first = r.date; }));
+    }
+    return !!first && first < date;
+  }
+
   function day(date) {
     const live = pillars(), parts = [], pending = [];
     const T = targets();
@@ -153,8 +166,10 @@
       add(id, f.label, pillarLetter(id, value(date, f.id), num(f.target, 0)),
           value(date, f.id), num(f.target, 0) || null, f.unit || '');
     });
-    const letter = averageLetter(parts.map(p => p.letter));
-    const pct = parts.length ? Math.round(parts.reduce((a, p) => a + p.score, 0) / parts.length * 100) : null;
+    /* no letter until something counts: a first day opens on a dash */
+    const open = parts.some(p => p.val != null) || begun(date);
+    const letter = open ? averageLetter(parts.map(p => p.letter)) : null;
+    const pct = open && parts.length ? Math.round(parts.reduce((a, p) => a + p.score, 0) / parts.length * 100) : null;
     return { date: date, pct: pct, letter: letter, parts: parts, pending: pending };
   }
 
@@ -250,7 +265,7 @@
   }
 
   g.Grade = {
-    VERSION: '1.1.1', FLOOR: FLOOR, RANKS: RANKS, SENT: SENT, day: day, toS: toS, stepPlan: stepPlan,
+    VERSION: '1.1.2', FLOOR: FLOOR, RANKS: RANKS, SENT: SENT, day: day, toS: toS, stepPlan: stepPlan,
     rankIndex: rankIndex, ladderLetter: ladderLetter, accuracy: accuracy,
     pillarLetter: pillarLetter, averageLetter: averageLetter,
     standards: standards, targets: targets, kcalDir: kcalDir, countCal: countCal, pillars: pillars,

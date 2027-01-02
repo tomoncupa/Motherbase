@@ -317,6 +317,22 @@ async function run() {
     got.name === 'Chicken breast' && got.p === 31 && got.kcal === 165);
   ok('rec: a field merge is idempotent', Rec.merge([phone]) === 0 && Rec.merge([laptop]) === 0);
 
+  /* ---- starters lose to what a person set ----
+     2027-01-02: a second device opened before signing in wrote its starters
+     with today's time, and they beat what was set on the first device. */
+  {
+    Rec.seed(() => Rec.set(stamp, d, 's1', { name: 'Weight', unit: 'lb' }));
+    const sd = Rec.row(stamp, d, 's1');
+    Rec.merge([Object.assign({}, sd, { payload: { name: 'Weight', unit: 'kg' }, updated_at: '2020-05-05T00:00:00.000Z' })]);
+    const theirs = Rec.get(stamp, d, 's1').unit;
+    Rec.patch(stamp, d, 's1', { name: 'Mine' });
+    const real = Date.parse(Rec.row(stamp, d, 's1').updated_at) > Date.now() - 60000;
+    Rec.del(stamp, d, 's1');
+    Rec.seed(() => Rec.set(stamp, d, 's1', { name: 'Weight', unit: 'lb' }));
+    ok('rec: a starter loses to anything a person set, however old, and never brings back a deleted one',
+      theirs === 'kg' && real && !Rec.has(stamp, d, 's1'));
+  }
+
   /* the same two versions arriving the other way round land on the same row */
   const f2a = Object.assign({}, laptop, { id: idOf('f2'), key: 'f2' });
   const f2b = Object.assign({}, phone, { id: idOf('f2'), key: 'f2' });
@@ -1629,6 +1645,10 @@ async function run() {
   ok('grade: a day with nothing on it starts at F, and protein over its target is full marks', gradeRun(D => {
     const g = Grade.day('2001-04-03');
     return g.letter === 'F' && g.pct === 0 && g.pending.length === 4 && Grade.pillarLetter('protein', 220, 175) === 'S';
+  }));
+  ok('grade: a day before anything was ever logged has no letter, not an F', gradeRun(D => {
+    const g = Grade.day('2001-04-01');
+    return g.letter === null && g.pct === null && g.parts.length === 4;
   }));
   ok('grade: eating under for free still needs two thirds of the target, or it is an F', Grade.pillarLetter !== null && Grade.accuracy(300, 2220, 'under') === 0 && Grade.accuracy(1400, 2220, 'under') === 0 && Grade.accuracy(1500, 2220, 'under') === 100 && Grade.accuracy(2220, 2220, 'under') === 100 && Grade.accuracy(2400, 2220, 'under') < 100);
   /* ---- a long list ----

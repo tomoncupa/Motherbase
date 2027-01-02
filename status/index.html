@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
-<meta name="mb-version" content="1.0.158, 2027-01-01">
+<meta name="mb-version" content="1.0.159, 2027-01-02">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -7202,14 +7202,49 @@ let booted = false;
     },
   });
 }
+/* ═════════════════ FIRST RUN ═════════════════
+   A new person's first open, client copy only, the way TRAIN asks its one
+   question: without it they were weighed in pounds and graded against numbers
+   nobody set (2,220 kcal, 175 g). A blank box keeps its default, and only what
+   they change is written. Not in the PC's setup page, which asks the unit
+   itself, nor in the desk widget. */
+function firstRun() {
+  if (!document.documentElement.hasAttribute('data-built') || DESK || PUSH_TAP) return;
+  try { if (window.top !== window && /setup\.html/.test(window.top.location.pathname)) return; } catch (e) { return; }
+  if (S.get('seen') || S.get('targets') || Rec.all('ev').length || Rec.all('meal').length) return;
+  const T = TARGETS(), was = (fields().weight || {}).unit || 'lb', box = {};
+  let unit = was;
+  UI.dialog({
+    title: 'WELCOME TO STATUS', width: 440,
+    body: b => {
+      b.appendChild(UI.row('Body weight in', '', UI.segmented([{ id: 'lb', name: 'POUNDS' }, { id: 'kg', name: 'KILOGRAMS' }], was, v => { unit = v; })));
+      b.appendChild(el('div', 'mb-group', 'DAILY TARGETS'));
+      const g = el('div');
+      g.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:var(--s-3)';
+      [['kcal', 'Calories'], ['p', 'Protein, g'], ['c', 'Carbs, g'], ['f', 'Fat, g']].forEach(k => {
+        const i = UI.field('number', { placeholder: String(Math.round(T[k[0]])), label: k[1] });
+        const l = el('label', '', '<span class="fl">' + k[1] + '</span>');
+        box[k[0]] = i; l.appendChild(i); g.appendChild(l);
+      });
+      b.appendChild(g);
+    },
+    actions: [{ label: 'START', kind: 'go', fn: () => {
+      S.set('seen', 1);
+      if (unit !== was) Rec.patch('field', null, 'weight', { unit: unit });
+      const t = TARGETS(); let ch = 0;
+      Object.keys(box).forEach(k => { const v = num(box[k].value, null); if (v > 0 && v !== t[k]) { t[k] = v; ch = 1; } });
+      if (ch) S.set('targets', t);
+      draw();
+    } }],
+  });
+}
 setTimeout(() => { if (!booted && Rec.count('field')) draw(); }, 300);
 Rec.ready(() => {
   booted = true;
   Rec.need('set');
-  seedFields();
-  linkNutrients();
-  fixSeedFields();
-  syncSentField();
+  /* starters, so they lose to what was set on another device (Rec.seed) */
+  const starters = () => { seedFields(); linkNutrients(); fixSeedFields(); syncSentField(); };
+  if (Rec.seed) Rec.seed(starters); else starters();
   Rec.whole().then(w => { if (!w || w.ok !== false) mendFields(); });
   TD.tick();
   /* On open, quietly: pull anything typed into the sheet since last time.
@@ -7221,6 +7256,7 @@ Rec.ready(() => {
     const ck = PLACE.back && PLACE.back.ck;
     if (ck && !checkOn && !PUSH_TAP) { checkOpen(ck.only); if (checkOn) { checkVals = ck.v || {}; checkDoing = ck.d || ''; checkDraw(); } }
   }
+  Rec.whole().then(w => { if (!w || w.ok !== false) firstRun(); });
   setTimeout(() => (PUSH_TAP ? pushOpen : phoneCheck)(), 600);
   freshWhenSettled();
   jfStart();

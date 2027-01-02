@@ -1028,6 +1028,11 @@ answer, or take it out.
   never ran on an iPhone while Chrome, which has none, passed every check
   (2026-09-30, caught by `tools/safari-check.py`). Give a global a name no
   browser would use (`DeviceReport`), and run the WebKit check.
+- **Starter rows go through `Rec.seed`, never plain `Rec.set`.** A second
+  device opened before signing in wrote STATUS's and TRAIN's starters with
+  today's time, and on sync they beat what the person had set on the first:
+  kg went back to lb, deleted lifts came back (2027-01-02). Inside `Rec.seed`
+  a new row is dated 2000 and a deleted one stays deleted.
 - **Never `Rec.merge` a row with an id you made up.** The store finds a row
   by the id it derives from type, date and key, so a hand-made `id` is a
   second row that `Rec.all` and `Rec.map` list and `Rec.get` cannot see, and

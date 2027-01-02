@@ -97,6 +97,18 @@ DROP_SHARED = ['claude.js']   # cloud.js went to clients 2026-09-23, Tom: "push 
 # whatever sits first here is what a client sees on their very first open.
 KEEP_THEMES = ['block', 'ice', 'chalkboard', 'sketch', 'doodle', 'bujo', 'inkpage', 'pastel']
 RENAME_THEMES = {'block': 'Default', 'ice': 'System'}
+# FLOW's sample day carries his job and his apps; anyone else gets plain ones.
+SAMPLE_WORDS = [
+    ("['salt', 'Salt drink',", "['salt', 'Glass of water',"),
+    ("['client', 'Client check-ins',", "['client', 'Messages and email',"),
+    ("['stories', 'Stories and a post',", "['stories', 'Plan the day',"),
+    ("'Reset gym, shower, meal'", "'Shower, meal'"),
+    ("['make', 'Make content',", "['make', 'Work on a hobby',"),
+    ("'Shower, Daylio'", "'Shower'"),
+    ("['weigh', 'client', 'Clients first']", "['weigh', 'client', 'Messages first']"),
+    ("['salt', 'client', 'Clients first']", "['salt', 'client', 'Messages first']"),
+    ("'Skip stories'", "'Skip the plan'"),
+]
 
 # The Windows package, so a copy someone was given keeps itself current
 # (desktop/Updater.cs, Tom 2026-10-28: "Build A"). Only this one file of
@@ -215,6 +227,42 @@ txt = io.open(logjs, encoding='utf-8', newline='').read()
 if txt.count("const TASKS_START = 'done';") != 1:
     fail('log.js TASKS_START has changed shape - clients would open on done tasks only')
 io.open(logjs, 'w', encoding='utf-8', newline='').write(txt.replace("const TASKS_START = 'done';", "const TASKS_START = 'all';"))
+
+# ── what is Tom's own ─────────────────────────────────────────────────────
+# Words and choices that only make sense for him, or that wait on a program
+# only he has. Every one is asserted, so a change of shape stops the build
+# instead of shipping them (2027-01-02, before sending it to more people).
+def swap(path, pairs):
+    p = os.path.join(DEST, *path.split('/'))
+    t = io.open(p, encoding='utf-8', newline='').read()
+    for old, new in pairs:
+        if t.count(old) != 1:
+            fail('%s: "%s" is there %d times, not once - see WHAT IS TOM\'S OWN' % (path, old[:60], t.count(old)))
+        t = t.replace(old, new)
+    io.open(p, 'w', encoding='utf-8', newline='').write(t)
+
+
+# The flow he drew in 2020, and his own errands in the sample day.
+fl = os.path.join(DEST, 'shared', 'flow.js')
+t = io.open(fl, encoding='utf-8', newline='').read()
+t = patch(t, r"\n  '2020': \{ name: '2020 day'.*?\]\] \},(?=\r?\n\};)", '', "the 2020 day in flow.js", re.S)
+io.open(fl, 'w', encoding='utf-8', newline='').write(t)
+swap('shared/flow.js', SAMPLE_WORDS)
+swap('shared/block.js', [("    { label: 'Add your 2020 chart', fn: () => flMake('2020') },", '')])
+swap('block/index.html', [
+    (' Built from your 2020 chart.', ''),
+    ("  const c = el('button', 'btn', 'Your 2020 chart as drawn');", ''),
+    ("  c.onclick = () => BlockBook.flMake('2020');", ''),
+    ("e.appendChild(fRow('div', a, c, b));", "e.appendChild(fRow('div', a, b));"),
+])
+# QUESTS: Skool members, OUTER HEAVEN's posts and his revenue.
+swap('shared/goals.js', [(", money: 'Money', pro: 'Work numbers' };", ", money: 'Money' };")])
+# STATUS: only his PC can guess a food from a photo or a bare name. Typed
+# with no numbers it is kept, and says so, until the numbers are typed.
+swap('status/index.html', [("  head.appendChild(cam);", "  cam.style.visibility = 'hidden'; head.appendChild(cam);")])
+swap('shared/status.js', [
+    ("put(x.shot ? 'guessing from the photo' : 'guessing', 1);", "put('no numbers yet', 1);"),
+])
 
 # ── themes ────────────────────────────────────────────────────────────────
 sj = os.path.join(DEST, 'shared', 'skins.json')
