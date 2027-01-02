@@ -5587,6 +5587,14 @@ async function run() {
       ok('day type: the next check asks when the first did not, and is no new day', m.length === due && !Check.isNew(m) && (!due || m[0].id === 'type@d'), due + ' ' + m.map(f => f.id));
       Check.save(Check.asks(m, m), {}, '');
       ok('day type: and only once', !due || Check.morning(null).length === 0);
+      /* up at 5 with hours that start at 8 (2027-01-02): that check is the day's first, and it asks */
+      const from = Rec.setting('status', 'desk.from'), hour = Date.prototype.getHours;
+      Rec.setting('status', 'desk.from', 8); Rec.setting('status', 'desk.newday', ''); Rec.setting('status', 'check.day', '');
+      Date.prototype.getHours = () => 5;
+      let e, n;
+      try { e = Check.morning(null); n = Check.dayType().length; } finally { Date.prototype.getHours = hour; }
+      ok('day type: a check before his hours start asks it, and only it', n === 1 && e.length === (Check.back(null) ? 1 : 0) && !Check.isNew(e), n + ' ' + e.map(f => f.id));
+      Rec.setting('status', 'desk.from', from == null ? 8 : from);
       had.forEach(h => Rec.setting('status', h[0], h[1] == null ? '' : h[1]));
     }
     Rec.del('shift', d, 'b|a1'); Rec.del('tick', d, 'smoke-gym'); Rec.del('plan', d, 'routine');
